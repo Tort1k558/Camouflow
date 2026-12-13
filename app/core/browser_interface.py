@@ -42,6 +42,13 @@ def _import_camoufox():
     return imported
 
 
+def _ensure_camoufox_browser():
+    """Install the tested browser build instead of the newest upstream release."""
+    from .camoufox_install import ensure_camoufox
+
+    return ensure_camoufox()
+
+
 BROWSER_ENGINE_CAMOUFOX = "camoufox"
 BROWSER_ENGINE_CLOAKBROWSER = "cloakbrowser"
 BROWSER_ENGINE_NATIVE = "native"
@@ -434,6 +441,7 @@ class BrowserInterface:
         self._notify_browser_ready()
 
     async def _start_camoufox(self) -> None:
+        await asyncio.to_thread(_ensure_camoufox_browser)
         launch_kwargs = self._build_launch_kwargs()
         self.logger.info("Launching Camoufox for %s with kwargs keys: %s", self.profile_name, sorted(launch_kwargs))
         Camoufox = _import_camoufox()

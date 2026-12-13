@@ -1,5 +1,6 @@
-# Camoufox wrapper; after install run `python -m camoufox fetch` to download
-# the matching browser binary (the wrapper does not bundle it).
+# Camoufox wrapper. The app installs the tested browser build on first launch
+# (app/core/camoufox_install.py); do not run `python -m camoufox fetch`, which
+# installs the newest upstream build.
 camoufox @ git+https://github.com/daijro/camoufox.git@v152.0.4-beta.30#subdirectory=pythonlib
 # Keep the tested CloakBrowser wrapper version.
 cloakbrowser==0.3.28

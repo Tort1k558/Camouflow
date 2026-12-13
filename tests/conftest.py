@@ -924,21 +924,28 @@ def qml_before_delivery_diagnostics_sha256(tmp_path):
 
 
 @pytest.fixture
-def app_version_before_044(tmp_path):
-    """Reconstruct the measured 0.4.3 version source, without rewriting old evidence."""
+def host_sources_before_044(tmp_path):
+    """Reconstruct sources measured before the 0.4.4 release, without rewriting old evidence."""
     root = Path(__file__).resolve().parents[1]
-    relative = Path('app/version.py')
-    target = tmp_path / 'before-version-044' / relative
-    target.parent.mkdir(parents=True)
-    target.write_text((root / relative).read_text(encoding='utf-8-sig'), encoding='utf-8', newline='\n')
+    measured = {'app/version.py': '61a186c9465fd34d917833f8fdb00a459e7f70f6769063858ee92b1ea4c60c13',
+                'app/core/browser_interface.py': '69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d'}
+    base = tmp_path / 'before-release-044'
+    newlines = {}
+    for name in measured:
+        data = (root / name).read_bytes()
+        newlines[name] = b'\r\n' if b'\r\n' in data else b'\n'
+        target = base / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data.decode('utf-8-sig').replace('\r\n', '\n').encode('utf-8'))
     subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', '--reverse', '--whitespace=error',
-                    str(root / 'native/drafts/environment/app-version-0.4.4.patch')],
-                   cwd=target.parents[1], check=True, capture_output=True, timeout=15)
-    normalized = target.read_bytes()
-    assert hashlib.sha256(normalized).hexdigest() == 'f1eeb8d9af959543bd24b3003b5d35972c847846db2e6427a98df33f345f086f'
-    measured = normalized.replace(b'\n', b'\r\n')
-    assert hashlib.sha256(measured).hexdigest() == '61a186c9465fd34d917833f8fdb00a459e7f70f6769063858ee92b1ea4c60c13'
-    return measured
+                    str(root / 'native/drafts/environment/release-0.4.4-host-sources.patch')],
+                   cwd=base, check=True, capture_output=True, timeout=15)
+    result = {}
+    for name, expected in measured.items():
+        value = (base / name).read_bytes().replace(b'\n', newlines[name])
+        assert hashlib.sha256(value).hexdigest() == expected, name
+        result[name] = value
+    return result
 
 
 @pytest.fixture
@@ -946,10 +953,10 @@ def native70_historical_source_hashes(native_units_before_orientation, recorder_
                                      storage_before_read_lock_sha256, surface_sources_before_retained,
                                      native_tooling_before_dawn, diagnostic_sources_before_candidate,
                                      historical_source_newlines, host_sources_before_profile_surface,
-                                     host_sources_before_monitor_gap_reset, app_version_before_044):
+                                     host_sources_before_monitor_gap_reset, host_sources_before_044):
     root = Path(__file__).resolve().parents[1]
     return {
-        'app/version.py': hashlib.sha256(app_version_before_044).hexdigest(),
+        **{name: hashlib.sha256(value).hexdigest() for name, value in host_sources_before_044.items()},
         **{name: row['measured_sha256'] for name, row in historical_source_newlines.items()},
         **{name: hashlib.sha256(data).hexdigest() for name, data in diagnostic_sources_before_candidate.items()},
         "native/drafts/upstream-156/manifest.json": hashlib.sha256(
@@ -1116,7 +1123,7 @@ def historical_source_newlines(host_sources_before_worker_r17, host_sources_befo
 def historical_surface_source_sha256(surface_sources_before_retained, native_tooling_before_dawn,
                                     diagnostic_sources_before_candidate, historical_source_newlines,
                                     host_sources_before_profile_surface, host_sources_before_monitor_gap_reset,
-                                    app_version_before_044):
+                                    host_sources_before_044):
     """Hash reconstructed Audio/GPU and tooling sources used by older runtime records."""
     root = Path(__file__).resolve().parents[1]
     names = {'scripts/verify_native_audio.py', 'scripts/verify_native_gpu.py',
@@ -1124,8 +1131,8 @@ def historical_surface_source_sha256(surface_sources_before_retained, native_too
 
     def source_sha256(relative, *, normalized=False):
         name = Path(relative).as_posix()
-        if name == 'app/version.py':
-            value = app_version_before_044
+        if name in host_sources_before_044:
+            value = host_sources_before_044[name]
             if normalized:
                 value = value.replace(b'\r\n', b'\n')
             return hashlib.sha256(value).hexdigest()

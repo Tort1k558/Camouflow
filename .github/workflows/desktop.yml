@@ -300,7 +300,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python -m camoufox fetch
+          python -c "from app.core.camoufox_install import ensure_camoufox; print(ensure_camoufox())"
           python -c "from camoufox.pkgman import camoufox_path; camoufox_path(download_if_missing=False)"
           python -c "from cloakbrowser import ensure_binary; ensure_binary()"
       - name: Install matching upstream Native bootstrap Chromium

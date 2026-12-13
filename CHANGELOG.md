@@ -10,6 +10,11 @@ build attached.
 
 Maintenance release for the desktop app. Glint remains a development preview.
 
+- Fixed Camoufox not starting on new installations. The app now installs the
+  tested browser build (152.0.4-beta.30) instead of the newest upstream release;
+  upstream v159.0-beta.46 renamed the executable, which the bundled wrapper
+  cannot start. A working installed build is kept; an unstartable one is
+  replaced by the tested build on the next Camoufox launch.
 - Fixed the scenario recorder losing its binding after a page calls
   `document.open`; pending recorded actions are flushed instead of dropped.
 - Profile storage reads are now serialized with the atomic writes on Windows,
