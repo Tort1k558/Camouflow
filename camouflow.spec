@@ -13,7 +13,6 @@ ROOT = Path(SPECPATH).resolve()
 datas = [
     (str(ROOT / "logo.ico"), "."),
     (str(ROOT / "scenaries"), "scenaries"),
-    (str(ROOT / "partners" / "proxy.json"), "partners"),
     (str(ROOT / "app" / "qml"), "app/qml"),
     (str(ROOT / "app" / "services" / "ai_agent" / "dom.js"), "app/services/ai_agent"),
 ]

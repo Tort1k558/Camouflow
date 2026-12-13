@@ -1,24 +1,30 @@
-"""Proxy partner links shown on the Proxies page. The bundled list is empty until the owner fills it."""
+"""Proxy partner links shown on the Proxies page.
+
+``PROXY_PARTNERS`` is empty by default, which hides the block. To show it, list
+up to four providers you actually have an agreement with, for example::
+
+    PROXY_PARTNERS = [
+        {"name": "Example Proxies", "url": "https://example.com/?ref=YOUR_CODE", "note": "Residential and mobile"},
+    ]
+
+Rules: ``name`` up to 40 characters, ``note`` (optional) up to 80, ``url`` must be
+``https://`` with a real host and no embedded credentials. An invalid entry is
+skipped. The page always shows "Partner links. CamouFlow may earn a commission."
+Clicking a button opens the link in the system browser; the app itself sends
+nothing to the partner. Remove an entry when its agreement ends.
+
+After editing this file run ``python tests/host_source_baseline.py``.
+"""
 
 from __future__ import annotations
 
-import json
 import logging
-import sys
-from pathlib import Path
 from urllib.parse import urlsplit
 
 LOGGER = logging.getLogger(__name__)
 MAX_PARTNERS = 4
 
-
-def _default_file() -> Path:
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        return Path(getattr(sys, "_MEIPASS")).resolve() / "partners" / "proxy.json"
-    return Path(__file__).resolve().parents[2] / "partners" / "proxy.json"
-
-
-DEFAULT_FILE = _default_file()
+PROXY_PARTNERS: list[dict[str, str]] = []
 
 
 def _valid_url(value: str) -> bool:
@@ -32,16 +38,9 @@ def _valid_url(value: str) -> bool:
             and not any(character.isspace() or ord(character) < 32 for character in value))
 
 
-def load_proxy_partners(path: Path | None = None) -> list[dict[str, str]]:
-    """Return validated partner entries; a missing or malformed file yields an empty list."""
-    try:
-        data = json.loads(Path(path or DEFAULT_FILE).read_text(encoding="utf-8-sig"))
-    except FileNotFoundError:
-        return []
-    except (OSError, ValueError):
-        LOGGER.warning("Proxy partner list is unreadable; no partner links are shown")
-        return []
-    rows = data.get("partners") if isinstance(data, dict) else None
+def load_proxy_partners(rows: object = None) -> list[dict[str, str]]:
+    """Return validated partner entries from ``rows`` or the bundled list."""
+    rows = PROXY_PARTNERS if rows is None else rows
     if not isinstance(rows, list):
         return []
     result = []

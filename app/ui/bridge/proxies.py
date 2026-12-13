@@ -143,7 +143,7 @@ class ProxiesBridge(QObject):
 
     @pyqtProperty("QVariantList", constant=True)
     def partners(self) -> list:
-        """Bundled proxy partner links; empty unless the owner filled partners/proxy.json."""
+        """Bundled proxy partner links; empty unless the owner filled app/services/partners.py."""
         if getattr(self, "_partners", None) is None:
             from app.services.partners import load_proxy_partners
 

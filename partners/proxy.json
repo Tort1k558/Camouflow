@@ -1,4 +1,0 @@
-{
-  "about": "Partner links shown on the Proxies page. Up to 4 entries: name (max 40 characters), url (https only, your referral link), note (optional, max 80). An empty list hides the block. See partners/README.md.",
-  "partners": []
-}
