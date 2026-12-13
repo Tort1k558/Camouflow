@@ -7,48 +7,36 @@
 <p align="center"><b>English</b> · <a href="README.ru.md">Русский</a></p>
 
 <p align="center">
-  <b>Browser profiles. Visual automation. Your own workspace.</b><br/>
-  Local-first desktop manager for Camoufox, CloakBrowser and the Glint engine preview.
+  <b>Describe a browser task once. Review it. Replay it on every profile.</b><br/>
+  Open-source desktop app: isolated browser profiles with a built-in AI agent,
+  action recorder, visual scenario editor and run queue.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tort1k558/Camouflow/releases/latest"><img alt="Latest desktop release" src="https://img.shields.io/github/v/release/Tort1k558/Camouflow?label=desktop&color=202820&labelColor=d1f366" /></a>
+  <a href="https://github.com/Tort1k558/Camouflow/releases/latest"><img alt="Latest desktop release" src="https://img.shields.io/github/v/release/Tort1k558/Camouflow?label=release&color=202820&labelColor=d1f366" /></a>
+  <a href="https://github.com/Tort1k558/Camouflow/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Tort1k558/Camouflow/total?color=202820&labelColor=d1f366" /></a>
   <img alt="Windows desktop" src="https://img.shields.io/badge/platform-Windows-202820?labelColor=d1f366" />
-  <img alt="Glint development preview" src="https://img.shields.io/badge/Glint-development%20preview-202820?labelColor=d1f366" />
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-202820?labelColor=d1f366" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tort1k558/Camouflow/releases/latest">Download</a> ·
+  <a href="https://github.com/Tort1k558/Camouflow/releases/latest"><b>Download for Windows</b></a> ·
   <a href="https://camouflow.site/docs">Documentation</a> ·
-  <a href="docs/GLINT_TEST_MATRIX.md">Glint test results</a> ·
-  <a href="native/BUILDING.md">Build Glint</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="docs/AI_WORKFLOWS.md">AI quickstart</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-## Your browser workflow, in one place
+![An AI task extracted a catalog, the result was checked and saved as a repeatable scenario](images/ai-workflow-demo.png)
 
-| Work with profiles | Build visual scenarios |
-| :---: | :---: |
-| ![Persistent profiles, tags and per-profile settings](images/profiles.png) | ![Visual scenario editor](images/scenarios.png) |
-| Separate sessions, engine settings and proxy assignments. | Connect actions with success/error paths. |
+## How it works
 
-| Capability | Example workflow |
-| --- | --- |
-| **Persistent profiles** | Organize profiles by tags; select a group for a scenario run. |
-| **Proxy pools** | Import connections, check health and assign a pool; unavailable assignments fail without a direct fallback. |
-| **Visual automation** | Open a catalog → extract rows → branch on a condition → export results. |
-| **AI → review → replay** | Describe an extraction task; inspect the actions and replay without another model request. |
-| **Run queue & debugging** | Schedule profile runs; step through a failure and inspect screenshots/traces. |
-| **Backup & restore** | Export a checksummed profile archive; restore under a new identity. |
-| **Optional team workspace** | Assign work, review linked runs and request browser assistance through the private server. |
+| 1. Describe | 2. Review | 3. Replay |
+| --- | --- | --- |
+| Write the task in plain words, or press **Record** and do it once by hand. | Inspect every action, the extracted table and its sources; edit steps on the canvas. | Run the saved scenario on selected profiles from the queue, without another model request. |
 
-## Describe. Review. Replay.
-
-![AI catalog extraction and verified replay](images/ai-workflow-demo.png)
-
-**Example:** extract a synthetic catalog → inspect the table → export JSON/CSV →
-save a parameterized scenario → verify read-only replay.
+The AI agent works with any OpenAI-compatible provider, including a local Ollama
+model. A scenario saved from an AI task is ordinary steps: it replays the same way
+each time and does not spend tokens.
 
 [Watch the UI demo](images/ai-workflow-demo.gif) · [AI quickstart](docs/AI_WORKFLOWS.md) ·
 [CLI / MCP / n8n](docs/AI_WORKFLOWS.md#local-cli)
@@ -56,51 +44,41 @@ save a parameterized scenario → verify read-only replay.
 > Model-reported success is not verified replay. Page content goes to your chosen
 > AI provider; editable-field exclusion does not remove every possible secret.
 
-## Choose your engine
+## What is inside
 
-| Engine | Foundation | Status |
-| --- | --- | --- |
-| **Camoufox** | Third-party Firefox-based engine | Integrated configurable anti-detect profiles |
-| **CloakBrowser** | Third-party Chromium-based engine | Integrated configurable anti-detect profiles |
-| **Glint** | **Our public Chromium/Blink fork** | **Windows development preview**, native C++/Mojo policies |
+| Work with profiles | Build visual scenarios |
+| :---: | :---: |
+| ![Persistent profiles, tags and per-profile settings](images/profiles.png) | ![Visual scenario editor](images/scenarios.png) |
+| Separate sessions, engine settings and proxy assignments. | Connect actions with success/error paths. |
 
-Settings differ by engine. Glint is not a renamed third-party browser and does
-not silently substitute unsupported settings. The desktop release does not
-necessarily contain the latest Glint development build.
-
-### Glint: implementation at a glance
-
-| Area | What exists | What remains |
-| --- | --- | --- |
-| Identity & contexts | Private profile keys; browser-owned partition/surface derivation | Complete coherent device-passport generator |
-| Hardware & fonts | Native CPU/memory ceilings and installed Windows-font selection | Cross-platform device emulation |
-| WebRTC & automation | Native routing and selected automation/headless/CDP signal policies | External leak checks; **no full CDP invisibility** |
-| Worker/document delivery | Native policies checked across frames/workers, concurrent profiles and restarts | Wider compatibility and production admission |
-| Canvas / GPU / Audio | Canvas candidates; upstream GPU/audio behavior | **Protection incomplete and not activated** |
-| TLS / HTTP | Upstream Chromium/BoringSSL | Same-route measurements; no custom ClientHello spoofing |
-| Mobile & platforms | Viewport/touch Web Emulation; verified Windows development runtime | Not real Android/iOS; Linux/macOS runtime checks deferred |
-
-[Public patches](native/patches) · [Architecture](native/ARCHITECTURE.md) ·
-[Capabilities](docs/NATIVE_ENGINE.md) · [Roadmap (RU)](docs/GLINT_ROADMAP.ru.md)
-
-### Glint: verified, not advertised
-
-**Windows · Chromium 148.0.7778.96 · patches 001–062** — pinned development
-baseline, not a production release or a claim of current security updates.
-
-| Check | Recorded result |
+| Capability | What you get |
 | --- | --- |
-| Installed Windows package | **160/160 checks passed across 8 local gates**; 261 checksummed files |
-| Experimental policy activation | Two concurrent profiles, restarts and frames/workers passed through the manager runtime; reviewed package only |
-| Text rendering | Native/grayscale combined checks passed in eight first-script scopes; raw pixels, formats and HDR retained |
-| Scenarios & Recorder | Real manager execution, capture and replay passed with experimental policies active |
-| Development rollback | Five persistent stores retained across four same-Chromium release switches |
-| External fingerprint/bot services | **Not rerun for this package/policy combination** |
-| reCAPTCHA / real-key Turnstile / hCaptcha | **No verified scores or universal PASS claim** |
+| **AI task → scenario** | Describe an extraction or navigation task; confirm actions; save the result as a parameterized scenario. |
+| **Action recorder** | Record clicks, typing and navigation in a Camoufox profile as editable steps. |
+| **Visual editor** | A node canvas with success/error branches, variables, tabs, file output and a Python step. |
+| **Run queue & debugging** | 1–8 parallel runs, one per profile; step through a failure; screenshots and Playwright traces. |
+| **Profiles** | Persistent sessions, tags, per-profile engine settings; unlimited, stored on your disk. |
+| **Proxy pools** | Import, health checks, pool assignment; an unavailable proxy fails the run instead of going direct. |
+| **Backup & restore** | Checksummed profile archives; restore under a new identity. |
+| **Optional team server** | Assignments, linked runs and shared pools through a private server. Local mode needs no account. |
 
-[Full test matrix & build history](docs/GLINT_TEST_MATRIX.md): CreepJS, Pixelscan,
-BrowserScan, Sannysoft, BrowserLeaks, Fingerprint Playground, TLS/HTTP and more.
-Earlier builds' observations do not transfer. No guaranteed CAPTCHA scores or site access.
+## How it differs from a profile manager
+
+Most open-source anti-detect tools manage profiles and expose an API or MCP server
+for an external script or agent. CamouFlow keeps the automation in the app.
+
+| | Typical profile manager | CamouFlow |
+| --- | --- | --- |
+| Profiles, proxies, fingerprints | Yes | Yes, on Camoufox and CloakBrowser |
+| AI | External agent through MCP | Built-in agent; result saved as a replayable scenario |
+| Automation without code | Rare | Recorder and node canvas |
+| Running on many profiles | Your own script | Built-in queue with history, screenshots and traces |
+| Platforms | Often Windows, macOS, Linux | **Windows only for now** |
+
+CamouFlow does not build its fingerprint engine in the stable app: profiles run on
+[Camoufox](https://github.com/daijro/camoucat) and
+[CloakBrowser](https://github.com/CloakHQ/CloakBrowser). Engine details and the
+experimental Glint fork are described in [docs/ENGINES.md](docs/ENGINES.md).
 
 ## Get started
 
