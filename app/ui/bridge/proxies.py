@@ -141,6 +141,24 @@ class ProxiesBridge(QObject):
     def model(self) -> QObject:
         return self._model
 
+    @pyqtProperty("QVariantList", constant=True)
+    def partners(self) -> list:
+        """Bundled proxy partner links; empty unless the owner filled partners/proxy.json."""
+        if getattr(self, "_partners", None) is None:
+            from app.services.partners import load_proxy_partners
+
+            self._partners = load_proxy_partners()
+        return [{"name": row["name"], "note": row["note"]} for row in self._partners]
+
+    @pyqtSlot(int)
+    def openPartner(self, index: int) -> None:  # noqa: N802
+        from PyQt6.QtCore import QUrl
+        from PyQt6.QtGui import QDesktopServices
+
+        self.partners  # noqa: B018 - ensure the list is loaded
+        if 0 <= index < len(self._partners):
+            QDesktopServices.openUrl(QUrl(self._partners[index]["url"]))
+
     @pyqtProperty(QObject, constant=True)
     def poolsModel(self) -> QObject:  # noqa: N802
         return self._pools_model

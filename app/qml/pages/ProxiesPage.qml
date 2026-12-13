@@ -18,6 +18,32 @@ Item {
             PrimaryButton { text: "New group"; secondary: true; enabled: root.bridge && root.bridge.canManage; onClicked: { poolNameInput.text = ""; poolDialog.mode = "new"; poolDialog.open() } }
             PrimaryButton { text: "Import proxies"; icon: "plus"; enabled: root.bridge && root.bridge.canManage; onClicked: proxyImportDialog.open() }
         }
+        Rectangle {
+            objectName: "proxyPartners"
+            Layout.fillWidth: true
+            visible: root.bridge && root.bridge.partners.length > 0
+            implicitHeight: partnerRow.implicitHeight + 20
+            radius: Theme.radius; color: Theme.card; border.color: Theme.border
+            RowLayout {
+                id: partnerRow
+                anchors.fill: parent; anchors.margins: 10; anchors.leftMargin: 16; spacing: 12
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 2
+                    Text { text: "Need proxies?"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    Text { Layout.fillWidth: true; text: "Partner links. CamouFlow may earn a commission. Links open in your browser."; color: Theme.dim; font.pixelSize: 11; elide: Text.ElideRight }
+                }
+                Repeater {
+                    model: root.bridge ? root.bridge.partners : []
+                    delegate: PrimaryButton {
+                        required property var modelData
+                        required property int index
+                        text: modelData.note ? modelData.name + " · " + modelData.note : modelData.name
+                        secondary: true
+                        onClicked: root.bridge.openPartner(index)
+                    }
+                }
+            }
+        }
         // compact stat strip instead of blocky cards
         Row {
             Layout.fillWidth: true

@@ -2,16 +2,18 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "df9079ab93ffdc60c591d7b4f1baf3520848921039fd1dd2d3cac88861ad5adf",
+  "patch_sha256": "8688f766c05a2984ca8f49005eaa6dfdfd7403da2cab26295e6ea1b228768ae1",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/services/ai_agent/templates.py": "a9d4bd6913d2a28782c5c9b56a6493292f8a3975bf4f6335ed4dea3d68be5844",
     "app/ui/bridge/ai.py": "a7fd4c7f8abf814833ef02618e57f6ca91146273b4fe0bfbe484135672bf4398",
     "app/ui/bridge/logs.py": "bf117699cd6725bdd5fedc186ed944a11076cd40d19960326867063d28be1064",
+    "app/ui/bridge/proxies.py": "3a835b485f2fb84e5b70d50bb8771ada8f6b4ed6915d31f1edeb8dee49d0c52f",
     "app/version.py": "61a186c9465fd34d917833f8fdb00a459e7f70f6769063858ee92b1ea4c60c13"
   },
   "added": [
     "app/core/camoufox_install.py",
-    "app/services/diagnostics.py"
+    "app/services/diagnostics.py",
+    "app/services/partners.py"
   ]
 }
