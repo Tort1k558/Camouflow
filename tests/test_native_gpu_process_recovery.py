@@ -16,16 +16,18 @@ def observation():
     return json.loads((MODULE / 'observations.json').read_bytes())
 
 
-def historical_probe_inputs():
+def historical_probe_inputs(after_evidence):
     from scripts.verify_native_gpu_readback import probe_inputs
 
     sources = probe_inputs(candidate_name='upstream-156')
+    # Product sources added or changed after these frozen measurements.
+    for name in after_evidence['added']:
+        del sources[name]
+    sources.update({name: hashlib.sha256(value).hexdigest() for name, value in after_evidence['sources'].items()})
     # This CLI was added after the frozen 226-file GPU recovery measurements.
     del sources['scripts/verify_native_audio_lifecycle.py']
     # The checkpoint runner also postdates these frozen measurements.
     del sources['scripts/verify_native_checkpoint_units.py']
-    # The pinned Camoufox installer was added in 0.4.4, after these measurements.
-    del sources['app/core/camoufox_install.py']
     return sources
 
 
@@ -47,9 +49,8 @@ def test_gpu_recovery_control_binds_public_sources_and_exact_runtime(host_source
 def test_gpu_recovery_complete_input_digest_preserves_measured_newlines(historical_source_newlines,
                                                                      native_build_before_index_mtime_fix,
                                                                      host_sources_before_webgpu_r2, host_sources_before_profile_surface,
-                                                                     host_sources_before_monitor_gap_reset, host_sources_before_044):
-    sources = historical_probe_inputs()
-    sources.update({name: hashlib.sha256(value).hexdigest() for name, value in host_sources_before_044.items()})
+                                                                     host_sources_before_monitor_gap_reset, host_sources_after_evidence):
+    sources = historical_probe_inputs(host_sources_after_evidence)
     sources.update({name: hashlib.sha256(value).hexdigest()
                     for name, value in host_sources_before_monitor_gap_reset.items()})
     sources.update({name: hashlib.sha256(value).hexdigest() for name, value in host_sources_before_webgpu_r2.items()})
@@ -161,10 +162,9 @@ def test_gpu_recovery_ready_control_keeps_old_policy_inconsistency_failed():
 def test_gpu_recovery_ready_control_binds_its_staged_source_layout(historical_source_newlines,
                                                                 native_build_before_index_mtime_fix,
                                                                 host_sources_before_webgpu_r2, host_sources_before_profile_surface,
-                                                                host_sources_before_monitor_gap_reset, host_sources_before_044):
+                                                                host_sources_before_monitor_gap_reset, host_sources_after_evidence):
     record = json.loads((MODULE / 'ready-mode-observations.json').read_bytes())
-    sources = historical_probe_inputs()
-    sources.update({name: hashlib.sha256(value).hexdigest() for name, value in host_sources_before_044.items()})
+    sources = historical_probe_inputs(host_sources_after_evidence)
     sources.update({name: hashlib.sha256(value).hexdigest()
                     for name, value in host_sources_before_monitor_gap_reset.items()})
     sources.update({name: hashlib.sha256(value).hexdigest() for name, value in host_sources_before_webgpu_r2.items()})

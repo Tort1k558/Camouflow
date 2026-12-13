@@ -92,6 +92,43 @@ table{border-collapse:collapse;width:100%;background:white}th,td{padding:18px;bo
 </tbody></table><p>Ask the assistant to extract this table into the catalog variable.</p>"""
 
 
+DEMO_SCENARIO_NAME = "Demo: catalog to JSON"
+
+
+def demo_scenario() -> dict:
+    """Self-contained first-run scenario: a built-in synthetic page, no network, inputs or model."""
+    from urllib.parse import quote
+
+    steps = [
+        {"action": "start"},
+        {"action": "goto", "value": "data:text/html;charset=utf-8," + quote(DEMO_HTML)},
+        {"action": "wait_element", "selector": "table", "timeout_ms": 15000},
+        {
+            "action": "extract_text",
+            "selector": "table",
+            "format": "table",
+            "to_var": "catalog",
+            "require_nonempty": True,
+        },
+        {
+            "action": "write_file",
+            "filename": "demo-catalog-{{timestamp}}.json",
+            "value": "{{catalog}}",
+        },
+        {
+            "action": "log",
+            "message": "Demo finished: the sample catalog was saved to the outputs folder.",
+        },
+    ]
+    for index, step in enumerate(steps):
+        step["tag"] = "Start" if index == 0 else f"Step{index}"
+    return {
+        "name": DEMO_SCENARIO_NAME,
+        "description": "Opens a built-in sample page without network access, extracts its table and saves JSON to outputs.",
+        "steps": steps,
+    }
+
+
 class DemoServer:
     def __init__(self):
         class Handler(BaseHTTPRequestHandler):
