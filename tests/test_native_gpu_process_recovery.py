@@ -45,8 +45,9 @@ def test_gpu_recovery_control_binds_public_sources_and_exact_runtime(host_source
 def test_gpu_recovery_complete_input_digest_preserves_measured_newlines(historical_source_newlines,
                                                                      native_build_before_index_mtime_fix,
                                                                      host_sources_before_webgpu_r2, host_sources_before_profile_surface,
-                                                                     host_sources_before_monitor_gap_reset):
+                                                                     host_sources_before_monitor_gap_reset, app_version_before_044):
     sources = historical_probe_inputs()
+    sources['app/version.py'] = hashlib.sha256(app_version_before_044).hexdigest()
     sources.update({name: hashlib.sha256(value).hexdigest()
                     for name, value in host_sources_before_monitor_gap_reset.items()})
     sources.update({name: hashlib.sha256(value).hexdigest() for name, value in host_sources_before_webgpu_r2.items()})
@@ -158,9 +159,10 @@ def test_gpu_recovery_ready_control_keeps_old_policy_inconsistency_failed():
 def test_gpu_recovery_ready_control_binds_its_staged_source_layout(historical_source_newlines,
                                                                 native_build_before_index_mtime_fix,
                                                                 host_sources_before_webgpu_r2, host_sources_before_profile_surface,
-                                                                host_sources_before_monitor_gap_reset):
+                                                                host_sources_before_monitor_gap_reset, app_version_before_044):
     record = json.loads((MODULE / 'ready-mode-observations.json').read_bytes())
     sources = historical_probe_inputs()
+    sources['app/version.py'] = hashlib.sha256(app_version_before_044).hexdigest()
     sources.update({name: hashlib.sha256(value).hexdigest()
                     for name, value in host_sources_before_monitor_gap_reset.items()})
     sources.update({name: hashlib.sha256(value).hexdigest() for name, value in host_sources_before_webgpu_r2.items()})

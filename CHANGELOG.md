@@ -6,12 +6,28 @@ build attached.
 
 ## Unreleased
 
+## 0.4.4 - 2026-12-13
+
+Maintenance release for the desktop app. Glint remains a development preview.
+
+- Fixed the scenario recorder losing its binding after a page calls
+  `document.open`; pending recorded actions are flushed instead of dropped.
+- Profile storage reads are now serialized with the atomic writes on Windows,
+  removing a window where a reader could observe a half-replaced file.
 - Fixed Glint profile-lock cleanup when Playwright driver startup fails or the
   startup task is cancelled. Terminal failed starts now allow a clean retry;
   pending startup and shutdown operations continue to retain profile ownership.
 - Extended Glint cleanup to handle a driver that fails while cancelled startup
   teardown is waiting for it, preserving the original cancellation and releasing
   ownership only after the driver task reaches a terminal failed state.
+- Exporting a Glint profile with sessions is refused while its browser is open.
+- Glint preview settings: persisted media preferences, per-profile pinned
+  environment settings, reviewed Windows text-rendering presets and resource
+  usage of the owned process tree in the profile list. These are experimental
+  and do not change the unfinished Canvas/GPU/audio status.
+- Keyboard navigation fixes in the browser settings forms.
+- Build: `build.bat` honours `CAMOUFLOW_BUILD_ROOT` for build output and
+  temporary files; the package pins the tested Python and JS driver together.
 
 ## 0.4.3 - 2026-10-12
 
