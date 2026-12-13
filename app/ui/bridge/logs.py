@@ -166,6 +166,22 @@ class LogsBridge(QObject):
         self.textChanged.emit()
         self.countsChanged.emit()
 
+    @pyqtSlot(str)
+    def exportDiagnostics(self, destination: str) -> None:  # noqa: N802
+        """Save a support archive: versions, counts and redacted logs."""
+        from PyQt6.QtCore import QUrl
+
+        try:
+            from app.services.diagnostics import export_diagnostics
+
+            path = Path(QUrl(destination).toLocalFile() if destination.startswith("file:") else destination)
+            saved = export_diagnostics(path, self._text)
+            message = f"Diagnostics saved: {saved.name}. Review app.log and proxy.log before sharing."
+        except Exception as exc:
+            message = f"Cannot save diagnostics: {exc}"
+        if self._app_state is not None:
+            self._app_state.notify(message)
+
     @pyqtSlot()
     def clear(self) -> None:
         self._rows = []

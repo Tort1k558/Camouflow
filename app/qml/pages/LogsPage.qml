@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import QtQuick.Dialogs
 import theme 1.0
 import "../components"
 
@@ -36,6 +37,7 @@ Item {
     }
 
     ConfirmDialog { id: confirmDialog }
+    FileDialog { id: diagnosticsDialog; title: "Save diagnostics"; fileMode: FileDialog.SaveFile; nameFilters: ["ZIP archive (*.zip)"]; defaultSuffix: "zip"; onAccepted: root.bridge.exportDiagnostics(selectedFile.toString()) }
 
     ColumnLayout {
         anchors.fill: parent
@@ -44,7 +46,8 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            PageHeader { Layout.fillWidth: true; height: 72; title: "Logs"; subtitle: "Logs from this computer; team audit is in the account workspace" }
+            PageHeader { Layout.fillWidth: true; height: 72; title: "Logs"; subtitle: "Logs from this computer. Save diagnostics packs versions and redacted logs for support, without profiles or settings." }
+            PrimaryButton { objectName: "diagnosticsButton"; text: "Save diagnostics"; icon: "logs"; secondary: true; enabled: root.bridge; onClicked: diagnosticsDialog.open(); }
             PrimaryButton { text: "Refresh"; icon: "refresh"; secondary: true; enabled: root.bridge; onClicked: root.bridge.refresh() }
             PrimaryButton { text: "Clear view"; icon: "trash"; danger: true; enabled: root.bridge && root.bridge.totalCount > 0; onClicked: confirmDialog.ask("Clear this view? Log files are kept; Refresh will load them again.", function() { root.bridge.clear() }, "Clear") }
         }
