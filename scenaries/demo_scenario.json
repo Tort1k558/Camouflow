@@ -1,29 +1,40 @@
 {
-  "name": "Demo scenario",
-  "description": "Sample scenario",
+  "name": "Demo: catalog to JSON",
+  "description": "Opens a built-in sample page without network access, extracts its table and saves JSON to outputs.",
   "steps": [
     {
       "action": "start",
-      "tag": "Start",
-      "_pos": {
-        "x": 103.87,
-        "y": 249.33
-      },
-      "next_success_step": "Step5",
-      "next_error_step": "Step5"
+      "tag": "Start"
     },
     {
       "action": "goto",
-      "tag": "Step5",
-      "timeout_ms": 60000,
-      "value": "https://diamondvpn.online",
-      "_no_default_links": true,
-      "_ok_links": [],
-      "_err_links": [],
-      "_pos": {
-        "x": 441.06,
-        "y": 245.93
-      }
+      "value": "data:text/html;charset=utf-8,%3C%21doctype%20html%3E%3Cmeta%20charset%3D%22utf-8%22%3E%3Ctitle%3ECamouFlow%20demo%20catalog%3C/title%3E%0A%3Cstyle%3Ebody%7Bfont%3A16px%20system-ui%3Bmax-width%3A900px%3Bmargin%3A50px%20auto%3Bcolor%3A%23222e25%3Bbackground%3A%23f5f5ef%7D%0Atable%7Bborder-collapse%3Acollapse%3Bwidth%3A100%25%3Bbackground%3Awhite%7Dth%2Ctd%7Bpadding%3A18px%3Bborder%3A1px%20solid%20%23d6ddcc%3Btext-align%3Aleft%7D%3C/style%3E%0A%3Ch1%3EDemo%20catalog%3C/h1%3E%3Cp%3ESynthetic%20data.%20No%20login%2C%20payments%20or%20external%20requests.%3C/p%3E%0A%3Ctable%20data-testid%3D%22catalog%22%3E%3Cthead%3E%3Ctr%3E%3Cth%3EName%3C/th%3E%3Cth%3EPrice%3C/th%3E%3Cth%3ELink%3C/th%3E%3C/tr%3E%3C/thead%3E%3Ctbody%3E%0A%3Ctr%3E%3Ctd%3ENotebook%3C/td%3E%3Ctd%3E12%3C/td%3E%3Ctd%3E/products/notebook%3C/td%3E%3C/tr%3E%0A%3Ctr%3E%3Ctd%3EDesk%20lamp%3C/td%3E%3Ctd%3E34%3C/td%3E%3Ctd%3E/products/lamp%3C/td%3E%3C/tr%3E%0A%3Ctr%3E%3Ctd%3EKeyboard%3C/td%3E%3Ctd%3E59%3C/td%3E%3Ctd%3E/products/keyboard%3C/td%3E%3C/tr%3E%0A%3C/tbody%3E%3C/table%3E%3Cp%3EAsk%20the%20assistant%20to%20extract%20this%20table%20into%20the%20catalog%20variable.%3C/p%3E",
+      "tag": "Step1"
+    },
+    {
+      "action": "wait_element",
+      "selector": "table",
+      "timeout_ms": 15000,
+      "tag": "Step2"
+    },
+    {
+      "action": "extract_text",
+      "selector": "table",
+      "format": "table",
+      "to_var": "catalog",
+      "require_nonempty": true,
+      "tag": "Step3"
+    },
+    {
+      "action": "write_file",
+      "filename": "demo-catalog-{{timestamp}}.json",
+      "value": "{{catalog}}",
+      "tag": "Step4"
+    },
+    {
+      "action": "log",
+      "message": "Demo finished: the sample catalog was saved to the outputs folder.",
+      "tag": "Step5"
     }
   ]
 }
