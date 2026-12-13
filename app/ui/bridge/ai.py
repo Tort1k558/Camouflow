@@ -405,6 +405,33 @@ class AIBridge(QObject):
         except Exception as exc:
             self.state.notify(f"Cannot prepare demo: {exc}")
 
+    @pyqtSlot()
+    def openStarterDemo(self):  # noqa: N802
+        """First-run path: a profile and the self-contained demo scenario, ready to queue."""
+        if self.busy or get_server_session().enabled:
+            self.state.notify("The demo is available in an idle local workspace")
+            return
+        try:
+            from app.services.ai_agent.templates import demo_scenario
+            item = demo_scenario()
+            with db._STORAGE_LOCK:
+                if db.db_get_scenario(item["name"]) is None:
+                    db.db_save_scenario(item["name"], item["steps"], item["description"])
+                scenario = db.db_get_scenario(item["name"])
+            accounts = db.db_get_accounts()
+            if accounts:
+                profile = str(accounts[0]["name"])
+            else:
+                profile = "Demo profile"
+                db.db_add_account({"name": profile, "browser_engine": "camoufox"})
+                self.operations.profiles.refresh()
+            self.scenarios.refresh()
+            self.scenarios._set_selected(scenario)
+            self.operations.prepareRun(profile)
+            self.state.notify(f"Demo ready for {profile}: press Add to queue, then Resume queue. The browser engine downloads on the first run.")
+        except Exception as exc:
+            self.state.notify(f"Cannot prepare the demo: {exc}")
+
     @pyqtSlot(str)
     def installTemplate(self, key):
         if self.busy or self.hasDraft or get_server_session().enabled:

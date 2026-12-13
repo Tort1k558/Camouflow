@@ -2,10 +2,11 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "4831980a29ba282735bc4f5d43fbe3eedf7cb556052a84858f106114f89b2edd",
+  "patch_sha256": "b9cc9265a7ed457a329d5ab260b33f1d84df745bba64dbd57df4ea0f0e652f55",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/services/ai_agent/templates.py": "a9d4bd6913d2a28782c5c9b56a6493292f8a3975bf4f6335ed4dea3d68be5844",
+    "app/ui/bridge/ai.py": "a7fd4c7f8abf814833ef02618e57f6ca91146273b4fe0bfbe484135672bf4398",
     "app/version.py": "61a186c9465fd34d917833f8fdb00a459e7f70f6769063858ee92b1ea4c60c13"
   },
   "added": [

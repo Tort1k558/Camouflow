@@ -36,9 +36,10 @@ Flickable {
                 width: parent.width - 240
                 spacing: 10
                 Text { text: "KEEP YOUR CONTEXT. FIND YOUR FLOW."; color: Theme.primaryInk; font.family: Theme.monoFamily; font.pixelSize: 9; font.letterSpacing: 1.2 }
-                Text { text: "Different profiles. One workflow."; color: Theme.primaryText; font.pixelSize: 28; font.weight: Font.Medium; font.letterSpacing: -0.8 }
-                Text { width: parent.width; text: appState && appState.cloudEnabled ? "Team: " + (appState.cloudTeamName || "No team") + " / " + appState.cloudStatus : "Your browser sessions, proxies and automation. In one place."; color: Theme.primaryInk; font.pixelSize: 12; elide: Text.ElideRight }
+                Text { text: "Describe once. Replay on every profile."; color: Theme.primaryText; font.pixelSize: 28; font.weight: Font.Medium; font.letterSpacing: -0.8 }
+                Text { width: parent.width; text: appState && appState.cloudEnabled ? "Team: " + (appState.cloudTeamName || "No team") + " / " + appState.cloudStatus : "Record or describe a browser task, review it, then run it from the queue."; color: Theme.primaryInk; font.pixelSize: 12; elide: Text.ElideRight }
                 Row { spacing: 10
+                    PrimaryButton { objectName: "dashboardDemoButton"; width: 150; text: "Run the demo"; icon: "play"; visible: !(appState && appState.cloudEnabled); onClicked: aiBridge.openStarterDemo() }
                     PrimaryButton { width: 144; text: "Open profiles"; icon: "user"; secondary: true; onClicked: appState.setPage("Profiles") }
                     PrimaryButton { width: 146; text: "Build a scenario"; icon: "workflow"; secondary: true; onClicked: appState.setPage("Scenarios") }
                 }
