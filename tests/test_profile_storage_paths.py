@@ -362,7 +362,7 @@ def test_constructor_validation_error_uses_existing_gui_cleanup(monkeypatch):
     failure = ValueError("Synthetic constructor validation failure")
     monkeypatch.setattr(profiles, "BrowserInterface", Mock(side_effect=failure))
     bridge = SimpleNamespace(_proxy_for=lambda account: "", _settings_dict=lambda value: {},
-                             _browser_stops={}, _live_browsers={}, _browser_resources={},
+                             _browser_stops={}, _browser_threads={}, _live_browsers={}, _browser_resources={},
                              _server_release_profile=Mock(), _emit_message=Mock(), refresh=Mock())
     bridge._on_browser_failed = lambda name, browser, error: profiles.ProfilesBridge._on_browser_failed(bridge, name, browser, error)
     profiles.ProfilesBridge._start_prepared(bridge, "safe", {})
