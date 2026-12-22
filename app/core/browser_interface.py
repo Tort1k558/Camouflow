@@ -556,6 +556,12 @@ class BrowserInterface:
         if self._native_runtime is not None and self._native_runtime.has_resources:
             raise RuntimeError("Previous Native runtime has not finished closing")
         self._native_resource_error = None
+        proxied = self._proxy_config is not None
+        locale, timezone = "", ""
+        if proxied:
+            locale = await asyncio.to_thread(self._detect_proxy_locale) or ""
+            timezone = await asyncio.to_thread(self._detect_browser_timezone) or ""
+        configuration = configuration.for_launch(proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone)
         self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
         self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())
         self.browser = self.context.browser
