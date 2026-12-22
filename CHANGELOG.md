@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+## 0.4.7 - 2026-12-23
+
+A new interface for the daily work, profiles, runs and profile settings, and a fix for an address leak in Glint.
+
 - **Profiles are a compact table.** Almost twice as many fit on a screen, Open is
   the most visible action, and a selection bar opens, stops, runs or archives
   several profiles at once. Checkboxes and lists now match the rest of the app.
