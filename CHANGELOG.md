@@ -9,6 +9,10 @@ build attached.
 - **Profiles are a compact table.** Almost twice as many fit on a screen, Open is
   the most visible action, and a selection bar opens, stops, runs or archives
   several profiles at once. Checkboxes and lists now match the rest of the app.
+- **Start a scenario with one click.** The Runs page has a single New run form and Run
+  now starts it immediately; adding to a paused queue and resuming it are no longer
+  separate required steps. The number of parallel browsers applies at once, a paused
+  queue says so, and run details are readable instead of raw JSON.
 - **Glint behind a proxy no longer reveals the real address through WebRTC.** It
   takes language and timezone from the proxy's country, uses the real window size
   and does not announce automation.

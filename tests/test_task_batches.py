@@ -36,7 +36,7 @@ def test_batch_queue_snapshots_rows_and_rejects_partial_invalid_imports():
     bridge = SimpleNamespace(scenarios=SimpleNamespace(_ensure_allowed=lambda role: True,
         _get_scenario=lambda name: scenario, _validate_scenario=lambda item: "", _list_scenarios=lambda: [scenario]),
         _names=OperationsBridge._names, _accounts=lambda: [{"name": "Company"}], _workspace=lambda: "local",
-        _debug_enabled=False, queue=Mock(), _notify=Mock())
+        _debug_enabled=False, queue=Mock(), _notify=Mock(), _queued=Mock())
     rows = csv_rows(STEPS, b"period,url\na,b\nc,d\n")
     assert OperationsBridge._enqueue(bridge, "Company", "Report", "", "unchanged", "", batch_rows=rows)
     specs, _ = bridge.queue.enqueue.call_args.args

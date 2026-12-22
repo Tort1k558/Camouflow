@@ -39,7 +39,7 @@ def test_empty_workspace_gets_a_profile_and_the_demo_ready_to_queue(bridge):
     assert bridge.stored["accounts"][0]["browser_engine"] == "camoufox"
     scenario = bridge.stored["scenarios"][DEMO_SCENARIO_NAME]
     assert bridge.calls["selected"] == [scenario] and bridge.calls["prepare"] == ["Demo profile"]
-    assert "Add to queue" in bridge.calls["notify"][-1]
+    assert "press Run now" in bridge.calls["notify"][-1]
 
 
 def test_existing_profile_and_scenario_are_reused_not_duplicated(bridge):

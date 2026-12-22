@@ -382,7 +382,7 @@ diff --git a/app/ui/bridge/ai.py b/app/ui/bridge/ai.py
 +            self.scenarios.refresh()
 +            self.scenarios._set_selected(scenario)
 +            self.operations.prepareRun(profile)
-+            self.state.notify(f"Demo ready for {profile}: press Add to queue, then Resume queue. The browser engine downloads on the first run.")
++            self.state.notify(f"Demo ready for {profile}: press Run now. The browser engine downloads on the first run.")
 +        except Exception as exc:
 +            self.state.notify(f"Cannot prepare the demo: {exc}")
 +
@@ -415,6 +415,112 @@ diff --git a/app/ui/bridge/logs.py b/app/ui/bridge/logs.py
      @pyqtSlot()
      def clear(self) -> None:
          self._rows = []
+diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
+--- a/app/ui/bridge/operations.py
++++ b/app/ui/bridge/operations.py
+@@ -234,7 +234,9 @@ class OperationsBridge(QObject):
+                          "duration": f"{max(0, (job.get('finished') or time.time()) - job['started']):.1f}s" if job["started"] else "—"})
+         if rows != self._model.rows():
+             self._model.set_rows(rows)
+-        history_rows = [self._history_row(row) for row in self.history.list(workspace) if self._matches_run(row)][:120]
++        shown = {row["id"] for row in rows}  # a finished job moves to history once it leaves the queue
++        history_rows = [self._history_row(row) for row in self.history.list(workspace)
++                        if row.get("id") not in shown and self._matches_run(row)][:120]
+         if history_rows != self._history_model.rows():
+             self._history_model.set_rows(history_rows)
+         if self._selected:
+@@ -270,10 +272,41 @@ class OperationsBridge(QObject):
+             return self.profiles._accounts_cache if self.profiles._accounts_session == get_server_session() else []
+         return self.profiles._server_accounts() if get_server_session().enabled else db.db_get_accounts()
+ 
++    @pyqtProperty(int, notify=changed)
++    def waitingJobs(self):  # noqa: N802
++        workspace = self._workspace()
++        return sum(job["status"] == "queued" and job.get("workspace") == workspace for job in self.queue.snapshot())
++
+     @pyqtSlot(str, str, str, str, str)
+     def enqueue(self, names, scenario_name, when, policy, pool):
+         self._enqueue(names, scenario_name, when, policy, pool)
+ 
++    @pyqtSlot(str, str, str, str, str, result=bool)
++    def addToQueue(self, names, scenario_name, when, policy, pool):  # noqa: N802
++        return self._enqueue(names, scenario_name, when, policy, pool)
++
++    @pyqtSlot(str, str, str, str, result=bool)
++    def runNow(self, names, scenario_name, policy, pool):  # noqa: N802
++        """Queue the jobs and let the queue run; Python scenarios start after their approval."""
++        earlier = self._pending_python
++        self._start_after_enqueue = True
++        try:
++            return self._enqueue(names, scenario_name, "", policy, pool)
++        finally:
++            self._start_after_enqueue = False
++            # Remember which approval request belongs to this run, not to an older one.
++            if self._pending_python is not earlier:
++                self._start_pending = self._pending_python
++
++    def _queued(self, count):
++        if getattr(self, "_start_after_enqueue", False):
++            self.queue.configure(self.queue.parallelism, False)
++            self._notify(f"Started {count} run(s). Keep the application open.")
++        elif self.queue.paused:
++            self._notify(f"Queued {count} job(s). The queue is paused: press Resume to start.")
++        else:
++            self._notify(f"Queued {count} job(s). Keep the application open.")
++
+     @pyqtSlot(str, str, "QVariantMap", result=bool)
+     def enqueueTask(self, profile, scenario_name, inputs):  # noqa: N802
+         return self._enqueue(profile, scenario_name, "", "unchanged", "", inputs)
+@@ -334,7 +367,7 @@ class OperationsBridge(QObject):
+                 self.pythonApprovalRequested.emit(preview)
+                 return True
+             self.queue.enqueue(specs, due)
+-            self._notify(f"Queued {len(specs)} job(s). Resume the queue when ready; keep the application open.")
++            self._queued(len(specs))
+             return True
+         except Exception as exc:
+             self._notify(str(exc))
+@@ -360,7 +393,11 @@ class OperationsBridge(QObject):
+                 approvals[workspace] = list(dict.fromkeys([*approvals.get(workspace, []), digest]))[-500:]
+                 db.db_set_setting("python_script_approvals", json.dumps(approvals))
+             self.queue.enqueue(specs, due)
+-            self._notify(f"Queued {len(specs)} profile(s). Resume the queue when ready.")
++            self._start_after_enqueue = pending is getattr(self, "_start_pending", None)
++            try:
++                self._queued(len(specs))
++            finally:
++                self._start_after_enqueue = False
+         except Exception as exc:
+             self._notify(str(exc))
+ 
+@@ -595,7 +632,7 @@ class OperationsBridge(QObject):
+         job = self._find_run(job_id)
+         self._selector_repair = self._read_selector_repair(job)
+         self._selected = job_id if job else ""
+-        self._details = json.dumps({k: v for k, v in job.items() if k not in {"steps", "library"}}, ensure_ascii=False, indent=2) if job else ""
++        self._details = self._describe_run(job) if job else ""
+         if job and job.get("artifacts"):
+             for name, label in (("python.jsonl", "Python output"), ("error.json", "Failure details"), ("selector-repair.json", "Selector repair")):
+                 preview = self._artifact_preview(Path(job["artifacts"]) / name)
+@@ -603,6 +640,18 @@ class OperationsBridge(QObject):
+                     self._details += f"\n\n{label}:\n{preview}"
+         self.changed.emit()
+ 
++    @classmethod
++    def _describe_run(cls, job):
++        """The facts a person needs first; the complete record stays in the run's files."""
++        started, finished = float(job.get("started") or 0), float(job.get("finished") or 0)
++        lines = [("Scenario", job.get("scenario")), ("Profile", job.get("profile")), ("Result", str(job.get("status") or "").capitalize()),
++                 ("Error", job.get("error")), ("Started", cls._time_label(started) if started else ""),
++                 ("Finished", cls._time_label(finished) if finished else ""),
++                 ("Duration", f"{max(0, finished - started):.1f} s" if started and finished else ""),
++                 ("CSV row", f"{job['batch_row']} of {job.get('batch_size')}" if job.get("batch_row") else ""),
++                 ("Files", job.get("artifacts"))]
++        return "\n".join(f"{label + ':':<11}{value}" for label, value in lines if value)
++
+     def _read_selector_repair(self, job):
+         if not job or job.get("status") != "failed":
+             return None
 diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 --- a/app/ui/bridge/profiles.py
 +++ b/app/ui/bridge/profiles.py

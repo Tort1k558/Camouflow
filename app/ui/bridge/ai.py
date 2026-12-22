@@ -428,7 +428,7 @@ class AIBridge(QObject):
             self.scenarios.refresh()
             self.scenarios._set_selected(scenario)
             self.operations.prepareRun(profile)
-            self.state.notify(f"Demo ready for {profile}: press Add to queue, then Resume queue. The browser engine downloads on the first run.")
+            self.state.notify(f"Demo ready for {profile}: press Run now. The browser engine downloads on the first run.")
         except Exception as exc:
             self.state.notify(f"Cannot prepare the demo: {exc}")
 

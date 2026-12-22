@@ -44,160 +44,251 @@ Flickable {
             selectorRepairConfirmation.open()
         }
     }
+    readonly property var chosen: operationsBridge.selectedProfiles === "" ? [] : operationsBridge.selectedProfiles.split("\n")
+    readonly property var policies: ["unchanged", "check", "replace_failed"]
+    function submit(now) {
+        var policy_ = policies[policy.currentIndex]
+        function go() {
+            var ok = now ? operationsBridge.runNow(operationsBridge.selectedProfiles, scenario.currentText, policy_, pool.text)
+                         : operationsBridge.addToQueue(operationsBridge.selectedProfiles, scenario.currentText, scheduled.text, policy_, pool.text)
+            if (ok) root.schedulingExpanded = false
+        }
+        var notes = []
+        if (now && operationsBridge.paused && operationsBridge.waitingJobs > 0)
+            notes.push(operationsBridge.waitingJobs + (operationsBridge.waitingJobs === 1 ? " earlier job is" : " earlier jobs are") + " waiting in the queue and will start too.")
+        if (policy.currentIndex === 2)
+            notes.push("A failed proxy will be replaced from the pool, and the profile keeps the new one.")
+        if (notes.length) confirmation.ask(notes.join("\n\n"), go, now ? "Run now" : "Add to queue")
+        else go()
+    }
+    component StatusChip: Rectangle {
+        property string status: ""
+        readonly property color tone: status === "success" ? Theme.success : status === "running" ? Theme.blue : status === "failed" || status === "interrupted" ? Theme.danger : Theme.muted
+        implicitWidth: 92; implicitHeight: 24; radius: 12
+        color: Qt.rgba(tone.r, tone.g, tone.b, 0.12)
+        Text { anchors.centerIn: parent; text: parent.status.charAt(0).toUpperCase() + parent.status.slice(1); textFormat: Text.PlainText; color: parent.tone; font.pixelSize: 11; font.weight: Font.DemiBold }
+    }
+    component RunRow: Rectangle {
+        id: runRow
+        property string jobId: ""
+        property string scenarioName: ""
+        property string profileName: ""
+        property string status: ""
+        property string moment: ""
+        property string duration: ""
+        property string error: ""
+        property bool first: false
+        height: 56
+        color: root.selectedJob === jobId ? Theme.selection : rowHover.hovered ? Theme.input : Theme.card
+        HoverHandler { id: rowHover }
+        Rectangle { visible: !runRow.first; width: parent.width; height: 1; color: Theme.borderSubtle }
+        RowLayout {
+            anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 12; spacing: 14
+            StatusChip { status: runRow.status }
+            ColumnLayout {
+                Layout.fillWidth: true; spacing: 2
+                Text { Layout.fillWidth: true; text: runRow.scenarioName; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                Text { Layout.fillWidth: true; text: runRow.error || runRow.profileName; textFormat: Text.PlainText; color: runRow.error ? Theme.danger : Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
+            }
+            Text { text: runRow.moment; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
+            Text { Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight; text: runRow.duration; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
+            PrimaryButton { Layout.preferredHeight: 32; text: "Details"; secondary: true; onClicked: operationsBridge.selectJob(runRow.jobId) }
+            PrimaryButton { Layout.preferredHeight: 32; text: "Cancel"; secondary: true; visible: runRow.status === "queued" || runRow.status === "running"; onClicked: operationsBridge.cancel(runRow.jobId) }
+        }
+    }
+    Menu {
+        id: queueMenu
+        parent: queueMenuButton; y: queueMenuButton.height
+        MenuItem { text: "Cancel all jobs"; onTriggered: confirmation.ask("Cancel waiting jobs and ask running jobs to stop?", function() { operationsBridge.cancel("") }, "Cancel jobs") }
+        MenuItem { text: "Clear finished jobs"; onTriggered: confirmation.ask("Remove finished jobs from the queue? Result files are kept.", function() { operationsBridge.clearFinished() }, "Clear") }
+        MenuItem { text: "Clear history"; onTriggered: confirmation.ask("Clear the run history of this workspace? Result files are kept.", function() { operationsBridge.clearHistory() }, "Clear history") }
+    }
     ColumnLayout {
         id: body
-        x: 28; y: 24; width: parent.width - 56; spacing: 16
+        x: 28; y: 20; width: parent.width - 56; spacing: 14
         RowLayout {
-            Layout.fillWidth: true
-            PageHeader { title: "Scenario runs"; subtitle: "Schedule, monitor and inspect your executions"; Layout.fillWidth: true }
+            Layout.fillWidth: true; spacing: 8
+            PageHeader { Layout.fillWidth: true; height: 64; title: "Runs"; subtitle: "Run a scenario on one or many profiles. Keep the app open while jobs run." }
             PrimaryButton {
                 objectName: "toggleRunScheduling"
-                text: root.schedulingExpanded ? "Hide scheduling" : "Add jobs"
+                text: root.schedulingExpanded ? "Close" : "New run"
                 icon: root.schedulingExpanded ? "" : "plus"
                 secondary: root.schedulingExpanded
                 onClicked: root.schedulingExpanded = !root.schedulingExpanded
             }
         }
-        ColumnLayout {
-            Layout.fillWidth: true; spacing: 12
-            Text { Layout.fillWidth: true; text: "Desktop must remain open. Queue starts paused after restart; interrupted jobs are never retried automatically. Pausing prevents new jobs; running steps continue."; color: Theme.muted; wrapMode: Text.WordWrap }
+        Rectangle {
+            objectName: "runSchedulingForm"
+            Layout.fillWidth: true
+            visible: root.schedulingExpanded
+            implicitHeight: form.implicitHeight + 36
+            radius: Theme.radius; color: Theme.card; border.color: Theme.border
+            property bool advanced: false
+            id: runForm
             ColumnLayout {
-                objectName: "runSchedulingForm"
-                Layout.fillWidth: true
-                spacing: 12
-                visible: root.schedulingExpanded
-                PlainCheckBox { text: "Debug in separate window"; checked: operationsBridge.debugEnabled; onToggled: operationsBridge.setDebugEnabled(checked) }
+                id: form
+                x: 18; y: 18; width: parent.width - 36; spacing: 14
                 RowLayout {
-                    Layout.fillWidth: true
+                    Layout.fillWidth: true; spacing: 24
                     ColumnLayout {
-                        Layout.fillWidth: true; Layout.preferredWidth: 1
-                        Text { text: "Profiles"; color: Theme.muted }
-                        ScrollView {
-                            Layout.fillWidth: true; Layout.preferredHeight: 120
-                            Column {
-                                width: parent.width
-                                Repeater {
-                                    model: profilesBridge.selectionModel
-                                    PlainCheckBox {
-                                        text: model.name
-                                        checked: operationsBridge.selectedProfiles.split("\n").indexOf(model.name) >= 0
-                                        onClicked: operationsBridge.selectProfile(model.name, checked)
-                                    }
+                        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; spacing: 6
+                        Text { text: "Scenario"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        PlainComboBox { id: scenario; objectName: "runScenario"; Layout.fillWidth: true; model: scenariosBridge.model; textRole: "name"; onCountChanged: { var selected = find(scenariosBridge.selectedName); if (selected >= 0) currentIndex = selected } }
+                        PrimaryButton { Layout.topMargin: 6; text: runForm.advanced ? "Fewer options" : "Schedule, proxy and debug options"; secondary: true; onClicked: runForm.advanced = !runForm.advanced }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; spacing: 6
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { Layout.fillWidth: true; text: root.chosen.length ? "Profiles: " + root.chosen.length + " selected" : "Profiles"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            Text { visible: root.chosen.length > 0; text: "Clear"; color: Theme.primaryLight; font.pixelSize: 12; font.weight: Font.DemiBold; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: operationsBridge.clearSelection() } }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true; Layout.preferredHeight: 132
+                            radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
+                            ListView {
+                                id: runProfiles
+                                anchors.fill: parent; anchors.margins: 6; clip: true
+                                model: profilesBridge.selectionModel
+                                ScrollBar.vertical: ScrollBar {}
+                                Text { anchors.centerIn: parent; visible: runProfiles.count === 0; text: "Create a profile first"; color: Theme.dim; font.pixelSize: 12 }
+                                delegate: PlainCheckBox {
+                                    width: ListView.view.width
+                                    text: model.name
+                                    checked: root.chosen.indexOf(model.name) >= 0
+                                    onClicked: operationsBridge.selectProfile(model.name, checked)
                                 }
                             }
                         }
                     }
+                }
+                GridLayout {
+                    visible: runForm.advanced
+                    Layout.fillWidth: true; columns: 3; columnSpacing: 16; rowSpacing: 12
+                    FormField { id: scheduled; Layout.fillWidth: true; label: "Start at (empty = as soon as possible)"; placeholder: "YYYY-MM-DD HH:MM" }
                     ColumnLayout {
-                        Layout.fillWidth: true; Layout.preferredWidth: 1
-                        Text { text: "Scenario"; color: Theme.muted }
-                        PlainComboBox { id: scenario; Layout.fillWidth: true; model: scenariosBridge.model; textRole: "name"; onCountChanged: { var selected = find(scenariosBridge.selectedName); if (selected >= 0) currentIndex = selected } }
-                        FormField { id: scheduled; Layout.fillWidth: true; label: "Local time (empty = now)"; placeholder: "YYYY-MM-DD HH:MM" }
+                        Layout.fillWidth: true; spacing: 6
+                        Text { text: "Proxy before start"; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        PlainComboBox { id: policy; Layout.fillWidth: true; model: ["Use the assigned proxy", "Check it, stop if it fails", "Replace it from a pool if it fails"] }
                     }
+                    FormField { id: pool; Layout.fillWidth: true; label: "Pool for replacement"; enabled: policy.currentIndex === 2 }
+                    PlainCheckBox { Layout.columnSpan: 3; text: "Debug step by step in a separate window"; checked: operationsBridge.debugEnabled; onToggled: operationsBridge.setDebugEnabled(checked) }
                 }
                 RowLayout {
-                    Layout.fillWidth: true
-                    PlainComboBox { id: policy; Layout.preferredWidth: 260; model: ["Keep assigned proxy", "Check assigned proxy; stop if failed", "Replace failed from selected pool"] }
-                    FormField { id: pool; Layout.fillWidth: true; label: "Replacement pool"; enabled: policy.currentIndex === 2 }
-                    PrimaryButton { text: "Add to queue"; enabled: scenariosBridge.canRun && operationsBridge.selectedProfiles !== "" && scenario.currentIndex >= 0; onClicked: confirmation.ask("Queue these profiles? Scenario steps are saved with the job. Proxy replacement, if selected, persists the new assignment before launch.", function() { operationsBridge.enqueue(operationsBridge.selectedProfiles, scenario.currentText, scheduled.text, ["unchanged", "check", "replace_failed"][policy.currentIndex], pool.text) }, "Add to queue") }
+                    Layout.fillWidth: true; spacing: 8
+                    Item { Layout.fillWidth: true }
+                    readonly property bool ready: scenariosBridge.canRun && root.chosen.length > 0 && scenario.currentIndex >= 0
+                    PrimaryButton { objectName: "addToQueue"; text: scheduled.text.trim() !== "" ? "Schedule" : "Add to queue"; secondary: scheduled.text.trim() === ""; enabled: parent.ready; onClicked: root.submit(false) }
+                    PrimaryButton { objectName: "runNow"; visible: scheduled.text.trim() === ""; text: root.chosen.length > 1 ? "Run on " + root.chosen.length + " profiles" : "Run now"; icon: "play"; enabled: parent.ready; onClicked: root.submit(true) }
                 }
             }
+        }
+        Rectangle {
+            objectName: "queuePausedBar"
+            Layout.fillWidth: true; Layout.preferredHeight: 46
+            visible: operationsBridge.paused && operationsBridge.waitingJobs > 0
+            radius: Theme.radiusSm; color: Theme.sidebar
             RowLayout {
-                Text { text: "Parallel browsers"; color: Theme.text }
-                SpinBox { id: parallel; from: 1; to: 8; value: operationsBridge.parallelism }
-                PrimaryButton { text: operationsBridge.paused ? "Resume queue" : "Pause queue"; onClicked: operationsBridge.configure(parallel.value, !operationsBridge.paused) }
-                PrimaryButton { text: "Apply limit"; secondary: true; onClicked: operationsBridge.configure(parallel.value, operationsBridge.paused) }
-                PrimaryButton { text: "Cancel all"; danger: true; onClicked: confirmation.ask("Cancel queued jobs and request cooperative cancellation of running jobs?", function() { operationsBridge.cancel("") }, "Cancel jobs") }
-                PrimaryButton { text: "Clear finished"; secondary: true; onClicked: confirmation.ask("Remove finished queue records? Artifact files will be retained.", function() { operationsBridge.clearFinished() }, "Clear records") }
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 6
+                Text { Layout.fillWidth: true; text: "Queue is paused. " + operationsBridge.waitingJobs + (operationsBridge.waitingJobs === 1 ? " job is waiting." : " jobs are waiting."); color: Theme.sidebarText; font.pixelSize: 13; elide: Text.ElideRight }
+                PrimaryButton { objectName: "resumeQueue"; Layout.preferredHeight: 34; text: "Resume"; icon: "play"; onClicked: operationsBridge.configure(operationsBridge.parallelism, false) }
             }
-            RowLayout {
-                Layout.fillWidth: true
-                SearchBox {
-                    objectName: "runSearch"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    placeholder: "Search scenario, profile or error"
-                    text: operationsBridge.runQuery
-                    onTextChanged: operationsBridge.setRunFilters(text, operationsBridge.runStatus)
-                }
-                PlainComboBox {
-                    objectName: "runStatusFilter"
-                    Layout.preferredWidth: 180
-                    model: ["All statuses", "queued", "running", "success", "failed", "canceled", "interrupted"]
-                    currentIndex: Math.max(0, model.indexOf(operationsBridge.runStatus))
-                    onActivated: operationsBridge.setRunFilters(operationsBridge.runQuery, currentIndex === 0 ? "" : currentText)
-                }
-                PrimaryButton { text: "Reset filters"; secondary: true; visible: root.filtersActive; onClicked: operationsBridge.setRunFilters("", "") }
+        }
+        RowLayout {
+            Layout.fillWidth: true; spacing: 8
+            SearchBox {
+                objectName: "runSearch"
+                Layout.fillWidth: true; Layout.preferredHeight: 40
+                placeholder: "Search scenario, profile or error"
+                text: operationsBridge.runQuery
+                onTextChanged: operationsBridge.setRunFilters(text, operationsBridge.runStatus)
             }
+            PlainComboBox {
+                objectName: "runStatusFilter"
+                Layout.preferredWidth: 150
+                model: ["All statuses", "queued", "running", "success", "failed", "canceled", "interrupted"]
+                currentIndex: Math.max(0, model.indexOf(operationsBridge.runStatus))
+                onActivated: operationsBridge.setRunFilters(operationsBridge.runQuery, currentIndex === 0 ? "" : currentText)
+            }
+            PrimaryButton { text: "Reset"; secondary: true; visible: root.filtersActive; onClicked: operationsBridge.setRunFilters("", "") }
+            PlainComboBox {
+                id: parallel
+                objectName: "parallelLimit"
+                Layout.preferredWidth: 172
+                model: ["1 browser at once", "2 browsers at once", "3 browsers at once", "4 browsers at once", "5 browsers at once", "6 browsers at once", "7 browsers at once", "8 browsers at once"]
+                currentIndex: operationsBridge.parallelism - 1
+                onActivated: function(index) { operationsBridge.configure(index + 1, operationsBridge.paused) }
+            }
+            PrimaryButton { visible: !operationsBridge.paused; text: "Pause"; secondary: true; tooltip: "Running jobs finish; new ones wait"; onClicked: operationsBridge.configure(operationsBridge.parallelism, true) }
+            PrimaryButton { id: queueMenuButton; text: "\u22ef"; secondary: true; tooltip: "Queue actions"; onClicked: queueMenu.open() }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: queueList.count === 0 ? 190 : Math.min(338, queueList.count * 56 + 2)
+            radius: Theme.radius; color: Theme.card; border.color: Theme.border; clip: true
             ListView {
                 id: queueList
                 Component.onDestruction: model = null
-                Layout.fillWidth: true; Layout.preferredHeight: Math.min(260, Math.max(140, queueList.count * 70)); clip: true; spacing: 6
+                anchors.fill: parent; anchors.margins: 1; clip: true
                 model: operationsBridge.jobsModel
                 ScrollBar.vertical: ScrollBar {}
-                EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: queueList.count === 0; title: root.filtersActive ? "No matching jobs" : "No queued jobs"; description: root.filtersActive ? "Change or reset the filters. Queue controls still apply to all jobs in this workspace." : "Select profiles and a scenario, then add them to the queue."; icon: "play" }
-                delegate: Rectangle {
-                    width: ListView.view.width; height: 64; radius: 8
-                    color: root.selectedJob === model.id ? Theme.subtle : Theme.card
-                    border.color: Theme.border
-                    RowLayout {
-                        anchors.fill: parent; anchors.margins: 10
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Text { Layout.fillWidth: true; text: model.scenario + " / " + model.profile; textFormat: Text.PlainText; color: Theme.text; elide: Text.ElideRight }
-                            Text { text: model.status + " · " + model.due + " · " + model.duration; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 11 }
-                        }
-                        PrimaryButton { text: "Details"; secondary: true; onClicked: operationsBridge.selectJob(model.id) }
-                        PrimaryButton { text: "Cancel"; secondary: true; visible: model.status === "queued" || model.status === "running"; onClicked: operationsBridge.cancel(model.id) }
-                    }
+                EmptyState { anchors.centerIn: parent; width: Math.min(380, parent.width); visible: queueList.count === 0; title: root.filtersActive ? "No matching jobs" : "Nothing is running"; description: root.filtersActive ? "Change or reset the filters." : "Press New run to start a scenario on your profiles."; icon: "play" }
+                delegate: RunRow {
+                    width: ListView.view.width; first: index === 0
+                    jobId: model.id; scenarioName: model.scenario; profileName: model.profile; status: model.status
+                    moment: model.due; duration: model.duration; error: model.error || ""
                 }
             }
-            RowLayout {
-                visible: root.selectedJob !== ""
-                PrimaryButton { text: "Open artifacts"; secondary: true; enabled: root.selectedJob !== ""; onClicked: operationsBridge.openArtifacts(root.selectedJob) }
-                PrimaryButton { text: "Screenshot"; secondary: true; enabled: root.selectedJob !== ""; onClicked: operationsBridge.openResultFile(root.selectedJob, "screenshot") }
-                PrimaryButton { text: "Trace viewer"; secondary: true; enabled: root.selectedJob !== ""; onClicked: operationsBridge.openResultFile(root.selectedJob, "trace") }
-                PrimaryButton { text: "Retry from start"; secondary: true; enabled: root.selectedJob !== ""; onClicked: confirmation.ask("Repeat the entire scenario on this profile? Previously completed actions, payments or submissions may run again. Review the error and artifacts first.", function() { operationsBridge.retry(root.selectedJob) }, "Retry") }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            visible: root.selectedJob !== ""
+            implicitHeight: detail.implicitHeight + 28
+            radius: Theme.radius; color: Theme.card; border.color: Theme.border
+            ColumnLayout {
+                id: detail
+                x: 16; y: 14; width: parent.width - 32; spacing: 10
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 8
+                    Text { Layout.fillWidth: true; text: "Run details"; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
+                    PrimaryButton { text: "Screenshot"; secondary: true; onClicked: operationsBridge.openResultFile(root.selectedJob, "screenshot") }
+                    PrimaryButton { text: "Trace"; secondary: true; tooltip: "Open the step-by-step Playwright trace"; onClicked: operationsBridge.openResultFile(root.selectedJob, "trace") }
+                    PrimaryButton { text: "Files"; secondary: true; onClicked: operationsBridge.openArtifacts(root.selectedJob) }
+                    PrimaryButton { text: "Run again"; onClicked: confirmation.ask("Repeat the whole scenario on this profile? Actions that already succeeded, such as payments or submitted forms, will happen again.", function() { operationsBridge.retry(root.selectedJob) }, "Run again") }
+                    PrimaryButton { objectName: "closeRunDetails"; icon: "close"; text: ""; tooltip: "Close details"; secondary: true; onClicked: operationsBridge.selectJob("") }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: operationsBridge.selectorRepairAvailable
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "A replacement selector was verified on the failed page. Review it before saving."; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
+                    PrimaryButton { objectName: "reviewSelectorRepair"; text: "Review repair"; onClicked: operationsBridge.requestSelectorRepair(root.selectedJob) }
+                }
+                ScrollView {
+                    visible: operationsBridge.details !== ""
+                    Layout.fillWidth: true; Layout.preferredHeight: Math.min(320, detailText.implicitHeight)
+                    TextArea { id: detailText; text: operationsBridge.details; textFormat: TextEdit.PlainText; readOnly: true; selectByMouse: true; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; wrapMode: TextEdit.Wrap; background: Rectangle { color: Theme.input; radius: Theme.radiusSm } }
+                }
+                Text { Layout.fillWidth: true; text: "Screenshots and traces can show signed-in pages. Do not share them with people you do not trust."; color: Theme.dim; font.pixelSize: 11; wrapMode: Text.WordWrap }
             }
-            Text { Layout.fillWidth: true; text: "Artifacts may contain signed-in pages and sensitive data. Open trace.zip with the local Playwright trace viewer; do not upload it to untrusted services."; color: Theme.muted; wrapMode: Text.WordWrap }
-            RowLayout {
-                Layout.fillWidth: true
-                visible: operationsBridge.selectorRepairAvailable
-                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "A replacement selector was verified on the failed page. Review before saving."; textFormat: Text.PlainText; color: Theme.muted }
-                PrimaryButton { objectName: "reviewSelectorRepair"; text: "Review repair"; onClicked: operationsBridge.requestSelectorRepair(root.selectedJob) }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Text { Layout.fillWidth: true; text: "Local history"; color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
-                PrimaryButton { text: "Clear history"; secondary: true; onClicked: confirmation.ask("Clear local run history for this workspace? Artifact files will be retained.", function() { operationsBridge.clearHistory() }, "Clear history") }
-            }
+        }
+        Text { visible: historyCard.visible; Layout.topMargin: 6; text: "History"; color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
+        Rectangle {
+            id: historyCard
+            Layout.fillWidth: true
+            visible: historyList.count > 0
+            Layout.preferredHeight: Math.min(450, historyList.count * 56 + 2)
+            radius: Theme.radius; color: Theme.card; border.color: Theme.border; clip: true
             ListView {
                 id: historyList
                 Component.onDestruction: model = null
-                Layout.fillWidth: true; Layout.preferredHeight: 220; clip: true; spacing: 6
+                anchors.fill: parent; anchors.margins: 1; clip: true
                 model: operationsBridge.historyModel
                 ScrollBar.vertical: ScrollBar {}
-                EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: historyList.count === 0; title: root.filtersActive ? "No matching history" : "No local run history"; description: root.filtersActive ? "Search covers retained history; up to 120 matching results are shown." : "Finished queue jobs will appear here even after queue cleanup."; icon: "clock" }
-                delegate: Rectangle {
-                    width: ListView.view.width; height: 66; radius: 8
-                    color: root.selectedJob === model.id ? Theme.subtle : Theme.card
-                    border.color: Theme.border
-                    RowLayout {
-                        anchors.fill: parent; anchors.margins: 10
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Text { Layout.fillWidth: true; text: model.scenario + " / " + model.profile; textFormat: Text.PlainText; color: Theme.text; elide: Text.ElideRight }
-                            Text { text: model.status + " · " + model.finished + " · " + model.duration; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 11 }
-                            Text { visible: !!model.error; Layout.fillWidth: true; text: model.error; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 11; elide: Text.ElideRight }
-                        }
-                        PrimaryButton { text: "Details"; secondary: true; onClicked: operationsBridge.selectJob(model.id) }
-                        PrimaryButton { text: "Artifacts"; secondary: true; enabled: !!model.artifacts; onClicked: operationsBridge.openArtifacts(model.id) }
-                    }
+                delegate: RunRow {
+                    width: ListView.view.width; first: index === 0
+                    jobId: model.id; scenarioName: model.scenario; profileName: model.profile; status: model.status
+                    moment: model.finished; duration: model.duration; error: model.error || ""
                 }
-            }
-            ScrollView {
-                visible: operationsBridge.details !== ""
-                Layout.fillWidth: true; Layout.preferredHeight: 250
-                TextArea { text: operationsBridge.details; readOnly: true; selectByMouse: true; color: Theme.text; wrapMode: TextEdit.Wrap }
             }
         }
     }

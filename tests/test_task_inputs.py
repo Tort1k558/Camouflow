@@ -73,7 +73,7 @@ def test_inputs_are_queued_without_mutating_scenarios_or_profiles():
                                 _validate_scenario=lambda item: "", _list_scenarios=lambda: [scenario])
     account = {"name": "Company"}
     bridge = SimpleNamespace(scenarios=scenarios, _names=OperationsBridge._names, _accounts=lambda: [account],
-                             _workspace=lambda: "local", _debug_enabled=False, queue=Mock(), _notify=Mock())
+                             _workspace=lambda: "local", _debug_enabled=False, queue=Mock(), _notify=Mock(), _queued=Mock())
     assert OperationsBridge._enqueue(bridge, "Company", scenario.name, "", "unchanged", "", {"period": "November"})
     specs, _ = bridge.queue.enqueue.call_args.args
     assert specs[0]["inputs"] == {"period": "November"}
