@@ -24,6 +24,7 @@ Item {
             if (remaining) importLines.text = remaining
             else importDialog.close()
         }
+        function onProxyChecked(proxy, report) { if (proxy === root.proxyText()) root.proxyReport = report }
         function onCookiesLoaded(name, payload, error) {
             if (name !== root.editingProfile || !root.cookiesLoading) return
             root.cookiesLoading = false
@@ -51,6 +52,8 @@ Item {
         editWebgl.text = data.webgl_vendor || ""
         editCpu.text = data.hardware_concurrency || ""
         profileSettingsTab = "profile"
+        proxyReport = ({})
+        formError = ""
         profileDialog.open()
     }
     function openProfileTab(profileName, tab) {
@@ -60,6 +63,8 @@ Item {
             profileDialog.open()
         }
         profileSettingsTab = tab
+        formError = ""
+        profileFlick.contentY = 0
         if (loadedTabs[tab]) return
         loadedTabs[tab] = true
         if (tab === "variables") profileVarsJson.text = profilesBridge.getProfileVariables(editingProfile)
@@ -86,13 +91,40 @@ Item {
         property string title: "Tab"
         property string tabId: "profile"
         readonly property bool active: root.profileSettingsTab === tabId
-        width: Math.max(92, tabText.implicitWidth + 28)
-        height: 34
-        radius: 10
-        color: active ? Theme.primary : Theme.subtle
-        border.color: active ? Theme.primaryLight : Theme.border
-        Text { id: tabText; anchors.centerIn: parent; text: profileTab.title; color: active ? Theme.primaryText : Theme.muted; font.pixelSize: 12; font.weight: Font.DemiBold }
-        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openProfileTab("", profileTab.tabId) }
+        width: parent ? parent.width : 170
+        height: 36
+        radius: Theme.radiusSm
+        color: active ? Theme.primary : tabHover.hovered ? Theme.subtle : "transparent"
+        activeFocusOnTab: true
+        border.width: activeFocus ? 2 : 0; border.color: Theme.primaryInk
+        Accessible.role: Accessible.PageTab
+        Accessible.name: title
+        Keys.onSpacePressed: root.openProfileTab(root.editingProfile, profileTab.tabId)
+        HoverHandler { id: tabHover; cursorShape: Qt.PointingHandCursor }
+        Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: profileTab.title; color: profileTab.active ? Theme.primaryText : Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+        TapHandler { onTapped: root.openProfileTab(root.editingProfile, profileTab.tabId) }
+    }
+    readonly property string engineLabel: editingEngine === "native" ? "Glint" : editingEngine === "cloakbrowser" ? "CloakBrowser" : "Camoufox"
+    property var proxyReport: ({})
+    property string formError: ""
+    function proxyText() {
+        var choice = proxyChoices[editProxyChoice.currentIndex] || {}
+        return (editProxyChoice.currentIndex > 0 ? choice.value || "" : editProxy.text).trim()
+    }
+    function saveSection() {
+        formError = ""
+        if (profileSettingsTab === "variables") return profilesBridge.saveProfileVariables(editingProfile, profileVarsJson.text)
+        if (profileSettingsTab === "browser") return profilesBridge.saveProfileBrowserSettingsJson(editingProfile, editingEngine, profileBrowserSettingsJson.text)
+        if (profileSettingsTab === "cookies") return saveCookieDraft()
+        var choice = proxyChoices[editProxyChoice.currentIndex] || {}
+        var form = JSON.stringify({
+            name: editName.text, stage: editStage.text, engine: editingEngine,
+            pool: choice.pool || "", proxy: editProxyChoice.currentIndex > 0 ? choice.value : editProxy.text,
+            locale: editLocale.text, timezone: editTimezone.text, user_agent: editUserAgent.text,
+            webgl_vendor: editWebgl.text, hardware_concurrency: editCpu.text
+        })
+        formError = profilesBridge.profileFormError(form)
+        if (formError === "") profilesBridge.saveProfileForm(editingProfile, form)
     }
 
     Component.onCompleted: profilesBridge.setSearch("")
@@ -432,149 +464,154 @@ Item {
         }
     }
 
+    component SectionTitle: Text { color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold }
+    component Hint: Text { color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+    component CodeEditor: Rectangle {
+        radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
+    }
     WorkspaceDialog {
         id: profileDialog
         objectName: "profileDialog"
         modal: true
-        width: Math.min(820, root.width - 80)
-        height: Math.min(720, root.height - 80)
+        width: Math.min(880, root.width - 80)
+        height: Math.min(620, root.height - 60)
         anchors.centerIn: Overlay.overlay
         padding: 0
-        background: Rectangle { color: Theme.elevated; radius: Theme.radiusLg; border.color: Theme.border }
-        contentItem: Flickable {
-                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-            contentWidth: width
-            contentHeight: modalContent.height + 44
-            clip: true
-            Column {
-                id: modalContent
-                width: parent.width - 44
-                x: 22
-                y: 22
-                spacing: 18
-                Text { text: "Profile Settings"; color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
-                Text { text: "Profile engine: " + (root.editingEngine === "native" ? "Glint" : root.editingEngine) + " / ID: " + (root.editingId || "local"); color: Theme.muted; font.pixelSize: 13 }
-                Row {
-                    spacing: 8
-                    ProfileTab { title: "Profile"; tabId: "profile" }
-                    ProfileTab { title: "Variables"; tabId: "variables" }
+        background: Rectangle { color: Theme.card; radius: Theme.radiusLg; border.color: Theme.border }
+        contentItem: RowLayout {
+            spacing: 0
+            Rectangle {
+                Layout.preferredWidth: 196; Layout.fillHeight: true
+                radius: Theme.radiusLg; color: Theme.input
+                Column {
+                    x: 12; y: 22; width: parent.width - 24; spacing: 4
+                    Text { x: 8; width: parent.width - 16; text: root.editingProfile; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Text { x: 8; bottomPadding: 14; text: root.engineLabel; color: Theme.muted; font.pixelSize: 12 }
+                    ProfileTab { title: "General"; tabId: "profile" }
+                    ProfileTab { title: "Fingerprint"; tabId: "fingerprint" }
                     ProfileTab { title: "Cookies"; tabId: "cookies"; visible: profilesBridge.canEditCookies }
-                    ProfileTab { title: "Browser JSON"; tabId: "browser" }
+                    ProfileTab { title: "Variables"; tabId: "variables" }
+                    ProfileTab { title: "Advanced"; tabId: "browser" }
                 }
-                Column {
-                    width: parent.width
-                    spacing: 18
-                    visible: root.profileSettingsTab === "profile"
-                    GridLayout {
-                        width: parent.width
-                        columns: 2
-                        columnSpacing: 16
-                        rowSpacing: 14
-                        FormField { id: editName; Layout.fillWidth: true; label: "Name" }
-                        FormField { id: editStage; Layout.fillWidth: true; label: "Tag / Scenario" }
-                        PlainComboBox {
-                            id: editProxyChoice
-                            Layout.fillWidth: true; Layout.columnSpan: 2
-                            model: root.proxyChoices; textRole: "label"
+            }
+            ColumnLayout {
+                Layout.fillWidth: true; Layout.fillHeight: true; spacing: 0
+                Flickable {
+                    id: profileFlick
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                    contentWidth: width; contentHeight: modalContent.implicitHeight + 44; clip: true
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                    ColumnLayout {
+                        id: modalContent
+                        x: 24; y: 22; width: parent.width - 48; spacing: 0
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 16
+                            visible: root.profileSettingsTab === "profile"
+                            SectionTitle { text: "General" }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 14
+                                FormField { id: editName; objectName: "profileName"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Name" }
+                                FormField { id: editStage; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Tag"; placeholder: "For example: shop" }
+                            }
+                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                            SectionTitle { text: "Proxy" }
+                            PlainComboBox { id: editProxyChoice; objectName: "profileProxyChoice"; Layout.fillWidth: true; model: root.proxyChoices; textRole: "label"; onActivated: root.proxyReport = ({}) }
+                            FormField {
+                                id: editProxy; objectName: "profileProxy"; Layout.fillWidth: true
+                                visible: editProxyChoice.currentIndex <= 0
+                                label: "Address"; placeholder: "host:port:user:password or socks5://user:password@host:port"
+                                onTextChanged: root.proxyReport = ({})
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 12
+                                PrimaryButton {
+                                    objectName: "checkProfileProxy"
+                                    text: root.proxyReport.pending ? "Checking..." : "Check proxy"; secondary: true
+                                    enabled: !root.proxyReport.pending && root.proxyText() !== ""
+                                    onClicked: { root.proxyReport = ({ pending: true }); profilesBridge.checkProxy(root.proxyText()) }
+                                }
+                                Text {
+                                    objectName: "profileProxyResult"
+                                    Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 13
+                                    text: root.proxyReport.message || (root.proxyText() === "" ? "Without a proxy, sites see your own address." : "")
+                                    color: root.proxyReport.ok === true ? Theme.success : root.proxyReport.ok === false ? Theme.danger : Theme.muted
+                                }
+                            }
                         }
-                        FormField {
-                            id: editProxy; Layout.fillWidth: true; Layout.columnSpan: 2
-                            visible: editProxyChoice.currentIndex <= 0
-                            label: "Proxy connection"; placeholder: "socks5://user:password@host:port (empty = no proxy)"
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 16
+                            visible: root.profileSettingsTab === "fingerprint"
+                            SectionTitle { text: "Fingerprint" }
+                            Hint { Layout.fillWidth: true; text: "Leave fields empty for a consistent automatic fingerprint: language and timezone follow the proxy's country, hardware stays the same for this profile. Change a value only when a site requires it." }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 14
+                                FormField { id: editLocale; objectName: "profileLocale"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Language"; placeholder: "Automatic, or pl-PL" }
+                                FormField { id: editTimezone; objectName: "profileTimezone"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Timezone"; placeholder: "Automatic, or Europe/Warsaw" }
+                            }
+                            Hint { visible: root.editingEngine === "native"; Layout.fillWidth: true; text: "Glint reports the real browser version, graphics card and processor of this computer. Separate hardware per profile is not available yet." }
+                            RowLayout {
+                                visible: root.editingEngine !== "native"
+                                Layout.fillWidth: true; spacing: 14
+                                FormField { id: editWebgl; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Graphics vendor"; placeholder: "Automatic" }
+                                FormField { id: editCpu; objectName: "profileCpu"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Processor cores"; placeholder: "Automatic, or 8" }
+                            }
+                            FormField { id: editUserAgent; visible: root.editingEngine !== "native"; Layout.fillWidth: true; label: "User agent"; placeholder: "Automatic (recommended: must match the browser version)" }
                         }
-                    }
-                    Rectangle { width: parent.width; height: 1; color: Theme.border }
-                    Text { text: "Browser Overrides"; color: Theme.text; font.pixelSize: 18; font.weight: Font.DemiBold }
-                    GridLayout {
-                        width: parent.width
-                        columns: 2
-                        columnSpacing: 16
-                        rowSpacing: 14
-                        FormField { id: editLocale; Layout.fillWidth: true; label: "Locale"; placeholder: "en-US" }
-                        FormField { id: editTimezone; Layout.fillWidth: true; label: "Timezone"; placeholder: "America/New_York" }
-                        FormField { id: editUserAgent; Layout.fillWidth: true; label: "User Agent" }
-                        FormField { id: editWebgl; Layout.fillWidth: true; label: "WebGL / GPU vendor" }
-                        FormField { id: editCpu; Layout.fillWidth: true; label: "CPU cores" }
-                    }
-                }
-                Column {
-                    width: parent.width
-                    spacing: 12
-                    visible: root.profileSettingsTab === "variables"
-                    Text { text: "Profile variables"; color: Theme.text; font.pixelSize: 18; font.weight: Font.DemiBold }
-                    Text { text: "JSON object available to this profile's scenarios."; color: Theme.muted; font.pixelSize: 12 }
-                    Rectangle { width: parent.width; height: 400; radius: 14; color: Theme.subtle; border.color: Theme.border
-                        TextArea { id: profileVarsJson; anchors.fill: parent; anchors.margins: 12; color: Theme.text; font.family: "Consolas"; font.pixelSize: 12; background: Item {} }
-                    }
-                }
-                Column {
-                    width: parent.width
-                    spacing: 12
-                    visible: root.profileSettingsTab === "cookies" && profilesBridge.canEditCookies
-                    Text { text: "Cookies"; color: Theme.text; font.pixelSize: 18; font.weight: Font.DemiBold }
-                    Text { width: parent.width; text: "Save replaces all local cookies. Encrypted preview values cannot be reused."; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12 }
-                    Rectangle { width: parent.width; height: 400; radius: 14; color: Theme.subtle; border.color: Theme.border
-                        TextArea { id: profileCookiesJson; objectName: "cookieEditor"; enabled: !root.cookiesLoading; placeholderText: root.cookiesLoading ? "Loading cookies..." : ""; anchors.fill: parent; anchors.margins: 12; color: Theme.text; font.family: "Consolas"; font.pixelSize: 12; background: Item {} }
-                    }
-                }
-                Column {
-                    width: parent.width
-                    spacing: 12
-                    visible: root.profileSettingsTab === "browser"
-                    Text { text: "Browser JSON"; color: Theme.text; font.pixelSize: 18; font.weight: Font.DemiBold }
-                    Text { text: "Overrides for current engine: " + (root.editingEngine === "native" ? "Glint" : root.editingEngine); color: Theme.muted; font.pixelSize: 12 }
-                    RowLayout {
-                        width: parent.width
-                        visible: root.editingEngine === "native"
-                        Text { Layout.fillWidth: true; text: "Omitted values follow app defaults."; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
-                        PrimaryButton {
-                            objectName: "nativePinEnvironment"
-                            text: "Pin environment"; secondary: true
-                            enabled: profilesBridge.canManage && !profilesBridge.busy
-                            tooltip: "Copy requested viewport, locale, media and privacy values into this draft. Permissions, binaries and headers are not copied. Save to apply."
-                            onClicked: {
-                                var prepared = profilesBridge.pinNativeProfileDefaultsJson(profileBrowserSettingsJson.text)
-                                if (prepared !== "") profileBrowserSettingsJson.text = prepared
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 12
+                            visible: root.profileSettingsTab === "cookies" && profilesBridge.canEditCookies
+                            SectionTitle { text: "Cookies" }
+                            Hint { Layout.fillWidth: true; text: "Paste a JSON export to replace every cookie of this profile. The browser starts briefly to apply it. Encrypted values shown here cannot be reused." }
+                            CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 380
+                                ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileCookiesJson; objectName: "cookieEditor"; enabled: !root.cookiesLoading; placeholderText: root.cookiesLoading ? "Loading cookies..." : ""; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} } }
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 12
+                            visible: root.profileSettingsTab === "variables"
+                            SectionTitle { text: "Variables" }
+                            Hint { Layout.fillWidth: true; text: "Values this profile passes to scenarios, as a JSON object. Use them in steps as {{name}}." }
+                            CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 380
+                                ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileVarsJson; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} } }
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 12
+                            visible: root.profileSettingsTab === "browser"
+                            RowLayout {
+                                Layout.fillWidth: true
+                                SectionTitle { Layout.fillWidth: true; text: "Advanced" }
+                                PrimaryButton {
+                                    objectName: "nativePinEnvironment"
+                                    visible: root.editingEngine === "native"
+                                    text: "Pin environment"; secondary: true
+                                    enabled: profilesBridge.canManage && !profilesBridge.busy
+                                    tooltip: "Copy requested viewport, locale, media and privacy values into this draft. Permissions, binaries and headers are not copied. Save to apply."
+                                    onClicked: {
+                                        var prepared = profilesBridge.pinNativeProfileDefaultsJson(profileBrowserSettingsJson.text)
+                                        if (prepared !== "") profileBrowserSettingsJson.text = prepared
+                                    }
+                                }
+                            }
+                            Hint { Layout.fillWidth: true; text: "Every " + root.engineLabel + " setting of this profile as JSON. Settings that are not listed follow the Browser engines page." }
+                            CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 370
+                                ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileBrowserSettingsJson; objectName: "profileBrowserSettingsEditor"; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} wrapMode: TextArea.Wrap } }
                             }
                         }
                     }
-                    Rectangle { width: parent.width; height: Math.max(180, Math.min(400, profileDialog.height - (root.editingEngine === "native" ? 360 : 310))); radius: 14; color: Theme.subtle; border.color: Theme.border
-                        ScrollView { anchors.fill: parent; anchors.margins: 12; clip: true
-                            TextArea { id: profileBrowserSettingsJson; objectName: "profileBrowserSettingsEditor"; color: Theme.text; font.family: "Consolas"; font.pixelSize: 12; background: Item {} wrapMode: TextArea.Wrap }
-                        }
+                }
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                RowLayout {
+                    Layout.fillWidth: true; Layout.margins: 14; Layout.leftMargin: 24; spacing: 8
+                    Text { objectName: "profileFormError"; Layout.fillWidth: true; text: root.formError; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                    PrimaryButton { visible: root.profileSettingsTab === "cookies"; text: "Reload"; secondary: true; enabled: !root.cookiesLoading; onClicked: { root.cookiesLoading = true; profilesBridge.loadCookies(root.editingProfile) } }
+                    PrimaryButton { text: "Cancel"; secondary: true; onClicked: profileDialog.close() }
+                    PrimaryButton {
+                        objectName: root.profileSettingsTab === "browser" ? "profileBrowserSettingsSave" : root.profileSettingsTab === "cookies" ? "cookieSave" : "profileSave"
+                        text: root.profileSettingsTab === "cookies" ? "Replace cookies" : "Save"
+                        enabled: profilesBridge.canManage && !profilesBridge.busy && !(root.profileSettingsTab === "cookies" && root.cookiesLoading)
+                        onClicked: root.saveSection()
                     }
-                }
-                Row {
-                    spacing: 12
-                    visible: root.profileSettingsTab === "profile"
-                    PrimaryButton { width: 120; text: "Save"; icon: "save"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: {
-                        var choice = root.proxyChoices[editProxyChoice.currentIndex] || {}
-                        profilesBridge.saveProfileForm(root.editingProfile, JSON.stringify({
-                            name: editName.text, stage: editStage.text, engine: root.editingEngine,
-                            pool: choice.pool || "", proxy: editProxyChoice.currentIndex > 0 ? choice.value : editProxy.text,
-                            locale: editLocale.text, timezone: editTimezone.text, user_agent: editUserAgent.text,
-                            webgl_vendor: editWebgl.text, hardware_concurrency: editCpu.text
-                        })) } }
-                    PrimaryButton { width: 110; text: "Cancel"; secondary: true; onClicked: profileDialog.close() }
-                }
-                Row {
-                    spacing: 12
-                    visible: root.profileSettingsTab === "variables"
-                    PrimaryButton { width: 120; text: "Save"; icon: "save"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.saveProfileVariables(root.editingProfile, profileVarsJson.text) }
-                    PrimaryButton { width: 110; text: "Cancel"; secondary: true; onClicked: profileDialog.close() }
-                }
-                Row {
-                    spacing: 12
-                    visible: root.profileSettingsTab === "cookies"
-                    PrimaryButton { width: 120; text: "Refresh"; secondary: true; enabled: !root.cookiesLoading; onClicked: { root.cookiesLoading = true; profilesBridge.loadCookies(root.editingProfile) } }
-                    PrimaryButton { objectName: "cookieSave"; width: 120; text: "Save"; icon: "save"; visible: profilesBridge.canEditCookies; enabled: !profilesBridge.busy && !root.cookiesLoading; onClicked: root.saveCookieDraft() }
-                    PrimaryButton { width: 110; text: "Cancel"; secondary: true; onClicked: profileDialog.close() }
-                }
-                Row {
-                    spacing: 12
-                    visible: root.profileSettingsTab === "browser"
-                    PrimaryButton { objectName: "profileBrowserSettingsSave"; width: 120; text: "Save"; icon: "save"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.saveProfileBrowserSettingsJson(root.editingProfile, root.editingEngine, profileBrowserSettingsJson.text) }
-                    PrimaryButton { width: 110; text: "Cancel"; secondary: true; onClicked: profileDialog.close() }
                 }
             }
         }

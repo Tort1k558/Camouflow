@@ -13,6 +13,10 @@ build attached.
   now starts it immediately; adding to a paused queue and resuming it are no longer
   separate required steps. The number of parallel browsers applies at once, a paused
   queue says so, and run details are readable instead of raw JSON.
+- **Profile settings are organised into sections** with a Check proxy button that shows
+  the country, timezone and address sites will see. Mistyped proxies, languages and
+  timezones are explained before saving. Glint profiles no longer offer or keep values
+  Glint cannot use, which stopped such profiles from starting.
 - **Glint behind a proxy no longer reveals the real address through WebRTC.** It
   takes language and timezone from the proxy's country, uses the real window size
   and does not announce automation.

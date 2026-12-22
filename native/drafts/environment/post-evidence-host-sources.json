@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "34bf274fe0511cbf68787b301d9416e79822fa60afc808377468c07942b3fc64",
+  "patch_sha256": "21f72595841b6e3dc8cf377115c8c73b707da403595ef1e95355cfdbb80a5da9",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_lifecycle.py": "bf2909e181348e30c7312c17e4a54259880588c50f329992335acda325e621d3",

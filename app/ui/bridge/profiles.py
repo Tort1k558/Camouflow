@@ -56,6 +56,7 @@ class ProfilesBridge(QObject):
     profileSaved = pyqtSignal(str)
     profilesImportFinished = pyqtSignal(str)
     cookiesLoaded = pyqtSignal(str, str, str)
+    proxyChecked = pyqtSignal(str, "QVariant")
     modelChanged = pyqtSignal()
     countsChanged = pyqtSignal()
     message = pyqtSignal(str)
@@ -973,6 +974,68 @@ class ProfilesBridge(QObject):
                     options.append({"label": pool + " / " + self._proxy_label(parsed), "pool": pool, "value": value})
         return options
 
+    @staticmethod
+    def _form_error(form) -> str:
+        """The first problem a person can fix in the profile form, or an empty string."""
+        import re
+
+        from PyQt6.QtCore import QTimeZone
+
+        def value(key):
+            return str(form.get(key) or "").strip()
+
+        if not value("name"):
+            return "Enter a profile name."
+        if value("proxy") and not value("pool"):
+            parsed = ProfilesBridge._parse_proxy_value(value("proxy"))
+            if not parsed:
+                return "The proxy address is not recognized. Use host:port:user:password or socks5://user:password@host:port."
+        if value("locale") and not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", value("locale")):
+            return "Language must look like pl-PL or en-US."
+        if value("timezone") and not QTimeZone(value("timezone").encode("ascii", "replace")).isValid():
+            return "Unknown timezone. Use a name like Europe/Warsaw."
+        if value("hardware_concurrency"):
+            if not value("hardware_concurrency").isdecimal() or not 1 <= int(value("hardware_concurrency")) <= 128:
+                return "Processor cores must be a number from 1 to 128."
+        return ""
+
+    @pyqtSlot(str, result=str)
+    def profileFormError(self, payload: str) -> str:  # noqa: N802
+        try:
+            return self._form_error(json.loads(payload))
+        except (ValueError, TypeError, AttributeError):
+            return "The profile form is invalid."
+
+    @pyqtSlot(str)
+    def checkProxy(self, value: str) -> None:  # noqa: N802
+        """Connect through a proxy and report the country, timezone and address sites will see."""
+        parsed = self._parse_proxy_value(value)
+        if not parsed:
+            self.proxyChecked.emit(value, {"ok": False, "message": "The proxy address is not recognized."})
+            return
+
+        def work():
+            from app.core.browser_proxy_service import BrowserProxyService
+            from app.core.proxy_utils import parse_proxy
+
+            started = time.monotonic()
+            try:
+                config, details = parse_proxy(account_proxy(parsed), profile_name="proxy-check")
+                quiet = logging.getLogger("proxy_check")
+                data = BrowserProxyService("proxy-check", config, details, quiet, quiet).fetch_country()
+            except Exception as exc:
+                data = {"error": str(exc)}
+            zone = data.get("timezone")
+            zone = str(zone.get("id") or "") if isinstance(zone, dict) else str(zone or "")
+            if data.get("country_code"):
+                parts = [str(data.get("country") or data["country_code"]), str(data.get("city") or ""), zone, str(data.get("ip") or ""),
+                         f"{(time.monotonic() - started) * 1000:.0f} ms"]
+                report = {"ok": True, "message": "Works: " + " \u00b7 ".join(part for part in parts if part)}
+            else:
+                report = {"ok": False, "message": "No connection. Check the address, login and whether the proxy is still paid."}
+            self.uiCall.emit(lambda: self.proxyChecked.emit(value, report))
+        threading.Thread(target=work, daemon=True, name="proxy-check").start()
+
     @pyqtSlot(str, str)
     def saveProfileForm(self, original, payload):
         if not self._ensure_allowed("manager"):
@@ -980,8 +1043,9 @@ class ProfilesBridge(QObject):
         try:
             form = json.loads(payload)
             name = str(form["name"]).strip()
-            if not name:
-                raise ValueError("Profile name is required")
+            error = self._form_error(form)
+            if error:
+                raise ValueError(error)
         except (ValueError, KeyError, TypeError) as exc:
             self._emit_message(str(exc))
             return
@@ -995,8 +1059,10 @@ class ProfilesBridge(QObject):
             engine = str(form.get("engine") or "camoufox")
             key = browser_settings_key(engine)
             settings = dict(self._settings_dict(account.get(key)) or {})
+            # Glint refuses to start with values it cannot honour.
+            native_unsupported = {"user_agent", "webgl_vendor", "hardware_concurrency"} if engine == "native" else set()
             for field in ("locale", "timezone", "user_agent", "webgl_vendor", "hardware_concurrency"):
-                value = str(form.get(field) or "").strip()
+                value = "" if field in native_unsupported else str(form.get(field) or "").strip()
                 settings.pop(field, None)
                 if value:
                     settings[field] = int(value) if field == "hardware_concurrency" else value
