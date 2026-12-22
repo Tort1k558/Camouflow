@@ -146,7 +146,7 @@ Item {
                 text: root.bridge ? root.bridge.proxyQuery : ""
                 onTextChanged: if (root.bridge) root.bridge.setProxyFilters(text, root.bridge.proxyStatus)
             }
-            ComboBox {
+            PlainComboBox {
                 objectName: "proxyStatusFilter"
                 Layout.preferredWidth: 170; Layout.preferredHeight: 40
                 model: ["All statuses", "Active (internet)", "Reachable (TCP)", "Unchecked", "Checking", "Failed", "Quarantined"]
@@ -326,7 +326,7 @@ Item {
                 width: parent.width
                 spacing: 4
                 Text { text: "Permission"; color: Theme.dim; font.pixelSize: 11; font.weight: Font.DemiBold }
-                ComboBox {
+                PlainComboBox {
                     id: sharePermission
                     width: parent.width
                     model: ["attach", "read"]

@@ -41,7 +41,7 @@ Flickable {
                 RowLayout {
                     width: parent.width; spacing: 10
                     Text { text: "Reopen tabs when a profile starts"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    CheckBox {
+                    PlainCheckBox {
                         objectName: "restoreTabs"
                         checked: settingsBridge ? settingsBridge.restoreTabs : true
                         onToggled: settingsBridge.setRestoreTabs(checked)
@@ -96,7 +96,7 @@ Flickable {
                 RowLayout {
                     width: parent.width; spacing: 10
                     Text { text: "Enable AI assistant"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    CheckBox {
+                    PlainCheckBox {
                         id: aiEnabled
                         checked: settingsBridge ? settingsBridge.aiEnabled : false
                         onCheckedChanged: { if (checked && !(settingsBridge && settingsBridge.aiEnabled)) privacyNotice.acknowledge() }
@@ -121,7 +121,7 @@ Flickable {
                 RowLayout {
                     width: parent.width; spacing: 10
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Propose selector repairs for failed local runs"; color: Theme.text; font.pixelSize: 12 }
-                    CheckBox {
+                    PlainCheckBox {
                         objectName: "aiSelectorRepairEnabled"
                         checked: settingsBridge ? settingsBridge.aiSelectorRepairEnabled : false
                         onToggled: settingsBridge.setAiSelectorRepairEnabled(checked)

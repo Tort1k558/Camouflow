@@ -138,7 +138,7 @@ Flickable {
                 onClicked: conflictDialog.open()
             }
             Item { Layout.fillWidth: true }
-            CheckBox {
+            PlainCheckBox {
                 checked: root.bridge ? root.bridge.autoSyncEnabled : false
                 onToggled: root.bridge.setAutoSyncEnabled(checked)
                 text: "Auto-sync"
@@ -410,7 +410,7 @@ Flickable {
                             Text { textFormat: Text.PlainText; text: model.full_name !== "" ? model.full_name : model.email; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
                             Text { textFormat: Text.PlainText; text: model.last_seen !== "" ? model.email + " · seen " + model.last_seen : model.email; color: Theme.dim; font.pixelSize: 10; elide: Text.ElideRight; width: parent.width }
                         }
-                        ComboBox {
+                        PlainComboBox {
                             id: roleEdit
                             Layout.preferredWidth: 104
                             Layout.preferredHeight: 26
@@ -445,7 +445,7 @@ Flickable {
                         Layout.preferredWidth: 120
                         spacing: 3
                         Text { text: "Role"; color: Theme.dim; font.pixelSize: 10; font.weight: Font.DemiBold }
-                        ComboBox {
+                        PlainComboBox {
                             id: inviteRole
                             width: parent.width
                             model: ["viewer", "operator", "manager", "admin"]

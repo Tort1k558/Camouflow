@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+- **Profiles are a compact table.** Almost twice as many fit on a screen, Open is
+  the most visible action, and a selection bar opens, stops, runs or archives
+  several profiles at once. Checkboxes and lists now match the rest of the app.
+- **Glint behind a proxy no longer reveals the real address through WebRTC.** It
+  takes language and timezone from the proxy's country, uses the real window size
+  and does not announce automation.
+- Memory of a Camoufox profile now includes its child processes; it was reported
+  at less than half of the real value.
+
 ## 0.4.6 - 2026-12-23
 
 Profiles keep their tabs and logins between launches, on every engine.

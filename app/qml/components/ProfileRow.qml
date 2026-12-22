@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import theme 1.0
 import "."
 
-GlassCard {
+Rectangle {
     id: root
     property string name: "Profile"
     property string ident: "#0000"
@@ -25,80 +25,101 @@ GlassCard {
     property bool canRun: true
     property bool canManage: true
     property bool canAdmin: true
+    property bool last: false
     signal startClicked()
     signal stopClicked()
     signal settingsClicked()
     signal deleteClicked()
     signal contextRequested(real x, real y)
-    height: 78
-    padding: 18
+    readonly property bool direct: proxy === "None" || proxy === ""
+    height: 54
+    color: chosen ? Theme.selection : hover.hovered ? Theme.input : Theme.card
+
+    ProfileColumns { id: columns; available: root.width }
+    HoverHandler { id: hover }
+    Rectangle { visible: root.running; width: 3; height: parent.height; color: Theme.success }
+    Rectangle { visible: !root.last; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.borderSubtle }
 
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.RightButton
-        propagateComposedEvents: true
-        onClicked: function(mouse) {
-            if (mouse.button === Qt.RightButton)
-                root.contextRequested(mouse.x, mouse.y)
-        }
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: function(mouse) { if (mouse.button === Qt.RightButton) root.contextRequested(mouse.x, mouse.y) }
+        onDoubleClicked: function(mouse) { if (mouse.button === Qt.LeftButton && root.canManage) root.settingsClicked() }
     }
 
     RowLayout {
         anchors.fill: parent
-        spacing: Math.max(8, Math.min(18, root.width / 80))
+        anchors.leftMargin: 14; anchors.rightMargin: 12
+        spacing: columns.spacing
 
-        CheckBox { checked: root.chosen; onClicked: root.selectionToggled(checked) }
-        Rectangle {
-            Layout.preferredWidth: 42; Layout.preferredHeight: 42; radius: 14
-            Layout.alignment: Qt.AlignVCenter
-            color: "transparent"
-            border.color: running ? Theme.success : Theme.borderSubtle
-            LineIcon { anchors.centerIn: parent; name: "globe"; color: running ? Theme.success : Theme.dim; size: 22 }
+        PlainCheckBox {
+            Layout.preferredWidth: columns.check
+            checked: root.chosen
+            Accessible.name: "Select " + root.name
+            onClicked: root.selectionToggled(checked)
         }
-
         Column {
             Layout.fillWidth: true
-            Layout.preferredWidth: 260
-            Layout.minimumWidth: 100
-            Layout.maximumWidth: 360
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 5
-            Text { textFormat: Text.PlainText; text: root.name; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-
-            Text { textFormat: Text.PlainText; text: root.tags + "  /  " + root.ident.substring(0, 8); color: Theme.primaryLight; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width }
+            Layout.minimumWidth: 110
+            spacing: 2
+            Text { textFormat: Text.PlainText; text: root.name; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+            Text { textFormat: Text.PlainText; visible: text !== ""; text: root.tags === "#profile" ? "" : root.tags; color: Theme.primaryLight; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width }
         }
-
-        InfoColumn { title: "Browser"; value: root.browser; tooltip: root.healthTooltip; Layout.minimumWidth: 110; Layout.preferredWidth: 110 }
-        InfoColumn { title: "Proxy"; value: root.proxy; Layout.fillWidth: true; Layout.minimumWidth: 90; Layout.preferredWidth: 180 }
-        InfoColumn { visible: root.width >= 1050; title: "Health / resources"; value: root.health; tooltip: root.healthTooltip; Layout.minimumWidth: 120; Layout.preferredWidth: 180 }
-        InfoColumn { visible: root.width >= 1150; title: "Last Active"; value: root.lastActive; Layout.minimumWidth: 68; Layout.preferredWidth: 90 }
-
+        Text {
+            Layout.preferredWidth: columns.browser
+            textFormat: Text.PlainText; text: root.browser; color: Theme.text; font.pixelSize: 13; elide: Text.ElideRight
+        }
+        Text {
+            Layout.preferredWidth: columns.proxy
+            textFormat: Text.PlainText; text: root.direct ? "No proxy" : root.proxy
+            color: root.direct ? Theme.dim : Theme.text; font.pixelSize: 13; elide: Text.ElideRight
+            HoverHandler { id: proxyHover }
+            ToolTip.visible: proxyHover.hovered && truncated
+            ToolTip.text: root.proxy
+            ToolTip.delay: 500
+        }
+        Text {
+            visible: columns.health > 0
+            Layout.preferredWidth: columns.health
+            textFormat: Text.PlainText; text: root.health
+            color: root.health === "Not checked" ? Theme.dim : Theme.text; font.pixelSize: 13; elide: Text.ElideRight
+            HoverHandler { id: healthHover }
+            ToolTip.visible: healthHover.hovered && root.healthTooltip !== ""
+            ToolTip.text: root.healthTooltip
+            ToolTip.delay: 500
+        }
         Row {
-            Layout.minimumWidth: 24
-            Layout.preferredWidth: 96
-            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredWidth: columns.status
             spacing: 8
-            Rectangle { width: 7; height: 7; radius: 4; color: running ? Theme.success : root.lockedBy ? Theme.warning : Theme.dim; anchors.verticalCenter: parent.verticalCenter }
+            Rectangle { width: 7; height: 7; radius: 4; color: root.running ? Theme.success : root.lockedBy ? Theme.warning : Theme.border; anchors.verticalCenter: parent.verticalCenter }
             Text {
                 textFormat: Text.PlainText
                 text: root.lockedBy && !root.running
                     ? "Locked: " + root.lockedBy + (root.lockExpires ? " until " + new Date(root.lockExpires).toLocaleTimeString(Qt.locale(), "HH:mm") : "")
                     : root.status
-                color: Theme.muted
+                color: root.running ? Theme.success : Theme.muted
                 font.pixelSize: 13
-                anchors.verticalCenter: parent.verticalCenter
+                font.weight: root.running ? Font.DemiBold : Font.Normal
                 elide: Text.ElideRight
                 width: parent.width - 15
             }
         }
-
-        Row {
-            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-            Layout.minimumWidth: 124
-            spacing: 8
-            PrimaryButton { width: 36; icon: stopAllowed ? "stop" : "play"; text: ""; secondary: true; tooltip: stopAllowed ? "Stop browser" : "Open browser"; enabled: root.startAllowed || root.stopAllowed; onClicked: stopAllowed ? root.stopClicked() : root.startClicked() }
-            PrimaryButton { width: 36; icon: "settings"; text: ""; secondary: true; tooltip: "Profile settings"; enabled: root.canManage; onClicked: root.settingsClicked() }
-            PrimaryButton { width: 36; text: "..."; tooltip: "Profile actions"; secondary: true; onClicked: root.contextRequested(root.width - 220, root.height) }
+        RowLayout {
+            Layout.preferredWidth: columns.actions
+            Layout.maximumWidth: columns.actions
+            spacing: 6
+            PrimaryButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                text: root.stopAllowed ? "Stop" : "Open"
+                icon: root.stopAllowed ? "stop" : "play"
+                secondary: root.stopAllowed
+                tooltip: root.stopAllowed ? "Stop browser" : "Open browser"
+                enabled: root.startAllowed || root.stopAllowed
+                onClicked: root.stopAllowed ? root.stopClicked() : root.startClicked()
+            }
+            PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; icon: "settings"; text: ""; secondary: true; tooltip: "Profile settings"; enabled: root.canManage; onClicked: root.settingsClicked() }
+            PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; text: "\u22ef"; tooltip: "Profile actions"; secondary: true; onClicked: root.contextRequested(root.width - 220, root.height) }
         }
     }
 }

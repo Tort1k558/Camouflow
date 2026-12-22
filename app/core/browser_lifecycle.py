@@ -177,7 +177,7 @@ class BrowserLifecycleManager:
         self._close_listener_attached = True
 
     def _lookup_profile_processes(self) -> List[Dict[str, int]]:
-        """Find browser processes whose command line references the profile dir.
+        """Find browser processes whose command line references the profile dir, and their descendants.
 
         Windows-only best effort; returns a list of {'pid': int, 'memory': int} dicts.
         """
@@ -191,10 +191,19 @@ class BrowserLifecycleManager:
             "$target=$env:_CAMOUFLOW_PROFILE_DIR; "
             "$rx=[regex]::Escape($target); "
             "$rx='(?:^|\\s)(?:--user-data-dir=|-{1,2}profile\\s+)(?:\"' + $rx + '\"|' + $rx + ')(?=\\s|$)'; "
-            "@(Get-CimInstance Win32_Process | Where-Object { "
+            "$all=@(Get-CimInstance Win32_Process); "
+            "$found=@{}; $queue=New-Object System.Collections.Queue; "
+            "$all | Where-Object { "
             "  $_.CommandLine -and $_.CommandLine -match $rx -and "
             "  $_.Name -in @('firefox.exe','camoufox.exe','chrome.exe','chromium.exe') "
-            "}) | ForEach-Object { \"$($_.ProcessId)|$($_.WorkingSetSize)\" }"
+            "} | ForEach-Object { $found[$_.ProcessId]=$_; $queue.Enqueue($_) }; "
+            # Firefox content processes do not name the profile. A child cannot be older than its
+            # parent, which excludes unrelated processes after Windows reuses a process ID.
+            "$children=$all | Group-Object ParentProcessId -AsHashTable; "
+            "while ($queue.Count) { $parent=$queue.Dequeue(); foreach ($child in @($children[$parent.ProcessId])) { "
+            "  if ($child -and -not $found.ContainsKey($child.ProcessId) -and $child.CreationDate -ge $parent.CreationDate) { "
+            "    $found[$child.ProcessId]=$child; $queue.Enqueue($child) } } }; "
+            "$found.Values | ForEach-Object { \"$($_.ProcessId)|$($_.WorkingSetSize)\" }"
         )
         try:
             out = subprocess.check_output(

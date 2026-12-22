@@ -127,7 +127,7 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth: true; spacing: 7
                                     Text { text: "Browser profile"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                                    ComboBox {
+                                    PlainComboBox {
                                         id: profile; objectName: "aiProfileSelector"; Layout.fillWidth: true; Layout.preferredHeight: 40
                                         model: profilesBridge.selectionModel; textRole: "name"
                                         onCountChanged: Qt.callLater(root.ensureProfileSelection)
@@ -144,9 +144,9 @@ Item {
                             }
                             ColumnLayout {
                                 visible: root.optionsOpen; Layout.fillWidth: true; spacing: 8
-                                CheckBox { id: stayOnHost; objectName: "aiStayOnHost"; text: "Stay on the starting host"; checked: true }
-                                CheckBox { id: reviewActions; objectName: "aiConfirmActions"; text: "Ask before changing the page"; checked: true }
-                                CheckBox { id: localFiles; text: "Allow access to local files"; checked: false }
+                                PlainCheckBox { id: stayOnHost; objectName: "aiStayOnHost"; text: "Stay on the starting host"; checked: true }
+                                PlainCheckBox { id: reviewActions; objectName: "aiConfirmActions"; text: "Ask before changing the page"; checked: true }
+                                PlainCheckBox { id: localFiles; text: "Allow access to local files"; checked: false }
                                 FormField { id: stepsField; Layout.fillWidth: true; label: "Maximum steps (5–100)"; text: String(root.maxSteps); validator: IntValidator { bottom: 5; top: 100 } }
                                 Text { Layout.fillWidth: true; text: "Close the profile browser before starting. Cloud profiles are locked during the session."; color: Theme.muted; font.pixelSize: 11; wrapMode: Text.WordWrap }
                             }

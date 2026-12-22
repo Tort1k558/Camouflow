@@ -96,7 +96,7 @@ Flickable {
                     }
                 }
             }
-            CheckBox { id: showDefinition; text: "Show technical definition" }
+            PlainCheckBox { id: showDefinition; text: "Show technical definition" }
             ScrollView {
                 Layout.fillWidth: true; Layout.preferredHeight: 200; visible: showDefinition.checked
                 TextArea { text: recorderBridge.preview; readOnly: true; selectByMouse: true; font.family: Theme.monoFamily; font.pixelSize: 12; color: Theme.text; wrapMode: TextEdit.Wrap }

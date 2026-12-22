@@ -116,12 +116,6 @@ Item {
     }
     ConfirmDialog { id: confirmDialog }
     Menu {
-        id: profileImportMenu
-        parent: importButton; y: importButton.height
-        MenuItem { text: "Import profile list"; onTriggered: importDialog.open() }
-        MenuItem { text: appState.cloudEnabled ? "Restore archive (local workspace only)" : "Restore archive"; enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
-    }
-    Menu {
         id: selectedActionsMenu
         parent: selectedActionsButton; y: selectedActionsButton.height
         MenuItem { text: "Schedule scenario"; enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
@@ -141,106 +135,167 @@ Item {
         }
     }
 
+    readonly property var chosen: operationsBridge.selectedProfiles === "" ? [] : operationsBridge.selectedProfiles.split("\n")
+    function toggleAll(selected) {
+        var names = profilesBridge.visibleNames()
+        for (var i = 0; i < names.length; ++i) operationsBridge.selectProfile(names[i], selected)
+    }
+    Menu {
+        id: moreMenu
+        parent: moreButton; y: moreButton.height
+        MenuItem { text: "Import profile list"; enabled: importButtonState.allowed; onTriggered: importDialog.open() }
+        MenuItem { text: appState.cloudEnabled ? "Restore archive (local workspace only)" : "Restore archive"; enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
+        MenuSeparator {}
+        MenuItem { text: "Shared variables"; onTriggered: variablesDialog.open() }
+        MenuItem { text: "Tag presets"; enabled: importButtonState.allowed; onTriggered: root.openTagsModal() }
+    }
+    QtObject { id: importButtonState; readonly property bool allowed: profilesBridge.canManage && !profilesBridge.busy }
+
     ColumnLayout {
-        anchors.fill: parent; anchors.margins: 28; spacing: 14
+        anchors.fill: parent; anchors.margins: 28; spacing: 12
         RowLayout {
-            Layout.fillWidth: true
-            PageHeader { Layout.fillWidth: true; height: 72; title: "Profiles"; subtitle: "Browser sessions, identities and assigned connections" }
-            PrimaryButton { id: importButton; text: "Import"; icon: "save"; secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profileImportMenu.open() }
+            Layout.fillWidth: true; spacing: 8
+            PageHeader { Layout.fillWidth: true; height: 64; title: "Profiles"; subtitle: "Each profile keeps its own cookies, fingerprint and proxy" }
+            PrimaryButton { id: moreButton; objectName: "profilesMore"; text: "Import & more"; secondary: true; onClicked: moreMenu.open() }
             PlainComboBox {
                 id: newProfileEngine
                 objectName: "newProfileEngine"
-                Layout.preferredWidth: 160
+                Layout.preferredWidth: 150
                 model: ["Camoufox", "CloakBrowser", "Glint (preview)"]
                 currentIndex: ["camoufox", "cloakbrowser", "native"].indexOf(browserSettingsBridge.engine)
                 Accessible.name: "New profile engine"
                 enabled: profilesBridge.canManage && !profilesBridge.busy
             }
-            PrimaryButton { text: "New Profile"; icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
+            PrimaryButton { text: "New profile"; icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
         }
         RowLayout {
-            Layout.fillWidth: true; spacing: 12
-            SearchBox { id: search; Layout.fillWidth: true; Layout.preferredHeight: 42; placeholder: "Search profiles, tags or proxies"; onTextChanged: profilesBridge.setSearch(text) }
-            PrimaryButton { id: selectedActionsButton; text: "Selected actions"; enabled: operationsBridge.selectedProfiles !== ""; secondary: true; onClicked: selectedActionsMenu.open() }
-            PrimaryButton { text: "Run scenarios"; icon: "play"; secondary: true; enabled: scenariosBridge.canRun && profileList.count > 0; onClicked: appState.setPage("ScenarioRuns") }
-            PrimaryButton { text: "Local variables"; secondary: true; onClicked: variablesDialog.open() }
-        }
-        RowLayout {
-            Layout.fillWidth: true; spacing: 12
+            Layout.fillWidth: true; Layout.preferredHeight: 42; spacing: 10
+            visible: root.chosen.length === 0
+            SearchBox { id: search; Layout.preferredWidth: 340; Layout.preferredHeight: 40; placeholder: "Search profiles, tags or proxies"; onTextChanged: profilesBridge.setSearch(text) }
             ListView {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 38
-            orientation: ListView.Horizontal
-            spacing: 8
-            model: profilesBridge.stagesModel
-            clip: true
-            delegate: Rectangle {
-                width: tagText.width + 34
-                height: 34
-                radius: 11
-                color: model.selected ? Theme.primary : Theme.subtle
-                border.color: model.selected ? Theme.primaryLight : Theme.border
-                Text {
-                    id: tagText
-                    textFormat: Text.PlainText
-                    anchors.centerIn: parent
-                    text: model.name + "  " + model.count
-                    color: model.selected ? Theme.primaryText : Theme.muted
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                orientation: ListView.Horizontal
+                spacing: 6
+                clip: true
+                model: profilesBridge.stagesModel
+                delegate: Rectangle {
+                    width: tagText.width + 24
+                    height: 34
+                    radius: 17
+                    color: model.selected ? Theme.sidebar : tagMouse.containsMouse ? Theme.subtle : "transparent"
+                    border.color: model.selected ? Theme.sidebar : Theme.border
+                    Text {
+                        id: tagText
+                        textFormat: Text.PlainText
+                        anchors.centerIn: parent
+                        text: model.name + "  " + model.count
+                        color: model.selected ? Theme.sidebarText : Theme.muted
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                    }
+                    MouseArea { id: tagMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: profilesBridge.setStageFilter(model.name) }
                 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: profilesBridge.setStageFilter(model.name) }
             }
         }
-            PrimaryButton { text: "Local tag presets"; secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: root.openTagsModal() }
+        Rectangle {
+            objectName: "profileSelectionBar"
+            Layout.fillWidth: true; Layout.preferredHeight: 42
+            visible: root.chosen.length > 0
+            radius: Theme.radiusSm; color: Theme.sidebar
+            RowLayout {
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 5; spacing: 6
+                Text { Layout.fillWidth: true; text: root.chosen.length + " selected"; color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
+                PrimaryButton { objectName: "openSelected"; Layout.preferredHeight: 32; text: "Open"; icon: "play"; enabled: profilesBridge.canRun; onClicked: profilesBridge.startProfiles(root.chosen) }
+                PrimaryButton { objectName: "stopSelected"; Layout.preferredHeight: 32; text: "Stop"; icon: "stop"; secondary: true; onClicked: profilesBridge.stopProfiles(root.chosen) }
+                PrimaryButton { Layout.preferredHeight: 32; text: "Run scenario"; secondary: true; enabled: scenariosBridge.canRun; onClicked: appState.setPage("ScenarioRuns") }
+                PrimaryButton { id: selectedActionsButton; Layout.preferredHeight: 32; text: "Edit & archive"; secondary: true; onClicked: selectedActionsMenu.open() }
+                PrimaryButton { objectName: "clearSelection"; Layout.preferredHeight: 32; text: "Clear"; secondary: true; onClicked: operationsBridge.clearSelection() }
+            }
         }
-        ListView {
+        Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            id: profileList
-            EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: profileList.count === 0 && !profilesBridge.loading; title: search.text ? "No matching profiles" : "Your first profile starts here"; description: search.text ? "Try a different name, tag or proxy." : "Create a browser profile or import existing accounts."; icon: "user" }
-            BusyIndicator { anchors.centerIn: parent; running: profilesBridge.loading && profileList.count === 0; visible: running }
-            model: profilesBridge.model
-            spacing: 14
+            radius: Theme.radius
+            color: Theme.card
+            border.color: Theme.border
             clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
-            delegate: ProfileRow {
-                id: profileRow
-                width: ListView.view.width
-                chosen: operationsBridge.selectedProfiles.split("\n").indexOf(model.name) >= 0
-                onSelectionToggled: function(selected) { operationsBridge.selectProfile(model.name, selected) }
-                name: model.name
-                ident: model.id
-                browser: model.browser
-                proxy: model.proxy
-                health: model.health
-                healthTooltip: model.healthTooltip
-                lastActive: model.lastActive
-                status: model.status
-                tags: model.tags
-                running: model.running
-                lockedBy: model.lockedBy
-                lockExpires: model.lockExpires
-                canRun: profilesBridge.canRun
-                startAllowed: model.startAllowed
-                stopAllowed: model.stopAllowed
-                canManage: model.editAllowed
-                canAdmin: model.deleteAllowed
-                height: 78
-                onStartClicked: profilesBridge.startProfile(model.name)
-                onStopClicked: profilesBridge.stopProfile(model.name)
-                onSettingsClicked: root.openProfileModal(model.name)
-                onDeleteClicked: root.confirmDelete(model.name)
-                onContextRequested: function(x, y) {
-                    root.contextProfile = model.name
-                    root.contextActions = profilesBridge.actionState(model.name)
-                    var point = profileRow.mapToItem(root, x, y)
-                    profileMenu.popup(point.x, point.y)
+            Item {
+                id: tableHeader
+                x: 1; y: 1; width: parent.width - 2; height: 38
+                visible: profileList.count > 0
+                ProfileColumns { id: headerColumns; available: tableHeader.width }
+                component Heading: Text { color: Theme.dim; font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                RowLayout {
+                    anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 12; spacing: headerColumns.spacing
+                    PlainCheckBox {
+                        objectName: "selectAllProfiles"
+                        Layout.preferredWidth: headerColumns.check
+                        tristate: true
+                        checkState: root.chosen.length === 0 ? Qt.Unchecked : root.chosen.length >= profileList.count ? Qt.Checked : Qt.PartiallyChecked
+                        nextCheckState: function() { return checkState === Qt.Checked ? Qt.Unchecked : Qt.Checked }
+                        Accessible.name: "Select all shown profiles"
+                        onClicked: {
+                            root.toggleAll(checkState === Qt.Checked)
+                            checkState = Qt.binding(function() { return root.chosen.length === 0 ? Qt.Unchecked : root.chosen.length >= profileList.count ? Qt.Checked : Qt.PartiallyChecked })
+                        }
+                    }
+                    Heading { Layout.fillWidth: true; Layout.minimumWidth: 110; text: "Name" }
+                    Heading { Layout.preferredWidth: headerColumns.browser; text: "Browser" }
+                    Heading { Layout.preferredWidth: headerColumns.proxy; text: "Proxy" }
+                    Heading { visible: headerColumns.health > 0; Layout.preferredWidth: headerColumns.health; text: "Health" }
+                    Heading { Layout.preferredWidth: headerColumns.status; text: "Status" }
+                    Heading { Layout.preferredWidth: headerColumns.actions; text: profileList.count + (profileList.count === 1 ? " profile" : " profiles"); horizontalAlignment: Text.AlignRight }
+                }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
+            }
+            ListView {
+                id: profileList
+                objectName: "profileList"
+                x: 1; y: tableHeader.visible ? 39 : 1
+                width: parent.width - 2; height: parent.height - y - 1
+                EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: profileList.count === 0 && !profilesBridge.loading; title: search.text ? "No matching profiles" : "Your first profile starts here"; description: search.text ? "Try a different name, tag or proxy." : "Create a browser profile or import existing accounts."; icon: "user" }
+                BusyIndicator { anchors.centerIn: parent; running: profilesBridge.loading && profileList.count === 0; visible: running }
+                model: profilesBridge.model
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ProfileRow {
+                    id: profileRow
+                    width: ListView.view.width
+                    last: index === profileList.count - 1
+                    chosen: root.chosen.indexOf(model.name) >= 0
+                    onSelectionToggled: function(selected) { operationsBridge.selectProfile(model.name, selected) }
+                    name: model.name
+                    ident: model.id
+                    browser: model.browser
+                    proxy: model.proxy
+                    health: model.health
+                    healthTooltip: model.healthTooltip
+                    lastActive: model.lastActive
+                    status: model.status
+                    tags: model.tags
+                    running: model.running
+                    lockedBy: model.lockedBy
+                    lockExpires: model.lockExpires
+                    canRun: profilesBridge.canRun
+                    startAllowed: model.startAllowed
+                    stopAllowed: model.stopAllowed
+                    canManage: model.editAllowed
+                    canAdmin: model.deleteAllowed
+                    onStartClicked: profilesBridge.startProfile(model.name)
+                    onStopClicked: profilesBridge.stopProfile(model.name)
+                    onSettingsClicked: root.openProfileModal(model.name)
+                    onDeleteClicked: root.confirmDelete(model.name)
+                    onContextRequested: function(x, y) {
+                        root.contextProfile = model.name
+                        root.contextActions = profilesBridge.actionState(model.name)
+                        var point = profileRow.mapToItem(root, x, y)
+                        profileMenu.popup(point.x, point.y)
+                    }
                 }
             }
         }
-        Text { text: profileList.count + " profiles shown"; color: Theme.dim; font.pixelSize: 11 }
     }
     WorkspaceDialog {
         id: importDialog

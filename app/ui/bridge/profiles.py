@@ -1289,6 +1289,23 @@ class ProfilesBridge(QObject):
             return f"Profile {name} deleted"
         self._mutate(work, [name])
 
+    @pyqtSlot(result="QVariantList")
+    def visibleNames(self) -> list:  # noqa: N802
+        return [str(row.get("name") or "") for row in self._model.rows()]
+
+    @pyqtSlot("QVariantList")
+    def startProfiles(self, names) -> None:  # noqa: N802
+        """Open every selected profile that can be started; running and locked ones are left alone."""
+        for name in map(str, names):
+            if self.actionState(name).get("startAllowed"):
+                self.startProfile(name)
+
+    @pyqtSlot("QVariantList")
+    def stopProfiles(self, names) -> None:  # noqa: N802
+        for name in map(str, names):
+            if self.actionState(name).get("stopAllowed"):
+                self.stopProfile(name)
+
     @pyqtSlot(str)
     def startProfile(self, name: str) -> None:  # noqa: N802
         if getattr(self, "operations", None) and self.operations.isReserved(name):

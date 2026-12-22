@@ -180,7 +180,7 @@ try:
         ('model', round(time.monotonic() - profile_started, 3), len(ui.profiles._accounts_cache))))
     ui.profiles.message.connect(lambda _: profile_events.append(
         ('message', round(time.monotonic() - profile_started, 3))))
-    QMetaObject.invokeMethod(find(root, 'text', 'New Profile'), 'clicked')
+    QMetaObject.invokeMethod(find(root, 'text', 'New profile'), 'clicked')
     deadline = time.monotonic() + 3
     while True:
         pump(.05)

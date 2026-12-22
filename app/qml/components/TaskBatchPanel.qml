@@ -29,7 +29,7 @@ ColumnLayout {
         Text { Layout.fillWidth: true; text: "Download the headers, fill your inputs and import a UTF-8 CSV. Up to 200 rows / 1 MiB. Every row is checked before queuing."; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
         RowLayout {
             Layout.fillWidth: true
-            ComboBox { id: separator; objectName: "taskCsvSeparator"; model: ["Comma (,)", "Semicolon (;)"]; enabled: root.rows.length === 0 }
+            PlainComboBox { id: separator; objectName: "taskCsvSeparator"; model: ["Comma (,)", "Semicolon (;)"]; enabled: root.rows.length === 0 }
             PrimaryButton { text: "CSV template"; secondary: true; onClicked: templateDialog.open() }
             PrimaryButton { text: root.rows.length ? "Replace CSV" : "Import CSV"; secondary: true; onClicked: importDialog.open() }
         }
@@ -46,7 +46,7 @@ ColumnLayout {
                 color: modelData.duplicate ? Theme.muted : Theme.text; font.pixelSize: 12
             }
         }
-        CheckBox { id: skipDuplicates; objectName: "taskCsvSkipDuplicates"; visible: root.duplicateCount > 0; text: "Skip rows with identical inputs"; checked: false }
+        PlainCheckBox { id: skipDuplicates; objectName: "taskCsvSkipDuplicates"; visible: root.duplicateCount > 0; text: "Skip rows with identical inputs"; checked: false }
         Text { Layout.fillWidth: true; visible: root.rows.length > 0; text: "Rows run sequentially on this profile. A failed row does not stop other rows; nothing is automatically retried. Write file results get separate run folders. Scripts and website changes are not isolated."; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
         PrimaryButton {
             objectName: "queueTaskBatch"; visible: root.rows.length > 0

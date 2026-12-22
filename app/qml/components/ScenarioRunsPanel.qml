@@ -66,7 +66,7 @@ Flickable {
                 Layout.fillWidth: true
                 spacing: 12
                 visible: root.schedulingExpanded
-                CheckBox { text: "Debug in separate window"; checked: operationsBridge.debugEnabled; onToggled: operationsBridge.setDebugEnabled(checked) }
+                PlainCheckBox { text: "Debug in separate window"; checked: operationsBridge.debugEnabled; onToggled: operationsBridge.setDebugEnabled(checked) }
                 RowLayout {
                     Layout.fillWidth: true
                     ColumnLayout {
@@ -96,7 +96,7 @@ Flickable {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    ComboBox { id: policy; Layout.preferredWidth: 260; model: ["Keep assigned proxy", "Check assigned proxy; stop if failed", "Replace failed from selected pool"] }
+                    PlainComboBox { id: policy; Layout.preferredWidth: 260; model: ["Keep assigned proxy", "Check assigned proxy; stop if failed", "Replace failed from selected pool"] }
                     FormField { id: pool; Layout.fillWidth: true; label: "Replacement pool"; enabled: policy.currentIndex === 2 }
                     PrimaryButton { text: "Add to queue"; enabled: scenariosBridge.canRun && operationsBridge.selectedProfiles !== "" && scenario.currentIndex >= 0; onClicked: confirmation.ask("Queue these profiles? Scenario steps are saved with the job. Proxy replacement, if selected, persists the new assignment before launch.", function() { operationsBridge.enqueue(operationsBridge.selectedProfiles, scenario.currentText, scheduled.text, ["unchanged", "check", "replace_failed"][policy.currentIndex], pool.text) }, "Add to queue") }
                 }
@@ -119,7 +119,7 @@ Flickable {
                     text: operationsBridge.runQuery
                     onTextChanged: operationsBridge.setRunFilters(text, operationsBridge.runStatus)
                 }
-                ComboBox {
+                PlainComboBox {
                     objectName: "runStatusFilter"
                     Layout.preferredWidth: 180
                     model: ["All statuses", "queued", "running", "success", "failed", "canceled", "interrupted"]

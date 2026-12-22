@@ -37,7 +37,7 @@ Flickable {
             visible: root.mode === "bulk"; Layout.fillWidth: true; spacing: 12
             Text { text: "Local profiles only. Stop their browsers first. Preview is required; changed profiles invalidate the preview."; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             MultiField { id: bulkNames; text: operationsBridge.selectedProfiles; Layout.fillWidth: true; label: "Profile names — one per line"; fieldHeight: 90 }
-            ComboBox { id: bulkAction; model: ["Replace tag", "Assign proxy URL", "Replace engine settings JSON"] }
+            PlainComboBox { id: bulkAction; model: ["Replace tag", "Assign proxy URL", "Replace engine settings JSON"] }
             MultiField { id: bulkValue; Layout.fillWidth: true; label: bulkAction.currentIndex === 2 ? 'Value: {"engine":"camoufox","settings":{...}}' : "New value"; fieldHeight: 110 }
             RowLayout {
                 PrimaryButton { text: "Preview changes"; enabled: !operationsBridge.busy; onClicked: operationsBridge.previewBulk(bulkNames.text, ["tag", "proxy", "settings"][bulkAction.currentIndex], bulkValue.text) }
@@ -51,10 +51,10 @@ Flickable {
             visible: root.mode !== "bulk"; Layout.fillWidth: true; spacing: 16
             Text { Layout.fillWidth: true; text: "Local archives are not encrypted. Browser session files can contain passwords and cookies regardless of metadata settings. Close the browser before export. Restored browser sessions may remain machine-bound."; color: Theme.muted; wrapMode: Text.WordWrap }
             FormField { visible: root.mode === "backup"; id: backupName; text: operationsBridge.selectedProfiles.split("\n")[0] || ""; Layout.fillWidth: true; label: "Local profile to export" }
-            CheckBox { visible: root.mode === "backup"; id: sessions; text: "Include browser directory, cookies and sessions (sensitive)" }
-            CheckBox { visible: root.mode === "backup"; id: secrets; text: "Include profile secrets, scenarios and engine defaults (sensitive)" }
+            PlainCheckBox { visible: root.mode === "backup"; id: sessions; text: "Include browser directory, cookies and sessions (sensitive)" }
+            PlainCheckBox { visible: root.mode === "backup"; id: secrets; text: "Include profile secrets, scenarios and engine defaults (sensitive)" }
             PrimaryButton { visible: root.mode === "backup"; text: "Export archive…"; enabled: !operationsBridge.busy && backupName.text.trim() !== ""; onClicked: confirmation.ask("Create an unencrypted archive with the selected data? Store it securely. Existing files are never overwritten.", function() { exportDialog.open() }, "Export") }
-            CheckBox { visible: root.mode === "restore"; id: restoreScenarios; text: "Also restore archived scenarios"; checked: false }
+            PlainCheckBox { visible: root.mode === "restore"; id: restoreScenarios; text: "Also restore archived scenarios"; checked: false }
             FormField { visible: root.mode === "restore"; id: restoreName; Layout.fillWidth: true; label: "Restore under a NEW local profile name" }
             PrimaryButton { visible: root.mode === "restore"; text: "Verify & restore archive…"; enabled: !operationsBridge.busy && restoreName.text.trim() !== ""; onClicked: restoreDialog.open() }
             Text { visible: root.mode === "restore"; Layout.fillWidth: true; text: "Restore only trusted archives: checksums detect corruption, not a malicious author. Existing profiles are never replaced. Archived defaults apply only to the restored profile. Selected scenarios are imported under new names; originals and global settings are unchanged."; color: Theme.muted; wrapMode: Text.WordWrap }
