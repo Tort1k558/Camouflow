@@ -30,6 +30,29 @@ Flickable {
 
         SettingsSection {
             width: parent.width
+            height: 178
+            title: "Browser sessions"
+            subtitle: "What a profile keeps between launches"
+            icon: "globe"
+            accent: Theme.primary
+            Column {
+                anchors.fill: parent
+                spacing: 8
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    Text { text: "Reopen tabs when a profile starts"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    CheckBox {
+                        objectName: "restoreTabs"
+                        checked: settingsBridge ? settingsBridge.restoreTabs : true
+                        onToggled: settingsBridge.setRestoreTabs(checked)
+                    }
+                }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: "Cookies, including login sessions, are always kept. Scenario and AI runs use the same cookies but start with one clean tab. Unsaved form text is not restored." }
+            }
+        }
+
+        SettingsSection {
+            width: parent.width
             height: 294
             title: "App Settings"
             subtitle: "Runtime configuration"

@@ -52,6 +52,7 @@ def test_watchdog_keeps_existing_process_limit_semantics(monkeypatch, tmp_path, 
     manager = browser_lifecycle.BrowserLifecycleManager("owned", lambda: tmp_path, lambda: None,
         lambda: None, lambda: None, Mock(), resource_provider=None if tree is None else lambda: tree)
     manager._memory_limit_mb = 10
+    manager._memory_limit_enforced, manager._memory_stop_at = True, 0.0
     manager._lookup_profile_processes = lambda: [{"pid": 10, "memory": memory_mb * 1048576}]
     manager.notify_resource = reports.append
     manager.kill_profile_processes = Mock()
@@ -75,6 +76,7 @@ def test_watchdog_exposes_telemetry_failure_without_disabling_root_limit(monkeyp
     manager = browser_lifecycle.BrowserLifecycleManager("owned", lambda: tmp_path, lambda: None,
         lambda: None, lambda: None, Mock(), resource_provider=unavailable)
     manager._memory_limit_mb = 10
+    manager._memory_limit_enforced, manager._memory_stop_at = True, 0.0
     manager._lookup_profile_processes = lambda: [{"pid": 10, "memory": 20 * 1048576}]
     manager.notify_resource = reports.append
     manager.kill_profile_processes = Mock()

@@ -81,8 +81,11 @@ class BrowserInterface:
         browser_engine: Optional[str] = None,
         browser_settings: Optional[Dict[str, object]] = None,
         storage_scope: Optional[Dict[str, str]] = None,
+        restore_tabs: bool = False,
     ) -> None:
         self.profile_name = profile_name
+        self._restore_tabs = bool(restore_tabs)
+        self._session_keeper = None
         self.proxy = proxy
         self.keep_browser_open = keep_browser_open
         self.profile_root = (checked_profile_storage(self.profile_name, storage_scope)
@@ -292,6 +295,13 @@ class BrowserInterface:
         if not self.context or not self._storage_state_payload or self._storage_state_native:
             return
         payload = self._storage_state_payload
+        from .session_snapshot import import_needed, mark_imported
+
+        # A persistent profile keeps what was imported. Importing on every start would
+        # overwrite newer cookies with the old file.
+        digest = import_needed(Path(self.user_data_dir), lambda: json.dumps(payload, sort_keys=True).encode("utf-8"))
+        if digest is None:
+            return
         cookies = payload.get("cookies")
         if isinstance(cookies, list) and cookies:
             try:
@@ -319,6 +329,23 @@ class BrowserInterface:
             finally:
                 if restore_page is not None:
                     await restore_page.close()
+        mark_imported(Path(self.user_data_dir), digest)
+
+    async def _restore_session_cookies(self) -> None:
+        """Bring back cookies the browser dropped on exit; a failure must not block the launch."""
+        self._session_keeper = None
+        if not self.context or self._storage_state_native or not self._browser_settings.get("persistent_context", True):
+            return
+        from .session_snapshot import SessionKeeper
+
+        keeper = SessionKeeper(Path(self.user_data_dir), self.logger, self._restore_tabs)
+        try:
+            restored = await keeper.restore_cookies(self.context)
+            if restored:
+                self.logger.info("Restored %s cookies for %s", restored, self.profile_name)
+        except Exception:
+            self.logger.warning("Cannot restore the saved session for %s", self.profile_name, exc_info=True)
+        self._session_keeper = keeper
 
     def _probe_proxy_endpoint(self) -> bool:
         return self._proxy_service.probe_endpoint()
@@ -424,6 +451,7 @@ class BrowserInterface:
             else:
                 await self._start_camoufox()
             await self._restore_storage_state()
+            await self._restore_session_cookies()
         except BaseException:
             await self.close(force=True)
             raise
@@ -438,6 +466,8 @@ class BrowserInterface:
         self.logger.info("%s context started for %s", self.browser_engine, self.profile_name)
         self.page.set_default_navigation_timeout(60000)
         self.page.set_default_timeout(60000)
+        if self._session_keeper is not None:
+            await self._session_keeper.start(self.context, self.page)
         self._notify_browser_ready()
 
     async def _start_camoufox(self) -> None:
@@ -595,6 +625,10 @@ class BrowserInterface:
             return
 
         self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
+        keeper = getattr(self, "_session_keeper", None)
+        if keeper is not None:
+            self._session_keeper = None
+            await keeper.finish()
         teardown_timeout = (self._native_runtime.CLOSE_TIMEOUT_SECONDS if self._native_runtime is not None
                             else self.TEARDOWN_TIMEOUT_SECONDS)
         telemetry_cancelled = None

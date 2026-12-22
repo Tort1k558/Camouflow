@@ -41,11 +41,17 @@ class BrowserLifecycleManager:
             self._memory_limit_mb = max(0, int(os.environ.get("CAMOUFLOW_PROFILE_MEMORY_LIMIT_MB", "1536") or 0))
         except ValueError:
             self._memory_limit_mb = 1536
+        # The default only warns: stopping a heavy profile loses the user's work.
+        self._memory_limit_enforced = "CAMOUFLOW_PROFILE_MEMORY_LIMIT_MB" in os.environ
+        self._memory_warned = False
+        self._memory_stop_at: Optional[float] = None
 
     def reset_for_start(self) -> None:
         self._closed_notified = False
         self._process_exited_notified = False
         self._close_listener_attached = False
+        self._memory_warned = False
+        self._memory_stop_at = None
 
     def reset_ready(self) -> None:
         self._ready_notified = False
@@ -150,12 +156,24 @@ class BrowserLifecycleManager:
 
         _safe_attach(self._browser_provider(), "disconnected")
         _safe_attach(self._context_provider(), "close")
-        page = self._page_provider()
-        if page is not None:
+        context = self._context_provider()
+        pages = getattr(context, "pages", None)
+        if isinstance(pages, list):
+            # The browser is closed when its last tab is closed, not the first one.
+            def watch(page) -> None:
+                try:
+                    page.on("close", lambda *_args, **_kwargs: None if context.pages else self.notify_browser_closed())
+                except Exception:
+                    pass
+
+            for page in list(pages):
+                watch(page)
             try:
-                page.on("close", lambda *_args, **_kwargs: self.notify_browser_closed())
+                context.on("page", watch)
             except Exception:
                 pass
+        else:
+            _safe_attach(self._page_provider(), "close")
         self._close_listener_attached = True
 
     def _lookup_profile_processes(self) -> List[Dict[str, int]]:
@@ -226,6 +244,22 @@ class BrowserLifecycleManager:
             except Exception:
                 continue
 
+    MEMORY_STOP_GRACE_SECONDS = 20.0
+
+    def _handle_memory_limit(self, memory_mb: float) -> None:
+        """Warn by default; an explicit limit asks the owner to close first and kills only after a grace period."""
+        if not self._memory_limit_enforced:
+            if not self._memory_warned:
+                self._memory_warned = True
+                self.logger.warning("%s uses %.1f MB, above %s MB", self.profile_name, memory_mb, self._memory_limit_mb)
+            return
+        if self._memory_stop_at is None:
+            self._memory_stop_at = time.monotonic() + self.MEMORY_STOP_GRACE_SECONDS
+            self.logger.warning("Closing %s: %.1f MB exceeds %s MB", self.profile_name, memory_mb, self._memory_limit_mb)
+            self.notify_browser_closed()
+        elif time.monotonic() >= self._memory_stop_at:
+            self.kill_profile_processes()
+
     def start_process_watchdog(self) -> None:
         """
         Best-effort watchdog that fires process-exit callbacks when the browser window/process exits.
@@ -268,11 +302,7 @@ class BrowserLifecycleManager:
                             resource["process_tree"] = {"state": "unavailable", "error_type": type(error).__name__}
                     self.notify_resource(resource)
                     if resource["over_limit"]:
-                        self.logger.warning(
-                            "Stopping browser for %s: %.1f MB exceeds %s MB",
-                            self.profile_name, memory_mb, self._memory_limit_mb,
-                        )
-                        self.kill_profile_processes()
+                        self._handle_memory_limit(memory_mb)
 
                 if exists:
                     seen = True

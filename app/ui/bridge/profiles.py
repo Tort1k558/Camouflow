@@ -9,6 +9,7 @@ import json
 import logging
 import math
 import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import unquote, urlparse
@@ -41,6 +42,7 @@ from app.storage.db import (
 from app.ui.bridge.background import BackgroundRead
 from app.ui.bridge.cloud_permissions import allows, deny_message
 from app.ui.bridge.models import DictListModel
+from app.ui.bridge.settings import restore_tabs_enabled
 from app.ui.profile_resources import resource_presentation
 from app.utils.parsing import DEFAULT_ACCOUNT_TEMPLATE, parse_account_line
 
@@ -82,6 +84,7 @@ class ProfilesBridge(QObject):
         self._live_server_clients = {}
         self._pending_starts = {}
         self._browser_stops = {}
+        self._browser_threads = {}
         self._cookie_request_id = 0
         self._heartbeat_in_flight = False
         self._app_state = app_state
@@ -1359,6 +1362,7 @@ class ProfilesBridge(QObject):
                 browser_engine=engine,
                 browser_settings=settings,
                 storage_scope=acc.get("_storage_scope"),
+                restore_tabs=restore_tabs_enabled(),
             )
         except Exception as exc:
             self._on_browser_failed(name, None, exc)
@@ -1390,13 +1394,26 @@ class ProfilesBridge(QObject):
             else:
                 self.uiCall.emit(lambda: self._on_browser_closed(name, browser))
 
-        threading.Thread(target=worker, daemon=True, name="profile-browser").start()
+        thread = threading.Thread(target=worker, daemon=True, name="profile-browser")
+        self._browser_threads[name] = thread
+        thread.start()
+
+    SHUTDOWN_SECONDS = 15.0
+
+    def shutdown(self) -> None:
+        """Close open profiles on application exit so their tabs and cookies are saved."""
+        for stopped in list(self._browser_stops.values()):
+            stopped.set()
+        deadline = time.monotonic() + self.SHUTDOWN_SECONDS
+        for thread in list(self._browser_threads.values()):
+            thread.join(timeout=max(0.0, deadline - time.monotonic()))
 
     def _proxy_for(self, acc: Dict[str, Any]) -> str:
         return account_proxy(acc)
 
     def _on_browser_failed(self, name: str, browser: Optional[BrowserInterface], exc: Exception) -> None:
         self._browser_stops.pop(name, None)
+        self._browser_threads.pop(name, None)
         if self._live_browsers.get(name) is browser:
             self._live_browsers.pop(name, None)
         self._server_release_profile(name)
@@ -1406,6 +1423,7 @@ class ProfilesBridge(QObject):
 
     def _on_browser_closed(self, name: str, browser: BrowserInterface) -> None:
         self._browser_stops.pop(name, None)
+        self._browser_threads.pop(name, None)
         if self._live_browsers.get(name) is browser:
             self._live_browsers.pop(name, None)
         self._server_release_profile(name)

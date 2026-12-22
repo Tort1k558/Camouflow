@@ -6,6 +6,29 @@ build attached.
 
 ## Unreleased
 
+## 0.4.6 - 2026-12-23
+
+Profiles keep their tabs and logins between launches, on every engine.
+
+- **Tabs come back.** A profile reopens the tabs it had when it was closed by the
+  app, by its window's close button, or after a crash. Turn it off in
+  **Settings -> Browser sessions**. Scenario and AI runs still start with one
+  clean tab.
+- **Logins stay.** Browsers delete session cookies when they exit, which signed
+  profiles out of many sites. CamouFlow now keeps all cookies and returns only
+  the ones the browser no longer has, so newer values are never overwritten. The
+  snapshot is encrypted for the current Windows user.
+- Closing the first tab no longer closes the whole browser.
+- A profile above 1536 MB is no longer killed; the log shows a warning. A limit
+  set explicitly with `CAMOUFLOW_PROFILE_MEMORY_LIMIT_MB` closes the profile
+  properly first.
+- Quitting the app closes open profiles and saves their sessions.
+- A storage-state file is imported once per profile, not on every launch, so it
+  no longer replaces newer cookies with old ones.
+
+After a crash, changes from the last few seconds can be missing. Unsaved form text
+and `sessionStorage` are not restored.
+
 ## 0.4.5 - 2026-12-13
 
 First-run and support release for the desktop app.

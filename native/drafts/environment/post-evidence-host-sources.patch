@@ -15,7 +15,70 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  BROWSER_ENGINE_CAMOUFOX = "camoufox"
  BROWSER_ENGINE_CLOAKBROWSER = "cloakbrowser"
  BROWSER_ENGINE_NATIVE = "native"
-@@ -434,6 +441,7 @@ class BrowserInterface:
+@@ -74,8 +81,11 @@ class BrowserInterface:
+         browser_engine: Optional[str] = None,
+         browser_settings: Optional[Dict[str, object]] = None,
+         storage_scope: Optional[Dict[str, str]] = None,
++        restore_tabs: bool = False,
+     ) -> None:
+         self.profile_name = profile_name
++        self._restore_tabs = bool(restore_tabs)
++        self._session_keeper = None
+         self.proxy = proxy
+         self.keep_browser_open = keep_browser_open
+         self.profile_root = (checked_profile_storage(self.profile_name, storage_scope)
+@@ -285,6 +295,13 @@ class BrowserInterface:
+         if not self.context or not self._storage_state_payload or self._storage_state_native:
+             return
+         payload = self._storage_state_payload
++        from .session_snapshot import import_needed, mark_imported
++
++        # A persistent profile keeps what was imported. Importing on every start would
++        # overwrite newer cookies with the old file.
++        digest = import_needed(Path(self.user_data_dir), lambda: json.dumps(payload, sort_keys=True).encode("utf-8"))
++        if digest is None:
++            return
+         cookies = payload.get("cookies")
+         if isinstance(cookies, list) and cookies:
+             try:
+@@ -312,6 +329,23 @@ class BrowserInterface:
+             finally:
+                 if restore_page is not None:
+                     await restore_page.close()
++        mark_imported(Path(self.user_data_dir), digest)
++
++    async def _restore_session_cookies(self) -> None:
++        """Bring back cookies the browser dropped on exit; a failure must not block the launch."""
++        self._session_keeper = None
++        if not self.context or self._storage_state_native or not self._browser_settings.get("persistent_context", True):
++            return
++        from .session_snapshot import SessionKeeper
++
++        keeper = SessionKeeper(Path(self.user_data_dir), self.logger, self._restore_tabs)
++        try:
++            restored = await keeper.restore_cookies(self.context)
++            if restored:
++                self.logger.info("Restored %s cookies for %s", restored, self.profile_name)
++        except Exception:
++            self.logger.warning("Cannot restore the saved session for %s", self.profile_name, exc_info=True)
++        self._session_keeper = keeper
+ 
+     def _probe_proxy_endpoint(self) -> bool:
+         return self._proxy_service.probe_endpoint()
+@@ -417,6 +451,7 @@ class BrowserInterface:
+             else:
+                 await self._start_camoufox()
+             await self._restore_storage_state()
++            await self._restore_session_cookies()
+         except BaseException:
+             await self.close(force=True)
+             raise
+@@ -431,9 +466,12 @@ class BrowserInterface:
+         self.logger.info("%s context started for %s", self.browser_engine, self.profile_name)
+         self.page.set_default_navigation_timeout(60000)
+         self.page.set_default_timeout(60000)
++        if self._session_keeper is not None:
++            await self._session_keeper.start(self.context, self.page)
          self._notify_browser_ready()
  
      async def _start_camoufox(self) -> None:
@@ -23,6 +86,102 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          launch_kwargs = self._build_launch_kwargs()
          self.logger.info("Launching Camoufox for %s with kwargs keys: %s", self.profile_name, sorted(launch_kwargs))
          Camoufox = _import_camoufox()
+@@ -587,6 +625,10 @@ class BrowserInterface:
+             return
+ 
+         self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
++        keeper = getattr(self, "_session_keeper", None)
++        if keeper is not None:
++            self._session_keeper = None
++            await keeper.finish()
+         teardown_timeout = (self._native_runtime.CLOSE_TIMEOUT_SECONDS if self._native_runtime is not None
+                             else self.TEARDOWN_TIMEOUT_SECONDS)
+         telemetry_cancelled = None
+diff --git a/app/core/browser_lifecycle.py b/app/core/browser_lifecycle.py
+--- a/app/core/browser_lifecycle.py
++++ b/app/core/browser_lifecycle.py
+@@ -41,11 +41,17 @@ class BrowserLifecycleManager:
+             self._memory_limit_mb = max(0, int(os.environ.get("CAMOUFLOW_PROFILE_MEMORY_LIMIT_MB", "1536") or 0))
+         except ValueError:
+             self._memory_limit_mb = 1536
++        # The default only warns: stopping a heavy profile loses the user's work.
++        self._memory_limit_enforced = "CAMOUFLOW_PROFILE_MEMORY_LIMIT_MB" in os.environ
++        self._memory_warned = False
++        self._memory_stop_at: Optional[float] = None
+ 
+     def reset_for_start(self) -> None:
+         self._closed_notified = False
+         self._process_exited_notified = False
+         self._close_listener_attached = False
++        self._memory_warned = False
++        self._memory_stop_at = None
+ 
+     def reset_ready(self) -> None:
+         self._ready_notified = False
+@@ -150,12 +156,24 @@ class BrowserLifecycleManager:
+ 
+         _safe_attach(self._browser_provider(), "disconnected")
+         _safe_attach(self._context_provider(), "close")
+-        page = self._page_provider()
+-        if page is not None:
++        context = self._context_provider()
++        pages = getattr(context, "pages", None)
++        if isinstance(pages, list):
++            # The browser is closed when its last tab is closed, not the first one.
++            def watch(page) -> None:
++                try:
++                    page.on("close", lambda *_args, **_kwargs: None if context.pages else self.notify_browser_closed())
++                except Exception:
++                    pass
++
++            for page in list(pages):
++                watch(page)
+             try:
+-                page.on("close", lambda *_args, **_kwargs: self.notify_browser_closed())
++                context.on("page", watch)
+             except Exception:
+                 pass
++        else:
++            _safe_attach(self._page_provider(), "close")
+         self._close_listener_attached = True
+ 
+     def _lookup_profile_processes(self) -> List[Dict[str, int]]:
+@@ -226,6 +244,22 @@ class BrowserLifecycleManager:
+             except Exception:
+                 continue
+ 
++    MEMORY_STOP_GRACE_SECONDS = 20.0
++
++    def _handle_memory_limit(self, memory_mb: float) -> None:
++        """Warn by default; an explicit limit asks the owner to close first and kills only after a grace period."""
++        if not self._memory_limit_enforced:
++            if not self._memory_warned:
++                self._memory_warned = True
++                self.logger.warning("%s uses %.1f MB, above %s MB", self.profile_name, memory_mb, self._memory_limit_mb)
++            return
++        if self._memory_stop_at is None:
++            self._memory_stop_at = time.monotonic() + self.MEMORY_STOP_GRACE_SECONDS
++            self.logger.warning("Closing %s: %.1f MB exceeds %s MB", self.profile_name, memory_mb, self._memory_limit_mb)
++            self.notify_browser_closed()
++        elif time.monotonic() >= self._memory_stop_at:
++            self.kill_profile_processes()
++
+     def start_process_watchdog(self) -> None:
+         """
+         Best-effort watchdog that fires process-exit callbacks when the browser window/process exits.
+@@ -268,11 +302,7 @@ class BrowserLifecycleManager:
+                             resource["process_tree"] = {"state": "unavailable", "error_type": type(error).__name__}
+                     self.notify_resource(resource)
+                     if resource["over_limit"]:
+-                        self.logger.warning(
+-                            "Stopping browser for %s: %.1f MB exceeds %s MB",
+-                            self.profile_name, memory_mb, self._memory_limit_mb,
+-                        )
+-                        self.kill_profile_processes()
++                        self._handle_memory_limit(memory_mb)
+ 
+                 if exists:
+                     seen = True
 diff --git a/app/services/ai_agent/templates.py b/app/services/ai_agent/templates.py
 --- a/app/services/ai_agent/templates.py
 +++ b/app/services/ai_agent/templates.py
@@ -133,6 +292,77 @@ diff --git a/app/ui/bridge/logs.py b/app/ui/bridge/logs.py
      @pyqtSlot()
      def clear(self) -> None:
          self._rows = []
+diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
+--- a/app/ui/bridge/profiles.py
++++ b/app/ui/bridge/profiles.py
+@@ -9,6 +9,7 @@ import json
+ import logging
+ import math
+ import threading
++import time
+ from pathlib import Path
+ from typing import Any, Dict, List, Optional
+ from urllib.parse import unquote, urlparse
+@@ -41,6 +42,7 @@ from app.storage.db import (
+ from app.ui.bridge.background import BackgroundRead
+ from app.ui.bridge.cloud_permissions import allows, deny_message
+ from app.ui.bridge.models import DictListModel
++from app.ui.bridge.settings import restore_tabs_enabled
+ from app.ui.profile_resources import resource_presentation
+ from app.utils.parsing import DEFAULT_ACCOUNT_TEMPLATE, parse_account_line
+ 
+@@ -82,6 +84,7 @@ class ProfilesBridge(QObject):
+         self._live_server_clients = {}
+         self._pending_starts = {}
+         self._browser_stops = {}
++        self._browser_threads = {}
+         self._cookie_request_id = 0
+         self._heartbeat_in_flight = False
+         self._app_state = app_state
+@@ -1359,6 +1362,7 @@ class ProfilesBridge(QObject):
+                 browser_engine=engine,
+                 browser_settings=settings,
+                 storage_scope=acc.get("_storage_scope"),
++                restore_tabs=restore_tabs_enabled(),
+             )
+         except Exception as exc:
+             self._on_browser_failed(name, None, exc)
+@@ -1390,13 +1394,26 @@ class ProfilesBridge(QObject):
+             else:
+                 self.uiCall.emit(lambda: self._on_browser_closed(name, browser))
+ 
+-        threading.Thread(target=worker, daemon=True, name="profile-browser").start()
++        thread = threading.Thread(target=worker, daemon=True, name="profile-browser")
++        self._browser_threads[name] = thread
++        thread.start()
++
++    SHUTDOWN_SECONDS = 15.0
++
++    def shutdown(self) -> None:
++        """Close open profiles on application exit so their tabs and cookies are saved."""
++        for stopped in list(self._browser_stops.values()):
++            stopped.set()
++        deadline = time.monotonic() + self.SHUTDOWN_SECONDS
++        for thread in list(self._browser_threads.values()):
++            thread.join(timeout=max(0.0, deadline - time.monotonic()))
+ 
+     def _proxy_for(self, acc: Dict[str, Any]) -> str:
+         return account_proxy(acc)
+ 
+     def _on_browser_failed(self, name: str, browser: Optional[BrowserInterface], exc: Exception) -> None:
+         self._browser_stops.pop(name, None)
++        self._browser_threads.pop(name, None)
+         if self._live_browsers.get(name) is browser:
+             self._live_browsers.pop(name, None)
+         self._server_release_profile(name)
+@@ -1406,6 +1423,7 @@ class ProfilesBridge(QObject):
+ 
+     def _on_browser_closed(self, name: str, browser: BrowserInterface) -> None:
+         self._browser_stops.pop(name, None)
++        self._browser_threads.pop(name, None)
+         if self._live_browsers.get(name) is browser:
+             self._live_browsers.pop(name, None)
+         self._server_release_profile(name)
 diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
 --- a/app/ui/bridge/proxies.py
 +++ b/app/ui/bridge/proxies.py
@@ -161,6 +391,49 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
      @pyqtProperty(QObject, constant=True)
      def poolsModel(self) -> QObject:  # noqa: N802
          return self._pools_model
+diff --git a/app/ui/bridge/settings.py b/app/ui/bridge/settings.py
+--- a/app/ui/bridge/settings.py
++++ b/app/ui/bridge/settings.py
+@@ -17,6 +17,12 @@ from app.storage.db import DATA_ROOT, db_get_setting, db_set_settings
+ from app.ui.bridge.models import DictListModel
+ 
+ ONBOARDING_COMPLETED_KEY = "onboarding_completed"
++RESTORE_TABS_KEY = "restore_tabs"
++
++
++def restore_tabs_enabled() -> bool:
++    """Reopen the tabs of a profile on its next manual launch; on unless switched off."""
++    return (db_get_setting(RESTORE_TABS_KEY) or "true").strip().lower() in {"1", "true", "yes", "on"}
+ 
+ 
+ class SettingsBridge(QObject):
+@@ -44,6 +50,15 @@ class SettingsBridge(QObject):
+     def stagesModel(self) -> QObject:  # noqa: N802
+         return self._stages_model
+ 
++    @pyqtProperty(bool, notify=changed)
++    def restoreTabs(self) -> bool:  # noqa: N802
++        return restore_tabs_enabled()
++
++    @pyqtSlot(bool)
++    def setRestoreTabs(self, enabled: bool) -> None:  # noqa: N802
++        if self._persist({RESTORE_TABS_KEY: "true" if enabled else "false"}):
++            self.changed.emit()
++
+     @pyqtProperty(bool, notify=changed)
+     def serverEnabled(self) -> bool:  # noqa: N802
+         session = get_server_session()
+diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
+--- a/app/ui/qml_app.py
++++ b/app/ui/qml_app.py
+@@ -81,6 +81,7 @@ class QmlApplication:
+         self._install_context()
+         self._install_icon()
+         QTimer.singleShot(4000, self.user.maybeAutoSync)
++        self.app.aboutToQuit.connect(self.profiles.shutdown)
+         self.app.aboutToQuit.connect(self._workspace_lock.unlock)
+ 
+     def _resource_path(self, relative: str) -> Path:
 diff --git a/app/version.py b/app/version.py
 --- a/app/version.py
 +++ b/app/version.py
@@ -169,4 +442,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.4.5"
++APP_VERSION = "0.4.6"

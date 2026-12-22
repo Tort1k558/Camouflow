@@ -2,17 +2,22 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "fd5ccff1f18875556ab0ff104361ffd7f8953a7d256bb35401befcbe13309638",
+  "patch_sha256": "377689fd275d2da13c4d59f69e77fac617c17f26710a333d0555cb5ba379928b",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
+    "app/core/browser_lifecycle.py": "bf2909e181348e30c7312c17e4a54259880588c50f329992335acda325e621d3",
     "app/services/ai_agent/templates.py": "a9d4bd6913d2a28782c5c9b56a6493292f8a3975bf4f6335ed4dea3d68be5844",
     "app/ui/bridge/ai.py": "a7fd4c7f8abf814833ef02618e57f6ca91146273b4fe0bfbe484135672bf4398",
     "app/ui/bridge/logs.py": "bf117699cd6725bdd5fedc186ed944a11076cd40d19960326867063d28be1064",
+    "app/ui/bridge/profiles.py": "ea13a1ca2f142e1c60e578fb1a4421dc227ec4ec9e264ec7f7db57af168e5aca",
     "app/ui/bridge/proxies.py": "3a835b485f2fb84e5b70d50bb8771ada8f6b4ed6915d31f1edeb8dee49d0c52f",
+    "app/ui/bridge/settings.py": "32a445dec6ac7d6d47dabd5650bf2d5f219e8c007ea48f57c541facede983092",
+    "app/ui/qml_app.py": "1bbc6a6ee2ac4587dd02134ea1667de6f5197576ee76c688b23386fc7ea9d917",
     "app/version.py": "61a186c9465fd34d917833f8fdb00a459e7f70f6769063858ee92b1ea4c60c13"
   },
   "added": [
     "app/core/camoufox_install.py",
+    "app/core/session_snapshot.py",
     "app/services/diagnostics.py",
     "app/services/partners.py"
   ]

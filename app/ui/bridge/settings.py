@@ -17,6 +17,12 @@ from app.storage.db import DATA_ROOT, db_get_setting, db_set_settings
 from app.ui.bridge.models import DictListModel
 
 ONBOARDING_COMPLETED_KEY = "onboarding_completed"
+RESTORE_TABS_KEY = "restore_tabs"
+
+
+def restore_tabs_enabled() -> bool:
+    """Reopen the tabs of a profile on its next manual launch; on unless switched off."""
+    return (db_get_setting(RESTORE_TABS_KEY) or "true").strip().lower() in {"1", "true", "yes", "on"}
 
 
 class SettingsBridge(QObject):
@@ -43,6 +49,15 @@ class SettingsBridge(QObject):
     @pyqtProperty(QObject, constant=True)
     def stagesModel(self) -> QObject:  # noqa: N802
         return self._stages_model
+
+    @pyqtProperty(bool, notify=changed)
+    def restoreTabs(self) -> bool:  # noqa: N802
+        return restore_tabs_enabled()
+
+    @pyqtSlot(bool)
+    def setRestoreTabs(self, enabled: bool) -> None:  # noqa: N802
+        if self._persist({RESTORE_TABS_KEY: "true" if enabled else "false"}):
+            self.changed.emit()
 
     @pyqtProperty(bool, notify=changed)
     def serverEnabled(self) -> bool:  # noqa: N802

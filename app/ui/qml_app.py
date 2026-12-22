@@ -81,6 +81,7 @@ class QmlApplication:
         self._install_context()
         self._install_icon()
         QTimer.singleShot(4000, self.user.maybeAutoSync)
+        self.app.aboutToQuit.connect(self.profiles.shutdown)
         self.app.aboutToQuit.connect(self._workspace_lock.unlock)
 
     def _resource_path(self, relative: str) -> Path:
