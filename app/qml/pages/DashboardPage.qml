@@ -5,188 +5,119 @@ import theme 1.0
 import "../components"
 
 Flickable {
-    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
     id: root
+    objectName: "overviewPage"
     property var bridge: typeof dashboardBridge !== "undefined" ? dashboardBridge : null
+    readonly property bool cloud: !!appState && appState.cloudEnabled
+    readonly property bool started: !!bridge && bridge.profiles > 0
     contentWidth: width
-    contentHeight: content.height + 64
+    contentHeight: content.implicitHeight + 56
     clip: true
+    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-    Column {
+    component Counter: Rectangle {
+        id: counter
+        property string label: ""
+        property int value: 0
+        property string note: ""
+        property string page: ""
+        property bool alert: false
+        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 92
+        radius: Theme.radius
+        color: counterHover.hovered ? Theme.input : Theme.card
+        border.width: activeFocus ? 2 : 1
+        border.color: activeFocus ? Theme.primaryInk : alert ? Theme.danger : Theme.border
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: label + ": " + value + (note ? ", " + note : "")
+        Keys.onSpacePressed: appState.setPage(page)
+        HoverHandler { id: counterHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: appState.setPage(counter.page) }
+        Column {
+            x: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+            Text { text: counter.label; color: Theme.muted; font.pixelSize: 13 }
+            Row {
+                spacing: 10
+                Text { id: number; text: counter.value; color: counter.alert && counter.note === "" ? Theme.danger : Theme.text; font.pixelSize: 28; font.weight: Font.DemiBold }
+                Text { anchors.baseline: number.baseline; text: counter.note; color: counter.alert ? Theme.danger : Theme.muted; font.pixelSize: 12 }
+            }
+        }
+    }
+    component Panel: Rectangle {
+        id: panel
+        property string title: ""
+        property string action: ""
+        property string page: ""
+        property string empty: ""
+        property alias model: list.model
+        property int rows: 6
+        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
+        Layout.preferredHeight: 56 + (list.count ? Math.min(rows, list.count) * 54 : 84)
+        radius: Theme.radius; color: Theme.card; border.color: Theme.border; clip: true
+        Text { x: 18; y: 18; text: panel.title; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
+        PrimaryButton { visible: panel.action !== ""; anchors.right: parent.right; anchors.rightMargin: 10; y: 10; height: 34; text: panel.action; secondary: true; onClicked: appState.setPage(panel.page) }
+        Text { visible: list.count === 0; x: 18; y: 62; width: parent.width - 36; text: panel.empty; color: Theme.muted; font.pixelSize: 13; wrapMode: Text.WordWrap }
+        ListView {
+            id: list
+            x: 1; y: 55; width: parent.width - 2; height: parent.height - 56
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            delegate: Item {
+                width: ListView.view.width; height: 54
+                Rectangle { width: parent.width; height: 1; color: Theme.borderSubtle }
+                Rectangle { x: 18; width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: model.accent }
+                Column {
+                    x: 38; width: parent.width - 38 - 110; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    Text { width: parent.width; textFormat: Text.PlainText; text: model.title; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Text { width: parent.width; textFormat: Text.PlainText; text: model.desc; color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
+                }
+                Text { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: model.meta; color: Theme.dim; font.pixelSize: 12 }
+            }
+        }
+    }
+
+    ColumnLayout {
         id: content
-        width: parent.width - 56
-        x: 28
-        y: 24
-        spacing: 26
+        x: 28; y: 24; width: parent.width - 56; spacing: 16
 
-        PageHeader {
-            width: parent.width
-            title: "Workspace overview"
-            subtitle: root.bridge ? root.bridge.operatorSummary : "Workspace overview"
+        RowLayout {
+            Layout.fillWidth: true; spacing: 8
+            PageHeader { Layout.fillWidth: true; height: 64; title: "Overview"; subtitle: root.cloud ? root.bridge.operatorSummary : "What is running and what needs your attention" }
+            PrimaryButton { visible: root.started; text: "Open profiles"; icon: "user"; secondary: true; onClicked: appState.setPage("Profiles") }
+            PrimaryButton { visible: root.started; text: "New run"; icon: "play"; onClicked: { operationsBridge.clearSelection(); appState.setPage("ScenarioRuns") } }
         }
 
         Rectangle {
-            width: parent.width
-            height: 174
-            radius: Theme.radiusLg
-            color: Theme.primary
-            clip: true
-            Column {
-                x: 26; y: 23
-                width: parent.width - 240
-                spacing: 10
-                Text { text: "KEEP YOUR CONTEXT. FIND YOUR FLOW."; color: Theme.primaryInk; font.family: Theme.monoFamily; font.pixelSize: 9; font.letterSpacing: 1.2 }
-                Text { text: "Describe once. Replay on every profile."; color: Theme.primaryText; font.pixelSize: 28; font.weight: Font.Medium; font.letterSpacing: -0.8 }
-                Text { width: parent.width; text: appState && appState.cloudEnabled ? "Team: " + (appState.cloudTeamName || "No team") + " / " + appState.cloudStatus : "Record or describe a browser task, review it, then run it from the queue."; color: Theme.primaryInk; font.pixelSize: 12; elide: Text.ElideRight }
-                Row { spacing: 10
-                    PrimaryButton { objectName: "dashboardDemoButton"; width: 150; text: "Run the demo"; icon: "play"; visible: !(appState && appState.cloudEnabled); onClicked: aiBridge.openStarterDemo() }
-                    PrimaryButton { width: 144; text: "Open profiles"; icon: "user"; secondary: true; onClicked: appState.setPage("Profiles") }
-                    PrimaryButton { width: 146; text: "Build a scenario"; icon: "workflow"; secondary: true; onClicked: appState.setPage("Scenarios") }
+            objectName: "overviewStart"
+            Layout.fillWidth: true; Layout.preferredHeight: startColumn.implicitHeight + 48
+            visible: !root.started && !root.cloud
+            radius: Theme.radius; color: Theme.sidebar
+            ColumnLayout {
+                id: startColumn
+                x: 26; y: 24; width: parent.width - 52; spacing: 10
+                Text { text: "See it work in a minute"; color: Theme.sidebarText; font.pixelSize: 22; font.weight: Font.DemiBold }
+                Text { Layout.fillWidth: true; text: "The demo creates a profile and a ready scenario that saves a sample table to a file. No accounts and no network access."; color: Theme.sidebarText; opacity: 0.8; font.pixelSize: 13; wrapMode: Text.WordWrap }
+                RowLayout {
+                    Layout.topMargin: 6; spacing: 8
+                    PrimaryButton { objectName: "dashboardDemoButton"; text: "Try the demo"; icon: "play"; onClicked: aiBridge.openStarterDemo() }
+                    PrimaryButton { text: "Create my own profile"; secondary: true; onClicked: appState.setPage("Profiles") }
                 }
             }
-            Rectangle {
-                width: 158; height: 106; radius: 9; rotation: 12
-                anchors.right: parent.right; anchors.rightMargin: 32; y: 27
-                color: "#c3df76"; border.color: "#9bb34f"
-            }
-            Rectangle {
-                width: 158; height: 106; radius: 9; rotation: -8
-                anchors.right: parent.right; anchors.rightMargin: 54; y: 44
-                color: Theme.primary; border.color: "#9bb34f"
-                Rectangle { y: 24; width: parent.width; height: 1; color: "#9bb34f" }
-                Text { x: 12; y: 7; text: "profile_01"; font.family: Theme.monoFamily; font.pixelSize: 8; color: Theme.primaryInk }
-                Brand { compact: true; anchors.centerIn: parent; scale: 1.6; ink: Theme.primaryText }
-                Text { anchors.bottom: parent.bottom; anchors.bottomMargin: 9; x: 12; text: "LOCAL / ISOLATED"; font.family: Theme.monoFamily; font.pixelSize: 7; font.letterSpacing: 1; color: Theme.primaryInk }
-            }
-        }
-
-        GridLayout {
-            width: parent.width
-            columns: 4
-            columnSpacing: 14
-            rowSpacing: 0
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 132; color: "transparent"; StatCard { anchors.fill: parent; label: "Profiles"; value: root.bridge ? root.bridge.profiles : 0; change: (root.bridge ? root.bridge.locked : 0) + " locked"; icon: "user"; accent: Theme.primaryInk } }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 132; color: "transparent"; StatCard { anchors.fill: parent; label: "Active profiles"; value: root.bridge ? root.bridge.running : 0; change: "+" + (root.bridge ? root.bridge.running : 0); icon: "globe"; accent: Theme.success } }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 132; color: "transparent"; StatCard { anchors.fill: parent; label: "Failed Runs"; value: root.bridge ? root.bridge.failedRuns : 0; change: "recent"; icon: "play"; accent: root.bridge && root.bridge.failedRuns > 0 ? Theme.danger : Theme.warning } }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 132; color: "transparent"; StatCard { anchors.fill: parent; label: "Proxy Issues"; value: root.bridge ? root.bridge.failedProxies : 0; change: (root.bridge ? root.bridge.proxies : 0) + " total"; icon: "zap"; accent: root.bridge && root.bridge.failedProxies > 0 ? Theme.danger : Theme.pink } }
         }
 
         RowLayout {
-            width: parent.width
-            spacing: 20
-
-            GlassCard {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 330
-                padding: 22
-
-                Row {
-                    id: liveHeader
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    spacing: 12
-                    Rectangle { width: 36; height: 36; radius: 12; color: "transparent"; border.color: Theme.primaryInk; LineIcon { anchors.centerIn: parent; name: "zap"; color: Theme.primaryInk; size: 19 } }
-                    Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2; Text { text: "Activity feed"; color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold } Text { text: "Locks, runs and team activity"; color: Theme.muted; font.pixelSize: 12 } }
-                }
-
-                ListView {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: liveHeader.bottom
-                    anchors.topMargin: 18
-                    anchors.bottom: parent.bottom
-                    spacing: 0
-                    model: root.bridge ? root.bridge.activityModel : null
-                    clip: true
-
-                    delegate: Rectangle {
-                        width: ListView.view.width
-                        height: 58
-                        color: "transparent"
-                        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: Theme.borderSubtle }
-                        Row {
-                            anchors.fill: parent
-                            anchors.leftMargin: 2
-                            anchors.rightMargin: 2
-                            spacing: 12
-                            Rectangle { width: 7; height: 7; radius: 4; color: model.type === "warning" ? Theme.warning : model.type === "success" ? Theme.success : Theme.primary; anchors.verticalCenter: parent.verticalCenter }
-                            Column { width: parent.width - 92; anchors.verticalCenter: parent.verticalCenter; spacing: 3; Text { textFormat: Text.PlainText; text: model.title; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width } Text { textFormat: Text.PlainText; text: model.desc; color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width } }
-                            Text { textFormat: Text.PlainText; text: model.time; color: Theme.dim; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
-                        }
-                    }
-                }
-            }
-
-            GlassCard {
-                Layout.preferredWidth: 360
-                Layout.preferredHeight: 330
-                padding: 22
-
-                Row {
-                    id: qaHead
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    spacing: 12
-                    Rectangle { width: 36; height: 36; radius: 12; color: "transparent"; border.color: Theme.emerald; LineIcon { anchors.centerIn: parent; name: "zap"; color: Theme.emerald; size: 18 } }
-                    Text { text: "Workspace health"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 17; anchors.verticalCenter: parent.verticalCenter }
-                }
-
-                ListView {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: qaHead.bottom
-                    anchors.topMargin: 18
-                    anchors.bottom: parent.bottom
-                    spacing: 8
-                    clip: true
-                    model: root.bridge ? root.bridge.issuesModel : null
-                    delegate: Rectangle {
-                        width: ListView.view.width
-                        height: 58
-                        radius: 12
-                        color: "transparent"
-                        border.color: Theme.borderSubtle
-                        Rectangle { width: 4; height: parent.height - 18; radius: 2; anchors.left: parent.left; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter; color: model.accent }
-                        Column {
-                            anchors.left: parent.left
-                            anchors.leftMargin: 20
-                            anchors.right: parent.right
-                            anchors.rightMargin: 10
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 3
-                            Text { textFormat: Text.PlainText; text: model.title; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                            Text { textFormat: Text.PlainText; text: model.desc; color: Theme.muted; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width }
-                            Text { textFormat: Text.PlainText; text: model.meta; color: Theme.dim; font.pixelSize: 10; elide: Text.ElideRight; width: parent.width }
-                        }
-                    }
-                }
-            }
+            Layout.fillWidth: true; spacing: 12
+            Counter { label: "Profiles"; value: root.bridge ? root.bridge.profiles : 0; note: root.bridge && root.bridge.locked > 0 ? root.bridge.locked + " locked" : ""; page: "Profiles" }
+            Counter { label: "Open now"; value: root.bridge ? root.bridge.running : 0; page: "Profiles" }
+            Counter { label: "Failed runs"; value: root.bridge ? root.bridge.failedRuns : 0; alert: value > 0; page: "ScenarioRuns" }
+            Counter { label: "Proxies"; value: root.bridge ? root.bridge.proxies : 0; note: root.bridge && root.bridge.failedProxies > 0 ? root.bridge.failedProxies + " not working" : ""; alert: !!root.bridge && root.bridge.failedProxies > 0; page: "Proxies" }
         }
 
-        GlassCard {
-            width: parent.width
-            height: 210
-            padding: 22
-            Text { id: rsTitle; text: "Active operations"; color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-            ListView {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: rsTitle.bottom
-                anchors.topMargin: 16
-                anchors.bottom: parent.bottom
-                orientation: ListView.Horizontal
-                spacing: 14
-                model: root.bridge ? root.bridge.operatorModel : null
-                delegate: GlassCard {
-                    width: 300
-                    height: 126
-                    padding: 16
-                    Rectangle { width: 4; height: 42; radius: 2; color: model.accent }
-                    Text { x: 14; textFormat: Text.PlainText; text: model.title; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 14; width: parent.width - 20; elide: Text.ElideRight }
-                    Text { x: 14; y: 28; textFormat: Text.PlainText; text: model.desc; color: Theme.muted; font.pixelSize: 12; width: parent.width - 20; elide: Text.ElideRight }
-                    Text { x: 14; y: 78; textFormat: Text.PlainText; text: model.meta; color: Theme.dim; font.pixelSize: 11; width: parent.width - 20; elide: Text.ElideRight }
-                }
-            }
+        RowLayout {
+            Layout.fillWidth: true; spacing: 12
+            Panel { objectName: "overviewIssues"; title: "Needs attention"; model: root.bridge ? root.bridge.issuesModel : null; empty: "Nothing. No failed runs and no failed proxy checks." }
+            Panel { objectName: "overviewRuns"; title: "Recent runs"; action: "All runs"; page: "ScenarioRuns"; model: root.bridge ? root.bridge.operatorModel : null; empty: "Runs of your scenarios will appear here." }
         }
+        Panel { objectName: "overviewTeam"; visible: root.cloud; title: "Team activity"; model: root.bridge ? root.bridge.activityModel : null; empty: "No team activity yet." }
     }
 }

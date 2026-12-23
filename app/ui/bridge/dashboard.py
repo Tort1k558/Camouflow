@@ -21,7 +21,7 @@ class DashboardBridge(QObject):
         super().__init__(parent)
         self._profiles_bridge = profiles_bridge
         self._app_state = app_state
-        self._activity = DictListModel(["type", "title", "desc", "time"], parent=self)
+        self._activity = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
         self._running = DictListModel(["name", "browser", "proxy", "uptime", "color"], parent=self)
         self._operator = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
         self._issues = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
@@ -203,7 +203,7 @@ class DashboardBridge(QObject):
             rows.append({
                 "type": "run",
                 "title": str(run.get("scenario_name") or "Scenario"),
-                "desc": f"{status or 'running'} / {run.get('profile_name') or 'profile'}",
+                "desc": f"{(status or 'running').capitalize()} \u00b7 {run.get('profile_name') or 'profile'}",
                 "meta": self._duration(run),
                 "accent": "#3f714a" if status == "success" else "#b33d47" if status == "failed" else "#94671c",
             })
@@ -235,8 +235,6 @@ class DashboardBridge(QObject):
                         "meta": str(pool_name),
                         "accent": "#b33d47",
                     })
-        if not rows:
-            rows.append({"type": "ok", "title": "No reported issues", "desc": "No failures in the available checks and run history", "meta": "now", "accent": "#3f714a"})
         return rows[:12]
 
     def _activity_rows(self, audit_rows, scenario_runs) -> list[dict]:
@@ -246,15 +244,9 @@ class DashboardBridge(QObject):
                 "type": "info",
                 "title": str(row.get("action") or "Activity"),
                 "desc": " ".join(part for part in [str(row.get("entity_type") or ""), str(row.get("entity_id") or "")[:8]] if part),
-                "time": str(row.get("created_at") or "")[:19].replace("T", " "),
+                "meta": str(row.get("created_at") or "")[:16].replace("T", " "),
+                "accent": "#6f7a68",
             })
-        if not rows:
-            rows = [
-                {"type": "success", "title": "System ready", "desc": "Operator dashboard online", "time": "now"},
-                {"type": "info", "title": f"{self.profiles} profiles loaded", "desc": "Workspace synchronized", "time": "now"},
-                {"type": "warning", "title": f"{self.failedRuns} failed runs", "desc": "Recent scenario failures", "time": "now"},
-                {"type": "info", "title": f"{self.proxies} proxies", "desc": f"{self.failedProxies} failed checks", "time": "now"},
-            ]
         return rows
 
     @staticmethod
@@ -264,4 +256,4 @@ class DashboardBridge(QObject):
             return f"{ms / 1000:.1f}s"
         if ms > 0:
             return f"{ms}ms"
-        return "running"
+        return "" if str(run.get("status") or "").lower() in {"queued", "canceled", "interrupted"} else "running"

@@ -6,6 +6,9 @@ build attached.
 
 ## Unreleased
 
+- **Overview shows what matters:** failed runs and proxies that need attention, recent
+  runs, and counters that open their page. A new workspace offers the demo first.
+
 ## 0.4.8 - 2026-12-23
 
 An important fix for Camoufox profiles: their fingerprint is now the same on every launch.
