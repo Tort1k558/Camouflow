@@ -75,9 +75,9 @@ def test_deleted_profile_returns_with_everything(workspace):
 
 
 def test_making_room_does_not_touch_a_living_profile():
-    make("\u041c\u0430\u0433\u0430\u0437\u0438\u043d", "alive")
-    trash.make_room("\u0420\u0435\u043a\u043b\u0430\u043c\u0430")  # the same folder name after transliteration
-    assert session("\u041c\u0430\u0433\u0430\u0437\u0438\u043d") == "alive" and trash.items() == []
+    make("My shop", "alive")
+    trash.make_room("My_shop")  # the same folder
+    assert session("My shop") == "alive" and trash.items() == []
 
 
 def test_failed_deletion_changes_nothing(monkeypatch):

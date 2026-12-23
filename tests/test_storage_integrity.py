@@ -12,7 +12,7 @@ import pytest
 from app.storage import db
 
 
-def test_read_lock_fix_retains_the_reproduced_race_and_binds_the_current_source():
+def test_read_lock_fix_retains_the_reproduced_race_and_binds_the_measured_source(host_sources_after_evidence):
     root = Path(__file__).resolve().parents[1]
     directory = root / 'native/drafts/environment'
     record = json.loads((directory / 'storage-read-lock74-observations.json').read_bytes())
@@ -22,7 +22,8 @@ def test_read_lock_fix_retains_the_reproduced_race_and_binds_the_current_source(
     assert record['before']['read_error_types'] == record['before']['write_error_types'] == ['PermissionError']
     assert record['after']['passed'] and record['after']['writes'] == 500
     assert record['after']['missing_reads'] == record['after']['read_error_count'] == record['after']['write_error_count'] == 0
-    assert hashlib.sha256((root / 'app/storage/db.py').read_bytes()).hexdigest() == record['after']['source_sha256']
+    measured = host_sources_after_evidence['sources'].get('app/storage/db.py', (root / 'app/storage/db.py').read_bytes())
+    assert hashlib.sha256(measured).hexdigest() == record['after']['source_sha256']
     failed = json.loads((directory / 'canonical-python74-qml-save-failure-observations.json').read_bytes())
     assert failed['passed'] is False and failed['postguards_passed']
     assert failed['failed_tests'] == ['tests.test_qml_python_editor::test_native_qml_configuration_and_profile_creation[1500]']

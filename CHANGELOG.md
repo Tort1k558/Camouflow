@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+- **Profiles with names of the same length in Russian, Chinese and other alphabets can exist
+  together.** The second one used to be refused with an unclear message. Existing profiles
+  keep their cookies: their folders are moved once at the first start.
+
 ## 0.4.19 - 2026-12-24
 
 New profiles never inherit a deleted one, and deleted profiles can be restored.

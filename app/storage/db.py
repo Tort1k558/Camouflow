@@ -1,7 +1,9 @@
 from functools import wraps
 from threading import RLock
 
+import hashlib
 import json
+import unicodedata
 import logging
 import os
 import re
@@ -241,8 +243,40 @@ class Scenario:
     description: Optional[str] = None
 
 
+# Folders that could not be moved to their new names yet, by the lower-case profile name.
+_OLD_FOLDERS: Dict[str, str] = {}
+
+
+def _old_profile_folder(name: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9_.-]", "_", name or "profile")
+
+
 def _safe_profile_name(email: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9_.-]", "_", email or "profile")
+    """Folder name of a profile. Letters outside English become "_", so such names also get a mark:
+    without it all names of the same length would share one folder."""
+    folder = _old_profile_folder(email)
+    if (email or "").isascii():
+        return folder
+    key = unicodedata.normalize("NFC", email).casefold()
+    return _OLD_FOLDERS.get(key) or f"{folder[:60]}-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:10]}"
+
+
+def _move_old_profile_folders() -> None:
+    """Once, for profiles created before names got a mark. A folder in use is moved at a later start."""
+    for account in _load_accounts_raw(strict=False):
+        name = str(account.get("name") or "").strip()
+        if not name or name.isascii():
+            continue
+        key = unicodedata.normalize("NFC", name).casefold()
+        _OLD_FOLDERS.pop(key, None)
+        old, new = PROFILES_DIR / _old_profile_folder(name), PROFILES_DIR / _safe_profile_name(name)
+        if not old.is_dir() or old.is_symlink() or old.is_junction() or new.exists():
+            continue
+        try:
+            old.rename(new)
+        except OSError:
+            _OLD_FOLDERS[key] = old.name
+            LOGGER.warning("A profile folder is in use and keeps its old name for now")
 
 
 def profile_dir_for_email(email: str) -> Path:
@@ -385,6 +419,7 @@ def init_db() -> None:
     Initialize JSON storage.
     """
     _ensure_storage()
+    _move_old_profile_folders()
 
     # Seed sample scenario in filesystem storage if none exist
     if not any(SCENARIOS_DIR.glob("*.json")):

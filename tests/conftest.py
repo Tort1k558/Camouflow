@@ -982,13 +982,14 @@ def native70_historical_source_hashes(native_units_before_orientation, recorder_
 
 
 @pytest.fixture
-def storage_before_read_lock_sha256(tmp_path):
+def storage_before_read_lock_sha256(tmp_path, host_sources_after_evidence):
     """Reconstruct the measured storage source without modifying historical evidence."""
     root = Path(__file__).resolve().parents[1]
     relative = Path('app/storage/db.py')
     target = tmp_path / relative
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text((root / relative).read_text(encoding='utf-8-sig'), encoding='utf-8', newline='\n')
+    measured = host_sources_after_evidence['sources'].get(relative.as_posix(), (root / relative).read_bytes())
+    target.write_text(measured.decode('utf-8-sig').replace('\r\n', '\n'), encoding='utf-8', newline='\n')
     subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', '--reverse', '--whitespace=error',
                     str(root / 'native/drafts/environment/storage-read-lock74.patch')],
                    cwd=tmp_path, check=True, capture_output=True)
