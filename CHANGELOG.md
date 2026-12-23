@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+- **The scenario editor asks only for what a step needs.** Conditions, file names and tab
+  numbers are ordinary fields instead of JSON, actions and next steps are chosen from lists
+  and mistakes are explained before saving. Renaming a step keeps the arrows that point to
+  it. Settings the form does not show stay untouched.
 - **Glint profiles differ from each other.** Each profile keeps its own Windows text
   rendering, processor threads and memory, the same on every launch. Its canvas
   fingerprint is therefore its own, without altering pixels after drawing, which sites can

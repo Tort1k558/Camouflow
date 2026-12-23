@@ -24,6 +24,7 @@ from app.storage.db import (
     init_db,
 )
 from app.ui.bridge.cloud_permissions import allows, deny_message
+from app.services import step_form
 from app.ui.bridge.models import DictListModel
 from app.ui.bridge.background import BackgroundRead
 from app.services.server_client import get_server_session
@@ -85,6 +86,8 @@ class ScenariosBridge(QObject):
     selectedChanged = pyqtSignal()
     categoryChanged = pyqtSignal()
     selectedStepChanged = pyqtSignal()
+    stepDraftChanged = pyqtSignal()
+    stepLoaded = pyqtSignal()
     runProfileChanged = pyqtSignal()
     runsChanged = pyqtSignal()
     marketChanged = pyqtSignal()
@@ -95,6 +98,8 @@ class ScenariosBridge(QObject):
 
     def __init__(self, profiles_bridge=None, app_state=None, parent=None) -> None:
         super().__init__(parent)
+        self._step_draft: Dict[str, Any] = {}
+        self.selectedStepChanged.connect(self._reset_step_draft)
         self.uiCall.connect(self._invoke_ui)
         self._profiles_bridge = profiles_bridge
         self._app_state = app_state
@@ -997,91 +1002,103 @@ class ScenariosBridge(QObject):
     def selectedStep(self) -> Dict[str, Any]:  # noqa: N802
         return dict(self._selected_step() or {})
 
-    @pyqtSlot(str, str, str, str, str, str, str, int, float, str, str, str)
-    def saveStep(
-        self,
-        tag: str,
-        action: str,
-        selector: str,
-        selector_type: str,
-        value: str,
-        variable: str,
-        pattern: str,
-        timeout_ms: int,
-        seconds: float,
-        next_success: str,
-        next_error: str,
-        extra_json: str,
-    ) -> None:  # noqa: N802
+    def _reset_step_draft(self) -> None:
+        self._step_draft = dict(self._selected_step() or {})
+        self.stepDraftChanged.emit()
+        self.stepLoaded.emit()
+
+    @pyqtProperty("QVariantList", notify=stepDraftChanged)
+    def stepForm(self) -> list:  # noqa: N802
+        return step_form.describe(self._step_draft)
+
+    @pyqtProperty(str, notify=stepDraftChanged)
+    def stepAction(self) -> str:  # noqa: N802
+        return str(self._step_draft.get("action") or "")
+
+    @pyqtProperty(str, notify=stepDraftChanged)
+    def stepExtra(self) -> str:  # noqa: N802
+        extra = step_form.extra(self._step_draft)
+        return json.dumps(extra, ensure_ascii=False, indent=2) if extra else ""
+
+    @pyqtProperty("QVariantList", notify=stepDraftChanged)
+    def stepTargets(self) -> list:  # noqa: N802
+        """Steps this one can continue with. Several steps may share an action, so the tag is shown too."""
+        rows = [{"value": "", "label": "Next step in order"}]
+        for index, step in enumerate(self._current_steps):
+            tag = str(step.get("tag") or "")
+            if tag and index and index != self._selected_step_index:
+                title = self._title_for_step(step, index)
+                rows.append({"value": tag, "label": tag if title.lower() == tag.lower() else f"{tag} ({title})"})
+        known = {row["value"] for row in rows}
+        for key in ("next_success_step", "next_error_step"):
+            target = str(self._step_draft.get(key) or "")
+            if target and target not in known:
+                known.add(target)
+                rows.append({"value": target, "label": f"{target} (missing step)"})
+        return rows
+
+    @pyqtSlot(str)
+    def changeStepAction(self, action: str) -> None:  # noqa: N802
+        """Turn the draft into another action, keeping what both actions understand."""
+        if self._selected_step_index <= 0 or action not in step_form.FIELDS or action in {"start", self.stepAction}:
+            return
+        old, new = self._step_draft, self._default_step(action)
+        shared = {row["key"]: row["value"] for row in step_form.describe(old) if row["value"] not in ("", None)}
+        kept = {key: value for key, value in shared.items() if key in {"selector", "selector_type", "timeout_ms", "url"}
+                and key in {row["key"] for row in step_form.describe(new)}}
+        new = step_form.apply(new, kept) if kept else new
+        new.update({key: old[key] for key in ("tag", "next_success_step", "next_error_step", "_pos") if key in old})
+        self._step_draft = new
+        self.stepDraftChanged.emit()
+
+    @pyqtSlot(str, str, str, str, str, result=str)
+    def saveStepForm(self, tag: str, values_json: str, next_success: str, next_error: str, extra_json: str) -> str:  # noqa: N802
+        """Save the edited step; returns what to correct, or an empty string."""
         if not self._ensure_allowed("manager"):
-            return
-        if self._selected_step_index < 0:
-            return
-        old = dict(self._current_steps[self._selected_step_index])
-        action = str(action or old.get("action") or "sleep")
-        step: Dict[str, Any] = {"action": action}
-        clean_tag = str(tag or old.get("tag") or "").strip()
-        if clean_tag:
-            step["tag"] = clean_tag
-        selector = str(selector or "").strip()
-        if selector:
-            step["selector"] = selector
-            step["selector_type"] = str(selector_type or "css").strip() or "css"
-        value = str(value or "").strip()
-        variable = str(variable or "").strip()
-        pattern = str(pattern or "").strip()
-        if value:
-            step["value"] = value
-        if action == "goto" and value:
-            step["url"] = value
-        if action == "type" and value:
-            step["text"] = value
-            step["clear"] = bool(old.get("clear", True))
-        if action == "set_var" and variable:
-            step["name"] = variable
-        if action in {"extract_text", "http_request"} and variable:
-            step["to_var"] = variable
-        if action == "parse_var":
-            if variable:
-                step["from_var"] = variable
-            if pattern:
-                step["pattern"] = pattern
-                step["targets_string"] = pattern
-        if action == "pop_shared" and pattern:
-            step["pattern"] = pattern
-            step["targets_string"] = pattern
-        if timeout_ms:
-            step["timeout_ms"] = int(timeout_ms)
-        if seconds:
-            step["seconds"] = float(seconds)
-        if next_success:
-            step["next_success_step"] = str(next_success).strip()
-        if next_error:
-            step["next_error_step"] = str(next_error).strip()
-        if isinstance(old.get("_pos"), dict):
-            step["_pos"] = old["_pos"]
-        extra_json = str(extra_json or "").strip()
-        if extra_json:
-            try:
-                extra = json.loads(extra_json)
-                if isinstance(extra, dict):
-                    step.update(extra)
-            except Exception as exc:
-                self._emit_message(f"Extra JSON error: {exc}")
-                return
-        if self._selected_step_index == 0:
-            step["action"] = "start"
-            step["tag"] = "Start"
-        if step.get("action") == "python":
-            from app.services.python_script import validate_script
-            try:
+            return "You cannot change this scenario"
+        index = self._selected_step_index
+        if not 0 <= index < len(self._current_steps):
+            return "Select a step first"
+        try:
+            extra = json.loads(extra_json) if extra_json.strip() else {}
+            if not isinstance(extra, dict):
+                raise ValueError
+        except ValueError:
+            return "Other settings must be a JSON object"
+        old = self._current_steps[index]
+        old_tag = str(old.get("tag") or "")
+        tag = tag.strip() or old_tag
+        if index and any(str(step.get("tag") or "") == tag for position, step in enumerate(self._current_steps) if position != index):
+            return f'Another step is already called "{tag}"'
+        draft = dict(self._step_draft)
+        try:
+            if draft.get("action") == "python":
+                step = {**draft, **extra}
+            else:
+                step = step_form.apply(draft, json.loads(values_json), extra)
+            for key, target in (("next_success_step", next_success.strip()), ("next_error_step", next_error.strip())):
+                step.pop(key, None)
+                if target:
+                    step[key] = target
+            if tag:
+                step["tag"] = tag
+            if index == 0:
+                step["action"], step["tag"] = "start", "Start"
+            if step.get("action") == "python":
+                from app.services.python_script import validate_script
                 validate_script(step)
-            except (ValueError, SyntaxError, TypeError) as exc:
-                self._emit_message(str(exc))
-                return
-        self._current_steps[self._selected_step_index] = step
+        except (ValueError, SyntaxError, TypeError) as exc:
+            return str(exc)
+        if index and old_tag and tag != old_tag:
+            # Arrows point to steps by name, so a renamed step keeps its incoming arrows.
+            for other in self._current_steps:
+                for key in ("next_success_step", "next_error_step", "true_step", "false_step"):
+                    if other.get(key) == old_tag:
+                        other[key] = tag
+        self._current_steps[index] = step
         self._save_current()
         self._emit_message("Step saved")
+        return ""
 
     @pyqtSlot(QQuickTextDocument)
     def highlightPython(self, document):

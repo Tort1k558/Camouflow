@@ -18,10 +18,20 @@ Item {
     onEditorHasDraftsChanged: operationsBridge.setEditorDraftsPresent(editorHasDrafts)
     Component.onDestruction: operationsBridge.setEditorDraftsPresent(false)
 
+    property var stepValues: ({})
+    property string stepError: ""
+    property bool stepAdvanced: false
     function stepEditorSignature() {
-        return JSON.stringify([stepTag.text, stepAction.text, stepSelector.text,
-            stepSelectorType.text, stepValue.text, stepVariable.text, stepPattern.text,
-            stepTimeout.text, stepSeconds.text, stepNextOk.text, stepNextErr.text, stepExtra.text])
+        return JSON.stringify([stepTag.text, scenariosBridge.stepAction, stepValues, stepNextOk.chosen, stepNextErr.chosen, stepExtra.text])
+    }
+    function setStepValue(key, value) {
+        var next = Object.assign({}, stepValues)
+        next[key] = value
+        stepValues = next
+        stepError = ""
+    }
+    function saveStep() {
+        stepError = scenariosBridge.saveStepForm(stepTag.text, JSON.stringify(stepValues), stepNextOk.chosen, stepNextErr.chosen, stepExtra.text)
     }
 
     function markScenarioSaved() {
@@ -51,31 +61,28 @@ Item {
         onTriggered: root.scenarioSaved = false
     }
 
+    function loadStepValues() {
+        var values = {}
+        var form = scenariosBridge.stepForm
+        for (var i = 0; i < form.length; ++i) values[form[i].key] = form[i].value
+        stepValues = values
+        stepExtra.text = scenariosBridge.stepExtra
+        stepError = ""
+    }
     function reloadStepEditor() {
         var step = scenariosBridge.selectedStep()
         stepTag.text = step.tag || ""
-        stepAction.text = step.action || ""
-        stepSelector.text = step.selector || ""
-        stepSelectorType.text = step.selector_type || "css"
-        stepValue.text = step.value || step.url || step.text || step.message || ""
-        stepVariable.text = step.name || step.to_var || step.from_var || step.variable || ""
-        stepPattern.text = step.pattern || step.targets_string || ""
-        stepTimeout.text = step.timeout_ms ? String(step.timeout_ms) : "0"
-        stepSeconds.text = step.seconds ? String(step.seconds) : "0"
-        stepNextOk.text = step.next_success_step || ""
-        stepNextErr.text = step.next_error_step || ""
-        var extra = {}
-        var skip = {"tag":1,"action":1,"selector":1,"selector_type":1,"value":1,"url":1,"text":1,"message":1,"name":1,"to_var":1,"from_var":1,"variable":1,"pattern":1,"targets_string":1,"timeout_ms":1,"seconds":1,"next_success_step":1,"next_error_step":1,"_pos":1}
-        for (var k in step) if (!skip[k]) extra[k] = step[k]
-        stepExtra.text = JSON.stringify(extra, null, 2)
+        stepNextOk.chosen = step.next_success_step || ""
+        stepNextErr.chosen = step.next_error_step || ""
+        loadStepValues()
         stepEditorBaseline = stepEditorSignature()
     }
 
     Connections {
         target: scenariosBridge
-        function onSelectedStepChanged() { root.reloadStepEditor() }
+        function onStepLoaded() { root.reloadStepEditor() }
+        function onStepDraftChanged() { root.loadStepValues() }
         function onSelectedChanged() {
-            root.reloadStepEditor()
             if (root.lastCanvasScenarioName !== scenariosBridge.selectedName) {
                 root.lastCanvasScenarioName = scenariosBridge.selectedName
                 actionCanvas.resetView()
@@ -210,36 +217,27 @@ Item {
                 anchors.fill: parent
                 Rectangle {
                     width: parent.width
-                    height: 96
+                    height: 58
                     color: Theme.background
-                    border.color: Theme.borderSubtle
-                    Text { anchors.left: parent.left; anchors.leftMargin: 22; anchors.top: parent.top; anchors.topMargin: 12; text: "Action map"; color: Theme.primaryLight; font.pixelSize: 18; font.weight: Font.DemiBold }
-                    RowLayout { anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 12; y: 43; spacing: 8
-                        PrimaryButton { text: "Variables"; icon: "settings"; secondary: true; enabled: scenariosBridge.canManage; onClicked: { root.openVariableEditor(""); variablesDialog.open() } }
-                        PrimaryButton {
-                            text: root.scenarioSaved ? "Saved" : "Save"
-                            icon: "save"
-                            secondary: true
-                            enabled: scenariosBridge.canManage
-                            onClicked: {
-                                scenariosBridge.saveSelected(scenarioNameEdit.text, scenarioDescEdit.text)
-
-                            }
-                        }
-                        PrimaryButton { text: "Configure run"; icon: "play"; enabled: scenariosBridge.canRun && scenariosBridge.selectedName !== ""; onClicked: operationsBridge.prepareRun(operationsBridge.selectedProfiles) }
-
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.borderSubtle }
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 18; anchors.rightMargin: 12; spacing: 8
+                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: scenariosBridge.selectedName || "Scenario"; color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        PrimaryButton { text: "Shared variables"; secondary: true; enabled: scenariosBridge.canManage; onClicked: { root.openVariableEditor(""); variablesDialog.open() } }
+                        PrimaryButton { text: root.scenarioSaved ? "Saved" : "Save"; icon: "save"; secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.saveSelected(scenarioNameEdit.text, scenarioDescEdit.text) }
+                        PrimaryButton { text: "Run"; icon: "play"; enabled: scenariosBridge.canRun && scenariosBridge.selectedName !== ""; onClicked: operationsBridge.prepareRun(operationsBridge.selectedProfiles) }
                     }
                 }
                 ScenarioCanvas {
                     id: actionCanvas
                     width: parent.width
-                    height: parent.height - 96
+                    height: parent.height - 58
                     model: scenariosBridge.stepsModel
                     onNodeSelected: function(row) { scenariosBridge.selectStep(row) }
                     onNodeMoved: function(row, x, y) { scenariosBridge.setStepPosition(row, x, y) }
                     onNodeContextRequested: function(row, x, y) {
                         scenariosBridge.selectStep(row)
-                        stepMenu.popup(x, y + 96)
+                        stepMenu.popup(x, y + 58)
                     }
                     onLinkRequested: function(sourceRow, targetRow, kind) {
                         scenariosBridge.linkSteps(sourceRow, targetRow, kind)
@@ -248,7 +246,7 @@ Item {
                         linkMenu.sourceRow = sourceRow
                         linkMenu.targetRow = targetRow
                         linkMenu.kind = kind
-                        linkMenu.popup(x, y + 96)
+                        linkMenu.popup(x, y + 58)
                     }
                     onDeleteRequested: function(row) {
                         scenariosBridge.selectStep(row)
@@ -275,63 +273,127 @@ Item {
                     x: 18
                     y: 20
                     spacing: 14
-                    Text { text: "Node Properties"; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
-                    Row { width: parent.width; spacing: 8
-                        PrimaryButton { width: (parent.width - 8) / 2; text: "Copy"; secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.duplicateStep() }
-                        PrimaryButton { width: (parent.width - 8) / 2; text: "Delete"; danger: true; enabled: scenariosBridge.canManage; onClicked: root.confirmDeleteStep() }
+                    component Caption: Text { color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                    component TargetBox: Column {
+                        id: target
+                        property string label: ""
+                        property string chosen: ""
+                        readonly property var targets: scenariosBridge.stepTargets
+                        spacing: 7
+                        Caption { text: target.label }
+                        PlainComboBox {
+                            width: target.width
+                            model: target.targets; textRole: "label"
+                            Accessible.name: target.label
+                            currentIndex: { for (var i = 0; i < target.targets.length; ++i) if (target.targets[i].value === target.chosen) return i; return 0 }
+                            onActivated: function(index) { target.chosen = target.targets[index].value }
+                        }
                     }
-                    FormField { id: stepTag; width: parent.width; label: "Tag" }
+                    RowLayout {
+                        width: parent.width; spacing: 6
+                        Text { Layout.fillWidth: true; text: "Step settings"; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
+                        PrimaryButton { Layout.preferredHeight: 32; text: "Copy"; secondary: true; enabled: scenariosBridge.canManage && scenariosBridge.selectedStepIndex > 0; onClicked: scenariosBridge.duplicateStep() }
+                        PrimaryButton { Layout.preferredHeight: 32; Layout.preferredWidth: 34; icon: "trash"; text: ""; tooltip: "Delete step"; secondary: true; enabled: scenariosBridge.canManage && scenariosBridge.selectedStepIndex > 0; onClicked: root.confirmDeleteStep() }
+                    }
+                    Column {
+                        width: parent.width; spacing: 7
+                        Caption { text: "Action" }
+                        PlainComboBox {
+                            id: actionBox
+                            objectName: "stepActionBox"
+                            width: parent.width
+                            model: scenariosBridge.actionsModel; textRole: "label"; valueRole: "value"
+                            Accessible.name: "Action"
+                            enabled: scenariosBridge.canManage && scenariosBridge.selectedStepIndex > 0
+                            property string action: scenariosBridge.stepAction
+                            function sync() { currentIndex = indexOfValue(action) }
+                            onActionChanged: sync()
+                            onCountChanged: sync()
+                            Component.onCompleted: sync()
+                            onActivated: { scenariosBridge.changeStepAction(currentValue); sync() }
+                        }
+                    }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; visible: scenariosBridge.selectedStepIndex === 0; text: "The scenario begins here. Add actions from the left and connect them with arrows."; color: Theme.muted; font.pixelSize: 12 }
                     PrimaryButton {
                         width: parent.width
-                        visible: stepAction.text === "python"
+                        visible: scenariosBridge.stepAction === "python"
                         text: "Edit Python script"
                         enabled: scenariosBridge.canManage
                         onClicked: pythonEditor.edit(scenariosBridge.selectedStep())
                     }
-                    Row { width: parent.width; spacing: 8
-                        FormField { id: stepAction; width: text === "python" ? parent.width : (parent.width - 8) / 2; label: "Action" }
-                        FormField { id: stepSelectorType; visible: stepAction.text !== "python"; width: (parent.width - 8) / 2; label: "Selector type" }
+                    Repeater {
+                        model: scenariosBridge.stepForm
+                        delegate: Column {
+                            id: fieldRow
+                            required property var modelData
+                            readonly property bool chooses: modelData.kind === "choice" || modelData.kind === "scenario"
+                            objectName: "stepField-" + modelData.key
+                            width: details.width; spacing: 7
+                            visible: modelData.hiddenBy === "" || modelData.hiddenValues.indexOf(root.stepValues[modelData.hiddenBy]) < 0
+                            FormField {
+                                visible: !fieldRow.chooses && fieldRow.modelData.kind !== "boolean" && fieldRow.modelData.kind !== "multiline"
+                                width: parent.width; label: fieldRow.modelData.label; placeholder: fieldRow.modelData.hint
+                                text: visible ? String(fieldRow.modelData.value) : ""
+                                onTextChanged: if (visible && text !== String(root.stepValues[fieldRow.modelData.key])) root.setStepValue(fieldRow.modelData.key, text)
+                            }
+                            Caption { visible: fieldRow.chooses || fieldRow.modelData.kind === "multiline"; text: fieldRow.modelData.label }
+                            PlainComboBox {
+                                visible: fieldRow.modelData.kind === "choice"
+                                width: parent.width; model: visible ? fieldRow.modelData.choices : []; textRole: "label"
+                                Accessible.name: fieldRow.modelData.label
+                                Component.onCompleted: { for (var i = 0; i < fieldRow.modelData.choices.length; ++i) if (fieldRow.modelData.choices[i].value === fieldRow.modelData.value) currentIndex = i }
+                                onActivated: function(index) { root.setStepValue(fieldRow.modelData.key, fieldRow.modelData.choices[index].value) }
+                            }
+                            PlainComboBox {
+                                id: scenarioBox
+                                visible: fieldRow.modelData.kind === "scenario"
+                                width: parent.width; model: visible ? scenariosBridge.model : null; textRole: "name"
+                                Accessible.name: fieldRow.modelData.label
+                                displayText: String(root.stepValues[fieldRow.modelData.key] || "Choose a scenario")
+                                onActivated: function(index) { root.setStepValue(fieldRow.modelData.key, textAt(index)) }
+                            }
+                            Rectangle {
+                                visible: fieldRow.modelData.kind === "multiline"
+                                width: parent.width; height: 84; radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
+                                ScrollView {
+                                    anchors.fill: parent; anchors.margins: 6; clip: true
+                                    TextArea {
+                                        text: fieldRow.modelData.kind === "multiline" ? String(fieldRow.modelData.value) : ""
+                                        textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
+                                        placeholderText: fieldRow.modelData.hint; placeholderTextColor: Theme.dim
+                                        color: Theme.text; font.pixelSize: 13; background: Item {}
+                                        Accessible.name: fieldRow.modelData.label
+                                        onTextChanged: if (fieldRow.modelData.kind === "multiline" && text !== root.stepValues[fieldRow.modelData.key]) root.setStepValue(fieldRow.modelData.key, text)
+                                    }
+                                }
+                            }
+                            PlainCheckBox {
+                                visible: fieldRow.modelData.kind === "boolean"
+                                text: fieldRow.modelData.label
+                                checked: fieldRow.modelData.kind === "boolean" && fieldRow.modelData.value === true
+                                onToggled: root.setStepValue(fieldRow.modelData.key, checked)
+                            }
+                        }
                     }
-                    FormField { id: stepSelector; visible: stepAction.text !== "python"; width: parent.width; label: "Selector" }
-                    FormField { id: stepValue; visible: stepAction.text !== "python"; width: parent.width; label: "Value / URL / text" }
-                    FormField { id: stepVariable; visible: stepAction.text !== "python"; width: parent.width; label: "Variable" }
-                    FormField { id: stepPattern; visible: stepAction.text !== "python"; width: parent.width; label: "Pattern / targets" }
-                    Row { width: parent.width; spacing: 8
-                        FormField { id: stepTimeout; width: stepAction.text === "python" ? parent.width : (parent.width - 8) / 2; label: "Timeout ms" }
-                        FormField { id: stepSeconds; visible: stepAction.text !== "python"; width: (parent.width - 8) / 2; label: "Sleep sec" }
+                    Rectangle { width: parent.width; height: 1; color: Theme.borderSubtle }
+                    TargetBox { id: stepNextOk; objectName: "stepNextOk"; width: parent.width; label: scenariosBridge.stepAction === "compare" ? "If true, go to" : "Then go to"; visible: scenariosBridge.stepAction !== "end" }
+                    TargetBox { id: stepNextErr; objectName: "stepNextErr"; width: parent.width; label: scenariosBridge.stepAction === "compare" ? "If false, go to" : "If it fails, go to"; visible: scenariosBridge.stepAction !== "end" && scenariosBridge.selectedStepIndex > 0 }
+                    PrimaryButton { width: parent.width; secondary: true; text: root.stepAdvanced ? "Hide advanced" : "Advanced"; onClicked: root.stepAdvanced = !root.stepAdvanced }
+                    Column {
+                        width: parent.width; spacing: 14
+                        visible: root.stepAdvanced
+                        FormField { id: stepTag; width: parent.width; label: "Step name"; enabled: scenariosBridge.selectedStepIndex > 0 }
+                        Caption { text: "Other settings (JSON)" }
+                        Rectangle {
+                            width: parent.width; height: 118; radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
+                            ScrollView {
+                                anchors.fill: parent; anchors.margins: 6; clip: true
+                                TextArea { id: stepExtra; color: Theme.text; placeholderText: "None"; placeholderTextColor: Theme.dim; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} }
+                            }
+                        }
                     }
-                    Row { width: parent.width; spacing: 8
-                        FormField { id: stepNextOk; width: (parent.width - 8) / 2; label: "Next success tag" }
-                        FormField { id: stepNextErr; width: (parent.width - 8) / 2; label: "Next error tag" }
-                    }
-                    Text { visible: stepAction.text !== "python"; text: "Extra JSON"; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                    Rectangle { visible: stepAction.text !== "python"; width: parent.width; height: 118; radius: Theme.radiusSm; color: Theme.subtle; border.color: Theme.border
-                        TextArea { id: stepExtra; anchors.fill: parent; anchors.margins: 10; color: Theme.text; placeholderTextColor: Theme.dim; font.family: "Consolas"; font.pixelSize: 12; background: Item {} }
-                    }
-                    PrimaryButton {
-                        width: parent.width
-                        text: "Save Step"
-                        icon: "save"
-                        enabled: scenariosBridge.canManage
-                        onClicked: scenariosBridge.saveStep(
-                            stepTag.text,
-                            stepAction.text,
-                            stepSelector.text,
-                            stepSelectorType.text,
-                            stepValue.text,
-                            stepVariable.text,
-                            stepPattern.text,
-                            parseInt(stepTimeout.text || "0"),
-                            parseFloat(stepSeconds.text || "0"),
-                            stepNextOk.text,
-                            stepNextErr.text,
-                            stepExtra.text
-                        )
-                    }
-                    Text { visible: stepAction.text !== "python"; text: "Raw step"; color: Theme.dim; font.pixelSize: 12 }
-                    Rectangle { visible: stepAction.text !== "python"; width: parent.width; height: 110; radius: Theme.radiusSm; color: Theme.background; border.color: Theme.border
-                        Text { anchors.fill: parent; anchors.margins: 10; textFormat: Text.PlainText; text: scenariosBridge.selectedStepJson; color: Theme.muted; font.family: "Consolas"; font.pixelSize: 11; wrapMode: Text.Wrap; elide: Text.ElideRight }
-                    }
+                    Text { objectName: "stepError"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: root.stepError; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12 }
+                    PrimaryButton { objectName: "saveStep"; width: parent.width; text: "Save step"; icon: "save"; enabled: scenariosBridge.canManage && root.stepEditorBaseline !== "" && root.stepEditorSignature() !== root.stepEditorBaseline; onClicked: root.saveStep() }
                 }
             }
         }

@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "3423a94101705aa645a4f322b97eebd673439ce7a14ec027cdc0aae7d891877b",
+  "patch_sha256": "5a6be1a97877daa54868140cbabf2ac4517f7c57f46b387f3525587131156e6c",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -15,6 +15,7 @@
     "app/ui/bridge/operations.py": "898927864006d0e8978b7c440f8b17fdc796b33788446e5e562cac02ad8b65b1",
     "app/ui/bridge/profiles.py": "ea13a1ca2f142e1c60e578fb1a4421dc227ec4ec9e264ec7f7db57af168e5aca",
     "app/ui/bridge/proxies.py": "3a835b485f2fb84e5b70d50bb8771ada8f6b4ed6915d31f1edeb8dee49d0c52f",
+    "app/ui/bridge/scenarios.py": "7dc28c61b62a87d23bf259e7e11590b2957bb5ff855a2fbfad18e38588440150",
     "app/ui/bridge/settings.py": "32a445dec6ac7d6d47dabd5650bf2d5f219e8c007ea48f57c541facede983092",
     "app/ui/qml_app.py": "1bbc6a6ee2ac4587dd02134ea1667de6f5197576ee76c688b23386fc7ea9d917",
     "app/version.py": "61a186c9465fd34d917833f8fdb00a459e7f70f6769063858ee92b1ea4c60c13"
@@ -26,6 +27,7 @@
     "app/core/session_snapshot.py",
     "app/services/diagnostics.py",
     "app/services/partners.py",
+    "app/services/step_form.py",
     "app/ui/bridge/glint.py"
   ]
 }
