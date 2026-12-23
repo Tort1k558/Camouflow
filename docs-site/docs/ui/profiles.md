@@ -4,7 +4,7 @@ The **Profiles** page manages local browser profiles, tags, profile variables, c
 
 ## Profile list
 
-- **New profile** creates an empty profile.
+- **New Profile** creates an empty profile.
 - **Import** opens bulk import.
 - **Tags** opens tag management.
 - Search filters by profile name, tags and proxy label.

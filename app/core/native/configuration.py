@@ -1,6 +1,6 @@
 """Explicit Chromium capabilities without injected JavaScript fingerprint masks."""
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 import math
 import re
 
@@ -14,12 +14,6 @@ MEDIA_PREFERENCES = {
     "forced_colors": ("none", "active"),
     "contrast": ("no-preference", "more"),
 }
-
-
-def accept_languages(locale: str) -> str:
-    """The language list desktop Chrome sends for a UI locale, e.g. pl-PL,pl,en-US,en."""
-    values = [locale, locale.split("-")[0], "en-US", "en"]
-    return ",".join(dict.fromkeys(values))
 
 
 @dataclass(frozen=True)
@@ -36,20 +30,6 @@ class NativeConfiguration:
     reduced_motion: str = ""
     forced_colors: str = ""
     contrast: str = ""
-    # Set by for_launch() for real profile launches; verification runs keep the explicit values above.
-    product_launch: bool = False
-    proxied: bool = False
-    real_window: bool = False
-
-    def for_launch(self, *, proxied: bool, headless: bool, proxy_locale: str = "", proxy_timezone: str = "") -> "NativeConfiguration":
-        """Match an unchanged default environment to the proxy exit and use the real window."""
-        locale = proxy_locale if proxied and proxy_locale and self.locale == "en-US" else self.locale
-        timezone = proxy_timezone if proxied and proxy_timezone and self.timezone == "UTC" else self.timezone
-        real_window = (not headless and self.environment == "desktop" and self.device_scale_factor == 1
-                       and (self.width, self.height) == (1366, 768))
-        result = replace(self, locale=locale, timezone=timezone, product_launch=True, proxied=proxied, real_window=real_window)
-        result.validate()
-        return result
 
     @classmethod
     def from_settings(cls, settings: dict) -> "NativeConfiguration":
@@ -118,7 +98,7 @@ class NativeConfiguration:
         self.validate()
         self.privacy_policy.require_verified_runtime(admission)
         mobile = self.environment == "mobile_web"
-        options = {
+        return {
             "viewport": {"width": self.width, "height": self.height},
             "screen": {"width": self.width, "height": self.height},
             "device_scale_factor": float(self.device_scale_factor),
@@ -129,27 +109,11 @@ class NativeConfiguration:
             "permissions": list(self.permissions),
             **{key: getattr(self, key) for key in MEDIA_PREFERENCES if getattr(self, key)},
         }
-        if self.real_window:
-            # An emulated screen smaller than the browser window is impossible on a real computer.
-            for key in ("viewport", "screen", "device_scale_factor", "is_mobile"):
-                del options[key]
-            options["no_viewport"] = True
-        return options
 
     def launch_arguments(self, *, admission=None) -> list[str]:
         self.validate()
         self.privacy_policy.require_verified_runtime(admission)
-        policy = self.privacy_policy.prepared_arguments()
-        if not self.product_launch:
-            return ["--lang=" + self.locale, "--accept-lang=" + self.locale, *policy]
-        arguments = ["--lang=" + self.locale, "--accept-lang=" + accept_languages(self.locale),
-                     "--disable-blink-features=AutomationControlled"]
-        if self.proxied:
-            # Without this, WebRTC reaches STUN servers directly and reveals the real address.
-            arguments.append("--webrtc-ip-handling-policy=disable_non_proxied_udp")
-        if self.real_window:
-            arguments.append("--start-maximized")
-        return [*arguments, *policy]
+        return ["--lang=" + self.locale, "--accept-lang=" + self.locale, *self.privacy_policy.prepared_arguments()]
 
     def limitations(self) -> list[str]:
         notes = (["Experimental source-level controls requested; activation requires a reviewed local runtime. Not general anti-bot invisibility."]

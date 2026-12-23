@@ -198,7 +198,7 @@ Item {
                 Accessible.name: "New profile engine"
                 enabled: profilesBridge.canManage && !profilesBridge.busy
             }
-            PrimaryButton { text: "New profile"; icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
+            PrimaryButton { text: "New Profile"; icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
         }
         RowLayout {
             Layout.fillWidth: true; Layout.preferredHeight: 42; spacing: 10

@@ -1631,11 +1631,11 @@ class ProfilesBridge(QObject):
                             webgl: (() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); return gl ? { vendor: gl.getParameter(gl.VENDOR), renderer: gl.getParameter(gl.RENDERER) } : null; })()
                         })""")
                         if engine == "native":
-                            from app.core.native.configuration import NativeConfiguration
                             from app.core.native.health import inspect_native_context
+                            launched = browser._native_runtime.configuration
                             signals["native"] = await inspect_native_context(
-                                browser.context, NativeConfiguration.from_settings(browser._browser_settings),
-                                browser.browser.version)
+                                browser.context, launched, browser.browser.version)
+                            signals["native"]["mismatches"] = launched.relevant_mismatches(signals["native"]["mismatches"])
                             signals["native"]["native_patch_capabilities"] = browser._native_runtime.native_policy_capabilities
                         webrtc_candidates = await browser.page.evaluate("""async () => {
                             if (!window.RTCPeerConnection) return [];
