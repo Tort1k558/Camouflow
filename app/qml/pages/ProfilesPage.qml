@@ -175,7 +175,8 @@ Item {
     Menu {
         id: moreMenu
         parent: moreButton; y: moreButton.height
-        MenuItem { text: "Import profile list"; enabled: importButtonState.allowed; onTriggered: importDialog.open() }
+        MenuItem { text: "Create several profiles"; enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: batchDialog.openNew() }
+        MenuItem { text: "Import account list"; enabled: importButtonState.allowed; onTriggered: importDialog.open() }
         MenuItem { text: appState.cloudEnabled ? "Restore archive (local workspace only)" : "Restore archive"; enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
         MenuSeparator {}
         MenuItem { text: "Shared variables"; onTriggered: variablesDialog.open() }
@@ -188,7 +189,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true; spacing: 8
             PageHeader { Layout.fillWidth: true; height: 64; title: "Profiles"; subtitle: "Each profile keeps its own cookies, fingerprint and proxy" }
-            PrimaryButton { id: moreButton; objectName: "profilesMore"; text: "Import & more"; secondary: true; onClicked: moreMenu.open() }
+            PrimaryButton { id: moreButton; objectName: "profilesMore"; text: "More ways to add"; secondary: true; onClicked: moreMenu.open() }
             PlainComboBox {
                 id: newProfileEngine
                 objectName: "newProfileEngine"
@@ -325,6 +326,87 @@ Item {
                         var point = profileRow.mapToItem(root, x, y)
                         profileMenu.popup(point.x, point.y)
                     }
+                }
+            }
+        }
+    }
+    WorkspaceDialog {
+        id: batchDialog
+        objectName: "batchDialog"
+        modal: true
+        width: Math.min(600, root.width - 80)
+        height: Math.min(batchForm.implicitHeight + 44, root.height - 40)
+        anchors.centerIn: Overlay.overlay
+        padding: 0
+        property int source: 0
+        property string error: ""
+        readonly property var sources: ["none", "list", "pool"]
+        readonly property int pasted: batchProxies.text.split("\n").filter(function(line) { return line.trim() !== "" }).length
+        readonly property int total: source === 1 ? pasted : parseInt(batchCount.text) || 0
+        function openNew() { error = ""; open() }
+        Connections {
+            target: profilesBridge
+            function onProfilesCreated(problem) {
+                batchDialog.error = problem
+                if (problem === "") { batchDialog.close(); batchProxies.text = "" }
+            }
+        }
+        background: Rectangle { color: Theme.card; radius: Theme.radiusLg; border.color: Theme.border }
+        contentItem: ColumnLayout {
+            id: batchForm
+            anchors.fill: parent; anchors.margins: 22; spacing: 14
+            Text { text: "Create several profiles"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 14
+                FormField { id: batchName; objectName: "batchName"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Name"; placeholder: "Shop: becomes Shop 01, Shop 02" }
+                FormField { id: batchTag; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Tag"; placeholder: "Optional" }
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 14
+                ColumnLayout {
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
+                    Text { text: "Browser"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                    PlainComboBox { id: batchEngine; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Camoufox", "CloakBrowser", "Glint (preview)"]; Accessible.name: "Browser" }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
+                    Text { text: "Proxies"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                    PlainComboBox { objectName: "batchSource"; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Without proxies", "Paste a list, one per profile", "Free proxies of a group"]; currentIndex: batchDialog.source; onActivated: function(index) { batchDialog.source = index; batchDialog.error = "" } Accessible.name: "Proxies" }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 14
+                visible: batchDialog.source !== 1
+                FormField { id: batchCount; objectName: "batchCount"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "How many"; text: "10" }
+                ColumnLayout {
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
+                    opacity: batchDialog.source === 2 ? 1 : 0; enabled: batchDialog.source === 2
+                    Text { text: "Proxy group"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                    PlainComboBox { id: batchPool; Layout.fillWidth: true; Layout.preferredHeight: 40; model: proxiesBridge.poolsModel; textRole: "name"; displayText: currentText === "All pools" ? "Choose a group" : currentText; Accessible.name: "Proxy group" }
+                }
+            }
+            Rectangle {
+                visible: batchDialog.source === 1
+                Layout.fillWidth: true; Layout.preferredHeight: 170; radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
+                ScrollView {
+                    anchors.fill: parent; anchors.margins: 10; clip: true
+                    TextArea { id: batchProxies; objectName: "batchProxies"; color: Theme.text; placeholderText: "203.0.113.10:1080:user:password\n203.0.113.11:1080:user:password"; placeholderTextColor: Theme.dim; background: Item {} font.family: Theme.monoFamily; font.pixelSize: 12; onTextChanged: batchDialog.error = "" }
+                }
+            }
+            Text { objectName: "batchError"; visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: batchDialog.error; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12 }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 8
+                Item { Layout.fillWidth: true }
+                PrimaryButton { text: "Cancel"; secondary: true; onClicked: batchDialog.close() }
+                PrimaryButton {
+                    objectName: "batchCreate"
+                    text: batchDialog.total > 0 ? "Create " + batchDialog.total : "Create"
+                    icon: "plus"
+                    enabled: importButtonState.allowed
+                    onClicked: profilesBridge.createProfiles(JSON.stringify({
+                        name: batchName.text, tag: batchTag.text, count: batchCount.text, engine: ["camoufox", "cloakbrowser", "native"][batchEngine.currentIndex],
+                        source: batchDialog.sources[batchDialog.source], proxies: batchProxies.text, pool: batchPool.currentText === "All pools" ? "" : batchPool.currentText
+                    }))
                 }
             }
         }
@@ -561,7 +643,7 @@ Item {
                             Layout.fillWidth: true; spacing: 12
                             visible: root.profileSettingsTab === "cookies" && profilesBridge.canEditCookies
                             SectionTitle { text: "Cookies" }
-                            Hint { Layout.fillWidth: true; text: "Paste a JSON export to replace every cookie of this profile. The browser starts briefly to apply it. Encrypted values shown here cannot be reused." }
+                            Hint { Layout.fillWidth: true; text: "Paste an export to replace every cookie of this profile: JSON from another browser or an extension such as EditThisCookie or Cookie-Editor, or a cookies.txt file. The browser starts briefly to apply it. Encrypted values shown here cannot be reused." }
                             CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 380
                                 ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileCookiesJson; objectName: "cookieEditor"; enabled: !root.cookiesLoading; placeholderText: root.cookiesLoading ? "Loading cookies..." : ""; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} } }
                             }

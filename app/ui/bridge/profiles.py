@@ -57,6 +57,7 @@ class ProfilesBridge(QObject):
     profilesImportFinished = pyqtSignal(str)
     cookiesLoaded = pyqtSignal(str, str, str)
     proxyChecked = pyqtSignal(str, "QVariant")
+    profilesCreated = pyqtSignal(str)
     modelChanged = pyqtSignal()
     countsChanged = pyqtSignal()
     message = pyqtSignal(str)
@@ -565,6 +566,51 @@ class ProfilesBridge(QObject):
             else:
                 db_add_account({"name": name, "stage": "", "_browser_engine": engine})
             return f"Profile {name} created"
+        self._mutate(work)
+
+    @pyqtSlot(str)
+    def createProfiles(self, payload: str) -> None:  # noqa: N802
+        """Create several local profiles; either all of them appear or none."""
+        if not self._ensure_allowed("manager"):
+            return
+        from app.services.profile_batch import plan
+        from app.storage import db
+
+        try:
+            if server_enabled():
+                raise ValueError("Creating several profiles is available in the local workspace")
+            form = json.loads(payload)
+            if str(form.get("engine") or "") not in BROWSER_ENGINES:
+                raise ValueError("Choose a browser")
+            pool = str(form.get("pool") or "") if form.get("source") == "pool" else ""
+            if form.get("source") == "pool" and not pool:
+                raise ValueError("Choose a proxy group")
+            plan(form, [], self._parse_proxy_value)
+        except ValueError as exc:
+            self.profilesCreated.emit(str(exc))
+            return
+
+        def work(_client):
+            created = []
+            with db._STORAGE_LOCK:
+                accounts = plan(form, [str(row.get("name") or "") for row in db_get_accounts()], self._parse_proxy_value)
+                previous = db_get_setting("proxy_pools") if pool else None
+                try:
+                    for account in accounts:
+                        if pool:
+                            account.update(self._take_proxy_from_pool(pool, account["name"]))
+                        db_add_account(account)
+                        created.append(account["name"])
+                except Exception as exc:
+                    for name in created:
+                        db.db_delete_account(name)
+                    if pool:
+                        db_set_setting("proxy_pools", previous or "{}")
+                    text = f"The group has only {len(created)} free proxies" if pool else str(exc)
+                    self.profilesCreated.emit(text)
+                    return "No profiles were created"
+            self.profilesCreated.emit("")
+            return f"Created {len(created)} profiles"
         self._mutate(work)
 
     def _take_server_proxy_from_pool(self, client, pool_name: str) -> str:
@@ -1133,12 +1179,9 @@ class ProfilesBridge(QObject):
     def _cookie_draft(raw: str) -> List[Dict[str, Any]]:
         if not str(raw or "").strip():
             raise ValueError("Cookies JSON is empty; use [] only to explicitly clear cookies")
-        try:
-            cookies = json.loads(raw)
-        except (TypeError, json.JSONDecodeError) as exc:
-            raise ValueError("Cookies must be valid JSON") from exc
-        if not isinstance(cookies, list):
-            raise ValueError("Cookies must be a JSON array")
+        from app.services.cookie_formats import read_cookies
+
+        cookies = read_cookies(raw)
         clean = []
         for index, cookie in enumerate(cookies, start=1):
             if not isinstance(cookie, dict) or any(not isinstance(cookie.get(key), str) for key in ("name", "domain", "value")):

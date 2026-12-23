@@ -6,6 +6,11 @@ build attached.
 
 ## Unreleased
 
+- **Create many profiles at once** with numbered names, a tag, and one proxy per profile from
+  a pasted list or a proxy group. Either all of them are created or none.
+- **Cookies from other tools are accepted**: exports of EditThisCookie, Cookie-Editor and
+  browsers that use their format, storage-state files and Netscape cookies.txt.
+
 ## 0.4.11 - 2026-12-23
 
 Camoufox profiles on Windows are no longer reported as masked by Pixelscan in our tests.

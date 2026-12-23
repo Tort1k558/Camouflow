@@ -1,7 +1,7 @@
 """Build the lean Glint patch set for one Chromium version from the reviewed originals.
 
 Glint needs only what Chromium has no switch for: hardware limits and an ordinary name for a
-hidden browser. Everything else (WebRTC routing, text rendering, languages, screen, automation
+hidden browser, plus one fix that lets a non-English Windows build it. Everything else (WebRTC routing, text rendering, languages, screen, automation
 flag) uses stock switches; see app/core/glint_launch.py.
 
 Usage: make_patches.py <directory with original files of the version> <output directory>
@@ -63,6 +63,13 @@ def build(source: Path, output: Path, name: str, original: str, manual, skipped=
         print(name, len(blocks), "files,", result.count("\n+") - result.count("\n+++"), "added lines")
 
 
+def midl(path: Path) -> None:
+    insert_once(path, "from functools import reduce\n", "\nfrom midl_locale import normalize_windows_name_hashes\n")
+    insert_once(path, "    # Also blank out the minor version number.\n    if filename.endswith('.tlb'):\n",
+                "        # Hashes must use the library locale, not the build host's user locale.\n"
+                "        contents = normalize_windows_name_hashes(contents)\n")
+
+
 def main() -> None:
     source, output = Path(sys.argv[1]), Path(sys.argv[2])
     build(source, output, "0001-hardware-limits.patch", "0001-*.patch", {
@@ -75,6 +82,8 @@ def main() -> None:
     })
     build(source, output, "0002-hidden-user-agent.patch", "0006-*.patch", {},
           skipped={"components/embedder_support/user_agent_utils_unittest.cc"})
+    # Build tooling only: on a non-English Windows midl.exe writes locale-dependent hashes.
+    build(source, output, "0003-midl-locale.patch", "0002-midl-*.patch", {"build/toolchain/win/midl.py": midl})
 
 
 if __name__ == "__main__":
