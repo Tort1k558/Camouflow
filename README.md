@@ -54,7 +54,7 @@ each time and does not spend tokens.
 | Capability | What you get |
 | --- | --- |
 | **AI task → scenario** | Describe an extraction or navigation task; confirm actions; save the result as a parameterized scenario. |
-| **Action recorder** | Record clicks, typing and navigation in a Camoufox profile as editable steps. |
+| **Action recorder** | Record clicks, typing and navigation as editable steps. |
 | **Visual editor** | A node canvas with success/error branches, variables, tabs, file output and a Python step. |
 | **Run queue & debugging** | 1–8 parallel runs, one per profile; step through a failure; screenshots and Playwright traces. |
 | **Profiles** | Persistent sessions, tags, per-profile engine settings; unlimited, stored on your disk. |

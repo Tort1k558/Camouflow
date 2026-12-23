@@ -32,7 +32,7 @@ def insert_once(path: Path, anchor: str, addition: str) -> None:
     path.write_bytes(text.replace(anchor, addition + anchor if anchor.startswith('  "coop') else anchor + addition).encode("utf-8"))
 
 
-def build(source: Path, output: Path, name: str, original: str, manual, skipped=()) -> None:
+def build(source: Path, output: Path, name: str, original: str, manual, skipped=(), then="") -> None:
     blocks = {key: value for key, value in split(next(PATCHES.glob(original))).items() if key not in skipped}
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -56,6 +56,11 @@ def build(source: Path, output: Path, name: str, original: str, manual, skipped=
             single = work / ".git" / "single.patch"
             single.write_text(block, encoding="utf-8", newline="\n")
             git("apply", "--whitespace=nowarn", str(single))
+        for file, block in (split(Path(__file__).with_name(then)) if then else {}).items():
+            if file in blocks:
+                single = work / ".git" / "single.patch"
+                single.write_text(block, encoding="utf-8", newline="\n")
+                git("apply", "--whitespace=nowarn", str(single))
         git("add", "-A")
         result = git("diff", "--cached", "--no-color", "--full-index")
         output.mkdir(parents=True, exist_ok=True)
@@ -79,7 +84,7 @@ def main() -> None:
         FRAME + "DEPS": lambda path: insert_once(
             path, "specific_include_rules = {\n",
             '  "camouflow_hardware_configuration\\\\.h": [\n    "+base/command_line.h",\n  ],\n'),
-    })
+    }, then="safe-buffers.patch")  # Chromium refuses raw pointer arithmetic
     build(source, output, "0002-hidden-user-agent.patch", "0006-*.patch", {},
           skipped={"components/embedder_support/user_agent_utils_unittest.cc"})
     # Build tooling only: on a non-English Windows midl.exe writes locale-dependent hashes.
