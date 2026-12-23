@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+## 0.4.16 - 2026-12-23
+
+A first launch that shows its progress and survives a lost connection.
+
 - **The first launch shows what it is doing.** The browser download has a percentage in the
   profile list and at the top of the window. It continues after a lost connection instead
   of hanging or starting over, two profiles opened together share it, and the profile can
