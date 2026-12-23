@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.4.9 - 2026-12-23
+
+Overview and Proxies are rebuilt to show what is wrong and why.
+
+- **Proxies are a table with reasons.** A failed proxy says why: wrong login, no answer,
+  refused connection. Eight proxies are checked at once instead of one, and newly added
+  ones are checked automatically.
 - **Overview shows what matters:** failed runs and proxies that need attention, recent
   runs, and counters that open their page. A new workspace offers the demo first.
 

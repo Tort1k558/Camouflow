@@ -46,7 +46,7 @@ class ProxiesBridge(QObject):
         super().__init__(parent)
         self.uiCall.connect(self._invoke_ui)
         self._app_state = app_state
-        self._model = DictListModel(["pool", "name", "location", "address", "type", "latency", "status", "accent", "index", "selected"], parent=self)
+        self._model = DictListModel(["pool", "name", "location", "address", "type", "latency", "status", "error", "accent", "index", "selected"], parent=self)
         self._pools_model = DictListModel(["name", "total", "used", "selected", "source", "permission"], parent=self)
         self._server_pools: Dict[str, Dict[str, Any]] = {}
         self._pools_cache = {}
@@ -189,6 +189,27 @@ class ProxiesBridge(QObject):
         self._proxy_query, self._proxy_status = query, status
         self._selected.clear()
         self._render_pools()
+
+    @staticmethod
+    def _failure_reason(check: Any) -> str:
+        """A short reason a person can act on; the original text stays in the record."""
+        text = str(check.get("error") or "") if isinstance(check, dict) else ""
+        lowered = text.lower()
+        for words, reason in (
+            (("407", "auth", "credential", "username"), "Wrong login or password"),
+            (("ruleset", "not allowed"), "Access refused: check login and payment"),
+            (("timed out", "timeout"), "No answer in time"),
+            (("refused", "10061"), "Connection refused"),
+            (("getaddrinfo", "name or service", "resolve"), "Address not found"),
+            (("reset", "10054", "closed"), "Connection was closed"),
+        ):
+            if any(word in lowered for word in words):
+                return reason
+        return text[:120]
+
+    @pyqtProperty(bool, notify=modelChanged)
+    def hasProxies(self) -> bool:  # noqa: N802
+        return any(isinstance(pool, dict) and pool.get("proxies") for pool in self._pools_cache.values())
 
     @pyqtProperty(int, notify=statsChanged)
     def active(self) -> int:
@@ -409,7 +430,7 @@ class ProxiesBridge(QObject):
                 country = str(check.get("country") or "") if isinstance(check, dict) else ""
                 city = str(check.get("city") or "") if isinstance(check, dict) else ""
                 geo_location = ", ".join(p for p in [city, country] if p)
-                location = geo_location or pool_name
+                location = geo_location
                 if geo_location:
                     locations.add(geo_location)
                 if value not in self._address_cache:
@@ -425,6 +446,7 @@ class ProxiesBridge(QObject):
                     "type": type_label,
                     "latency": f"{latency}ms" if isinstance(latency, int) else "?",
                     "status": status,
+                    "error": self._failure_reason(check) if status == "Failed" else "",
                     "accent": "#3f714a" if status == "Active" else "#94671c" if status in {"Checking", "Quarantined"} else "#b33d47" if status == "Failed" else "#737e6b",
                     "index": pool_index,
                     "selected": (pool_name, pool_index) in self._selected,
@@ -988,37 +1010,63 @@ class ProxiesBridge(QObject):
 
             threading.Thread(target=worker, daemon=True).start()
             return
-        pools = self._load()
+        self._check_local(lambda entry: True)
+
+    @pyqtSlot()
+    def checkUnchecked(self) -> None:  # noqa: N802
+        """Check proxies that were just added; the ones checked before are left alone."""
+        if server_enabled() or not self._ensure_allowed("operator"):
+            return
+        self._check_local(lambda entry: not str((entry.get("last_check") or {}).get("status") or ""), quiet=True)
+
+    PARALLEL_CHECKS = 8
+
+    def _check_local(self, wanted, quiet: bool = False) -> None:
         skipped = 0
         targets = []
-        for pool_name, pool in pools.items():
-            for entry in pool.get("proxies", []) if isinstance(pool, dict) else []:
-                if isinstance(entry, dict):
-                    if self._is_quarantined(entry):
-                        skipped += 1
-                        continue
-                    entry["last_check"] = {"status": "checking"}
-                    targets.append((pool_name, str(entry.get("value") or "")))
-        targets = list(dict.fromkeys(targets))
+        with db._STORAGE_LOCK:
+            pools = self._load()
+            for pool_name, pool in pools.items():
+                for entry in pool.get("proxies", []) if isinstance(pool, dict) else []:
+                    if isinstance(entry, dict) and wanted(entry):
+                        if self._is_quarantined(entry):
+                            skipped += 1
+                            continue
+                        entry["last_check"] = {"status": "checking"}
+                        targets.append((pool_name, str(entry.get("value") or "")))
+            targets = list(dict.fromkeys(targets))
+            if targets:
+                self._save(pools)
         if not targets:
-            self._emit_message("No available proxies to check")
+            if not quiet:
+                self._emit_message("No available proxies to check")
             return
-        self._save(pools)
         self.refresh()
-        self._emit_message(f"Proxy check started{f'; {skipped} quarantined' if skipped else ''}")
+        self._emit_message(f"Checking {len(targets)} proxies{f'; {skipped} quarantined' if skipped else ''}")
+
+        def check(target) -> bool:
+            from app.services.proxy_health import probe_proxy_endpoint
+
+            pool_name, value = target
+            try:
+                ok, ms, err, meta = probe_proxy_endpoint(value, timeout_s=5.0)
+                result = {**(meta or {}), "status": "ok" if ok else "fail", "ms": ms}
+                if err:
+                    result["error"] = err
+            except Exception as exc:
+                # One broken entry must not leave the others in the checking state.
+                ok, result = False, {"status": "fail", "error": type(exc).__name__}
+            self._store_local_check(pool_name, value, result)
+            self.refresh()
+            return bool(ok)
 
         def worker() -> None:
+            from concurrent.futures import ThreadPoolExecutor
+
             try:
-                from app.services.proxy_health import probe_proxy_endpoint
-                for pool_name, value in targets:
-                    ok, ms, err, meta = probe_proxy_endpoint(value, timeout_s=5.0)
-                    result = dict(meta or {})
-                    result["status"] = "ok" if ok else "fail"
-                    result["ms"] = ms
-                    if err:
-                        result["error"] = err
-                    self._store_local_check(pool_name, value, result)
-                self._emit_message("Proxy check finished")
+                with ThreadPoolExecutor(self.PARALLEL_CHECKS, thread_name_prefix="proxy-check") as pool:
+                    working = sum(pool.map(check, targets))
+                self._emit_message(f"Proxy check finished: {working} of {len(targets)} working")
             except Exception as exc:
                 self._emit_message(f"Proxy checks failed ({type(exc).__name__})")
             finally:

@@ -239,6 +239,8 @@ def test_proxy_probe_completion_preserves_concurrent_pool_edits(monkeypatch, che
                              _is_quarantined=proxies.ProxiesBridge._is_quarantined, _emit_message=Mock())
     bridge._store_local_check = lambda pool, value, result: proxies.ProxiesBridge._store_local_check(bridge, pool, value, result)
     bridge._load_local_targets = lambda targets: proxies.ProxiesBridge._load_local_targets(bridge, targets)
+    bridge.PARALLEL_CHECKS = proxies.ProxiesBridge.PARALLEL_CHECKS
+    bridge._check_local = lambda wanted, quiet=False: proxies.ProxiesBridge._check_local(bridge, wanted, quiet)
     try:
         if check_all:
             proxies.ProxiesBridge.checkAll(bridge)
@@ -311,7 +313,7 @@ def test_proxy_inventory_distinguishes_unchecked_tcp_and_internet_checks():
     ]
     bridge = SimpleNamespace(_pools_cache={"QA": {"proxies": entries}}, _address_cache={}, _server_pools={}, _selected_pool="", _selected=set(), _proxy_query="", _proxy_status="",
                              _pools_model=DictListModel(["name"]), _model=DictListModel(["status", "address"]),
-                             _is_quarantined=ProxiesBridge._is_quarantined, modelChanged=Mock(), statsChanged=Mock())
+                             _is_quarantined=ProxiesBridge._is_quarantined, _failure_reason=ProxiesBridge._failure_reason, modelChanged=Mock(), statsChanged=Mock())
     ProxiesBridge._render_pools(bridge)
     rows = bridge._model.rows()
     assert [row["status"] for row in rows] == ["Unchecked", "Active", "Reachable", "Checking", "Failed", "Quarantined"]
