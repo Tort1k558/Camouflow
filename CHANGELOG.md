@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+## 0.4.10 - 2026-12-23
+
+A scenario editor that asks only for what a step needs, and Glint profiles that differ from each other.
+
 - **The scenario editor asks only for what a step needs.** Conditions, file names and tab
   numbers are ordinary fields instead of JSON, actions and next steps are chosen from lists
   and mistakes are explained before saving. Renaming a step keeps the arrows that point to
