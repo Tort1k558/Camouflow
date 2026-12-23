@@ -6,10 +6,10 @@ camoufox @ git+https://github.com/daijro/camoufox.git@v152.0.4-beta.30#subdirect
 cloakbrowser==0.3.28
 # Keep browserforge in sync with the camoufox pin (fingerprint generator).
 browserforge==1.2.4
-PyQt6==6.11.0
+PyQt6==6.12.2
 PySocks==1.7.1
-PyInstaller==6.20.0
+PyInstaller==6.22.3
 # AI assistant LLM client (OpenAI-compatible providers).
-httpx==0.28.1
+httpx==0.29.0
 # Reproduce the tested Playwright build on clean installs and engine updates.
 playwright==1.60.0
