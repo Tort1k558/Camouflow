@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+## 0.4.13 - 2026-12-23
+
+A local API for your own scripts, and an activity log that keeps what happened.
+
 - **The activity log keeps what happened.** Application events used to disappear when the page
   was refreshed, showed text instead of the time, and failures were not marked as errors.
   They are now saved to logs/app.log without passwords and keys, and survive a restart.
