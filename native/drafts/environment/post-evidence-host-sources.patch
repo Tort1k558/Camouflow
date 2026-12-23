@@ -588,6 +588,24 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if key == "extra_fields" and isinstance(val, dict):
                  for ek, ev in val.items():
                      self.variables[str(ek)] = "" if ev is None else str(ev)
+diff --git a/app/services/steps/data.py b/app/services/steps/data.py
+--- a/app/services/steps/data.py
++++ b/app/services/steps/data.py
+@@ -358,10 +358,10 @@ class DataSteps:
+                 flags = 0 if case_sensitive else re.IGNORECASE
+                 result = re.search(str(right or ""), str(left or ""), flags) is not None
+             elif op in {"gt", ">", "gte", ">=", "lt", "<", "lte", "<="}:
+-                a_raw = left.strip()
+-                b_raw = right.strip()
+-                a_num = float(a_raw)
+-                b_num = float(b_raw)
++                from .numbers import read_number
++
++                a_num = read_number(left)
++                b_num = read_number(right)
+                 if op in {"gt", ">"}:
+                     result = a_num > b_num
+                 elif op in {"gte", ">="}:
 diff --git a/app/ui/bridge/ai.py b/app/ui/bridge/ai.py
 --- a/app/ui/bridge/ai.py
 +++ b/app/ui/bridge/ai.py
@@ -1863,4 +1881,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.4.13"
++APP_VERSION = "0.4.14"

@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "7bb8656b7ce832b0d62dd25f53739f37dd11725af2166ce232a74cdcb7ef98bd",
+  "patch_sha256": "88f590f03aae272e933af6cae5540289fcfef6dd990e155de15294916d7b75df",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -10,6 +10,7 @@
     "app/core/camoufox_profile_fingerprint.py": "54a15ce62f2b274c6940a592a08671ed7166f5ed198a855b6deefbf16fd6bb1c",
     "app/services/ai_agent/templates.py": "a9d4bd6913d2a28782c5c9b56a6493292f8a3975bf4f6335ed4dea3d68be5844",
     "app/services/scenario_engine.py": "e87c81e246c3345ff4c2358a3379298cac90f8bde853e59d6b5badc42db89402",
+    "app/services/steps/data.py": "0ed5cdbc643f7ee960d2d24fd3ace3e892f40f8499face067e6ca2e01d58159f",
     "app/ui/bridge/ai.py": "a7fd4c7f8abf814833ef02618e57f6ca91146273b4fe0bfbe484135672bf4398",
     "app/ui/bridge/dashboard.py": "28397df06dad1a7b5cbc8f5c1214c3c6a932f1a7b381018aa06c2efe31218c16",
     "app/ui/bridge/logs.py": "bf117699cd6725bdd5fedc186ed944a11076cd40d19960326867063d28be1064",
@@ -34,6 +35,7 @@
     "app/services/partners.py",
     "app/services/profile_batch.py",
     "app/services/step_form.py",
+    "app/services/steps/numbers.py",
     "app/ui/bridge/api.py",
     "app/ui/bridge/extensions.py",
     "app/ui/bridge/glint.py"

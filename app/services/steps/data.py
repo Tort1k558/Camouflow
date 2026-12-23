@@ -358,10 +358,10 @@ class DataSteps:
                 flags = 0 if case_sensitive else re.IGNORECASE
                 result = re.search(str(right or ""), str(left or ""), flags) is not None
             elif op in {"gt", ">", "gte", ">=", "lt", "<", "lte", "<="}:
-                a_raw = left.strip()
-                b_raw = right.strip()
-                a_num = float(a_raw)
-                b_num = float(b_raw)
+                from .numbers import read_number
+
+                a_num = read_number(left)
+                b_num = read_number(right)
                 if op in {"gt", ">"}:
                     result = a_num > b_num
                 elif op in {"gte", ">="}:

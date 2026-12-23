@@ -6,6 +6,17 @@ build attached.
 
 ## Unreleased
 
+## 0.4.14 - 2026-12-23
+
+Conditions that understand prices, and useful scenarios in the market.
+
+- **The scenario market has six ready scenarios**: save a table, save the text of a page,
+  watch a price, check that a site works, find a phrase, and check the address of every
+  profile. Install one, open Tasks and fill in the fields.
+- **Conditions understand prices as pages show them**: "€1,299.00", "1 299,50 zł", "-15%".
+  Before, "is less than" stopped the scenario at anything but a bare number. Text with
+  several numbers is explained instead of guessed.
+
 ## 0.4.13 - 2026-12-23
 
 A local API for your own scripts, and an activity log that keeps what happened.
