@@ -6,6 +6,9 @@ Rectangle {
     property int step: 1
     property string title: "Start scenario"
     property string subtitle: ""
+    property string name: ""
+    // Names given by a person are shown; generated ones such as "Step3" repeat the number.
+    readonly property bool named: name !== "" && name !== "Start" && !/^step[\s_-]*\d+$/i.test(name)
     property color accent: Theme.primaryInk
     property bool selected: false
     signal moved()
@@ -27,7 +30,7 @@ Rectangle {
     color: selected ? Theme.selection : Theme.card
     border.color: selected ? Theme.primaryInk : Theme.border
     border.width: selected ? 2 : 1
-    Text { anchors.left: parent.left; anchors.top: parent.top; anchors.margins: 18; text: "Step " + root.step + "."; color: accent; font.pixelSize: 12; font.bold: true }
+    Text { anchors.left: parent.left; anchors.top: parent.top; anchors.margins: 18; width: parent.width - 36; elide: Text.ElideRight; textFormat: Text.PlainText; text: root.step + (root.named ? ". " + root.name : ". Step"); color: accent; font.pixelSize: 12; font.bold: true }
     Text { anchors.left: parent.left; anchors.top: parent.top; anchors.topMargin: 42; anchors.leftMargin: 18; width: parent.width - 36; elide: Text.ElideRight; textFormat: Text.PlainText; text: root.title; color: Theme.text; font.pixelSize: 14; font.bold: true }
     Text { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.topMargin: 62; anchors.leftMargin: 18; anchors.rightMargin: 18; textFormat: Text.PlainText; text: root.subtitle; color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
     Rectangle { width: 9; height: 9; radius: 5; color: Theme.primary; anchors.left: parent.left; anchors.leftMargin: -5; anchors.verticalCenter: parent.verticalCenter }

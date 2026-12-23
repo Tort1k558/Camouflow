@@ -261,6 +261,7 @@ Rectangle {
                 property string nextErr: model.nextErr
                 title: model.title
                 subtitle: model.subtitle
+                name: model.tag
                 accent: model.accent
                 selected: model.selected
                 onClicked: {

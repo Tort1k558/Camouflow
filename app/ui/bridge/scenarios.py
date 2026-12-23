@@ -124,7 +124,7 @@ class ScenariosBridge(QObject):
         self._read.busyChanged.connect(self.modelChanged.emit)
         self._selected_name = ""
         self._selected_description = ""
-        self._selected_category = ACTION_CATEGORY_PRESETS[0][0]
+        self._selected_category = "Navigation & interaction"
         self._selected_step_index = -1
         self._run_profile = ""
         self._market_loading = False
@@ -580,6 +580,13 @@ class ScenariosBridge(QObject):
         return ACTION_LABELS.get(action, str(step.get("label") or step.get("description") or action.replace("_", " ").title() or f"Step {index + 1}"))
 
     def _subtitle_for_step(self, step: Dict[str, Any]) -> str:
+        if step.get("action") == "compare":
+            row = {field["key"]: field for field in step_form.describe(step)}
+            condition = next((choice["label"] for choice in row["op"]["choices"] if choice["value"] == row["op"]["value"]), "")
+            value = "" if row["op"]["value"] in row["value"]["hiddenValues"] else row["value"]["value"]
+            return " ".join(part for part in (row["left_var"]["value"], condition, value) if part)
+        if step.get("action") == "sleep":
+            return f"{step.get('seconds') or 0} s"
         for key in ("url", "value", "selector", "text", "message", "name", "to_var", "scenario", "pattern"):
             value = step.get(key)
             if value not in (None, ""):

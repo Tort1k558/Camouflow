@@ -72,3 +72,12 @@ def test_edited_extra_settings_replace_the_old_ones():
     step = {"action": "click", "selector": "a", "frame_selector": "#f"}
     assert step_form.extra(step) == {"frame_selector": "#f"}
     assert step_form.apply(step, values(step), {"force": True}) == {"action": "click", "selector": "a", "force": True}
+
+
+@pytest.mark.parametrize("step,text", [
+    ({"action": "compare", "left_var": "price", "op": "lt", "value": "100"}, "price is less than 100"),
+    ({"action": "compare", "from_var": "price", "operator": "empty", "value": "100"}, "price is empty"),
+    ({"action": "sleep", "seconds": 2.5}, "2.5 s"), ({"action": "goto", "url": "https://a.example"}, "https://a.example"),
+])
+def test_step_cards_say_what_the_step_does(step, text):
+    assert ScenariosBridge._subtitle_for_step(None, step) == text
