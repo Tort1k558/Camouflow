@@ -1,0 +1,19 @@
+diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
+index 833293873f5e82151264c849bae2230c0b94904c..a3e4776f01b3a1a01370954908982d2af294c9a1 100644
+--- a/components/embedder_support/user_agent_utils.cc
++++ b/components/embedder_support/user_agent_utils.cc
+@@ -446,7 +446,13 @@ std::string BuildUserAgentFromProduct(const std::string& product) {
+ // depending on the Reduce User-Agent reduction phase features.
+ std::string GetUserAgentInternal() {
+   std::string product = GetProductAndVersion();
+-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(kHeadless)) {
++  const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
++  const bool native_identity =
++      command_line->HasSwitch("camouflow-native-user-agent");
++  CHECK(!native_identity ||
++        command_line->GetSwitchValueNative("camouflow-native-user-agent").empty())
++      << "Invalid CamouFlow Native browser identity flag";
++  if (command_line->HasSwitch(kHeadless) && !native_identity) {
+     product.insert(0, "Headless");
+   }
+ 
