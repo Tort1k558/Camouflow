@@ -44,6 +44,13 @@ _REDACTIONS = (
 )
 
 
+def redact_secrets(text: str) -> str:
+    """Remove passwords, tokens and keys, but keep names and addresses the user recognizes."""
+    for pattern, replacement in _REDACTIONS[:-2]:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 def redact(text: str) -> str:
     """Remove credentials and personal identifiers from one block of log text."""
     for pattern, replacement in _REDACTIONS:

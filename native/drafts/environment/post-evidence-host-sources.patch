@@ -678,10 +678,175 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
 diff --git a/app/ui/bridge/logs.py b/app/ui/bridge/logs.py
 --- a/app/ui/bridge/logs.py
 +++ b/app/ui/bridge/logs.py
-@@ -166,6 +166,22 @@ class LogsBridge(QObject):
+@@ -3,17 +3,24 @@
+ from __future__ import annotations
+ 
+ import logging
++import os
+ import re
++import time
+ from pathlib import Path
+ from typing import List, Tuple
+ 
+ from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+ 
++from app.services.diagnostics import redact_secrets
+ from app.storage.db import DATA_ROOT
+ from app.ui.bridge.models import DictListModel
+ from app.ui.bridge.background import BackgroundRead
+ 
+-_LINE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?)\s+([A-Z]+)\s+(.*)$")
++_LINE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?)\s+([A-Z]+)\s+(.*)$", re.S)
++
++MAX_ROWS = 500
++MAX_FILE = 1024 * 1024
++READ_BYTES = 256 * 1024
+ 
+ 
+ def _split_line(line: str) -> Tuple[str, str, str]:
+@@ -24,6 +31,13 @@ def _split_line(line: str) -> Tuple[str, str, str]:
+     return "", "", line
+ 
+ 
++def _row(moment: str, level: str, message: str, text: str) -> dict:
++    lines = message.rstrip().splitlines() or [""]
++    if len(lines) > 6:  # a traceback: what happened and where it ended
++        lines = [lines[0], "...", *lines[-3:]]
++    return {"level": level, "text": text.rstrip(), "time": moment[5:19], "message": "\n".join(lines)}
++
++
+ class _QmlLogHandler(logging.Handler):
+     def __init__(self, bridge: "LogsBridge") -> None:
+         super().__init__()
+@@ -40,11 +54,14 @@ class LogsBridge(QObject):
+     modelChanged = pyqtSignal()
+     textChanged = pyqtSignal()
+     countsChanged = pyqtSignal()
++    _received = pyqtSignal(str, str)
+ 
+     def __init__(self, app_state=None, parent=None) -> None:
+         super().__init__(parent)
+         self._model = DictListModel(["level", "text", "time", "message"], parent=self)
+         self._rows: List[dict] = []
++        self._recent: List[dict] = []
++        self._received.connect(self._add)
+         self._text = ""
+         self._level_filter = "all"
+         self._counts = {"all": 0, "errors": 0, "warnings": 0}
+@@ -113,17 +130,43 @@ class LogsBridge(QObject):
+         root.addHandler(handler)
+ 
+     def append(self, text: str, level: str = "INFO") -> None:
+-        timestamp, parsed_level, message = _split_line(str(text))
+-        row = {
+-            "level": parsed_level if parsed_level else str(level),
+-            "text": str(text),
+-            "time": timestamp or str(text)[:19],
+-            "message": message,
+-        }
+-        self._rows.append(row)
+-        self._rows = self._rows[-500:]
++        """Add a formatted log line. Any thread may call this; the table changes on the main one."""
++        self._received.emit(str(text), str(level))
++
++    @pyqtSlot(str)
++    def report(self, text: str) -> None:
++        """Add a message of the application itself."""
++        text = str(text)
++        failed = text.startswith(("Cannot ", "Could not ")) or " failed" in text
++        self.append(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {'ERROR' if failed else 'INFO'} {text}")
++
++    @pyqtSlot(str, str)
++    def _add(self, text: str, level: str) -> None:
++        text = redact_secrets(text)
++        moment, parsed_level, message = _split_line(text)
++        if not moment:
++            moment, parsed_level, message = time.strftime("%Y-%m-%d %H:%M:%S"), level, text
++            text = f"{moment} {level} {text}"
++        self._write(text)
++        row = _row(moment, parsed_level, message, text)
++        self._recent.append(row)
++        self._rows = [*self._rows, row][-MAX_ROWS:]
++        self._show()
++
++    def _write(self, text: str) -> None:
++        path = DATA_ROOT / "logs" / "app.log"
++        try:
++            path.parent.mkdir(parents=True, exist_ok=True)
++            if path.exists() and path.stat().st_size > MAX_FILE:
++                os.replace(path, path.with_name("app.previous.log"))
++            with path.open("a", encoding="utf-8", errors="replace") as output:
++                output.write(text.rstrip() + "\n")
++        except OSError:
++            pass  # reporting this through logging would come back here
++
++    def _show(self) -> None:
+         self._apply()
+-        self._text = "\n".join(r["text"] for r in self._rows[-500:])
++        self._text = "\n".join(row["text"] for row in self._rows)
+         self.modelChanged.emit()
          self.textChanged.emit()
          self.countsChanged.emit()
+@@ -132,39 +175,51 @@ class LogsBridge(QObject):
+     def refresh(self) -> None:
+         if not hasattr(self, "_read"):
+             self._read = BackgroundRead(self, self._apply_refresh, lambda error: None)
++        self._recent = []
+         self._read.submit(self._fetch_refresh)
  
+     @staticmethod
+     def _fetch_refresh(session):
++        """Events from the file, which already contains the lines also written to proxy.log."""
+         rows: List[dict] = []
+-        logs_dir = DATA_ROOT / "logs"
+-        if logs_dir.exists():
+-            for path in sorted(logs_dir.glob("*.log")):
+-                try:
+-                    with path.open("rb") as source:
+-                        source.seek(0, 2)
+-                        size = source.tell()
+-                        source.seek(max(0, size - 128 * 1024))
+-                        lines = source.read().decode("utf-8", errors="replace").splitlines()
+-                        if size > 128 * 1024:
+-                            lines = lines[1:]
+-                        lines = lines[-80:]
+-                except Exception:
+-                    lines = []
+-                for line in lines:
+-                    timestamp, parsed_level, message = _split_line(line)
+-                    if not parsed_level:
+-                        parsed_level = "ERROR" if "ERROR" in line else "WARNING" if "WARN" in line else "INFO"
+-                    rows.append({"level": parsed_level, "text": line, "time": timestamp or line[:19], "message": message})
+-        return rows[-500:]
++        for name in ("app.previous.log", "app.log"):
++            try:
++                with (DATA_ROOT / "logs" / name).open("rb") as source:
++                    size = source.seek(0, 2)
++                    source.seek(max(0, size - READ_BYTES))
++                    lines = source.read().decode("utf-8", errors="replace").splitlines()
++            except OSError:
++                continue
++            for line in lines[1:] if size > READ_BYTES else lines:
++                moment, level, message = _split_line(line)
++                if moment:
++                    rows.append({"time": moment, "level": level, "lines": [message], "text": line})
++                elif rows:  # the rest of a longer message, such as a traceback
++                    rows[-1]["lines"].append(line)
++                    rows[-1]["text"] += "\n" + line
++        return [_row(row["time"], row["level"], "\n".join(row["lines"]), row["text"]) for row in rows[-MAX_ROWS:]]
+ 
+     def _apply_refresh(self, rows):
+-        self._rows = rows[-500:]
+-        self._apply()
+-        self._text = "\n".join(r["text"] for r in self._rows[-500:])
+-        self.modelChanged.emit()
+-        self.textChanged.emit()
+-        self.countsChanged.emit()
++        # Events that arrived while the file was being read.
++        known = {row["text"] for row in rows}
++        self._rows = [*rows, *(row for row in self._recent if row["text"] not in known)][-MAX_ROWS:]
++        self._show()
++
 +    @pyqtSlot(str)
 +    def exportDiagnostics(self, destination: str) -> None:  # noqa: N802
 +        """Save a support archive: versions, counts and redacted logs."""
@@ -697,10 +862,9 @@ diff --git a/app/ui/bridge/logs.py b/app/ui/bridge/logs.py
 +            message = f"Cannot save diagnostics: {exc}"
 +        if self._app_state is not None:
 +            self._app_state.notify(message)
-+
+ 
      @pyqtSlot()
      def clear(self) -> None:
-         self._rows = []
 diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 --- a/app/ui/bridge/operations.py
 +++ b/app/ui/bridge/operations.py
@@ -1368,7 +1532,30 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          self._selected_step_index = -1
          self._run_profile = ""
          self._market_loading = False
-@@ -575,6 +580,13 @@ class ScenariosBridge(QObject):
+@@ -246,6 +251,22 @@ class ScenariosBridge(QObject):
+         base = f"{self.selectedMarketCategory} · {steps} steps · {downloads} downloads"
+         return f"{base} · {tags}" if tags else base
+ 
++    @pyqtProperty("QVariantList", notify=marketChanged)
++    def selectedMarketSteps(self) -> list:  # noqa: N802
++        """The steps in words, so that a scenario can be judged before it is installed."""
++        rows = []
++        for index, step in enumerate(self._market_steps(self._selected_market)):
++            detail = str(step.get("code") or "") if step.get("action") == "python" else self._subtitle_for_step(step)
++            rows.append({"number": index + 1, "title": self._title_for_step(step, index), "detail": detail[:400]})
++        return rows
++
++    @pyqtProperty("QVariantList", notify=marketChanged)
++    def selectedMarketWarnings(self) -> list:  # noqa: N802
++        actions = {step.get("action") for step in self._market_steps(self._selected_market)}
++        texts = (("python", "Runs Python code on this computer"), ("http_request", "Sends requests to other servers"),
++                 ("write_file", "Writes to the outputs folder"), ("run_scenario", "Starts another scenario"))
++        return [text for action, text in texts if action in actions]
++
+     @pyqtProperty(str, notify=marketChanged)
+     def selectedMarketStepsJson(self) -> str:  # noqa: N802
+         steps = self._market_steps(self._selected_market)
+@@ -575,6 +596,13 @@ class ScenariosBridge(QObject):
          return ACTION_LABELS.get(action, str(step.get("label") or step.get("description") or action.replace("_", " ").title() or f"Step {index + 1}"))
  
      def _subtitle_for_step(self, step: Dict[str, Any]) -> str:
@@ -1382,7 +1569,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          for key in ("url", "value", "selector", "text", "message", "name", "to_var", "scenario", "pattern"):
              value = step.get(key)
              if value not in (None, ""):
-@@ -997,91 +1009,103 @@ class ScenariosBridge(QObject):
+@@ -997,91 +1025,103 @@ class ScenariosBridge(QObject):
      def selectedStep(self) -> Dict[str, Any]:  # noqa: N802
          return dict(self._selected_step() or {})
  
@@ -1621,6 +1808,15 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
+@@ -69,7 +74,7 @@ class QmlApplication:
+         self.browser_settings = BrowserSettingsBridge(self.state)
+         self.logs = LogsBridge(self.state)
+         self.ai = AIBridge(self.operations, self.scenarios, self.state)
+-        self.ai.message.connect(self.logs.append)
++        self.ai.message.connect(self.logs.report)
+         self.app.aboutToQuit.connect(self.ai.shutdown)
+         self.settings = SettingsBridge(self.state)
+         self.settings.changed.connect(self.ai.refresh)
 @@ -77,10 +82,14 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
@@ -1636,6 +1832,15 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self._workspace_lock.unlock)
  
      def _resource_path(self, relative: str) -> Path:
+@@ -102,7 +111,7 @@ class QmlApplication:
+             self.settings,
+             self.user,
+         ):
+-            bridge.message.connect(self.logs.append)
++            bridge.message.connect(self.logs.report)
+ 
+     def _install_context(self) -> None:
+         context = self.engine.rootContext()
 @@ -125,6 +134,9 @@ class QmlApplication:
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
          context.setContextProperty("LogsBridge", self.logs)

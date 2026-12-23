@@ -74,7 +74,7 @@ class QmlApplication:
         self.browser_settings = BrowserSettingsBridge(self.state)
         self.logs = LogsBridge(self.state)
         self.ai = AIBridge(self.operations, self.scenarios, self.state)
-        self.ai.message.connect(self.logs.append)
+        self.ai.message.connect(self.logs.report)
         self.app.aboutToQuit.connect(self.ai.shutdown)
         self.settings = SettingsBridge(self.state)
         self.settings.changed.connect(self.ai.refresh)
@@ -111,7 +111,7 @@ class QmlApplication:
             self.settings,
             self.user,
         ):
-            bridge.message.connect(self.logs.append)
+            bridge.message.connect(self.logs.report)
 
     def _install_context(self) -> None:
         context = self.engine.rootContext()

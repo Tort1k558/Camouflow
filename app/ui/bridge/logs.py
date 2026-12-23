@@ -3,17 +3,24 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
+import time
 from pathlib import Path
 from typing import List, Tuple
 
 from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
+from app.services.diagnostics import redact_secrets
 from app.storage.db import DATA_ROOT
 from app.ui.bridge.models import DictListModel
 from app.ui.bridge.background import BackgroundRead
 
-_LINE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?)\s+([A-Z]+)\s+(.*)$")
+_LINE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?)\s+([A-Z]+)\s+(.*)$", re.S)
+
+MAX_ROWS = 500
+MAX_FILE = 1024 * 1024
+READ_BYTES = 256 * 1024
 
 
 def _split_line(line: str) -> Tuple[str, str, str]:
@@ -22,6 +29,13 @@ def _split_line(line: str) -> Tuple[str, str, str]:
     if match:
         return match.group(1).replace("T", " "), match.group(2), match.group(3)
     return "", "", line
+
+
+def _row(moment: str, level: str, message: str, text: str) -> dict:
+    lines = message.rstrip().splitlines() or [""]
+    if len(lines) > 6:  # a traceback: what happened and where it ended
+        lines = [lines[0], "...", *lines[-3:]]
+    return {"level": level, "text": text.rstrip(), "time": moment[5:19], "message": "\n".join(lines)}
 
 
 class _QmlLogHandler(logging.Handler):
@@ -40,11 +54,14 @@ class LogsBridge(QObject):
     modelChanged = pyqtSignal()
     textChanged = pyqtSignal()
     countsChanged = pyqtSignal()
+    _received = pyqtSignal(str, str)
 
     def __init__(self, app_state=None, parent=None) -> None:
         super().__init__(parent)
         self._model = DictListModel(["level", "text", "time", "message"], parent=self)
         self._rows: List[dict] = []
+        self._recent: List[dict] = []
+        self._received.connect(self._add)
         self._text = ""
         self._level_filter = "all"
         self._counts = {"all": 0, "errors": 0, "warnings": 0}
@@ -113,17 +130,43 @@ class LogsBridge(QObject):
         root.addHandler(handler)
 
     def append(self, text: str, level: str = "INFO") -> None:
-        timestamp, parsed_level, message = _split_line(str(text))
-        row = {
-            "level": parsed_level if parsed_level else str(level),
-            "text": str(text),
-            "time": timestamp or str(text)[:19],
-            "message": message,
-        }
-        self._rows.append(row)
-        self._rows = self._rows[-500:]
+        """Add a formatted log line. Any thread may call this; the table changes on the main one."""
+        self._received.emit(str(text), str(level))
+
+    @pyqtSlot(str)
+    def report(self, text: str) -> None:
+        """Add a message of the application itself."""
+        text = str(text)
+        failed = text.startswith(("Cannot ", "Could not ")) or " failed" in text
+        self.append(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {'ERROR' if failed else 'INFO'} {text}")
+
+    @pyqtSlot(str, str)
+    def _add(self, text: str, level: str) -> None:
+        text = redact_secrets(text)
+        moment, parsed_level, message = _split_line(text)
+        if not moment:
+            moment, parsed_level, message = time.strftime("%Y-%m-%d %H:%M:%S"), level, text
+            text = f"{moment} {level} {text}"
+        self._write(text)
+        row = _row(moment, parsed_level, message, text)
+        self._recent.append(row)
+        self._rows = [*self._rows, row][-MAX_ROWS:]
+        self._show()
+
+    def _write(self, text: str) -> None:
+        path = DATA_ROOT / "logs" / "app.log"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if path.exists() and path.stat().st_size > MAX_FILE:
+                os.replace(path, path.with_name("app.previous.log"))
+            with path.open("a", encoding="utf-8", errors="replace") as output:
+                output.write(text.rstrip() + "\n")
+        except OSError:
+            pass  # reporting this through logging would come back here
+
+    def _show(self) -> None:
         self._apply()
-        self._text = "\n".join(r["text"] for r in self._rows[-500:])
+        self._text = "\n".join(row["text"] for row in self._rows)
         self.modelChanged.emit()
         self.textChanged.emit()
         self.countsChanged.emit()
@@ -132,39 +175,35 @@ class LogsBridge(QObject):
     def refresh(self) -> None:
         if not hasattr(self, "_read"):
             self._read = BackgroundRead(self, self._apply_refresh, lambda error: None)
+        self._recent = []
         self._read.submit(self._fetch_refresh)
 
     @staticmethod
     def _fetch_refresh(session):
+        """Events from the file, which already contains the lines also written to proxy.log."""
         rows: List[dict] = []
-        logs_dir = DATA_ROOT / "logs"
-        if logs_dir.exists():
-            for path in sorted(logs_dir.glob("*.log")):
-                try:
-                    with path.open("rb") as source:
-                        source.seek(0, 2)
-                        size = source.tell()
-                        source.seek(max(0, size - 128 * 1024))
-                        lines = source.read().decode("utf-8", errors="replace").splitlines()
-                        if size > 128 * 1024:
-                            lines = lines[1:]
-                        lines = lines[-80:]
-                except Exception:
-                    lines = []
-                for line in lines:
-                    timestamp, parsed_level, message = _split_line(line)
-                    if not parsed_level:
-                        parsed_level = "ERROR" if "ERROR" in line else "WARNING" if "WARN" in line else "INFO"
-                    rows.append({"level": parsed_level, "text": line, "time": timestamp or line[:19], "message": message})
-        return rows[-500:]
+        for name in ("app.previous.log", "app.log"):
+            try:
+                with (DATA_ROOT / "logs" / name).open("rb") as source:
+                    size = source.seek(0, 2)
+                    source.seek(max(0, size - READ_BYTES))
+                    lines = source.read().decode("utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            for line in lines[1:] if size > READ_BYTES else lines:
+                moment, level, message = _split_line(line)
+                if moment:
+                    rows.append({"time": moment, "level": level, "lines": [message], "text": line})
+                elif rows:  # the rest of a longer message, such as a traceback
+                    rows[-1]["lines"].append(line)
+                    rows[-1]["text"] += "\n" + line
+        return [_row(row["time"], row["level"], "\n".join(row["lines"]), row["text"]) for row in rows[-MAX_ROWS:]]
 
     def _apply_refresh(self, rows):
-        self._rows = rows[-500:]
-        self._apply()
-        self._text = "\n".join(r["text"] for r in self._rows[-500:])
-        self.modelChanged.emit()
-        self.textChanged.emit()
-        self.countsChanged.emit()
+        # Events that arrived while the file was being read.
+        known = {row["text"] for row in rows}
+        self._rows = [*rows, *(row for row in self._recent if row["text"] not in known)][-MAX_ROWS:]
+        self._show()
 
     @pyqtSlot(str)
     def exportDiagnostics(self, destination: str) -> None:  # noqa: N802

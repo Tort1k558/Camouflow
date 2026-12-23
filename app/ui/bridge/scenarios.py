@@ -251,6 +251,22 @@ class ScenariosBridge(QObject):
         base = f"{self.selectedMarketCategory} · {steps} steps · {downloads} downloads"
         return f"{base} · {tags}" if tags else base
 
+    @pyqtProperty("QVariantList", notify=marketChanged)
+    def selectedMarketSteps(self) -> list:  # noqa: N802
+        """The steps in words, so that a scenario can be judged before it is installed."""
+        rows = []
+        for index, step in enumerate(self._market_steps(self._selected_market)):
+            detail = str(step.get("code") or "") if step.get("action") == "python" else self._subtitle_for_step(step)
+            rows.append({"number": index + 1, "title": self._title_for_step(step, index), "detail": detail[:400]})
+        return rows
+
+    @pyqtProperty("QVariantList", notify=marketChanged)
+    def selectedMarketWarnings(self) -> list:  # noqa: N802
+        actions = {step.get("action") for step in self._market_steps(self._selected_market)}
+        texts = (("python", "Runs Python code on this computer"), ("http_request", "Sends requests to other servers"),
+                 ("write_file", "Writes to the outputs folder"), ("run_scenario", "Starts another scenario"))
+        return [text for action, text in texts if action in actions]
+
     @pyqtProperty(str, notify=marketChanged)
     def selectedMarketStepsJson(self) -> str:  # noqa: N802
         steps = self._market_steps(self._selected_market)

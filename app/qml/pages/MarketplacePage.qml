@@ -7,6 +7,7 @@ import "../components"
 Item {
     id: root
     objectName: "marketplacePage"
+    property bool showJson: false
     Component.onCompleted: scenariosBridge.ensureMarketLoaded()
     Column {
             anchors.fill: parent
@@ -15,8 +16,8 @@ Item {
 
             RowLayout {
                 width: parent.width
-                height: 66
-                PageHeader { title: "Scenario marketplace"; subtitle: "Inspect before installing. Destination: " + (appState.cloudEnabled ? (appState.cloudTeamName || "current team") : "this computer"); Layout.fillWidth: true }
+                height: 72
+                PageHeader { height: 72; title: "Scenario market"; subtitle: "Read what a scenario does before installing it. Destination: " + (appState.cloudEnabled ? (appState.cloudTeamName || "current team") : "this computer"); Layout.fillWidth: true }
                 PrimaryButton { Layout.preferredWidth: 108; text: scenariosBridge.marketLoading ? "Loading..." : "Refresh"; enabled: !scenariosBridge.marketLoading; icon: "refresh"; secondary: true; onClicked: scenariosBridge.refreshMarket() }
                 PrimaryButton { Layout.preferredWidth: 132; text: "My scenarios"; secondary: true; onClicked: appState.setPage("Scenarios") }
             }
@@ -101,9 +102,9 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 86
                             enabled: !scenariosBridge.marketLoading
-                            text: "Preview"
-                            tooltip: "Inspect the steps before installing"
-                            icon: "plus"
+                            text: "View"
+                            secondary: true
+                            tooltip: "See the steps before installing"
                             onClicked: scenariosBridge.selectMarketScenario(model.id)
                         }
                     }
@@ -120,11 +121,49 @@ Item {
                         anchors.fill: parent
                         anchors.margins: 16
                         spacing: 12
-                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedMarketTitle || "Select scenario"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedMarketTitle || "Nothing selected"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
                         Text { visible: scenariosBridge.selectedMarketTitle !== ""; textFormat: Text.PlainText; text: scenariosBridge.selectedMarketMeta; color: Theme.primaryLight; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedMarketDescription || "Preview description and steps before installing."; color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; width: parent.width }
-                        Text { text: "Steps preview"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedMarketDescription || "Choose a scenario on the left to see what it does."; color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; width: parent.width }
+                        Column {
+                            width: parent.width; spacing: 4
+                            visible: scenariosBridge.selectedMarketWarnings.length > 0
+                            Repeater {
+                                model: scenariosBridge.selectedMarketWarnings
+                                delegate: Text { required property string modelData; text: "\u2022 " + modelData; color: Theme.warning; font.pixelSize: 12; font.weight: Font.DemiBold }
+                            }
+                        }
+                        RowLayout {
+                            width: parent.width
+                            visible: scenariosBridge.selectedMarketTitle !== ""
+                            Text { Layout.fillWidth: true; text: "What it does"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            PrimaryButton { Layout.preferredHeight: 30; text: root.showJson ? "Show steps" : "Show JSON"; secondary: true; onClicked: root.showJson = !root.showJson }
+                        }
+                        ListView {
+                            objectName: "marketSteps"
+                            visible: !root.showJson
+                            width: parent.width; height: parent.height - y - 50
+                            clip: true; spacing: 8
+                            model: scenariosBridge.selectedMarketSteps
+                            ScrollBar.vertical: ScrollBar {}
+                            delegate: Rectangle {
+                                id: marketStep
+                                required property var modelData
+                                width: ListView.view.width; height: stepText.implicitHeight + 20
+                                radius: Theme.radiusSm; color: Theme.subtle
+                                Row {
+                                    x: 12; y: 10; width: parent.width - 24; spacing: 12
+                                    Text { width: 18; text: marketStep.modelData.number; color: Theme.primaryLight; font.pixelSize: 12; font.weight: Font.DemiBold }
+                                    Column {
+                                        id: stepText
+                                        width: parent.width - 30; spacing: 3
+                                        Text { textFormat: Text.PlainText; text: marketStep.modelData.title; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                                        Text { width: parent.width; visible: text !== ""; textFormat: Text.PlainText; text: marketStep.modelData.detail; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; maximumLineCount: 8; elide: Text.ElideRight }
+                                    }
+                                }
+                            }
+                        }
                         Rectangle {
+                            visible: root.showJson
                             width: parent.width
                             height: parent.height - y - 50
                             radius: 12
@@ -146,7 +185,7 @@ Item {
                         }
                         PrimaryButton {
                             width: 150
-                            text: "Install selected"
+                            text: "Install"
                             enabled: !scenariosBridge.marketLoading && scenariosBridge.selectedMarketTitle !== ""
                             icon: "plus"
                             onClicked: scenariosBridge.installMarketScenario("")

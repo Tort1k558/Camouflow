@@ -90,7 +90,7 @@ Item {
         ["Fingerprint", "Fingerprint", "globe", "Screen and browser identity"],
         ["Network", "Network", "network", "Location, proxy and protocols"],
         ["Context", "Browser context", "user", "Navigator, headers and graphics"],
-        ["Storage", "Extensions", "plus", "Fonts, addons and launch options"],
+        ["Storage", "Extensions", "plus", "Folders of unpacked extensions and launch options"],
         ["Advanced", "Advanced", "settings", "Raw engine configuration"],
         ["Maintenance", "Engine health", "refresh", "Compatibility and updates"]
     ]
@@ -101,7 +101,7 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
         anchors.margins: 28
         spacing: 12
-        PageHeader { Layout.fillWidth: true; title: "Browser engine"; subtitle: "Defaults on this computer. Individual profile overrides take priority." }
+        PageHeader { Layout.fillWidth: true; title: "Browser engines"; subtitle: "Defaults for profiles on this computer. Settings of a profile take priority." }
         PrimaryButton {
             text: "Reset defaults"; secondary: true
             onClicked: resetDialog.ask("Reset browser defaults? Your profiles and session data will not be deleted.", function() { browserSettingsBridge.reset() }, "Reset defaults")
@@ -387,13 +387,15 @@ Item {
             GridLayout {
                 width: parent.width; columns: 1; columnSpacing: 18; rowSpacing: 18
                 visible: !root.isNative && root.tab === "Runtime"
-                SettingsSection { Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody1.implicitHeight + 100; title: "Execution"; subtitle: root.isCamoufox ? "Camoufox window/headless/humanize" : "CloakBrowser headless/humanize"; icon: "play"; accent: Theme.primary
+                SettingsSection { Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody1.implicitHeight + 100; title: "Execution"; subtitle: "Window and cursor"; icon: "play"; accent: Theme.primary
                     Column { id: sectionBody1; anchors.fill: parent; spacing: 14
                         Text { text: "Execution mode"; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
                         Row { width: parent.width; spacing: 10
-                            ModeButton { width: (parent.width - 20) / 3; label: "Standard"; active: browserSettingsBridge.headlessMode === "standard"; onClicked: browserSettingsBridge.setHeadlessMode("standard") }
-                            ModeButton { width: (parent.width - 20) / 3; label: "Headless"; active: browserSettingsBridge.headlessMode === "headless"; onClicked: browserSettingsBridge.setHeadlessMode("headless") }
-                            ModeButton { width: (parent.width - 20) / 3; label: "Virtual"; active: browserSettingsBridge.headlessMode === "virtual"; enabled: root.isCamoufox && Qt.platform.os === "linux"; opacity: enabled ? 1 : 0.35; onClicked: if (enabled) browserSettingsBridge.setHeadlessMode("virtual") }
+                            readonly property bool offersVirtual: root.isCamoufox && Qt.platform.os === "linux"
+                            readonly property real part: offersVirtual ? (width - 20) / 3 : (width - 10) / 2
+                            ModeButton { width: parent.part; label: "Standard"; active: browserSettingsBridge.headlessMode === "standard"; onClicked: browserSettingsBridge.setHeadlessMode("standard") }
+                            ModeButton { width: parent.part; label: "Headless"; active: browserSettingsBridge.headlessMode === "headless"; onClicked: browserSettingsBridge.setHeadlessMode("headless") }
+                            ModeButton { width: parent.part; label: "Virtual"; visible: parent.offersVirtual; active: browserSettingsBridge.headlessMode === "virtual"; onClicked: browserSettingsBridge.setHeadlessMode("virtual") }
                         }
                         ToggleRow { label: "Human-like cursor"; hint: "Enable natural mouse movement"; checked: browserSettingsBridge.humanize; onToggled: function(value) { browserSettingsBridge.setHumanizeEnabled(value) } }
                         FormField { visible: root.isCamoufox; width: parent.width; label: "Cursor duration"; placeholder: "Auto"; text: browserSettingsBridge.humanizeDuration; onEditingFinished: browserSettingsBridge.setValue("humanize", text) }
@@ -426,7 +428,7 @@ Item {
             GridLayout {
                 width: parent.width; columns: 1; columnSpacing: 18; rowSpacing: 18
                 visible: !root.isNative && root.tab === "Fingerprint"
-                SettingsSection { visible: root.isCamoufox; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody2.implicitHeight + 100; title: "Operating Systems"; subtitle: "Camoufox OS fingerprint pool"; icon: "globe"; accent: Theme.success
+                SettingsSection { visible: root.isCamoufox; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody2.implicitHeight + 100; title: "Operating systems"; subtitle: "What new profiles claim to run on. Empty = the system of this computer"; icon: "globe"; accent: Theme.success
                     Column { id: sectionBody2; anchors.fill: parent; spacing: 12
                         ToggleRow { label: "Auto"; hint: "Use automatic OS selection"; checked: browserSettingsBridge.osAuto; onToggled: function(value) { if (value) browserSettingsBridge.setOsEnabled("auto", true) } }
                         ToggleRow { label: "Windows"; checked: browserSettingsBridge.osWindows; onToggled: function(value) { browserSettingsBridge.setOsEnabled("windows", value) } }
@@ -434,7 +436,7 @@ Item {
                         ToggleRow { label: "Linux"; checked: browserSettingsBridge.osLinux; onToggled: function(value) { browserSettingsBridge.setOsEnabled("linux", value) } }
                     }
                 }
-                SettingsSection { visible: !root.isCamoufox; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody3.implicitHeight + 100; title: "Cloak Fingerprint"; subtitle: "Chromium fingerprint arguments"; icon: "globe"; accent: Theme.success
+                SettingsSection { visible: !root.isCamoufox; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody3.implicitHeight + 100; title: "Fingerprint"; subtitle: "What sites learn about the computer"; icon: "globe"; accent: Theme.success
                     Column { id: sectionBody3; anchors.fill: parent; spacing: 14
                         Text { text: "Platform"; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
                         Row { width: parent.width; spacing: 10
@@ -458,7 +460,7 @@ Item {
                         ToggleRow { label: "Fingerprint noise"; hint: "Disable only for FPJS troubleshooting"; checked: browserSettingsBridge.fingerprintNoise; onToggled: function(value) { browserSettingsBridge.setBool("fingerprint_noise", value) } }
                     }
                 }
-                SettingsSection { Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody6.implicitHeight + 100; title: "Window Size"; subtitle: "Browser viewport defaults"; icon: "dashboard"; accent: Theme.primary
+                SettingsSection { Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody6.implicitHeight + 100; title: "Window Size"; subtitle: "Empty = chosen for each profile"; icon: "dashboard"; accent: Theme.primary
                     Column { id: sectionBody6; anchors.fill: parent; spacing: 16
                         Row { width: parent.width; spacing: 16
                             FormField { width: (parent.width - 16) / 2; label: "Window width"; text: browserSettingsBridge.windowWidth; onEditingFinished: browserSettingsBridge.setValue("window_width", parseInt(text)) }
@@ -476,7 +478,7 @@ Item {
             GridLayout {
                 width: parent.width; columns: 1; columnSpacing: 18; rowSpacing: 18
                 visible: !root.isNative && root.tab === "Network"
-                SettingsSection { Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody9.implicitHeight + 100; title: "Locale & Timezone"; subtitle: "Manual or proxy-derived locale signals"; icon: "globe"; accent: Theme.primary
+                SettingsSection { Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody9.implicitHeight + 100; title: "Locale & Timezone"; subtitle: "Empty = taken from the country of the proxy"; icon: "globe"; accent: Theme.primary
                     Column { id: sectionBody9; anchors.fill: parent; spacing: 16
                         Row { width: parent.width; spacing: 10
                             ModeButton { width: (parent.width - 20) / 3; label: "Auto"; active: browserSettingsBridge.locale === "" && browserSettingsBridge.timezone === ""; onClicked: { browserSettingsBridge.setValue("locale", ""); browserSettingsBridge.setValue("timezone", "") } }
@@ -527,7 +529,7 @@ Item {
                         }
                     }
                 }
-                SettingsSection { Layout.fillWidth: true; Layout.preferredHeight: 500; title: "Headers & Permissions"; subtitle: "Context extra headers and permissions"; icon: "check"; accent: Theme.warning
+                SettingsSection { Layout.fillWidth: true; Layout.preferredHeight: 500; title: "Headers & Permissions"; subtitle: "Sent with every request and granted to every site"; icon: "check"; accent: Theme.warning
                     ColumnLayout { anchors.fill: parent; spacing: 16
                         MultiField { width: parent.width; fieldHeight: 190; label: "Extra HTTP headers JSON"; placeholder: "{\n  \"DNT\": \"1\"\n}"; text: browserSettingsBridge.extraHttpHeadersText; onEditingFinished: browserSettingsBridge.setValue("extra_http_headers", text) }
                         MultiField { width: parent.width; fieldHeight: 160; label: "Permissions"; placeholder: "geolocation\nnotifications\ncamera\nmicrophone"; text: browserSettingsBridge.permissionsText; onEditingFinished: browserSettingsBridge.setValue("permissions", text) }
@@ -556,14 +558,14 @@ Item {
             GridLayout {
                 width: parent.width; columns: 1; columnSpacing: 18; rowSpacing: 18
                 visible: !root.isNative && root.tab === "Storage"
-                SettingsSection { visible: root.isCamoufox; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody12.implicitHeight + 100; title: "Camoufox Addons"; subtitle: "fonts/addons/exclude_addons"; icon: "plus"; accent: Theme.primary
+                SettingsSection { visible: root.isCamoufox; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody12.implicitHeight + 100; title: "Fonts and add-on folders"; subtitle: "To add from a store, use the Extensions page"; icon: "plus"; accent: Theme.primary
                     Column { id: sectionBody12; anchors.fill: parent; spacing: 16
                         MultiField { width: parent.width; label: "Fonts"; placeholder: "One font per line"; text: browserSettingsBridge.fontsText; onEditingFinished: browserSettingsBridge.setValue("fonts", text) }
                         MultiField { width: parent.width; label: "Addons"; placeholder: "Path or addon id per line"; text: browserSettingsBridge.addonsText; onEditingFinished: browserSettingsBridge.setValue("addons", text) }
                         MultiField { width: parent.width; label: "Exclude addons"; placeholder: "Addon ids to exclude"; text: browserSettingsBridge.excludeAddonsText; onEditingFinished: browserSettingsBridge.setValue("exclude_addons", text) }
                     }
                 }
-                SettingsSection { visible: !root.isCamoufox; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody13.implicitHeight + 100; title: "CloakBrowser Launch"; subtitle: "extension_paths and launch_args"; icon: "settings"; accent: Theme.success
+                SettingsSection { visible: !root.isCamoufox; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; Layout.preferredHeight: sectionBody13.implicitHeight + 100; title: "Extension folders and launch options"; subtitle: "To add from a store, use the Extensions page"; icon: "settings"; accent: Theme.success
                     Column { id: sectionBody13; anchors.fill: parent; spacing: 16
                         MultiField { width: parent.width; label: "Extension paths"; placeholder: "One extension path per line"; text: browserSettingsBridge.extensionPathsText; onEditingFinished: browserSettingsBridge.setValue("extension_paths", text) }
                     }

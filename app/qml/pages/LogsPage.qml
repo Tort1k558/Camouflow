@@ -46,10 +46,10 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            PageHeader { Layout.fillWidth: true; height: 72; title: "Logs"; subtitle: "Logs from this computer. Save diagnostics packs versions and redacted logs for support, without profiles or settings." }
+            PageHeader { Layout.fillWidth: true; height: 72; title: "Activity log"; subtitle: "What happened on this computer. Save diagnostics packs versions and redacted logs for support, without profiles or settings." }
             PrimaryButton { objectName: "diagnosticsButton"; text: "Save diagnostics"; icon: "logs"; secondary: true; enabled: root.bridge; onClicked: diagnosticsDialog.open(); }
-            PrimaryButton { text: "Refresh"; icon: "refresh"; secondary: true; enabled: root.bridge; onClicked: root.bridge.refresh() }
-            PrimaryButton { text: "Clear view"; icon: "trash"; danger: true; enabled: root.bridge && root.bridge.totalCount > 0; onClicked: confirmDialog.ask("Clear this view? Log files are kept; Refresh will load them again.", function() { root.bridge.clear() }, "Clear") }
+            PrimaryButton { text: "Reload"; icon: "refresh"; secondary: true; enabled: root.bridge; onClicked: root.bridge.refresh() }
+            PrimaryButton { text: "Clear view"; icon: "trash"; danger: true; enabled: root.bridge && root.bridge.totalCount > 0; onClicked: confirmDialog.ask("Clear this view? The log file is kept; Reload shows it again.", function() { root.bridge.clear() }, "Clear") }
         }
 
         RowLayout {
@@ -87,7 +87,7 @@ Item {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {}
-                EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: logList.count === 0; title: !root.bridge || root.bridge.levelFilter === "all" ? "A clear activity log" : "No events at this level"; description: !root.bridge || root.bridge.levelFilter === "all" ? "Application and automation events will appear here." : "Switch the filter or refresh to see more events."; icon: "logs" }
+                EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: logList.count === 0; title: !root.bridge || root.bridge.levelFilter === "all" ? "A clear activity log" : "No events at this level"; description: !root.bridge || root.bridge.levelFilter === "all" ? "Application and automation events will appear here." : "Switch the filter to see more events."; icon: "logs" }
                 delegate: Rectangle {
                     width: ListView.view.width
                     height: Math.max(44, line.implicitHeight + 22)

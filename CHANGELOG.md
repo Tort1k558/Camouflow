@@ -6,6 +6,11 @@ build attached.
 
 ## Unreleased
 
+- **The activity log keeps what happened.** Application events used to disappear when the page
+  was refreshed, showed text instead of the time, and failures were not marked as errors.
+  They are now saved to logs/app.log without passwords and keys, and survive a restart.
+- **The scenario market explains a scenario in words** and warns when it runs Python code,
+  sends requests or writes files.
 - **Local API for your own scripts**, off by default. Open a CloakBrowser or Glint profile and
   connect Playwright or Puppeteer to it, create profiles, and run scenarios on any profile.
   It listens only on this computer, needs a key and refuses web pages. See docs/LOCAL_API.md.

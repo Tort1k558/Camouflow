@@ -84,7 +84,7 @@ ApplicationWindow {
                         spacing: 12
                         Text { text: "WORKSPACE"; font.family: Theme.monoFamily; font.pixelSize: 10; font.letterSpacing: 1.2; color: Theme.dim }
                         Text { text: "/"; color: Theme.border }
-                        Text { text: appState ? (appState.currentPage === "ScenarioRuns" ? "Scenarios / Runs" : appState.currentPage === "ScenarioRecord" ? "Scenarios / Record" : appState.currentPage === "ScenarioAI" ? "AI workspace" : appState.currentPage) : "Dashboard"; color: Theme.text; font.pixelSize: 12 }
+                        Text { text: appState ? (appState.currentPage === "ScenarioRuns" ? "Scenarios / Runs" : appState.currentPage === "ScenarioRecord" ? "Scenarios / Record" : appState.currentPage === "ScenarioAI" ? "AI workspace" : ({"Dashboard": "Overview", "Browser": "Browser engines", "Marketplace": "Scenario market", "Logs": "Activity log", "User": "Account"})[appState.currentPage] || appState.currentPage) : "Overview"; color: Theme.text; font.pixelSize: 12 }
                     }
                     Row {
                         anchors.right: parent.right; anchors.rightMargin: 28; anchors.verticalCenter: parent.verticalCenter
