@@ -179,6 +179,7 @@ def test_password_in_thought_and_result_never_saved(tmp_path):
             [
                 (secret, {"name": "type", "index": 2, "text": secret}),
                 (secret, {"name": "done", "result": secret, "status": "success"}),
+                (secret, {"name": "done", "result": secret, "status": "success"}),
             ]
         ),
     )

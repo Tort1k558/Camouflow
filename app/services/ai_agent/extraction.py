@@ -57,3 +57,49 @@ def table_csv(rows: list[dict]) -> str:
             raise ValueError("CSV rows must have consistent columns")
         writer.writerow([safe_cell(row[header]) for header in headers])
     return output.getvalue()
+
+
+# Finds the smallest visible element with the given text and describes it without using the text
+# itself: the next run is expected to find a different price or status in the same place.
+LOCATE_TEXT_JS = r"""wanted => {
+    const plain = value => String(value || '').replace(/\s+/g, '');
+    const target = plain(wanted);
+    const skipped = 'input,textarea,select,[contenteditable],script,style,noscript,template';
+    const visible = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
+    const holds = el => !el.closest(skipped) && plain(el.textContent).includes(target) && visible(el);
+    const found = [...document.body.querySelectorAll('*')].filter(el => holds(el) && ![...el.children].some(holds));
+    const el = found.find(item => plain(item.textContent) === target) || found[0];
+    if (!el) return null;
+    const tag = el.tagName.toLowerCase();
+    const matches = selector => { try { return [...document.querySelectorAll(selector)]; } catch (_) { return []; } };
+    for (const name of ['data-testid', 'id', 'itemprop', 'data-test', 'name']) {
+        const value = el.getAttribute(name);
+        if (!value || value.includes('{{') || plain(value).includes(target)) continue;
+        const selector = tag + '[' + name + '=' + JSON.stringify(value) + ']';
+        if (matches(selector).length === 1) return selector;
+    }
+    const classes = [...el.classList].filter(name => /^[a-zA-Z][\w-]*$/.test(name) && !plain(name).includes(target));
+    for (const name of classes) if (matches(tag + '.' + name).length === 1) return tag + '.' + name;
+    if (classes.length) {
+        const selector = tag + '.' + classes.join('.'), all = matches(selector), place = all.indexOf(el);
+        if (all.length === 1) return selector;
+        if (place >= 0 && place < 100) return selector + ' >> nth=' + place;
+    }
+    const parts = [];
+    for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+        const id = node.getAttribute('id');
+        if (node !== el && id && !id.includes('{{') && matches('[id=' + JSON.stringify(id) + ']').length === 1) {
+            parts.unshift('[id=' + JSON.stringify(id) + ']');
+            break;
+        }
+        const same = node.parentElement ? [...node.parentElement.children].filter(item => item.tagName === node.tagName) : [node];
+        parts.unshift(node.tagName.toLowerCase() + (same.length > 1 ? ':nth-of-type(' + (same.indexOf(node) + 1) + ')' : ''));
+    }
+    return parts.join(' > ');
+}"""
+
+
+async def locate_text(page, text: str) -> str:
+    """A selector for the place where this text is shown, or an empty string."""
+    return str(await page.evaluate(LOCATE_TEXT_JS, text) or "")

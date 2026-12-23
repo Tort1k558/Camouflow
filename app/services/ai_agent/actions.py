@@ -108,7 +108,10 @@ def validate_action(payload: Any, element_count: int = 250) -> Dict[str, Any]:
         action["seconds"] = float(seconds)
         unknown -= {"seconds"}
     elif name == "extract":
-        action["index"] = _require_index(payload, element_count)
+        if "text" in payload and "index" not in payload:
+            action["text"] = _require_str(payload, "text", 300)
+        else:
+            action["index"] = _require_index(payload, element_count)
         action["variable"] = _require_str(payload, "variable", 50)
         if action["variable"] in {"name", "timestamp", "cookies"}:
             raise ActionError("Output variable is reserved by the scenario engine")
@@ -117,7 +120,9 @@ def validate_action(payload: Any, element_count: int = 250) -> Dict[str, Any]:
         action["format"] = payload.get("format", "text")
         if action["format"] not in {"text", "table"}:
             raise ActionError("Extraction format must be text or table")
-        unknown -= {"index", "variable", "format"}
+        if action["format"] == "table" and "index" not in action:
+            raise ActionError("A table is extracted by its element index")
+        unknown -= {"variable", "format", "text" if "text" in action else "index"}
     elif name == "ask_user":
         action["question"] = _require_str(payload, "question", 500)
         unknown -= {"question"}
@@ -152,6 +157,7 @@ def action_protocol_prompt() -> str:
         '- {"name":"scroll","direction":"down","amount":600} — scroll the page\n'
         '- {"name":"wait","seconds":2} — wait for content to load\n'
         '- {"name":"extract","index":<int>,"variable":"result","format":"text"} ? extract visible text; format=table for a HTML table with unique headers\n'
+        '- {"name":"extract","text":"<exact text from TEXT>","variable":"price"} - save one fact that has no index, such as a price, status, name or number\n'
         '- {"name":"find","text":"phrase"} ? scroll to matching page text\n'
         '- {"name":"ask_user","question":"..."} ? pause for help or missing information\n'
         '- {"name":"done","status":"success|partial|failed","result":"<final answer for the user>"} — task complete; ALWAYS use this to finish\n'
@@ -252,7 +258,13 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str, 
         await asyncio.sleep(action["seconds"])
         steps.append({"action": "sleep", "seconds": action["seconds"]})
     elif name == "extract":
-        element = elements[action["index"]]
+        if "text" in action:
+            from app.services.ai_agent.extraction import locate_text
+            element = {"selector": await locate_text(page, action["text"])}
+            if not element["selector"]:
+                raise ActionError("This text is not visible on the page; copy it exactly from TEXT")
+        else:
+            element = elements[action["index"]]
         if element.get("type") or element.get("editable"):
             raise ActionError("Cannot extract editable field contents")
         locator = page.locator(element["selector"])

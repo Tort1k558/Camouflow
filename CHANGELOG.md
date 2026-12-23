@@ -6,6 +6,12 @@ build attached.
 
 ## Unreleased
 
+- **AI tasks save the answer, not only the way to it.** A price, a status or a name can be
+  extracted from any element, so a saved task returns it again on other profiles without
+  the model. Before, only headings, paragraphs and tables could be saved.
+- **The AI agent acts on live pages.** An action was silently dropped when anything on the
+  page changed in the meantime, such as a banner. Now only the chosen element matters.
+
 ## 0.4.16 - 2026-12-23
 
 A first launch that shows its progress and survives a lost connection.
