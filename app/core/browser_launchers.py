@@ -246,6 +246,18 @@ class CamoufoxLaunchBuilder:
         self.detect_browser_locale = detect_browser_locale
         self.local_proxy: Optional[LocalSocksProxyServer] = None
 
+    @staticmethod
+    def _target_systems(value: object, profile_dir: Path) -> object:
+        """An explicit choice wins. A new profile imitates this computer's system, which is the most
+        consistent answer; a profile that already has an identity keeps it."""
+        from .camoufox_options import host_os
+        from .camoufox_profile_fingerprint import _fingerprint_path
+
+        systems = split_setting_list(value)
+        if systems:
+            return systems if len(systems) > 1 else systems[0]
+        return ["windows", "macos", "linux"] if _fingerprint_path(profile_dir).exists() else host_os()
+
     def build(self) -> Dict[str, object]:
         proxy_for_launch = self._build_proxy_for_launch()
         config_overrides: Dict[str, object] = {}
@@ -256,14 +268,7 @@ class CamoufoxLaunchBuilder:
         locale_raw = str(merged.get("locale") or "").strip() or self.detect_browser_locale()
         locale_value = normalize_locale_token(locale_raw) or "en-US"
         timezone_value = str(merged.get("timezone") or "").strip()
-        os_value = merged.get("os")
-        os_list = split_setting_list(os_value)
-        if os_list:
-            os_payload: Optional[object] = os_list if len(os_list) > 1 else os_list[0]
-        elif isinstance(os_value, str) and os_value.strip():
-            os_payload = os_value.strip()
-        else:
-            os_payload = ["windows", "macos", "linux"]
+        os_payload = self._target_systems(merged.get("os"), self.user_data_dir)
 
         fonts_list = split_setting_list(merged.get("fonts"))
         addons_list = split_setting_list(merged.get("addons"))

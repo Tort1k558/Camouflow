@@ -475,7 +475,9 @@ class BrowserInterface:
         launch_kwargs = self._build_launch_kwargs()
         self.logger.info("Launching Camoufox for %s with kwargs keys: %s", self.profile_name, sorted(launch_kwargs))
         Camoufox = _import_camoufox()
-        self._camoufox_ctx = Camoufox(**launch_kwargs)
+        from .camoufox_options import finalize
+
+        self._camoufox_ctx = Camoufox(**await asyncio.to_thread(finalize, launch_kwargs))
 
         use_persistent = launch_kwargs.get("persistent_context", False)
         camoufox_result = await self._camoufox_ctx.__aenter__()

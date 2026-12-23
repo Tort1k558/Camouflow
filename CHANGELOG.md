@@ -6,6 +6,17 @@ build attached.
 
 ## Unreleased
 
+## 0.4.11 - 2026-12-23
+
+Camoufox profiles on Windows are no longer reported as masked by Pixelscan in our tests.
+
+- **Windows profiles on Camoufox use the computer's own fonts.** The replaced font list broke
+  some light families, and checkers reported masking. Letter spacing still differs between
+  profiles. An existing Windows profile switches at its next launch.
+- **New Camoufox profiles imitate this computer's system** instead of a random one, unless a
+  system is chosen. Existing profiles keep theirs. Mac and Linux identities on Windows still
+  need a replaced font list, so checkers can notice them.
+
 ## 0.4.10 - 2026-12-23
 
 A scenario editor that asks only for what a step needs, and Glint profiles that differ from each other.

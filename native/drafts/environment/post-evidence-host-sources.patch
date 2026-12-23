@@ -73,7 +73,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -431,9 +466,12 @@ class BrowserInterface:
+@@ -431,13 +466,18 @@ class BrowserInterface:
          self.logger.info("%s context started for %s", self.browser_engine, self.profile_name)
          self.page.set_default_navigation_timeout(60000)
          self.page.set_default_timeout(60000)
@@ -86,7 +86,14 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          launch_kwargs = self._build_launch_kwargs()
          self.logger.info("Launching Camoufox for %s with kwargs keys: %s", self.profile_name, sorted(launch_kwargs))
          Camoufox = _import_camoufox()
-@@ -494,15 +532,16 @@ class BrowserInterface:
+-        self._camoufox_ctx = Camoufox(**launch_kwargs)
++        from .camoufox_options import finalize
++
++        self._camoufox_ctx = Camoufox(**await asyncio.to_thread(finalize, launch_kwargs))
+ 
+         use_persistent = launch_kwargs.get("persistent_context", False)
+         camoufox_result = await self._camoufox_ctx.__aenter__()
+@@ -494,15 +534,16 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -105,7 +112,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,6 +557,14 @@ class BrowserInterface:
+@@ -518,6 +559,14 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -120,7 +127,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
          self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())
          self.browser = self.context.browser
-@@ -587,6 +634,10 @@ class BrowserInterface:
+@@ -587,6 +636,10 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -134,7 +141,42 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
 --- a/app/core/browser_launchers.py
 +++ b/app/core/browser_launchers.py
-@@ -531,15 +531,9 @@ class CamoufoxLaunchBuilder:
+@@ -246,6 +246,18 @@ class CamoufoxLaunchBuilder:
+         self.detect_browser_locale = detect_browser_locale
+         self.local_proxy: Optional[LocalSocksProxyServer] = None
+ 
++    @staticmethod
++    def _target_systems(value: object, profile_dir: Path) -> object:
++        """An explicit choice wins. A new profile imitates this computer's system, which is the most
++        consistent answer; a profile that already has an identity keeps it."""
++        from .camoufox_options import host_os
++        from .camoufox_profile_fingerprint import _fingerprint_path
++
++        systems = split_setting_list(value)
++        if systems:
++            return systems if len(systems) > 1 else systems[0]
++        return ["windows", "macos", "linux"] if _fingerprint_path(profile_dir).exists() else host_os()
++
+     def build(self) -> Dict[str, object]:
+         proxy_for_launch = self._build_proxy_for_launch()
+         config_overrides: Dict[str, object] = {}
+@@ -256,14 +268,7 @@ class CamoufoxLaunchBuilder:
+         locale_raw = str(merged.get("locale") or "").strip() or self.detect_browser_locale()
+         locale_value = normalize_locale_token(locale_raw) or "en-US"
+         timezone_value = str(merged.get("timezone") or "").strip()
+-        os_value = merged.get("os")
+-        os_list = split_setting_list(os_value)
+-        if os_list:
+-            os_payload: Optional[object] = os_list if len(os_list) > 1 else os_list[0]
+-        elif isinstance(os_value, str) and os_value.strip():
+-            os_payload = os_value.strip()
+-        else:
+-            os_payload = ["windows", "macos", "linux"]
++        os_payload = self._target_systems(merged.get("os"), self.user_data_dir)
+ 
+         fonts_list = split_setting_list(merged.get("fonts"))
+         addons_list = split_setting_list(merged.get("addons"))
+@@ -531,15 +536,9 @@ class CamoufoxLaunchBuilder:
  
      @staticmethod
      def _webgl_pair_matches_user_agent(user_agent: str, renderer: str) -> bool:
@@ -1381,4 +1423,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.4.10"
++APP_VERSION = "0.4.11"
