@@ -6,6 +6,20 @@ build attached.
 
 ## Unreleased
 
+## 0.4.8 - 2026-12-23
+
+An important fix for Camoufox profiles: their fingerprint is now the same on every launch.
+
+- **Camoufox profiles no longer change between launches.** The list of fonts, the canvas
+  seed and sometimes the window position were drawn again every time a profile was
+  opened, so a site could see the same account on what looked like another computer. Mac
+  profiles could also change their voices and graphics card. All of them are now chosen
+  once and kept.
+- An existing profile settles on one set at its next launch; everything it already kept
+  stays the same.
+- Mac profiles can use Apple graphics: Firefox reports "Intel Mac OS X" on Apple silicon
+  too, and the app wrongly treated the combination as impossible.
+- Updated PyQt6 to 6.12, PyInstaller to 6.22 and httpx to 0.29.
 ## 0.4.7 - 2026-12-23
 
 A new interface for the daily work, profiles, runs and profile settings, and a fix for an address leak in Glint.

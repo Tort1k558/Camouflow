@@ -2,10 +2,12 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "a7eff4176ad77e26f58c470cb8169454f3cf02037bbdcb7c0d2b2e9a7c046951",
+  "patch_sha256": "44bd567f5c85be1dfbab9394270a11451e8e7e207d453b35f926faad11e45c11",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
+    "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
     "app/core/browser_lifecycle.py": "bf2909e181348e30c7312c17e4a54259880588c50f329992335acda325e621d3",
+    "app/core/camoufox_profile_fingerprint.py": "54a15ce62f2b274c6940a592a08671ed7166f5ed198a855b6deefbf16fd6bb1c",
     "app/services/ai_agent/templates.py": "a9d4bd6913d2a28782c5c9b56a6493292f8a3975bf4f6335ed4dea3d68be5844",
     "app/ui/bridge/ai.py": "a7fd4c7f8abf814833ef02618e57f6ca91146273b4fe0bfbe484135672bf4398",
     "app/ui/bridge/logs.py": "bf117699cd6725bdd5fedc186ed944a11076cd40d19960326867063d28be1064",

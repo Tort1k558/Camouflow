@@ -1,7 +1,7 @@
 import json
 import logging
 import random
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -31,6 +31,12 @@ _SCHEMA_VERSION = 3
 
 def _fingerprint_path(profile_dir: Path) -> Path:
     return Path(profile_dir) / _FINGERPRINT_FILE
+
+
+def _write_json(path: Path, payload: Dict[str, Any]) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
 
 
 def _fingerprint_from_dict(payload: Dict) -> Fingerprint:
@@ -70,7 +76,55 @@ def _stable_overrides_from_dict(payload: Dict) -> Dict[str, Any]:
         value = payload.get(key)
         if isinstance(value, (int, float)):
             overrides[key] = int(value)
+    if _is_seed(payload.get("canvas:seed")):
+        overrides["canvas:seed"] = payload["canvas:seed"]
+    fonts, voices = payload.get("fonts"), payload.get("voices")
+    if isinstance(fonts, list) and fonts and all(isinstance(item, str) and item for item in fonts):
+        overrides["fonts"] = list(fonts)
+    if isinstance(voices, list) and all(isinstance(item, dict) and item.get("name") for item in voices):
+        overrides["voices"] = [dict(item) for item in voices]
     return overrides
+
+
+def _is_seed(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and 0 < value <= 4_294_967_295
+
+
+def _pin_random_choices(fp: Fingerprint, overrides: Dict[str, Any]) -> Dict[str, Any]:
+    """Choose once everything the wrapper would otherwise draw again on every launch.
+
+    Fonts, voices and seeds that change between launches look like a different computer.
+    Returns only the values that were missing.
+    """
+    from camoufox.fingerprints import _generate_random_font_subset, _generate_random_voice_subset
+
+    os_name = {"win": "windows", "mac": "macos", "lin": "linux"}[_target_os_from_user_agent(fp.navigator.userAgent)]
+    created: Dict[str, Any] = {}
+    for key in ("audio:seed", "canvas:seed"):
+        if key not in overrides:
+            created[key] = random.randint(1, 4_294_967_295)
+    if "fonts" not in overrides:
+        created["fonts"] = list(_generate_random_font_subset(os_name))
+    if "voices" not in overrides:
+        created["voices"] = list(_generate_random_voice_subset(os_name, getattr(fp.navigator, "language", None)))
+    return created
+
+
+def _pin_window_position(fp: Fingerprint) -> bool:
+    """Fix window.screenY inside the fingerprint. Passing it as an override would switch off
+    the wrapper's screen-size corrections. Returns whether the fingerprint changed."""
+    screen = fp.screen
+    if hasattr(screen, "screenY") and screen.screenY is not None:
+        return False
+    from camoufox.fingerprints import ExtendedScreen
+
+    position = screen.screenX or 0
+    if position not in range(-50, 51):  # the wrapper's own rule for a windowed browser
+        space = screen.availHeight - screen.outerHeight
+        position = random.randrange(min(0, space), max(0, space)) if space else 0
+    values = {field.name: getattr(screen, field.name) for field in fields(screen)}
+    fp.screen = ExtendedScreen(**{**values, "screenY": position})
+    return True
 
 
 def _generate_stable_overrides() -> Dict[str, int]:
@@ -116,14 +170,12 @@ def _generate_webgl_pair(user_agent: str) -> Optional[Tuple[str, str]]:
 
 
 def _webgl_pair_matches_user_agent(user_agent: str, renderer: str) -> bool:
+    # Firefox reports "Intel Mac OS X" on Apple silicon too, so only an explicit ARM
+    # platform rules anything out.
     ua = (user_agent or "").lower()
     renderer_l = (renderer or "").lower()
-    if "macintosh" in ua and "intel" in ua:
-        if "apple m" in renderer_l or "m1" in renderer_l or "m2" in renderer_l or "m3" in renderer_l:
-            return False
-    if "macintosh" in ua and ("arm" in ua or "aarch" in ua):
-        if "intel" in renderer_l:
-            return False
+    if "macintosh" in ua and ("arm" in ua or "aarch" in ua) and "intel" in renderer_l:
+        return False
     return True
 
 
@@ -164,17 +216,24 @@ def load_or_create_profile_fingerprint_bundle(
             if requested_os and actual_os not in requested_os:
                 raise ValueError("Profile OS changed; regenerating its fingerprint")
             if _fingerprint_gpu_matches_ua(fp):
-                missing_seeds = {key: random.randint(1, 4_294_967_295) for key in ("audio:seed",) if key not in overrides}
-                if missing_seeds:
-                    overrides.update(missing_seeds)
-                    data.setdefault("overrides", {}).update(missing_seeds)
-                    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                missing = _pin_random_choices(fp, overrides)
+                moved = _pin_window_position(fp)
+                if _webgl_pair_from_dict(data.get("overrides") or {}) is None:
+                    # Without a saved pair the wrapper draws another graphics card on every launch.
+                    pair = _generate_webgl_pair(fp.navigator.userAgent)
+                    if pair:
+                        missing.update(webgl_vendor=pair[0], webgl_renderer=pair[1])
+                if missing or moved:
+                    overrides.update({key: value for key, value in missing.items() if not key.startswith("webgl_")})
+                    data.setdefault("overrides", {}).update(missing)
+                    data["fingerprint"] = asdict(fp)
+                    _write_json(path, data)
                 if window and (fp.screen.outerWidth, fp.screen.outerHeight) != window:
                     from camoufox.fingerprints import handle_window_size
                     fp.screen.screenX = 0
                     handle_window_size(fp, *window)
                     data["fingerprint"] = asdict(fp)
-                    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                    _write_json(path, data)
                 return (
                     fp,
                     overrides,
@@ -192,6 +251,8 @@ def load_or_create_profile_fingerprint_bundle(
             break
         fp = _generate_fingerprint(window=window, os=os_payload)
     overrides = _generate_stable_overrides()
+    overrides.update(_pin_random_choices(fp, overrides))
+    _pin_window_position(fp)
     webgl_pair = _generate_webgl_pair(fp.navigator.userAgent)
     if webgl_pair:
         overrides["webgl_vendor"] = webgl_pair[0]
@@ -201,9 +262,7 @@ def load_or_create_profile_fingerprint_bundle(
         "fingerprint": asdict(fp),
         "overrides": overrides,
     }
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    _write_json(path, payload)
     if logger:
         logger.info("Camoufox fingerprint saved to %s", str(path))
     return fp, overrides, webgl_pair

@@ -531,15 +531,9 @@ class CamoufoxLaunchBuilder:
 
     @staticmethod
     def _webgl_pair_matches_user_agent(user_agent: str, renderer: str) -> bool:
-        ua = (user_agent or "").lower()
-        renderer_l = (renderer or "").lower()
-        if "macintosh" in ua and "intel" in ua:
-            if "apple m" in renderer_l or "m1" in renderer_l or "m2" in renderer_l or "m3" in renderer_l:
-                return False
-        if "macintosh" in ua and ("arm" in ua or "aarch" in ua):
-            if "intel" in renderer_l:
-                return False
-        return True
+        from .camoufox_profile_fingerprint import _webgl_pair_matches_user_agent as matches
+
+        return matches(user_agent, renderer)
 
     def _valid_webgl_pair(
         self,
