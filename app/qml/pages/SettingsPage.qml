@@ -53,6 +53,27 @@ Flickable {
 
         SettingsSection {
             width: parent.width
+            height: updateBody.implicitHeight + 96
+            title: "Updates"
+            subtitle: "You have CamouFlow " + updateBridge.currentVersion
+            icon: "refresh"
+            accent: Theme.primary
+            Column {
+                id: updateBody
+                width: parent.width
+                spacing: 12
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    Text { text: "Tell me about new versions"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    PlainCheckBox { objectName: "automaticUpdates"; Accessible.name: "Tell me about new versions"; checked: updateBridge.automatic; onToggled: updateBridge.setAutomatic(checked) }
+                }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: "The application asks GitHub for the latest version twice a day and sends nothing about you or your profiles. Nothing is installed without your click." }
+                PrimaryButton { text: updateBridge.checking ? "Checking..." : "Check now"; secondary: true; enabled: !updateBridge.checking && !updateBridge.running; onClicked: updateBridge.check() }
+            }
+        }
+
+        SettingsSection {
+            width: parent.width
             height: apiBody.implicitHeight + 96
             title: "Local API"
             subtitle: "Open profiles and run scenarios from your own scripts"

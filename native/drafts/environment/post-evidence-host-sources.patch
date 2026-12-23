@@ -1854,7 +1854,7 @@ diff --git a/app/ui/bridge/settings.py b/app/ui/bridge/settings.py
 diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 --- a/app/ui/qml_app.py
 +++ b/app/ui/qml_app.py
-@@ -23,6 +23,9 @@ from app.version import APP_VERSION
+@@ -23,11 +23,15 @@ from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
  from app.ui.bridge.recorder import RecorderBridge
@@ -1864,7 +1864,13 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  from app.ui.bridge.profiles import ProfilesBridge
  from app.ui.bridge.proxies import ProxiesBridge
  from app.ui.bridge.scenarios import ScenariosBridge
-@@ -54,6 +57,8 @@ class QmlApplication:
+ from app.ui.bridge.settings import SettingsBridge
+ from app.ui.bridge.tasks import TasksBridge
++from app.ui.bridge.updates import UpdateBridge
+ from app.ui.bridge.user import UserBridge
+ 
+ LOGGER = logging.getLogger(__name__)
+@@ -54,6 +58,8 @@ class QmlApplication:
          self.root_dir = self._resource_path("app/qml")
          self.state = AppState()
          self.profiles = ProfilesBridge(self.state)
@@ -1873,7 +1879,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -69,7 +74,7 @@ class QmlApplication:
+@@ -69,7 +75,7 @@ class QmlApplication:
          self.browser_settings = BrowserSettingsBridge(self.state)
          self.logs = LogsBridge(self.state)
          self.ai = AIBridge(self.operations, self.scenarios, self.state)
@@ -1882,22 +1888,36 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,10 +82,14 @@ class QmlApplication:
+@@ -77,12 +83,28 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
 +        self.api = ApiBridge(self.profiles, self.scenarios, self.operations, self.state)
++        self.updates = UpdateBridge(self._work_in_progress, self.state)
          self._connect_messages()
          self._install_context()
          self._install_icon()
          QTimer.singleShot(4000, self.user.maybeAutoSync)
 +        self.app.aboutToQuit.connect(self.api.shutdown)
++        self.app.aboutToQuit.connect(self.updates.shutdown)
 +        self.app.aboutToQuit.connect(self.glint.shutdown)
 +        self.app.aboutToQuit.connect(self.profiles.shutdown)
          self.app.aboutToQuit.connect(self._workspace_lock.unlock)
  
++    def _work_in_progress(self) -> str:
++        """Why the application should not be restarted now, or an empty string."""
++        if any(job.get("status") == "running" for job in self.operations.queue.snapshot()):
++            return "A scenario is running. Wait for it to finish or cancel it, then update."
++        if self.ai.busy or self.ai.active:
++            return "An AI task is running. Finish or stop it, then update."
++        if self.glint.running or self.extensions.busy:
++            return "Something is still being installed. Try again in a minute."
++        return ""
++
      def _resource_path(self, relative: str) -> Path:
-@@ -102,7 +111,7 @@ class QmlApplication:
+         if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+             return Path(getattr(sys, "_MEIPASS")).resolve() / relative
+@@ -102,7 +124,7 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -1906,13 +1926,14 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  
      def _install_context(self) -> None:
          context = self.engine.rootContext()
-@@ -125,6 +134,9 @@ class QmlApplication:
+@@ -125,6 +147,10 @@ class QmlApplication:
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
          context.setContextProperty("LogsBridge", self.logs)
          context.setContextProperty("logsBridge", self.logs)
 +        context.setContextProperty("glintBridge", self.glint)
 +        context.setContextProperty("extensionsBridge", self.extensions)
 +        context.setContextProperty("apiBridge", self.api)
++        context.setContextProperty("updateBridge", self.updates)
          context.setContextProperty("SettingsBridge", self.settings)
          context.setContextProperty("settingsBridge", self.settings)
          context.setContextProperty("UserBridge", self.user)
@@ -1924,4 +1945,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.4.14"
++APP_VERSION = "0.4.15"

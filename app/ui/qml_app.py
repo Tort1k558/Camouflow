@@ -31,6 +31,7 @@ from app.ui.bridge.proxies import ProxiesBridge
 from app.ui.bridge.scenarios import ScenariosBridge
 from app.ui.bridge.settings import SettingsBridge
 from app.ui.bridge.tasks import TasksBridge
+from app.ui.bridge.updates import UpdateBridge
 from app.ui.bridge.user import UserBridge
 
 LOGGER = logging.getLogger(__name__)
@@ -83,14 +84,26 @@ class QmlApplication:
         self.user = UserBridge(self.state)
         self.dashboard = DashboardBridge(self.profiles, self.state)
         self.api = ApiBridge(self.profiles, self.scenarios, self.operations, self.state)
+        self.updates = UpdateBridge(self._work_in_progress, self.state)
         self._connect_messages()
         self._install_context()
         self._install_icon()
         QTimer.singleShot(4000, self.user.maybeAutoSync)
         self.app.aboutToQuit.connect(self.api.shutdown)
+        self.app.aboutToQuit.connect(self.updates.shutdown)
         self.app.aboutToQuit.connect(self.glint.shutdown)
         self.app.aboutToQuit.connect(self.profiles.shutdown)
         self.app.aboutToQuit.connect(self._workspace_lock.unlock)
+
+    def _work_in_progress(self) -> str:
+        """Why the application should not be restarted now, or an empty string."""
+        if any(job.get("status") == "running" for job in self.operations.queue.snapshot()):
+            return "A scenario is running. Wait for it to finish or cancel it, then update."
+        if self.ai.busy or self.ai.active:
+            return "An AI task is running. Finish or stop it, then update."
+        if self.glint.running or self.extensions.busy:
+            return "Something is still being installed. Try again in a minute."
+        return ""
 
     def _resource_path(self, relative: str) -> Path:
         if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -137,6 +150,7 @@ class QmlApplication:
         context.setContextProperty("glintBridge", self.glint)
         context.setContextProperty("extensionsBridge", self.extensions)
         context.setContextProperty("apiBridge", self.api)
+        context.setContextProperty("updateBridge", self.updates)
         context.setContextProperty("SettingsBridge", self.settings)
         context.setContextProperty("settingsBridge", self.settings)
         context.setContextProperty("UserBridge", self.user)

@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.4.15 - 2026-12-23
+
+Updates in one click that keep your profiles, and extensions chosen for each profile.
+
+- **Updates in one click.** CamouFlow tells you about a new version and installs it in place:
+  profiles, cookies, settings and scenarios are not touched. The download is compared with
+  the published checksum and started once before anything is replaced, and the previous
+  version comes back if something goes wrong. Checking can be switched off in Settings.
 - **Extensions can be chosen for each profile.** Profile settings have an Extensions tab: a
   profile follows the common list or has its own, including extensions that are off for
   everyone else.
