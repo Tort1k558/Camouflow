@@ -1335,7 +1335,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
  from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
  
 +from app.core import engine_download, extensions
-+from app.services import profile_trash
++from app.services import profile_bulk, profile_trash
  from app.core.browser_interface import BrowserInterface
  from app.services.proxy_policy import account_proxy, is_proxy_quarantined
  from app.services.server_client import (
@@ -1616,7 +1616,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          clean = []
          for index, cookie in enumerate(cookies, start=1):
              if not isinstance(cookie, dict) or any(not isinstance(cookie.get(key), str) for key in ("name", "domain", "value")):
-@@ -1276,16 +1410,33 @@ class ProfilesBridge(QObject):
+@@ -1276,16 +1410,59 @@ class ProfilesBridge(QObject):
              else:
                  from app.storage import db
                  with db._STORAGE_LOCK:
@@ -1636,6 +1636,32 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +    def visibleNames(self) -> list:  # noqa: N802
 +        return [str(row.get("name") or "") for row in self._model.rows()]
 +
++    def _change_many(self, names, role: str, work, text: str) -> None:
++        names = [str(name) for name in names]
++        if not names or not self._ensure_allowed(role):
++            return
++        if server_enabled():
++            self._emit_message("This works for profiles on this computer")
++            return
++        self._mutate(lambda client: text.format(work(names)), names)
++
++    @pyqtSlot("QVariantList", str)
++    def tagProfiles(self, names, tag: str) -> None:  # noqa: N802
++        self._change_many(names, "manager", lambda rows: profile_bulk.set_tag(rows, tag), "Tag changed for {} profiles")
++
++    @pyqtSlot(result="QVariantList")
++    def proxyGroups(self):  # noqa: N802
++        return [] if server_enabled() else profile_bulk.groups(self._parse_proxy_value)
++
++    @pyqtSlot("QVariantList", str)
++    def setProfileProxies(self, names, pool: str) -> None:  # noqa: N802
++        self._change_many(names, "manager", lambda rows: profile_bulk.set_proxies(rows, pool, self._parse_proxy_value),
++                          "Each of {} profiles has its own proxy from " + pool.replace("{", "{{").replace("}", "}}") if pool else "Proxy removed from {} profiles")
++
++    @pyqtSlot("QVariantList")
++    def deleteProfiles(self, names) -> None:  # noqa: N802
++        self._change_many(names, "admin", profile_bulk.delete, "{} profiles moved to Deleted profiles")
++
 +    @pyqtSlot("QVariantList")
 +    def startProfiles(self, names) -> None:  # noqa: N802
 +        """Open every selected profile that can be started; running and locked ones are left alone."""
@@ -1652,7 +1678,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str)
      def startProfile(self, name: str) -> None:  # noqa: N802
          if getattr(self, "operations", None) and self.operations.isReserved(name):
-@@ -1334,6 +1485,7 @@ class ProfilesBridge(QObject):
+@@ -1334,6 +1511,7 @@ class ProfilesBridge(QObject):
                  if operations:
                      operations._release([name])
                  if error or canceled.is_set() or session != get_server_session():
@@ -1660,7 +1686,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      if profile_id:
                          threading.Thread(target=lambda: self._release_server_lock(client, profile_id), daemon=True).start()
                      if error:
-@@ -1349,8 +1501,11 @@ class ProfilesBridge(QObject):
+@@ -1349,8 +1527,11 @@ class ProfilesBridge(QObject):
  
      def _start_prepared(self, name, acc):
          proxy = self._proxy_for(acc)
@@ -1672,7 +1698,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              browser = BrowserInterface(
                  profile_name=name,
-@@ -1359,10 +1514,12 @@ class ProfilesBridge(QObject):
+@@ -1359,10 +1540,12 @@ class ProfilesBridge(QObject):
                  browser_engine=engine,
                  browser_settings=settings,
                  storage_scope=acc.get("_storage_scope"),
@@ -1685,7 +1711,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          stopped = threading.Event()
          self._browser_stops[name] = stopped
          browser.add_ready_callback(lambda: self.uiCall.emit(self._render_accounts))
-@@ -1376,8 +1533,13 @@ class ProfilesBridge(QObject):
+@@ -1376,8 +1559,13 @@ class ProfilesBridge(QObject):
          def worker() -> None:
              async def run():
                  try:
@@ -1701,7 +1727,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      while not stopped.is_set():
                          await asyncio.sleep(0.1)
                  finally:
-@@ -1390,13 +1552,26 @@ class ProfilesBridge(QObject):
+@@ -1390,13 +1578,26 @@ class ProfilesBridge(QObject):
              else:
                  self.uiCall.emit(lambda: self._on_browser_closed(name, browser))
  
@@ -1729,7 +1755,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1406,6 +1581,7 @@ class ProfilesBridge(QObject):
+@@ -1406,6 +1607,7 @@ class ProfilesBridge(QObject):
  
      def _on_browser_closed(self, name: str, browser: BrowserInterface) -> None:
          self._browser_stops.pop(name, None)
@@ -1737,7 +1763,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1530,11 +1706,11 @@ class ProfilesBridge(QObject):
+@@ -1530,11 +1732,11 @@ class ProfilesBridge(QObject):
                              webgl: (() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); return gl ? { vendor: gl.getParameter(gl.VENDOR), renderer: gl.getParameter(gl.RENDERER) } : null; })()
                          })""")
                          if engine == "native":

@@ -6,6 +6,8 @@ build attached.
 
 ## Unreleased
 
+- **Change many profiles at once**: select them and set a tag, give each its own free proxy
+  from a group, remove proxies, or move them to Deleted profiles.
 - **Profiles with names of the same length in Russian, Chinese and other alphabets can exist
   together.** The second one used to be refused with an unclear message. Existing profiles
   keep their cookies: their folders are moved once at the first start.

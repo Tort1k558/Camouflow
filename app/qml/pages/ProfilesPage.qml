@@ -137,6 +137,9 @@ Item {
     }
 
     Component.onCompleted: profilesBridge.setSearch("")
+    function confirmDeleteMany(names) {
+        confirmDialog.ask("Delete " + (names.length === 1 ? "1 profile" : names.length + " profiles") + "? They can be restored with their cookies for 30 days: More ways to add, Deleted profiles.", function() { profilesBridge.deleteProfiles(names); operationsBridge.clearSelection() })
+    }
     function confirmDelete(name) {
         confirmDialog.ask('Delete profile "' + name + '"? ' + (appState.cloudEnabled ? "This action cannot be undone." : "It can be restored with its cookies for 30 days: More ways to add, Deleted profiles."), function() { profilesBridge.deleteProfile(name) })
     }
@@ -193,6 +196,7 @@ Item {
         MenuItem { text: "Tag presets"; enabled: importButtonState.allowed; onTriggered: root.openTagsModal() }
     }
     TrashDialog { id: trashDialog }
+    BulkEditDialog { id: bulkEditDialog }
     QtObject { id: importButtonState; readonly property bool allowed: profilesBridge.canManage && !profilesBridge.busy }
 
     ColumnLayout {
@@ -253,7 +257,10 @@ Item {
                 PrimaryButton { objectName: "openSelected"; Layout.preferredHeight: 32; text: "Open"; icon: "play"; enabled: profilesBridge.canRun; onClicked: profilesBridge.startProfiles(root.chosen) }
                 PrimaryButton { objectName: "stopSelected"; Layout.preferredHeight: 32; text: "Stop"; icon: "stop"; secondary: true; onClicked: profilesBridge.stopProfiles(root.chosen) }
                 PrimaryButton { Layout.preferredHeight: 32; text: "Run scenario"; secondary: true; enabled: scenariosBridge.canRun; onClicked: appState.setPage("ScenarioRuns") }
-                PrimaryButton { id: selectedActionsButton; Layout.preferredHeight: 32; text: "Edit & archive"; secondary: true; onClicked: selectedActionsMenu.open() }
+                PrimaryButton { objectName: "tagSelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: "Tag"; secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: bulkEditDialog.openFor("tag", root.chosen) }
+                PrimaryButton { objectName: "proxySelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: "Proxy"; secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: bulkEditDialog.openFor("proxy", root.chosen) }
+                PrimaryButton { objectName: "deleteSelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: "Delete"; secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: root.confirmDeleteMany(root.chosen.slice()) }
+                PrimaryButton { id: selectedActionsButton; Layout.preferredHeight: 32; text: "More"; secondary: true; onClicked: selectedActionsMenu.open() }
                 PrimaryButton { objectName: "clearSelection"; Layout.preferredHeight: 32; text: "Clear"; secondary: true; onClicked: operationsBridge.clearSelection() }
             }
         }

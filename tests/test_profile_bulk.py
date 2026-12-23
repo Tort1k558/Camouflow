@@ -1,0 +1,98 @@
+import json
+
+import pytest
+
+from app.services import profile_bulk as bulk
+from app.services import profile_trash
+from app.storage import db
+from app.ui.bridge.profiles import ProfilesBridge
+
+parse = ProfilesBridge._parse_proxy_value
+
+
+@pytest.fixture(autouse=True)
+def workspace(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "ACCOUNTS_FILE", tmp_path / "settings/accounts.json")
+    monkeypatch.setattr(db, "PROFILES_DIR", tmp_path / "profiles")
+    (tmp_path / "settings").mkdir()
+    settings = {}
+    monkeypatch.setattr(db, "db_get_setting", settings.get)
+    monkeypatch.setattr(db, "db_set_setting", settings.__setitem__)
+    settings["proxy_pools"] = json.dumps({"home": {"proxies": [{"value": f"10.0.0.{n}:1080:u:p", "assigned_to": owner} for n, owner in ((1, "a"), (2, ""), (3, "other"), (4, ""))]},
+                                          "empty": {"proxies": []}})
+    for name in "abc":
+        db.db_add_account({"name": name, "stage": "old"})
+    db.db_update_account("a", {"proxy_host": "10.0.0.1", "proxy_port": 1080, "proxy_pool": "home"})
+    return settings
+
+
+def rows():
+    return {row["name"]: row for row in db.db_get_accounts()}
+
+
+def owners(settings):
+    return [entry["assigned_to"] for entry in json.loads(settings["proxy_pools"])["home"]["proxies"]]
+
+
+def test_tag_is_set_and_removed():
+    assert bulk.set_tag(["a", "b"], " shops ") == 2
+    assert [rows()[name]["stage"] for name in "abc"] == ["shops", "shops", "old"]
+    bulk.set_tag(["a"], "")
+    assert not rows()["a"]["stage"]
+
+
+def test_every_profile_gets_its_own_proxy(workspace):
+    assert bulk.groups(parse) == [{"name": "empty", "free": 0}, {"name": "home", "free": 2}]
+    assert bulk.set_proxies(["a", "b", "c"], "home", parse) == 3
+    hosts = [rows()[name]["proxy_host"] for name in "abc"]
+    assert hosts == ["10.0.0.1", "10.0.0.2", "10.0.0.4"] and owners(workspace) == ["a", "b", "other", "c"]
+    assert all(rows()[name]["proxy_pool"] == "home" for name in "abc")
+    bulk.set_proxies(["a", "b"], "", parse)
+    assert not rows()["a"].get("proxy_host") and owners(workspace) == ["", "", "other", "c"]
+
+
+def test_too_few_proxies_change_nothing(workspace):
+    before, accounts = workspace["proxy_pools"], rows()
+    with pytest.raises(ValueError, match="0 free proxies for 2"):
+        bulk.set_proxies(["b", "c"], "empty", parse)
+    assert workspace["proxy_pools"] == before and rows() == accounts
+
+
+def test_failure_in_the_middle_is_undone(workspace, monkeypatch):
+    before, accounts, original, calls = workspace["proxy_pools"], rows(), db.db_update_account, []
+
+    def fail(name, updates):
+        calls.append(name)
+        if len(calls) == 2:
+            raise OSError("disk full")
+        return original(name, updates)
+    monkeypatch.setattr(db, "db_update_account", fail)
+    with pytest.raises(OSError):
+        bulk.set_proxies(["a", "b"], "", parse)
+    assert workspace["proxy_pools"] == before and rows()["a"]["proxy_host"] == accounts["a"]["proxy_host"] and rows()["a"]["proxy_pool"] == "home"
+
+
+def test_deleted_profiles_go_to_the_trash_and_free_their_proxies(workspace):
+    assert bulk.delete(["a", "b"]) == 2
+    assert list(rows()) == ["c"] and owners(workspace) == ["", "", "other", ""] and len(profile_trash.items()) == 2
+
+
+def test_partial_deletion_is_reported(workspace, monkeypatch):
+    original = profile_trash.delete
+
+    def fail(name):
+        if name == "b":
+            raise ValueError("Files of b are in use")
+        original(name)
+    monkeypatch.setattr(profile_trash, "delete", fail)
+    with pytest.raises(ValueError, match="1 of 3 profiles deleted. Files of b"):
+        bulk.delete(["a", "b", "c"])
+    assert sorted(rows()) == ["b", "c"] and owners(workspace)[0] == ""
+
+
+@pytest.mark.parametrize("names", [[], ["gone"], ["a", "gone"]])
+def test_outdated_selection_is_refused(names):
+    for action in (lambda: bulk.set_tag(names, "x"), lambda: bulk.set_proxies(names, "", parse), lambda: bulk.delete(names)):
+        with pytest.raises(ValueError):
+            action()
+    assert sorted(rows()) == ["a", "b", "c"]

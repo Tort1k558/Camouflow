@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "d605659c1bdd66963fc737902b67eb38301a40a23befe88da6b6e5a770019308",
+  "patch_sha256": "3c67853a49b72c6af526992f7c330553057ce0cddaef9886954a29c667f502dc",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -40,6 +40,7 @@
     "app/services/local_api.py",
     "app/services/partners.py",
     "app/services/profile_batch.py",
+    "app/services/profile_bulk.py",
     "app/services/profile_trash.py",
     "app/services/step_form.py",
     "app/services/steps/numbers.py",

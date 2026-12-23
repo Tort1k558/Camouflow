@@ -17,7 +17,7 @@ from urllib.parse import unquote, urlparse
 from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
 from app.core import engine_download, extensions
-from app.services import profile_trash
+from app.services import profile_bulk, profile_trash
 from app.core.browser_interface import BrowserInterface
 from app.services.proxy_policy import account_proxy, is_proxy_quarantined
 from app.services.server_client import (
@@ -1423,6 +1423,32 @@ class ProfilesBridge(QObject):
     @pyqtSlot(result="QVariantList")
     def visibleNames(self) -> list:  # noqa: N802
         return [str(row.get("name") or "") for row in self._model.rows()]
+
+    def _change_many(self, names, role: str, work, text: str) -> None:
+        names = [str(name) for name in names]
+        if not names or not self._ensure_allowed(role):
+            return
+        if server_enabled():
+            self._emit_message("This works for profiles on this computer")
+            return
+        self._mutate(lambda client: text.format(work(names)), names)
+
+    @pyqtSlot("QVariantList", str)
+    def tagProfiles(self, names, tag: str) -> None:  # noqa: N802
+        self._change_many(names, "manager", lambda rows: profile_bulk.set_tag(rows, tag), "Tag changed for {} profiles")
+
+    @pyqtSlot(result="QVariantList")
+    def proxyGroups(self):  # noqa: N802
+        return [] if server_enabled() else profile_bulk.groups(self._parse_proxy_value)
+
+    @pyqtSlot("QVariantList", str)
+    def setProfileProxies(self, names, pool: str) -> None:  # noqa: N802
+        self._change_many(names, "manager", lambda rows: profile_bulk.set_proxies(rows, pool, self._parse_proxy_value),
+                          "Each of {} profiles has its own proxy from " + pool.replace("{", "{{").replace("}", "}}") if pool else "Proxy removed from {} profiles")
+
+    @pyqtSlot("QVariantList")
+    def deleteProfiles(self, names) -> None:  # noqa: N802
+        self._change_many(names, "admin", profile_bulk.delete, "{} profiles moved to Deleted profiles")
 
     @pyqtSlot("QVariantList")
     def startProfiles(self, names) -> None:  # noqa: N802
