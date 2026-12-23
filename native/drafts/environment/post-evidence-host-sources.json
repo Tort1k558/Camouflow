@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "1dc64400352068200a33a613ccae8ef589a2f8dfa063a3cbaaac2d01fbcb68ab",
+  "patch_sha256": "18f88f2f776cc449a59cb8d0cffed42ef2be130a783093e3de2d74a5505f64aa",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -25,6 +25,7 @@
   "added": [
     "app/core/camoufox_install.py",
     "app/core/camoufox_options.py",
+    "app/core/engine_download.py",
     "app/core/extensions.py",
     "app/core/glint_install.py",
     "app/core/glint_launch.py",
@@ -37,6 +38,7 @@
     "app/services/step_form.py",
     "app/services/steps/numbers.py",
     "app/ui/bridge/api.py",
+    "app/ui/bridge/downloads.py",
     "app/ui/bridge/extensions.py",
     "app/ui/bridge/glint.py",
     "app/ui/bridge/updates.py",

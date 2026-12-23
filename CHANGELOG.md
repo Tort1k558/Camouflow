@@ -6,6 +6,11 @@ build attached.
 
 ## Unreleased
 
+- **The first launch shows what it is doing.** The browser download has a percentage in the
+  profile list and at the top of the window. It continues after a lost connection instead
+  of hanging or starting over, two profiles opened together share it, and the profile can
+  be stopped at once. Camoufox is now compared with its published checksum before use.
+
 ## 0.4.15 - 2026-12-23
 
 Updates in one click that keep your profiles, and extensions chosen for each profile.

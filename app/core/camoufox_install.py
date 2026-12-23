@@ -8,8 +8,9 @@ one tested build and never follows the newest upstream release on its own.
 
 from __future__ import annotations
 
-import threading
 from pathlib import Path
+
+from .engine_download import fetch, preparing
 
 PINNED_VERSION = "152.0.4"
 PINNED_BUILD = "beta.30"
@@ -22,7 +23,19 @@ PINNED_ASSETS = {
     ),
 }
 
-_INSTALL_LOCK = threading.Lock()
+
+def _install(release) -> None:
+    """Install through the wrapper, but with a download that is visible, continues and is checked."""
+    from camoufox import pkgman
+
+    fetcher = pkgman.CamoufoxFetcher(selected_version=release)
+
+    def download(file, url):
+        fetch("camoufox", url, file, getattr(release, "sha256", None) or "")
+        return file
+
+    fetcher.download_file = download
+    fetcher.install()
 
 
 def _usable(path: Path) -> bool:
@@ -68,15 +81,15 @@ def ensure_camoufox() -> Path:
     not replaced. A missing or unstartable active build is replaced by the
     pinned build instead of the newest upstream release.
     """
-    from camoufox import multiversion, pkgman
+    from camoufox import multiversion
 
-    with _INSTALL_LOCK:
+    with preparing("camoufox"):
         active = multiversion.get_active_path()
         if active is not None and _usable(active):
             return active
         path = _installed_pinned()
         if path is None:
-            pkgman.CamoufoxFetcher(selected_version=_pinned_release()).install()
+            _install(_pinned_release())
             path = _installed_pinned()
         if path is None:
             raise RuntimeError(f"Camoufox {PINNED_FULL} could not be installed")

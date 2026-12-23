@@ -24,6 +24,7 @@ from app.ui.bridge.logs import LogsBridge
 from app.ui.bridge.operations import OperationsBridge
 from app.ui.bridge.recorder import RecorderBridge
 from app.ui.bridge.api import ApiBridge
+from app.ui.bridge.downloads import DownloadBridge
 from app.ui.bridge.extensions import ExtensionsBridge
 from app.ui.bridge.glint import GlintBridge
 from app.ui.bridge.profiles import ProfilesBridge
@@ -60,6 +61,8 @@ class QmlApplication:
         self.profiles = ProfilesBridge(self.state)
         self.glint = GlintBridge(self.state)
         self.extensions = ExtensionsBridge(self.state)
+        self.downloads = DownloadBridge()
+        self.downloads.changed.connect(self.profiles._render_accounts)
         self.scenarios = ScenariosBridge(self.profiles, self.state)
         self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
         self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
@@ -151,6 +154,7 @@ class QmlApplication:
         context.setContextProperty("extensionsBridge", self.extensions)
         context.setContextProperty("apiBridge", self.api)
         context.setContextProperty("updateBridge", self.updates)
+        context.setContextProperty("downloadBridge", self.downloads)
         context.setContextProperty("SettingsBridge", self.settings)
         context.setContextProperty("settingsBridge", self.settings)
         context.setContextProperty("UserBridge", self.user)

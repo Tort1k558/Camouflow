@@ -495,8 +495,20 @@ class BrowserInterface:
         self.ready = True
         self._notify_browser_ready()
 
+    preparing_engine = False
+
+    async def _prepare_engine(self, work) -> None:
+        """The first launch downloads a browser. Until that is done, stopping the profile is immediate."""
+        from .engine_download import in_background
+
+        self.preparing_engine = True
+        try:
+            await in_background(work)
+        finally:
+            self.preparing_engine = False
+
     async def _start_camoufox(self) -> None:
-        await asyncio.to_thread(_ensure_camoufox_browser)
+        await self._prepare_engine(_ensure_camoufox_browser)
         launch_kwargs = self._build_launch_kwargs()
         self.logger.info("Launching Camoufox for %s with kwargs keys: %s", self.profile_name, sorted(launch_kwargs))
         Camoufox = _import_camoufox()
@@ -525,6 +537,9 @@ class BrowserInterface:
             from cloakbrowser import launch_context_async, launch_persistent_context_async
         except Exception as exc:
             raise RuntimeError("CloakBrowser is not installed. Run: pip install -r requirements.txt") from exc
+        from .engine_download import prepare_cloakbrowser
+
+        await self._prepare_engine(prepare_cloakbrowser)
 
         merged = dict(self._cloakbrowser_defaults or {})
         merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})

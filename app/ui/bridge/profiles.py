@@ -16,7 +16,7 @@ from urllib.parse import unquote, urlparse
 
 from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
-from app.core import extensions
+from app.core import engine_download, extensions
 from app.core.browser_interface import BrowserInterface
 from app.services.proxy_policy import account_proxy, is_proxy_quarantined
 from app.services.server_client import (
@@ -404,7 +404,9 @@ class ProfilesBridge(QObject):
         recording = bool(recorder and recorder.active and recorder.profileName == name)
         locked = bool(account.get("lock_user_id") or account.get("lock_user_email"))
         occupied = running or starting or reserved or locked
-        status = ("Stopping" if stopping else "Starting" if starting else "Recording" if recording
+        download = engine_download.state(str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox")) if starting else {}
+        status = ("Stopping" if stopping else f"Loading {download['percent']}%" if download.get("stage") == "Downloading"
+                  else str(download["stage"]) if download.get("stage") else "Starting" if starting else "Recording" if recording
                   else "Browser open" if running else operations.reservationLabel(name) if reserved else "Locked" if locked else "Available")
         return {"status": status,
                 "startAllowed": can_run and not occupied and not self._busy,
@@ -1527,8 +1529,13 @@ class ProfilesBridge(QObject):
         def worker() -> None:
             async def run():
                 try:
-                    if not stopped.is_set():
-                        await browser.start()
+                    starting = asyncio.create_task(browser.start())
+                    while not starting.done():
+                        if stopped.is_set() and browser.preparing_engine:
+                            starting.cancel()  # the shared download itself goes on
+                        await asyncio.wait([starting], timeout=0.1)
+                    if not starting.cancelled():
+                        starting.result()
                     while not stopped.is_set():
                         await asyncio.sleep(0.1)
                 finally:

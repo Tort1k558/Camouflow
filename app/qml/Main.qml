@@ -79,6 +79,14 @@ ApplicationWindow {
                     height: 62
                     color: Theme.input
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
+                    Rectangle { visible: downloadBridge.active; anchors.bottom: parent.bottom; height: 3; width: parent.width * downloadBridge.percent / 100; color: Theme.primaryLight }
+                    Text {
+                        objectName: "engineDownload"
+                        visible: downloadBridge.active
+                        anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText; text: downloadBridge.text; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold
+                        Accessible.role: Accessible.StaticText; Accessible.name: text
+                    }
                     Row {
                         anchors.left: parent.left; anchors.leftMargin: 30; anchors.verticalCenter: parent.verticalCenter
                         spacing: 12
