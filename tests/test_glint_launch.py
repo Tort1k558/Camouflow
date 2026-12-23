@@ -2,7 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from app.core.glint_launch import accept_languages, for_launch
+from app.core.glint_launch import DEVICE_FILE, GlintDevice, accept_languages, for_launch, host_screen, profile_device
+from app.core.native.privacy import NativePrivacyPolicy
 from app.core.native.configuration import NativeConfiguration
 
 WEBRTC = "--webrtc-ip-handling-policy=disable_non_proxied_udp"
@@ -35,10 +36,10 @@ def test_requested_viewports_are_still_emulated(change):
     assert "viewport" in options and "no_viewport" not in options
 
 
-def test_default_desktop_profile_uses_the_real_window_only_when_visible():
+def test_default_desktop_profile_uses_a_real_window():
     options = launch().context_options()
     assert options["no_viewport"] is True and not {"viewport", "screen", "device_scale_factor", "is_mobile"} & set(options)
-    assert "viewport" in launch(headless=True).context_options()
+    assert launch(headless=True).context_options() == options
 
 
 def test_verification_configuration_is_unchanged():
@@ -55,7 +56,7 @@ def test_health_check_ignores_window_size_only_for_the_real_window():
     notes = ["Document width differs from configured 1366", "Document screen height differs from configured 768",
              "Document timezone differs from configured identifier; check IANA aliases"]
     assert launch().relevant_mismatches(notes) == notes[2:]
-    assert launch(headless=True).relevant_mismatches(notes) == notes
+    assert launch(NativeConfiguration(width=1280, height=720)).relevant_mismatches(notes) == notes
 
 
 def test_every_engine_setting_is_carried_into_the_launch():
@@ -72,34 +73,58 @@ def test_language_is_set_for_the_whole_browser_not_only_for_documents():
         assert {"--lang=pl-PL", "--accept-lang=pl-PL,pl,en-US,en"} <= set(result.launch_arguments())
 
 
-def test_text_rendering_is_chosen_once_and_differs_between_profiles(tmp_path):
-    from app.core.glint_launch import RENDERING_FILE, text_rendering
+DEVICE = GlintDevice(text_gamma=185, text_contrast=40, threads=8, memory=16)
 
+
+def test_device_is_chosen_once_and_differs_between_profiles(tmp_path):
     chosen = []
     for index in range(30):
         root = tmp_path / str(index)
         root.mkdir()
-        first = text_rendering(root)
-        assert text_rendering(root) == first
-        assert [path.name for path in root.iterdir()] == [RENDERING_FILE]
+        first = profile_device(root)
+        assert first.valid and profile_device(root) == first
+        assert [path.name for path in root.iterdir()] == [DEVICE_FILE]
         chosen.append(first)
-    assert len(set(chosen)) > 15
+    assert len(set(chosen)) > 20
 
 
-@pytest.mark.parametrize("content", ["", "{", "[]", '{"text_gamma": 180}', '{"text_gamma": 900, "text_contrast": 5}', '{"text_gamma": true, "text_contrast": 5}'])
-def test_damaged_text_rendering_is_replaced_once(tmp_path, content):
-    from app.core.glint_launch import RENDERING_FILE, text_rendering
+@pytest.mark.parametrize("threads", [2, 4, 6, 12, 64])
+def test_claimed_hardware_never_exceeds_the_computer(tmp_path, threads):
+    for index in range(20):
+        root = tmp_path / str(index)
+        root.mkdir()
+        assert profile_device(root, host_threads=threads).threads <= max(4, threads)
 
-    (tmp_path / RENDERING_FILE).write_text(content, encoding="utf-8")
-    repaired = text_rendering(tmp_path)
-    assert text_rendering(tmp_path) == repaired
+
+@pytest.mark.parametrize("content", ["", "{", "[]", '{"text_gamma": 180}',
+                                     '{"text_gamma": 900, "text_contrast": 5, "threads": 8, "memory": 16}',
+                                     '{"text_gamma": 180, "text_contrast": 5, "threads": 8, "memory": 4}',
+                                     '{"text_gamma": true, "text_contrast": 5, "threads": 8, "memory": 16}'])
+def test_damaged_device_is_replaced_once(tmp_path, content):
+    (tmp_path / DEVICE_FILE).write_text(content, encoding="utf-8")
+    repaired = profile_device(tmp_path)
+    assert repaired.valid and profile_device(tmp_path) == repaired
 
 
-def test_text_rendering_arguments_yield_to_an_explicit_policy():
-    from app.core.native.privacy import NativePrivacyPolicy
+def test_device_arguments_yield_to_an_explicit_policy():
+    arguments = launch(device=DEVICE).launch_arguments()
+    assert {"--text-gamma=1.85", "--text-contrast=0.4", "--camouflow-hardware-concurrency=8", "--camouflow-device-memory=16"} <= set(arguments)
+    policy = NativePrivacyPolicy(text_tuning="gamma-1400", cpu_limit=2, memory_limit=4)
+    object.__setattr__(policy, "require_verified_runtime", lambda admission=None: None)
+    arguments = replace(launch(device=DEVICE), privacy_policy=policy).launch_arguments()
+    assert [a for a in arguments if a.startswith(("--text-", "--camouflow-"))] == [
+        "--camouflow-hardware-concurrency=2", "--camouflow-device-memory=4", "--text-gamma=1.4"]
 
-    assert {"--text-gamma=1.85", "--text-contrast=0.4"} <= set(launch(text=(185, 40)).launch_arguments())
-    assert not any(argument.startswith("--text-") for argument in launch().launch_arguments())
-    chosen = replace(launch(text=(185, 40)), privacy_policy=NativePrivacyPolicy(text_tuning="gamma-1400"))
-    object.__setattr__(chosen.privacy_policy, "require_verified_runtime", lambda admission=None: None)
-    assert [argument for argument in chosen.launch_arguments() if argument.startswith("--text-")] == ["--text-gamma=1.4"]
+
+def test_hidden_browser_has_an_ordinary_name_and_screen():
+    hidden = launch(headless=True, screen=(1536, 864, 40, 1.25)).launch_arguments()
+    assert {"--camouflow-native-user-agent", "--window-size=1536,824", "--window-position=0,0",
+            "--screen-info={1536x864 workAreaBottom=40 devicePixelRatio=1.25}"} <= set(hidden)
+    assert "--start-maximized" not in hidden
+    visible = launch(screen=(1536, 864, 40, 1.25)).launch_arguments()
+    assert "--start-maximized" in visible and not any(a.startswith(("--screen-info", "--camouflow-native-user-agent")) for a in visible)
+
+
+def test_host_screen_is_plausible():
+    width, height, taskbar, scale = host_screen()
+    assert width >= 1024 and height >= 600 and 0 <= taskbar < height / 2 and 0.5 <= scale <= 5

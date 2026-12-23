@@ -7,9 +7,12 @@ build attached.
 ## Unreleased
 
 - **Glint profiles differ from each other.** Each profile keeps its own Windows text
-  rendering, so its canvas fingerprint is its own and the same on every launch. Pixels are
-  not altered after drawing, which sites can detect. An existing Glint profile gets its
-  setting at the next launch. The graphics card and sound are still those of this computer.
+  rendering, processor threads and memory, the same on every launch. Its canvas
+  fingerprint is therefore its own, without altering pixels after drawing, which sites can
+  detect. An existing Glint profile gets its device at the next launch. The graphics card,
+  sound and screen are still those of this computer.
+- **Hidden Glint no longer calls itself HeadlessChrome** and reports this computer's screen
+  instead of 800x600.
 
 ## 0.4.9 - 2026-12-23
 

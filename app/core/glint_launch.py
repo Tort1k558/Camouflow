@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 import random
-from dataclasses import dataclass, fields
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 from .native.configuration import NativeConfiguration
@@ -18,31 +18,71 @@ _EMULATED_GEOMETRY = ("viewport", "screen", "device_scale_factor", "is_mobile")
 _GEOMETRY_NOTES = ("Document width differs", "Document height differs", "Document dpr differs",
                    "Document screen width differs", "Document screen height differs")
 
-RENDERING_FILE = "glint-rendering.json"
+DEVICE_FILE = "glint-device.json"
 # Hundredths. Windows computers differ here: the ClearType tuner and the display set both values.
 _GAMMA = range(100, 221, 5)
 _CONTRAST = range(0, 101, 5)
+# Processor threads and the memory browsers report for them, as sold in ordinary computers.
+_HARDWARE = ((4, 8), (6, 8), (6, 16), (8, 8), (8, 16), (12, 16), (16, 16))
 
 
-def text_rendering(profile_root: Path) -> tuple[int, int]:
-    """Text gamma and contrast of one profile, chosen once.
+@dataclass(frozen=True)
+class GlintDevice:
+    """What distinguishes one profile from another on the same computer."""
 
-    Canvas text then differs between profiles because it is drawn differently. Changing pixels
-    after drawing would be visible to a page that reads back an image it has just written.
+    text_gamma: int
+    text_contrast: int
+    threads: int
+    memory: int
+
+    @property
+    def valid(self) -> bool:
+        return (all(type(value) is int for value in (self.text_gamma, self.text_contrast, self.threads, self.memory))
+                and self.text_gamma in _GAMMA and self.text_contrast in _CONTRAST and (self.threads, self.memory) in _HARDWARE)
+
+
+def profile_device(profile_root: Path, host_threads: int | None = None) -> GlintDevice:
+    """The device of one profile, chosen once.
+
+    Canvas text differs between profiles because it is drawn differently. Changing pixels after
+    drawing would be visible to a page that reads back an image it has just written. Hardware is
+    never above this computer's: a page can measure that a claimed core does not exist.
     """
-    path = Path(profile_root) / RENDERING_FILE
+    path = Path(profile_root) / DEVICE_FILE
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        gamma, contrast = data["text_gamma"], data["text_contrast"]
-        if type(gamma) is int and type(contrast) is int and gamma in _GAMMA and contrast in _CONTRAST:
-            return gamma, contrast
+        device = GlintDevice(**{field.name: data[field.name] for field in fields(GlintDevice)})
+        if device.valid:
+            return device
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    gamma, contrast = random.choice(_GAMMA), random.choice(_CONTRAST)
+    available = host_threads or os.cpu_count() or 4
+    threads, memory = random.choice([pair for pair in _HARDWARE if pair[0] <= available] or [_HARDWARE[0]])
+    device = GlintDevice(random.choice(_GAMMA), random.choice(_CONTRAST), threads, memory)
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps({"schema": 1, "text_gamma": gamma, "text_contrast": contrast}), encoding="utf-8")
+    temporary.write_text(json.dumps({"schema": 1, **asdict(device)}), encoding="utf-8")
     os.replace(temporary, path)
-    return gamma, contrast
+    return device
+
+
+def host_screen() -> tuple[int, int, int, float]:
+    """Width, height, taskbar height and scale of this computer's main screen, as a page sees them."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        area = wintypes.RECT()
+        scale = (user32.GetDpiForSystem() or 96) / 96
+        width, height = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+        if not user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(area), 0):
+            raise OSError("work area is unavailable")
+        taskbar = max(0, height - (area.bottom - area.top))
+        if width / scale >= 1024 and height / scale >= 600:
+            return round(width / scale), round(height / scale), round(taskbar / scale), scale
+    except (AttributeError, OSError, ImportError):
+        pass
+    return 1920, 1080, 40, 1.0
 
 
 def accept_languages(locale: str) -> str:
@@ -55,7 +95,9 @@ def accept_languages(locale: str) -> str:
 class GlintLaunch(NativeConfiguration):
     proxied: bool = False
     real_window: bool = False
-    text: tuple[int, int] | None = None
+    hidden: bool = False
+    device: GlintDevice | None = None
+    screen: tuple[int, int, int, float] | None = None
 
     def context_options(self, *, admission=None) -> dict:
         options = super().context_options(admission=admission)
@@ -77,10 +119,23 @@ class GlintLaunch(NativeConfiguration):
         if self.proxied:
             # Without this, WebRTC reaches STUN servers directly and reveals the real address.
             arguments.append("--webrtc-ip-handling-policy=disable_non_proxied_udp")
-        if self.real_window:
+        if self.hidden:
+            # Glint's own switch removes "HeadlessChrome" from pages, workers and request headers alike.
+            arguments.append("--camouflow-native-user-agent")
+        if self.real_window and not self.hidden:
             arguments.append("--start-maximized")
-        if self.text and self.privacy_policy.text_tuning == "native" and self.privacy_policy.font_rasterization == "native":
-            arguments += [f"--text-gamma={self.text[0] / 100:g}", f"--text-contrast={self.text[1] / 100:g}"]
+        elif self.real_window and self.screen:
+            # Without a display Chromium reports an 800x600 screen.
+            width, height, taskbar, scale = self.screen
+            arguments += [f"--window-size={width},{height - taskbar}", "--window-position=0,0",
+                          f"--screen-info={{{width}x{height} workAreaBottom={taskbar} devicePixelRatio={scale:g}}}"]
+        policy = self.privacy_policy
+        if self.device and policy.text_tuning == "native" and policy.font_rasterization == "native":
+            arguments += [f"--text-gamma={self.device.text_gamma / 100:g}", f"--text-contrast={self.device.text_contrast / 100:g}"]
+        if self.device and not policy.cpu_limit:
+            arguments.append(f"--camouflow-hardware-concurrency={self.device.threads}")
+        if self.device and not policy.memory_limit:
+            arguments.append(f"--camouflow-device-memory={self.device.memory}")
         return arguments
 
     def relevant_mismatches(self, mismatches: list[str]) -> list[str]:
@@ -91,15 +146,16 @@ class GlintLaunch(NativeConfiguration):
 
 
 def for_launch(configuration: NativeConfiguration, *, proxied: bool, headless: bool,
-               proxy_locale: str = "", proxy_timezone: str = "", text: tuple[int, int] | None = None) -> GlintLaunch:
+               proxy_locale: str = "", proxy_timezone: str = "", device: GlintDevice | None = None,
+               screen: tuple[int, int, int, float] | None = None) -> GlintLaunch:
     """Match an unchanged default environment to the proxy exit and use the real window."""
     values = {field.name: getattr(configuration, field.name) for field in fields(NativeConfiguration)}
     if proxied and proxy_locale and configuration.locale == "en-US":
         values["locale"] = proxy_locale
     if proxied and proxy_timezone and configuration.timezone == "UTC":
         values["timezone"] = proxy_timezone
-    real_window = (not headless and configuration.environment == "desktop" and configuration.device_scale_factor == 1
+    real_window = (configuration.environment == "desktop" and configuration.device_scale_factor == 1
                    and (configuration.width, configuration.height) == (1366, 768))
-    result = GlintLaunch(**values, proxied=proxied, real_window=real_window, text=text)
+    result = GlintLaunch(**values, proxied=proxied, real_window=real_window, hidden=headless, device=device, screen=screen)
     result.validate()
     return result

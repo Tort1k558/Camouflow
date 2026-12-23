@@ -548,7 +548,7 @@ Item {
                                 FormField { id: editLocale; objectName: "profileLocale"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Language"; placeholder: "Automatic, or pl-PL" }
                                 FormField { id: editTimezone; objectName: "profileTimezone"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Timezone"; placeholder: "Automatic, or Europe/Warsaw" }
                             }
-                            Hint { visible: root.editingEngine === "native"; Layout.fillWidth: true; text: "Glint reports the real browser version, graphics card and processor of this computer. Separate hardware per profile is not available yet." }
+                            Hint { visible: root.editingEngine === "native"; Layout.fillWidth: true; text: "Each Glint profile has its own processor, memory and text rendering, chosen once. The graphics card, sound and screen are those of this computer." }
                             RowLayout {
                                 visible: root.editingEngine !== "native"
                                 Layout.fillWidth: true; spacing: 14
