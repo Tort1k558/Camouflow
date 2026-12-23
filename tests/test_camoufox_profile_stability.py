@@ -69,9 +69,9 @@ def test_window_at_the_top_edge_does_not_move(tmp_path, monkeypatch, saved):
     data = json.loads(path.read_text(encoding="utf-8"))
     data["fingerprint"]["screen"].update(screenX=300, screenY=saved, availHeight=1040, outerHeight=1000)
     path.write_text(json.dumps(data), encoding="utf-8")
-    monkeypatch.setattr(random, "randrange", lambda *args: 0)
-    first = browser_config(tmp_path, "windows")
-    monkeypatch.undo()
+    with monkeypatch.context() as patch:
+        patch.setattr(random, "randrange", lambda *args: 0)
+        first = browser_config(tmp_path, "windows")
     assert all(browser_config(tmp_path, "windows")["window.screenY"] == first["window.screenY"] for _ in range(6))
 
 
