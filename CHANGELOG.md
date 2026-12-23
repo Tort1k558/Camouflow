@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+- **Extensions can be chosen for each profile.** Profile settings have an Extensions tab: a
+  profile follows the common list or has its own, including extensions that are off for
+  everyone else.
+
 ## 0.4.14 - 2026-12-23
 
 Conditions that understand prices, and useful scenarios in the market.

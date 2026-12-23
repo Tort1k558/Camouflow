@@ -65,10 +65,15 @@ def items() -> List[Dict[str, Any]]:
         return sorted(_load(), key=lambda item: str(item.get("name") or "").casefold())
 
 
-def enabled_paths(engine: str) -> List[str]:
-    """Folders to load in this browser."""
+def is_used(item: Dict[str, Any], chosen: Any = None) -> bool:
+    """A profile either follows the common switches (no list) or has its own list of ids."""
+    return item["id"] in chosen if isinstance(chosen, list) else bool(item.get("enabled", True))
+
+
+def enabled_paths(engine: str, chosen: Any = None) -> List[str]:
+    """Folders to load in this browser for a profile with this choice."""
     with _LOCK:
-        found = [(item, _folder(item)) for item in _load() if item.get("enabled", True) and engine in item.get("engines", [])]
+        found = [(item, _folder(item)) for item in _load() if is_used(item, chosen) and engine in item.get("engines", [])]
     for item, path in found:
         if path is None:
             LOGGER.warning("Extension %s is missing on disk and is skipped", item.get("name"))

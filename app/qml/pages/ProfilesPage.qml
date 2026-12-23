@@ -52,6 +52,8 @@ Item {
         editUserAgent.text = data.user_agent || ""
         editWebgl.text = data.webgl_vendor || ""
         editCpu.text = data.hardware_concurrency || ""
+        ownExtensions = data.own_extensions === true
+        extensionRows = data.extensions || []
         profileSettingsTab = "profile"
         proxyReport = ({})
         formError = ""
@@ -107,6 +109,11 @@ Item {
     }
     readonly property string engineLabel: editingEngine === "native" ? "Glint" : editingEngine === "cloakbrowser" ? "CloakBrowser" : "Camoufox"
     property var proxyReport: ({})
+    property bool ownExtensions: false
+    property var extensionRows: []
+    function useExtension(id, used) {
+        extensionRows = extensionRows.map(function(row) { return row.id === id ? {id: row.id, name: row.name, used: used} : row })
+    }
     property string formError: ""
     function proxyText() {
         var choice = proxyChoices[editProxyChoice.currentIndex] || {}
@@ -122,7 +129,8 @@ Item {
             name: editName.text, stage: editStage.text, note: editNote.text, engine: editingEngine,
             pool: choice.pool || "", proxy: editProxyChoice.currentIndex > 0 ? choice.value : editProxy.text,
             locale: editLocale.text, timezone: editTimezone.text, user_agent: editUserAgent.text,
-            webgl_vendor: editWebgl.text, hardware_concurrency: editCpu.text
+            webgl_vendor: editWebgl.text, hardware_concurrency: editCpu.text,
+            extension_choice: ownExtensions ? extensionRows.filter(function(row) { return row.used }).map(function(row) { return row.id }) : null
         })
         formError = profilesBridge.profileFormError(form)
         if (formError === "") profilesBridge.saveProfileForm(editingProfile, form)
@@ -574,7 +582,8 @@ Item {
                     ProfileTab { title: "General"; tabId: "profile" }
                     ProfileTab { title: "Fingerprint"; tabId: "fingerprint" }
                     ProfileTab { title: "Cookies"; tabId: "cookies"; visible: profilesBridge.canEditCookies }
-                    ProfileTab { title: "Variables"; tabId: "variables" }
+                    ProfileTab { title: "Extensions"; tabId: "extensions" }
+                        ProfileTab { title: "Variables"; tabId: "variables" }
                     ProfileTab { title: "Advanced"; tabId: "browser" }
                 }
             }
@@ -661,6 +670,33 @@ Item {
                             CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 380
                                 ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileCookiesJson; objectName: "cookieEditor"; enabled: !root.cookiesLoading; placeholderText: root.cookiesLoading ? "Loading cookies..." : ""; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} } }
                             }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 12
+                            visible: root.profileSettingsTab === "extensions"
+                            SectionTitle { text: "Extensions" }
+                            Hint { Layout.fillWidth: true; visible: root.extensionRows.length === 0; text: "No extensions for " + root.engineLabel + " yet. Add them on the Extensions page." }
+                            PlainCheckBox {
+                                objectName: "ownExtensions"
+                                visible: root.extensionRows.length > 0
+                                text: "Choose extensions for this profile"
+                                checked: root.ownExtensions
+                                onToggled: root.ownExtensions = checked
+                            }
+                            Hint { Layout.fillWidth: true; visible: root.extensionRows.length > 0; text: root.ownExtensions ? "Only the extensions marked here are loaded, whatever the Extensions page says. New ones are not added by themselves." : "This profile loads the extensions switched on at the Extensions page." }
+                            Repeater {
+                                model: root.extensionRows
+                                delegate: PlainCheckBox {
+                                    required property var modelData
+                                    objectName: "profileExtension"
+                                    Layout.fillWidth: true
+                                    enabled: root.ownExtensions
+                                    text: modelData.name
+                                    checked: modelData.used
+                                    onToggled: root.useExtension(modelData.id, checked)
+                                }
+                            }
+                            Hint { Layout.fillWidth: true; visible: root.extensionRows.length > 0; text: "Changes apply the next time this profile opens." }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 12

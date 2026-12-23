@@ -594,7 +594,7 @@ class BrowserInterface:
         configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
                                    device=await asyncio.to_thread(profile_device, self.profile_root),
                                    screen=host_screen() if headless else None,
-                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native")),
+                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
                                    extra_arguments=tuple(self._automation_arguments()))
         self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
         self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())

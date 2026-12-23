@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlparse
 
 from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
+from app.core import extensions
 from app.core.browser_interface import BrowserInterface
 from app.services.proxy_policy import account_proxy, is_proxy_quarantined
 from app.services.server_client import (
@@ -738,6 +739,9 @@ class ProfilesBridge(QObject):
             "user_agent": str(settings.get("user_agent") or ""),
             "webgl_vendor": str(settings.get("webgl_vendor") or settings.get("gpu_vendor") or ""),
             "hardware_concurrency": "" if settings.get("hardware_concurrency") in (None, "", 0) else str(settings.get("hardware_concurrency")),
+            "own_extensions": isinstance(settings.get("extension_choice"), list),
+            "extensions": [{"id": item["id"], "name": item["name"], "used": extensions.is_used(item, settings.get("extension_choice"))}
+                           for item in extensions.items() if engine in item.get("engines", [])],
         }
 
     @pyqtSlot(str, result=str)
@@ -1118,6 +1122,10 @@ class ProfilesBridge(QObject):
                 settings.pop(field, None)
                 if value:
                     settings[field] = int(value) if field == "hardware_concurrency" else value
+            if "extension_choice" in form:
+                settings.pop("extension_choice", None)
+                if isinstance(form["extension_choice"], list):
+                    settings["extension_choice"] = sorted({str(item) for item in form["extension_choice"]})
             if settings.get("hardware_concurrency", 1) < 1:
                 raise ValueError("CPU cores must be positive")
             settings.pop("gpu_vendor", None)
