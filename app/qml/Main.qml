@@ -92,7 +92,7 @@ ApplicationWindow {
                         PrimaryButton { objectName: "updateButton"; visible: updateBridge.available; height: 34; text: "Update to " + updateBridge.version; icon: "refresh"; anchors.verticalCenter: parent.verticalCenter; onClicked: updateDialog.open() }
                         Item { visible: updateBridge.available; width: 8; height: 1 }
                         Rectangle { width: 6; height: 6; radius: 3; color: Theme.success; anchors.verticalCenter: parent.verticalCenter }
-                        Text { textFormat: Text.PlainText; text: appState && appState.cloudEnabled ? (appState.cloudTeamName || "Team workspace") : "This computer"; font.pixelSize: 11; color: Theme.muted }
+                        Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: appState && appState.cloudEnabled ? (appState.cloudTeamName || "Team workspace") : "This computer"; font.pixelSize: 11; color: Theme.muted }
                     }
                 }
                 Loader {
