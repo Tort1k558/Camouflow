@@ -1,129 +1,117 @@
-<p align="center">
-  <img src="images/logo.svg" width="84" alt="CamouFlow" />
-</p>
-
-<h1 align="center">CamouFlow</h1>
-
 <p align="center"><a href="README.md">English</a> · <b>Русский</b></p>
 
-<p align="center">
-  <b>Опишите задачу в браузере один раз. Проверьте. Повторяйте на всех профилях.</b><br/>
-  Открытое desktop-приложение: изолированные браузерные профили со встроенным
-  AI-агентом, записью действий, визуальным редактором сценариев и очередью запусков.
-</p>
+<a href="https://camouflow.site/ru"><img src="images/hero-ru.webp" alt="CamouFlow: один раз показали задачу в браузере, дальше она повторяется на всех профилях" /></a>
 
 <p align="center">
-  <a href="https://github.com/Tort1k558/Camouflow/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/Tort1k558/Camouflow?label=release&color=202820&labelColor=d1f366" /></a>
-  <a href="https://github.com/Tort1k558/Camouflow/releases"><img alt="Скачивания" src="https://img.shields.io/github/downloads/Tort1k558/Camouflow/total?color=202820&labelColor=d1f366" /></a>
-  <img alt="Windows" src="https://img.shields.io/badge/platform-Windows-202820?labelColor=d1f366" />
-  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-202820?labelColor=d1f366" /></a>
+  <a href="https://github.com/Tort1k558/Camouflow/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/Tort1k558/Camouflow?label=release&style=for-the-badge&color=18231c&labelColor=d1f366" /></a>
+  <a href="https://github.com/Tort1k558/Camouflow/releases"><img alt="Скачивания" src="https://img.shields.io/github/downloads/Tort1k558/Camouflow/total?style=for-the-badge&color=18231c&labelColor=d1f366" /></a>
+  <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-18231c?style=for-the-badge&labelColor=d1f366" /></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/Tort1k558/Camouflow/releases/latest"><b>Скачать для Windows</b></a> ·
-  <a href="https://camouflow.site/docs">Документация</a> ·
-  <a href="docs/AI_WORKFLOWS.ru.md">Быстрый старт AI</a> ·
-  <a href="CHANGELOG.md">Изменения</a>
-</p>
+<h3 align="center">
+  <a href="https://github.com/Tort1k558/Camouflow/releases/latest">Скачать для Windows</a> ·
+  <a href="https://camouflow.site/ru#try">Попробовать в браузере</a> ·
+  <a href="https://camouflow.site/ru/docs">Документация</a> ·
+  <a href="https://camouflow.site/ru/changelog">Что нового</a>
+</h3>
 
-![AI-задача извлекла каталог, результат проверен и сохранён как повторяемый сценарий](images/ai-workflow-demo.png)
+CamouFlow — бесплатная программа, которая открывает отдельные браузерные профили и
+повторяет в них ваши действия. Опишите задачу словами или запишите её мышкой, проверьте
+шаги и запускайте на любом числе профилей. Модель нужна один раз, а не при каждом запуске.
 
-## Как это работает
+## Три способа создать задачу
 
-| 1. Описать | 2. Проверить | 3. Повторять |
+| Сказать | Показать | Собрать |
 | --- | --- | --- |
-| Напишите задачу словами или нажмите **Record** и выполните её один раз вручную. | Посмотрите каждое действие, извлечённую таблицу и её источники; поправьте шаги на холсте. | Запускайте сохранённый сценарий на выбранных профилях из очереди — без нового обращения к модели. |
+| Напишите «собери названия и цены». Агент сделает это в браузере и сохранит ответ отдельным шагом. | Нажмите **Record** и сделайте один раз. Клики, текст и выбор станут шагами, пароли — нет. | Расставьте шаги на карте: открыть, прочитать, сравнить, записать в файл. Для сложного есть шаг Python. |
 
-AI-агент работает с любым OpenAI-совместимым провайдером, включая локальную модель
-в Ollama. Сценарий, сохранённый из AI-задачи, — это обычные шаги: он каждый раз
-выполняется одинаково и не тратит токены.
+![Сценарий слежения за ценой: открыть каталог, прочитать цену, сравнить со 100 и записать в файл](images/scenarios.webp)
 
-[Запись UI-демо](images/ai-workflow-demo.gif) · [Быстрый старт AI](docs/AI_WORKFLOWS.ru.md) ·
-[CLI / MCP / n8n](docs/AI_WORKFLOWS.md#local-cli)
+## Профили, которые не путаются
 
-> Успех от модели не равен проверенному replay. Содержимое страниц передаётся
-> выбранному AI-провайдеру; исключение редактируемых полей не скрывает все секреты.
+![Профили с метками, браузерами, прокси и состоянием](images/profiles.webp)
 
-## Что внутри
+- **Всё возвращается.** Вкладки, cookies и вход на сайты остаются после закрытия и после сбоя.
+- **Один и тот же посетитель.** Отпечаток, язык и часовой пояс не меняются и подходят стране прокси.
+- **Сразу много.** Выделите профили, чтобы открыть, остановить или запустить на всех одну задачу.
+- **Случайно не потеряете.** Удалённый профиль можно восстановить 30 дней.
+- **Расширения** из магазинов Chrome и Firefox, для всех профилей или для одного.
 
-| Работа с профилями | Визуальные сценарии |
-| :---: | :---: |
-| ![Постоянные профили, теги и настройки](images/profiles.png) | ![Визуальный редактор сценариев](images/scenarios.png) |
-| Отдельные сессии, настройки движка и назначения прокси. | Действия со связями «успех / ошибка». |
+Профили работают на [Camoufox](https://github.com/daijro/camoucat) (Firefox) и
+[CloakBrowser](https://github.com/CloakHQ/CloakBrowser) (Chromium).
 
-| Возможность | Что вы получаете |
-| --- | --- |
-| **AI-задача → сценарий** | Опишите извлечение или навигацию, подтвердите действия, сохраните результат как сценарий с параметрами. |
-| **Запись действий** | Клики, ввод и переходы в профиле Camoufox записываются как редактируемые шаги. |
-| **Визуальный редактор** | Холст с узлами, ветками «успех / ошибка», переменными, вкладками, выводом в файл и шагом Python. |
-| **Очередь и отладка** | От 1 до 8 параллельных запусков, по одному на профиль; пошаговый разбор ошибки; скриншоты и Playwright traces. |
-| **Профили** | Постоянные сессии, теги, настройки движка для каждого профиля; без лимита, хранятся на вашем диске. |
-| **Пулы прокси** | Импорт, проверка здоровья, назначение пула; недоступный прокси останавливает запуск, а не переключает на прямую сеть. |
-| **Backup & restore** | Архивы профилей с контрольными суммами; восстановление с новой идентичностью. |
-| **Командный сервер — опционально** | Поручения, связанные запуски и общие пулы через приватный сервер. Локальный режим работает без аккаунта. |
+<table>
+  <tr>
+    <td width="50%"><img src="images/runs.webp" alt="Очередь запусков с результатами и ошибкой" /><br/><b>Очередь запусков.</b> До восьми браузеров сразу. Для неудачного шага сохраняются снимок экрана и причина.</td>
+    <td width="50%"><img src="images/proxies.webp" alt="Список прокси со странами, скоростью и ошибками" /><br/><b>Прокси.</b> Страна, скорость и причина сбоя. Если прокси не работает, запуск остановится и не покажет ваш адрес.</td>
+  </tr>
+</table>
 
-## Чем это отличается от менеджера профилей
+## Запуск за три минуты
 
-Большинство открытых антидетект-инструментов управляют профилями и отдают API или
-MCP-сервер внешнему скрипту или агенту. В CamouFlow автоматизация находится внутри
-приложения.
+1. [Скачайте архив](https://github.com/Tort1k558/Camouflow/releases/latest) и распакуйте в любую папку, кроме Program Files.
+2. Запустите `CamouFlow.exe`. Windows может предупредить, что программа не подписана: **Подробнее → Выполнить в любом случае**.
+3. Нажмите **Try the demo**. Браузер скачается один раз, и вы увидите первый запуск.
 
-| | Типичный менеджер профилей | CamouFlow |
-| --- | --- | --- |
-| Профили, прокси, отпечатки | Есть | Есть, на Camoufox и CloakBrowser |
-| AI | Внешний агент через MCP | Встроенный агент; результат сохраняется как повторяемый сценарий |
-| Автоматизация без кода | Редко | Запись действий и холст с узлами |
-| Запуск на многих профилях | Свой скрипт | Встроенная очередь с историей, скриншотами и traces |
-| Платформы | Часто Windows, macOS, Linux | **Пока только Windows** |
+Не знаете, с чего начать? Установите [готовый сценарий](https://camouflow.site/ru/scenarios):
+следить за ценой, сохранить таблицу, проверить сайт, найти фразу или узнать IP каждого профиля.
 
-Собственный движок отпечатков в стабильном приложении CamouFlow не делает: профили
-работают на [Camoufox](https://github.com/daijro/camoucat) и
-[CloakBrowser](https://github.com/CloakHQ/CloakBrowser). Подробности о движках и об
-экспериментальном форке Glint — в [docs/ENGINES.ru.md](docs/ENGINES.ru.md).
+Интерфейс программы на английском.
 
-## Начать работу
+## Из своего кода
 
-**[Скачать Windows-приложение](https://github.com/Tort1k558/Camouflow/releases/latest)** →
-распаковать → запустить `CamouFlow.exe`. Движки загружаются при первом запуске.
-Локальный режим не требует входа на сервер.
+Включите **Settings → Local API**, и профиль откроется для Playwright или Puppeteer:
+
+```python
+import httpx
+from playwright.sync_api import sync_playwright
+
+api = httpx.Client(base_url="http://127.0.0.1:36120", headers={"Authorization": "Bearer KEY"}, timeout=180)
+opened = api.post("/v1/profiles/open", json={"name": "Shop"}).json()
+
+with sync_playwright() as p:
+    browser = p.chromium.connect_over_cdp(opened["cdp"])
+    page = browser.contexts[0].new_page()
+    page.goto("https://example.com")
+```
+
+Так открываются профили на Chromium; профили Camoufox выполняют сценарии. Подробнее:
+[Local API](docs/LOCAL_API.md), [CLI, MCP и n8n](docs/AI_WORKFLOWS.md#local-cli).
+
+## Что важно знать
+
+- **Пока только Windows.**
+- **Незаметность не обещаем.** Каждый сайт проверяет по-своему. [Посмотрите, что видят сайты](https://camouflow.site/ru/check), в любом браузере и в своих профилях.
+- **Данные остаются у вас.** Профили и cookies лежат на вашем диске. Содержимое страниц получает только выбранный вами AI-провайдер и только во время AI-задачи. Архивы профилей и traces не зашифрованы, храните их у себя.
+- **Сервер необязателен** и нужен только командам. В этом репозитории его нет.
+
+## Документация
+
+[Справочник программы](docs/DESKTOP_REFERENCE.ru.md) · [AI-задачи](docs/AI_WORKFLOWS.ru.md) ·
+[Шаги на Python](docs-site/docs/python-scripting.md) · [Движки](docs/ENGINES.ru.md) ·
+[Облачные задачи](docs-site/docs/hosted-tasks.md) · [Командный центр](docs-site/docs/team-center.md)
 
 <details>
-<summary>Запуск из исходников · Windows, Python 3.12</summary>
+<summary><b>Запустить или собрать из исходников</b></summary>
+
+Windows, Python 3.12:
 
 ```bat
 py -3.12 -m venv .venv
 .venv\Scripts\activate
-python -m pip install --upgrade pip
 pip install -r requirements.txt
 python main.py
 ```
 
-Сборка приложения: `build.bat`.
-Результат: `dist\<build-id>\CamouFlow\CamouFlow.exe`.
-Для Glint есть отдельная [инструкция сборки Chromium](native/BUILDING.md).
+`build.bat` собирает программу в `dist\<build-id>\CamouFlow`. Для нашего движка Glint на
+основе Chromium есть отдельная [инструкция](native/BUILDING.md).
 
 </details>
 
-## Подробнее
+## Участвовать
 
-[Справочник приложения](docs/DESKTOP_REFERENCE.ru.md) ·
-[Облачные задачи](docs-site/docs/hosted-tasks.md) ·
-[Командный центр](docs-site/docs/team-center.md) ·
-[Python-сценарии](docs-site/docs/python-scripting.md) ·
-[API](https://camouflow.site/api) · [Изменения](CHANGELOG.md)
+Расскажите, [что сломалось](https://github.com/Tort1k558/Camouflow/issues/new/choose), поделитесь
+сценарием в [обсуждениях](https://github.com/Tort1k558/Camouflow/discussions) или почитайте,
+[как помочь с кодом](CONTRIBUTING.ru.md). Если CamouFlow сэкономил вам время, звезда поможет другим его найти.
 
-<details>
-<summary>Управление прокси и обзор рабочего пространства</summary>
-
-| Пулы прокси | Обзор |
-| :---: | :---: |
-| ![Пулы прокси и проверки здоровья](images/proxies.png) | ![Обзор рабочего пространства](images/dashboard.png) |
-
-</details>
-
-**Local-first, не sandbox:** профили и данные хранятся локально; облачные функции
-и выбранные AI-провайдеры имеют отдельные потоки данных. Архивы, traces и файлы
-сессий храните приватно. Опциональный сервер не входит в этот репозиторий.
-
-[Участие в разработке](CONTRIBUTING.ru.md) · [Сообщить о баге](https://github.com/Tort1k558/Camouflow/issues/new/choose) ·
-[Правила сообщества](CODE_OF_CONDUCT.md) · [Безопасность](SECURITY.md) · [Лицензия MIT](LICENSE)
+[Изменения](CHANGELOG.md) · [Безопасность](SECURITY.md) · [Правила сообщества](CODE_OF_CONDUCT.md) · [Лицензия MIT](LICENSE)

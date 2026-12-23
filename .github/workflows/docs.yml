@@ -34,7 +34,13 @@ jobs:
 
       - name: Build docs
         working-directory: docs-site
-        run: node node_modules/retypeapp/retype.js build --verbose
+        # Retype sometimes crashes on a race of its own ("concurrent update"); the same input then builds.
+        run: |
+          for attempt in 1 2 3; do
+            node node_modules/retypeapp/retype.js build --verbose && exit 0
+            rm -rf site
+          done
+          exit 1
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
