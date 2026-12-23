@@ -254,7 +254,9 @@ jobs:
               recorder_module.BrowserInterface = original_browser
           ui.operations.shutdown()
           client = Mock()
-          ui.profiles._server_client = lambda: client
+          # A lock is renewed in the team of its profile, not in the team on the screen.
+          ui.profiles._server_client = lambda: None
+          ui.profiles._live_server_clients = {"smoke-profile": client}
           ui.profiles._live_server_profile_ids = {"smoke-profile": "profile-id"}
           for _ in range(2):
               ui.profiles._heartbeat_server_profiles()
