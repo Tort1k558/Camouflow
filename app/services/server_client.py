@@ -211,11 +211,29 @@ class ServerClient:
         self.session.token = token
         self.session.refresh_token = refresh_token
         teams = self.request("GET", "/api/v1/teams")
-        team_id = str(teams[0].get("id") or "") if teams else ""
+        team_id = self._starting_team(teams, email)
         self.session.team_id = team_id
         self.session.email = email
         save_server_session(enabled=True, url=self.session.url, token=token, refresh_token=refresh_token, team_id=team_id, email=email)
         return {"token": token, "teams": teams, "team_id": team_id}
+
+    def _starting_team(self, teams: List[Dict[str, Any]], email: str) -> str:
+        """The team used last on this computer, otherwise the one where the work is.
+
+        Everyone also has a personal team, usually empty and first in the list: an invited
+        person who landed there saw no profiles at all.
+        """
+        ids = [str(team.get("id") or "") for team in teams]
+        if len(ids) < 2:
+            return ids[0] if ids else ""
+        last = get_server_session()
+        if last.team_id in ids and email and (last.url, last.email.lower()) == (self.session.url, email.lower()):
+            return last.team_id
+        try:
+            work = {str(team.get("id") or ""): int(team.get("profiles") or 0) + int(team.get("scenarios") or 0) for team in self.context().get("teams") or []}
+        except (ServerClientError, TypeError, ValueError):
+            return ids[0]
+        return max(ids, key=lambda team_id: work.get(team_id, 0))
 
     def refresh_token(self, expected_token: Optional[str] = None) -> None:
         expected_token = self.session.token if expected_token is None else expected_token

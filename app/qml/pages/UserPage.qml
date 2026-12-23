@@ -356,7 +356,7 @@ Flickable {
                 Column {
                     Layout.fillWidth: true
                     Text { text: "Team console"; color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-                    Text { textFormat: Text.PlainText; text: root.bridge && root.bridge.canManageTeam ? "Members, invites and activity for the active team." : "Members and activity — managing requires admin role."; color: Theme.muted; font.pixelSize: 12 }
+                    Text { textFormat: Text.PlainText; text: root.bridge && root.bridge.canManageTeam ? "Members, invites and activity for the active team." : "People in the active team."; color: Theme.muted; font.pixelSize: 12 }
                 }
                 PrimaryButton {
                     Layout.preferredHeight: 30
@@ -374,10 +374,12 @@ Flickable {
                 anchors.top: accessHeader.bottom
                 anchors.topMargin: 14
                 spacing: 8
-                property string current: "members"
-                ConsoleTab { label: "Members"; active: consoleTabs.current === "members"; onSelected: consoleTabs.current = "members" }
-                ConsoleTab { label: "Invites"; active: consoleTabs.current === "invites"; onSelected: consoleTabs.current = "invites" }
-                ConsoleTab { label: "Audit"; active: consoleTabs.current === "audit"; onSelected: consoleTabs.current = "audit" }
+                property string picked: "members"
+                readonly property bool manage: !!root.bridge && root.bridge.canManageTeam
+                readonly property string current: manage ? picked : "members"
+                ConsoleTab { label: "Members"; active: consoleTabs.current === "members"; onSelected: consoleTabs.picked = "members" }
+                ConsoleTab { label: "Invites"; visible: consoleTabs.manage; active: consoleTabs.current === "invites"; onSelected: consoleTabs.picked = "invites" }
+                ConsoleTab { label: "Audit"; visible: consoleTabs.manage; active: consoleTabs.current === "audit"; onSelected: consoleTabs.picked = "audit" }
             }
 
             // ── Members tab ────────────────────────────────────────
@@ -393,6 +395,9 @@ Flickable {
                 model: root.bridge ? root.bridge.membersModel : null
 
                 delegate: Rectangle {
+                    id: memberRow
+                    // Inside a combo box `model` is its own list, so the role is read here.
+                    readonly property string role: model.role || "viewer"
                     width: ListView.view.width
                     height: 38
                     radius: 9
@@ -412,14 +417,15 @@ Flickable {
                         }
                         PlainComboBox {
                             id: roleEdit
+                            objectName: "memberRole"
                             Layout.preferredWidth: 104
                             Layout.preferredHeight: 26
                             font.pixelSize: 11
                             model: ["viewer", "operator", "manager", "admin", "owner"]
-                            currentIndex: Math.max(0, ["viewer", "operator", "manager", "admin", "owner"].indexOf(model.role))
+                            currentIndex: Math.max(0, ["viewer", "operator", "manager", "admin", "owner"].indexOf(memberRow.role))
                             enabled: root.bridge ? root.bridge.canManageTeam : false
                         }
-                        PrimaryButton { Layout.preferredWidth: 54; Layout.preferredHeight: 26; text: "Save"; secondary: true; visible: root.bridge && root.bridge.canManageTeam; onClicked: root.bridge.updateMemberRole(model.id, roleEdit.currentText) }
+                        PrimaryButton { objectName: "memberSave"; readonly property bool changed: roleEdit.currentText !== memberRow.role; Layout.preferredWidth: 54; Layout.preferredHeight: 26; text: "Save"; secondary: true; visible: !!root.bridge && root.bridge.canManageTeam && changed; onClicked: root.bridge.updateMemberRole(model.id, roleEdit.currentText) }
                         PrimaryButton { Layout.preferredWidth: 62; Layout.preferredHeight: 26; text: "Remove"; danger: true; visible: root.bridge && root.bridge.canManageTeam && model.role !== "owner"; onClicked: memberConfirm.ask('Remove "' + model.email + '" from the team?', function() { root.bridge.deleteMember(model.id) }) }
                     }
                 }

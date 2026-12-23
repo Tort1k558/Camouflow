@@ -276,19 +276,33 @@ class UserBridge(QObject):
 
         def worker() -> None:
             try:
-                client = ServerClient(session)
-                context = client.request_async("GET", "/api/v1/auth/context").result()
-                members = client.request_async("GET", f"/api/v1/teams/{client.session.team_id}/members").result() if client.configured else []
-                audit_rows = client.request_async("GET", f"/api/v1/teams/{client.session.team_id}/audit-log?limit=80").result() if client.configured else []
-                try:
-                    sent_invites = client.request_async("GET", f"/api/v1/teams/{client.session.team_id}/invites").result() if client.configured else []
-                except ServerClientError:
-                    sent_invites = []
-                self.cloudRefreshFinished.emit({"context": context, "members": members, "audit": audit_rows, "sent_invites": sent_invites}, "")
+                self.cloudRefreshFinished.emit(self._load_team(ServerClient(session)), "")
             except ServerClientError as exc:
                 self.cloudRefreshFinished.emit({}, str(exc))
 
         threading.Thread(target=worker, daemon=True, name="camouflow-cloud-refresh").start()
+
+    @staticmethod
+    def _load_team(client: ServerClient) -> dict:
+        """The account and what this role may see in the selected team.
+
+        Only admins may read the history and invitations. Asking for them as anyone else is
+        refused, and that refusal used to look like a broken server: every button was disabled.
+        """
+        context = client.request_async("GET", "/api/v1/auth/context").result() or {}
+        role = next((str(team.get("role") or "") for team in context.get("teams") or [] if str(team.get("id") or "") == client.session.team_id), "")
+        admin = role_allows(role, "admin") or bool((context.get("user") or {}).get("is_superadmin"))
+        base = f"/api/v1/teams/{client.session.team_id}"
+
+        def extra(path: str, allowed: bool) -> list:
+            if not client.configured or not allowed:
+                return []
+            try:
+                return client.request_async("GET", base + path).result() or []
+            except ServerClientError:
+                return []  # these lists only add detail; the team itself still works
+
+        return {"context": context, "members": extra("/members", True), "audit": extra("/audit-log?limit=80", admin), "sent_invites": extra("/invites", admin)}
 
     @pyqtSlot(object, str)
     def _apply_cloud_refresh(self, payload: object, error: str) -> None:
@@ -444,7 +458,7 @@ class UserBridge(QObject):
         def done(result) -> None:
             team_id = str(result.get("team_id") or "")
             session = get_server_session()
-            if team_id and not session.team_id:
+            if team_id:  # the person has just chosen this team
                 save_server_session(
                     enabled=session.enabled,
                     url=session.url,

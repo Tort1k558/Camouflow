@@ -80,7 +80,7 @@ class SettingsBridge(QObject):
         session = get_server_session()
         if session.enabled and session.url and session.token:
             if not session.team_id:
-                return "Cloud mode: accept an invite in User to join a team."
+                return "Cloud mode: click your name at the bottom left and accept an invite to join a team."
             return "Cloud mode: shared team data, locks, roles, audit and backups are available."
         return "Local mode: profiles, proxies and scenarios are stored only on this computer."
 
@@ -225,7 +225,7 @@ class SettingsBridge(QObject):
             return
         if not self._persist({ONBOARDING_COMPLETED_KEY: "true"}):
             return
-        self._emit_message("Local mode enabled. You can connect Cloud later in User.")
+        self._emit_message("Local mode enabled. To connect an account later, click Local workspace at the bottom left.")
         self.refresh()
         if self._app_state is not None:
             self._app_state.refreshAll()

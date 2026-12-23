@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Sequence
 
-from PyQt6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, pyqtSlot
+from PyQt6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, pyqtProperty, pyqtSignal, pyqtSlot
 
 
 class DictListModel(QAbstractListModel):
     """A small role-based list model backed by dictionaries."""
+
+    countChanged = pyqtSignal()
 
     def __init__(self, roles: Sequence[str], rows: Iterable[Dict[str, Any]] | None = None, parent=None) -> None:
         super().__init__(parent)
@@ -19,6 +21,11 @@ class DictListModel(QAbstractListModel):
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:  # noqa: N802
         if parent.isValid():
             return 0
+        return len(self._rows)
+
+    @pyqtProperty(int, notify=countChanged)
+    def count(self) -> int:
+        """QML pages ask a model for `count`; without it "no invitations" and "unknown" look the same."""
         return len(self._rows)
 
     def data(self, index: QModelIndex, role: int = int(Qt.ItemDataRole.DisplayRole)) -> Any:
@@ -38,6 +45,7 @@ class DictListModel(QAbstractListModel):
         self.beginResetModel()
         self._rows = [dict(row) for row in rows]
         self.endResetModel()
+        self.countChanged.emit()
 
     def rows(self) -> List[Dict[str, Any]]:
         return [dict(row) for row in self._rows]

@@ -816,6 +816,41 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if key == "extra_fields" and isinstance(val, dict):
                  for ek, ev in val.items():
                      self.variables[str(ek)] = "" if ev is None else str(ev)
+diff --git a/app/services/server_client.py b/app/services/server_client.py
+--- a/app/services/server_client.py
++++ b/app/services/server_client.py
+@@ -211,12 +211,30 @@ class ServerClient:
+         self.session.token = token
+         self.session.refresh_token = refresh_token
+         teams = self.request("GET", "/api/v1/teams")
+-        team_id = str(teams[0].get("id") or "") if teams else ""
++        team_id = self._starting_team(teams, email)
+         self.session.team_id = team_id
+         self.session.email = email
+         save_server_session(enabled=True, url=self.session.url, token=token, refresh_token=refresh_token, team_id=team_id, email=email)
+         return {"token": token, "teams": teams, "team_id": team_id}
+ 
++    def _starting_team(self, teams: List[Dict[str, Any]], email: str) -> str:
++        """The team used last on this computer, otherwise the one where the work is.
++
++        Everyone also has a personal team, usually empty and first in the list: an invited
++        person who landed there saw no profiles at all.
++        """
++        ids = [str(team.get("id") or "") for team in teams]
++        if len(ids) < 2:
++            return ids[0] if ids else ""
++        last = get_server_session()
++        if last.team_id in ids and email and (last.url, last.email.lower()) == (self.session.url, email.lower()):
++            return last.team_id
++        try:
++            work = {str(team.get("id") or ""): int(team.get("profiles") or 0) + int(team.get("scenarios") or 0) for team in self.context().get("teams") or []}
++        except (ServerClientError, TypeError, ValueError):
++            return ids[0]
++        return max(ids, key=lambda team_id: work.get(team_id, 0))
++
+     def refresh_token(self, expected_token: Optional[str] = None) -> None:
+         expected_token = self.session.token if expected_token is None else expected_token
+         with _REFRESH_LOCK:
 diff --git a/app/services/steps/data.py b/app/services/steps/data.py
 --- a/app/services/steps/data.py
 +++ b/app/services/steps/data.py
@@ -1214,6 +1249,45 @@ diff --git a/app/ui/bridge/logs.py b/app/ui/bridge/logs.py
  
      @pyqtSlot()
      def clear(self) -> None:
+diff --git a/app/ui/bridge/models.py b/app/ui/bridge/models.py
+--- a/app/ui/bridge/models.py
++++ b/app/ui/bridge/models.py
+@@ -4,12 +4,14 @@ from __future__ import annotations
+ 
+ from typing import Any, Dict, Iterable, List, Sequence
+ 
+-from PyQt6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, pyqtSlot
++from PyQt6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, pyqtProperty, pyqtSignal, pyqtSlot
+ 
+ 
+ class DictListModel(QAbstractListModel):
+     """A small role-based list model backed by dictionaries."""
+ 
++    countChanged = pyqtSignal()
++
+     def __init__(self, roles: Sequence[str], rows: Iterable[Dict[str, Any]] | None = None, parent=None) -> None:
+         super().__init__(parent)
+         self._roles = list(dict.fromkeys(str(role) for role in roles))
+@@ -21,6 +23,11 @@ class DictListModel(QAbstractListModel):
+             return 0
+         return len(self._rows)
+ 
++    @pyqtProperty(int, notify=countChanged)
++    def count(self) -> int:
++        """QML pages ask a model for `count`; without it "no invitations" and "unknown" look the same."""
++        return len(self._rows)
++
+     def data(self, index: QModelIndex, role: int = int(Qt.ItemDataRole.DisplayRole)) -> Any:
+         if not index.isValid() or index.row() < 0 or index.row() >= len(self._rows):
+             return None
+@@ -38,6 +45,7 @@ class DictListModel(QAbstractListModel):
+         self.beginResetModel()
+         self._rows = [dict(row) for row in rows]
+         self.endResetModel()
++        self.countChanged.emit()
+ 
+     def rows(self) -> List[Dict[str, Any]]:
+         return [dict(row) for row in self._rows]
 diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 --- a/app/ui/bridge/operations.py
 +++ b/app/ui/bridge/operations.py
@@ -2329,6 +2403,80 @@ diff --git a/app/ui/bridge/settings.py b/app/ui/bridge/settings.py
      @pyqtProperty(bool, notify=changed)
      def serverEnabled(self) -> bool:  # noqa: N802
          session = get_server_session()
+@@ -65,7 +80,7 @@ class SettingsBridge(QObject):
+         session = get_server_session()
+         if session.enabled and session.url and session.token:
+             if not session.team_id:
+-                return "Cloud mode: accept an invite in User to join a team."
++                return "Cloud mode: click your name at the bottom left and accept an invite to join a team."
+             return "Cloud mode: shared team data, locks, roles, audit and backups are available."
+         return "Local mode: profiles, proxies and scenarios are stored only on this computer."
+ 
+@@ -210,7 +225,7 @@ class SettingsBridge(QObject):
+             return
+         if not self._persist({ONBOARDING_COMPLETED_KEY: "true"}):
+             return
+-        self._emit_message("Local mode enabled. You can connect Cloud later in User.")
++        self._emit_message("Local mode enabled. To connect an account later, click Local workspace at the bottom left.")
+         self.refresh()
+         if self._app_state is not None:
+             self._app_state.refreshAll()
+diff --git a/app/ui/bridge/user.py b/app/ui/bridge/user.py
+--- a/app/ui/bridge/user.py
++++ b/app/ui/bridge/user.py
+@@ -276,20 +276,34 @@ class UserBridge(QObject):
+ 
+         def worker() -> None:
+             try:
+-                client = ServerClient(session)
+-                context = client.request_async("GET", "/api/v1/auth/context").result()
+-                members = client.request_async("GET", f"/api/v1/teams/{client.session.team_id}/members").result() if client.configured else []
+-                audit_rows = client.request_async("GET", f"/api/v1/teams/{client.session.team_id}/audit-log?limit=80").result() if client.configured else []
+-                try:
+-                    sent_invites = client.request_async("GET", f"/api/v1/teams/{client.session.team_id}/invites").result() if client.configured else []
+-                except ServerClientError:
+-                    sent_invites = []
+-                self.cloudRefreshFinished.emit({"context": context, "members": members, "audit": audit_rows, "sent_invites": sent_invites}, "")
++                self.cloudRefreshFinished.emit(self._load_team(ServerClient(session)), "")
+             except ServerClientError as exc:
+                 self.cloudRefreshFinished.emit({}, str(exc))
+ 
+         threading.Thread(target=worker, daemon=True, name="camouflow-cloud-refresh").start()
+ 
++    @staticmethod
++    def _load_team(client: ServerClient) -> dict:
++        """The account and what this role may see in the selected team.
++
++        Only admins may read the history and invitations. Asking for them as anyone else is
++        refused, and that refusal used to look like a broken server: every button was disabled.
++        """
++        context = client.request_async("GET", "/api/v1/auth/context").result() or {}
++        role = next((str(team.get("role") or "") for team in context.get("teams") or [] if str(team.get("id") or "") == client.session.team_id), "")
++        admin = role_allows(role, "admin") or bool((context.get("user") or {}).get("is_superadmin"))
++        base = f"/api/v1/teams/{client.session.team_id}"
++
++        def extra(path: str, allowed: bool) -> list:
++            if not client.configured or not allowed:
++                return []
++            try:
++                return client.request_async("GET", base + path).result() or []
++            except ServerClientError:
++                return []  # these lists only add detail; the team itself still works
++
++        return {"context": context, "members": extra("/members", True), "audit": extra("/audit-log?limit=80", admin), "sent_invites": extra("/invites", admin)}
++
+     @pyqtSlot(object, str)
+     def _apply_cloud_refresh(self, payload: object, error: str) -> None:
+         session = get_server_session()
+@@ -444,7 +458,7 @@ class UserBridge(QObject):
+         def done(result) -> None:
+             team_id = str(result.get("team_id") or "")
+             session = get_server_session()
+-            if team_id and not session.team_id:
++            if team_id:  # the person has just chosen this team
+                 save_server_session(
+                     enabled=session.enabled,
+                     url=session.url,
 diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 --- a/app/ui/qml_app.py
 +++ b/app/ui/qml_app.py
