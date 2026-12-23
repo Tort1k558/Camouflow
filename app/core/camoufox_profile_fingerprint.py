@@ -114,14 +114,18 @@ def _pin_window_position(fp: Fingerprint) -> bool:
     """Fix window.screenY inside the fingerprint. Passing it as an override would switch off
     the wrapper's screen-size corrections. Returns whether the fingerprint changed."""
     screen = fp.screen
-    if hasattr(screen, "screenY") and screen.screenY is not None:
+    windowed = (screen.screenX or 0) not in range(-50, 51)  # the wrapper's own rule
+    saved = getattr(screen, "screenY", None)
+    if saved is not None and (saved or not windowed):
         return False
     from camoufox.fingerprints import ExtendedScreen
 
     position = screen.screenX or 0
-    if position not in range(-50, 51):  # the wrapper's own rule for a windowed browser
+    if windowed:
         space = screen.availHeight - screen.outerHeight
-        position = random.randrange(min(0, space), max(0, space)) if space else 0
+        position = random.randrange(min(0, space), max(0, space)) if space and saved is None else 0
+        # The wrapper takes 0 for a missing value and draws a new position at every launch.
+        position = position or 1
     values = {field.name: getattr(screen, field.name) for field in fields(screen)}
     fp.screen = ExtendedScreen(**{**values, "screenY": position})
     return True

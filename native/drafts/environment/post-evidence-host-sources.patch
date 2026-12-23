@@ -397,7 +397,7 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
  def _fingerprint_from_dict(payload: Dict) -> Fingerprint:
      FingerprintCls, NavigatorFingerprint, ScreenFingerprint = _import_fingerprint_types()
      screen_raw = payload.get("screen") or {}
-@@ -70,9 +76,57 @@ def _stable_overrides_from_dict(payload: Dict) -> Dict[str, Any]:
+@@ -70,9 +76,61 @@ def _stable_overrides_from_dict(payload: Dict) -> Dict[str, Any]:
          value = payload.get(key)
          if isinstance(value, (int, float)):
              overrides[key] = int(value)
@@ -439,14 +439,18 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
 +    """Fix window.screenY inside the fingerprint. Passing it as an override would switch off
 +    the wrapper's screen-size corrections. Returns whether the fingerprint changed."""
 +    screen = fp.screen
-+    if hasattr(screen, "screenY") and screen.screenY is not None:
++    windowed = (screen.screenX or 0) not in range(-50, 51)  # the wrapper's own rule
++    saved = getattr(screen, "screenY", None)
++    if saved is not None and (saved or not windowed):
 +        return False
 +    from camoufox.fingerprints import ExtendedScreen
 +
 +    position = screen.screenX or 0
-+    if position not in range(-50, 51):  # the wrapper's own rule for a windowed browser
++    if windowed:
 +        space = screen.availHeight - screen.outerHeight
-+        position = random.randrange(min(0, space), max(0, space)) if space else 0
++        position = random.randrange(min(0, space), max(0, space)) if space and saved is None else 0
++        # The wrapper takes 0 for a missing value and draws a new position at every launch.
++        position = position or 1
 +    values = {field.name: getattr(screen, field.name) for field in fields(screen)}
 +    fp.screen = ExtendedScreen(**{**values, "screenY": position})
 +    return True
@@ -455,7 +459,7 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
  def _generate_stable_overrides() -> Dict[str, int]:
      return {
          "window.history.length": random.randint(1, 5),
-@@ -116,14 +170,12 @@ def _generate_webgl_pair(user_agent: str) -> Optional[Tuple[str, str]]:
+@@ -116,14 +174,12 @@ def _generate_webgl_pair(user_agent: str) -> Optional[Tuple[str, str]]:
  
  
  def _webgl_pair_matches_user_agent(user_agent: str, renderer: str) -> bool:
@@ -474,7 +478,7 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
      return True
  
  
-@@ -164,17 +216,24 @@ def load_or_create_profile_fingerprint_bundle(
+@@ -164,17 +220,24 @@ def load_or_create_profile_fingerprint_bundle(
              if requested_os and actual_os not in requested_os:
                  raise ValueError("Profile OS changed; regenerating its fingerprint")
              if _fingerprint_gpu_matches_ua(fp):
@@ -505,7 +509,7 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
                  return (
                      fp,
                      overrides,
-@@ -192,6 +251,8 @@ def load_or_create_profile_fingerprint_bundle(
+@@ -192,6 +255,8 @@ def load_or_create_profile_fingerprint_bundle(
              break
          fp = _generate_fingerprint(window=window, os=os_payload)
      overrides = _generate_stable_overrides()
@@ -514,7 +518,7 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
      webgl_pair = _generate_webgl_pair(fp.navigator.userAgent)
      if webgl_pair:
          overrides["webgl_vendor"] = webgl_pair[0]
-@@ -201,9 +262,7 @@ def load_or_create_profile_fingerprint_bundle(
+@@ -201,9 +266,7 @@ def load_or_create_profile_fingerprint_bundle(
          "fingerprint": asdict(fp),
          "overrides": overrides,
      }

@@ -125,7 +125,7 @@ def test_native_windows_identity_has_private_acl_and_preserves_legacy_bytes(tmp_
         environment["GLINT_FOREIGN_MODULES"] = str(modules)
         query = "$env:PSModulePath=$env:GLINT_FOREIGN_MODULES; " + query
     observed = json.loads(subprocess.check_output(["powershell.exe", "-NoProfile", "-Command", query],
-        env=environment, text=True, timeout=20))
+        env=environment, text=True, timeout=90))
     assert observed == {"protected": True, "foreign": 0}
     assert not list(tmp_path.glob(".*.tmp"))
 

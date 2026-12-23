@@ -15,6 +15,9 @@ A local API for your own scripts, and an activity log that keeps what happened.
   They are now saved to logs/app.log without passwords and keys, and survive a restart.
 - **The scenario market explains a scenario in words** and warns when it runs Python code,
   sends requests or writes files.
+- **A rare Camoufox profile no longer changes its window position at every launch.** It
+  happened when the position chosen for the profile was exactly the top edge. Such profiles
+  are repaired at the next launch.
 - **Local API for your own scripts**, off by default. Open a CloakBrowser or Glint profile and
   connect Playwright or Puppeteer to it, create profiles, and run scenarios on any profile.
   It listens only on this computer, needs a key and refuses web pages. See docs/LOCAL_API.md.

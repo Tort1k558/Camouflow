@@ -59,6 +59,22 @@ def test_profile_saved_by_an_older_version_keeps_its_identity(tmp_path, system):
     assert browser_config(tmp_path, system) == after
 
 
+@pytest.mark.parametrize("saved", [None, 0])
+def test_window_at_the_top_edge_does_not_move(tmp_path, monkeypatch, saved):
+    """Zero is a legitimate position that the wrapper mistakes for a missing one."""
+    import random
+
+    browser_config(tmp_path, "windows")
+    path = _fingerprint_path(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["fingerprint"]["screen"].update(screenX=300, screenY=saved, availHeight=1040, outerHeight=1000)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(random, "randrange", lambda *args: 0)
+    first = browser_config(tmp_path, "windows")
+    monkeypatch.undo()
+    assert all(browser_config(tmp_path, "windows")["window.screenY"] == first["window.screenY"] for _ in range(6))
+
+
 def test_profiles_differ_from_each_other(tmp_path):
     configs = [browser_config(tmp_path / str(index), "windows") for index in range(4)]
     for key in ("canvas:seed", "audio:seed"):
