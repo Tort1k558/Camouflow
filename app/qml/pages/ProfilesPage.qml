@@ -138,7 +138,7 @@ Item {
 
     Component.onCompleted: profilesBridge.setSearch("")
     function confirmDelete(name) {
-        confirmDialog.ask('Delete profile "' + name + '"? This action cannot be undone.', function() { profilesBridge.deleteProfile(name) })
+        confirmDialog.ask('Delete profile "' + name + '"? ' + (appState.cloudEnabled ? "This action cannot be undone." : "It can be restored with its cookies for 30 days: More ways to add, Deleted profiles."), function() { profilesBridge.deleteProfile(name) })
     }
     function saveCookieDraft() {
         var target = root.editingProfile
@@ -187,10 +187,12 @@ Item {
         MenuItem { text: "Create several profiles"; enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: batchDialog.openNew() }
         MenuItem { text: "Import account list"; enabled: importButtonState.allowed; onTriggered: importDialog.open() }
         MenuItem { text: appState.cloudEnabled ? "Restore archive (local workspace only)" : "Restore archive"; enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
+        MenuItem { text: "Deleted profiles"; visible: !appState.cloudEnabled; height: visible ? implicitHeight : 0; onTriggered: trashDialog.open() }
         MenuSeparator {}
         MenuItem { text: "Shared variables"; onTriggered: variablesDialog.open() }
         MenuItem { text: "Tag presets"; enabled: importButtonState.allowed; onTriggered: root.openTagsModal() }
     }
+    TrashDialog { id: trashDialog }
     QtObject { id: importButtonState; readonly property bool allowed: profilesBridge.canManage && !profilesBridge.busy }
 
     ColumnLayout {

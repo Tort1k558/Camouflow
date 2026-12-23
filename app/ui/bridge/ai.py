@@ -23,6 +23,7 @@ from app.services.run_history import RunHistory
 from app.services.ai_agent.to_steps import compile_workflow, scenario_description, session_to_scenario_steps, steps_summary
 from app.services.proxy_policy import account_proxy
 from app.services.server_client import ServerClient, get_server_session
+from app.services.profile_trash import make_room
 from app.storage import db
 from app.storage.db import DATA_ROOT
 
@@ -398,6 +399,7 @@ class AIBridge(QObject):
             while name in existing:
                 serial += 1
                 name = f"AI demo {serial}"
+            make_room(name)
             db.db_add_account({"name": name, "browser_engine": "camoufox"})
             self.operations.profiles.refresh()
             self.demoPrepared.emit(name, self._demo.url, "Extract the catalog table into the catalog variable using table format. Report the number of rows. Do not change the page.")
@@ -423,6 +425,7 @@ class AIBridge(QObject):
                 profile = str(accounts[0]["name"])
             else:
                 profile = "Demo profile"
+                make_room(profile)
                 db.db_add_account({"name": profile, "browser_engine": "camoufox"})
                 self.operations.profiles.refresh()
             self.scenarios.refresh()

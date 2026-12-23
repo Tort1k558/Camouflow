@@ -6,6 +6,17 @@ build attached.
 
 ## Unreleased
 
+## 0.4.19 - 2026-12-24
+
+New profiles never inherit a deleted one, and deleted profiles can be restored.
+
+- **A new profile never continues a deleted one.** Deleting removed a profile from the list but
+  left its browser files, and the next profile with the same name got its cookies and
+  logins. The New Profile button could repeat such a name by itself. Files now leave
+  together with the profile, and any left by earlier versions are set aside.
+- **Deleted profiles can be restored for 30 days** with cookies, tabs and settings: Profiles,
+  More ways to add, Deleted profiles.
+
 ## 0.4.18 - 2026-12-23
 
 Recording in CloakBrowser, and saved AI tasks that survive new content on a page.

@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "0f434c9d2def0d064ca10b9716c119f09ef21bda9c8e2982a390262a2bf18241",
+  "patch_sha256": "7904222dcac3f8373ac4aadfbe1d63bb6fff34439bb1ab15e2ab04ffa96099a8",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -39,6 +39,7 @@
     "app/services/local_api.py",
     "app/services/partners.py",
     "app/services/profile_batch.py",
+    "app/services/profile_trash.py",
     "app/services/step_form.py",
     "app/services/steps/numbers.py",
     "app/services/waiting_recorder.py",
@@ -46,6 +47,7 @@
     "app/ui/bridge/downloads.py",
     "app/ui/bridge/extensions.py",
     "app/ui/bridge/glint.py",
+    "app/ui/bridge/trash.py",
     "app/ui/bridge/updates.py",
     "app/updater.py"
   ]

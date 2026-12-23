@@ -14,6 +14,7 @@ from PyQt6.QtGui import QGuiApplication
 from app.core.extensions import ENGINE_NAMES
 from app.services.local_api import ApiError, LocalApi
 from app.services.server_client import get_server_session
+from app.services.profile_trash import make_room
 from app.storage.db import db_add_account, db_get_accounts, db_get_setting, db_set_settings
 from app.version import APP_VERSION
 
@@ -182,6 +183,7 @@ class ApiBridge(QObject):
         if any(row["name"].lower() == name.lower() for row in db_get_accounts()):
             raise ApiError(409, "A profile with this name already exists")
         try:
+            make_room(name)
             db_add_account(account)
         except ValueError as error:
             raise ApiError(400, str(error)) from error

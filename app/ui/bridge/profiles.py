@@ -17,6 +17,7 @@ from urllib.parse import unquote, urlparse
 from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
 from app.core import engine_download, extensions
+from app.services import profile_trash
 from app.core.browser_interface import BrowserInterface
 from app.services.proxy_policy import account_proxy, is_proxy_quarantined
 from app.services.server_client import (
@@ -570,6 +571,7 @@ class ProfilesBridge(QObject):
             if client:
                 client.create_profile({"name": name, "group_name": "Default", "browser_engine": engine})
             else:
+                profile_trash.make_room(name)
                 db_add_account({"name": name, "stage": "", "_browser_engine": engine})
             return f"Profile {name} created"
         self._mutate(work)
@@ -605,6 +607,7 @@ class ProfilesBridge(QObject):
                     for account in accounts:
                         if pool:
                             account.update(self._take_proxy_from_pool(pool, account["name"]))
+                        profile_trash.make_room(account["name"])
                         db_add_account(account)
                         created.append(account["name"])
                 except Exception as exc:
@@ -687,6 +690,7 @@ class ProfilesBridge(QObject):
                         previous_pools = db_get_setting("proxy_pools") if proxy_pool else None
                         account.update(self._take_proxy_from_pool(proxy_pool, name))
                         try:
+                            profile_trash.make_room(name)
                             db_add_account(account)
                         except Exception:
                             if proxy_pool:
@@ -1406,14 +1410,14 @@ class ProfilesBridge(QObject):
             else:
                 from app.storage import db
                 with db._STORAGE_LOCK:
-                    db_delete_account(name)
+                    profile_trash.delete(name)
                     pools = json.loads(db_get_setting("proxy_pools") or "{}")
                     for pool in pools.values():
                         for entry in pool.get("proxies", []):
                             if entry.get("assigned_to") == name:
                                 entry["assigned_to"] = ""
                     db_set_setting("proxy_pools", json.dumps(pools, ensure_ascii=False))
-            return f"Profile {name} deleted"
+            return f"Profile {name} deleted" if client else f"Profile {name} moved to Deleted profiles"
         self._mutate(work, [name])
 
     @pyqtSlot(result="QVariantList")

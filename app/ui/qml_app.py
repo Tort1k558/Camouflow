@@ -32,6 +32,7 @@ from app.ui.bridge.proxies import ProxiesBridge
 from app.ui.bridge.scenarios import ScenariosBridge
 from app.ui.bridge.settings import SettingsBridge
 from app.ui.bridge.tasks import TasksBridge
+from app.ui.bridge.trash import TrashBridge
 from app.ui.bridge.updates import UpdateBridge
 from app.ui.bridge.user import UserBridge
 
@@ -62,6 +63,7 @@ class QmlApplication:
         self.glint = GlintBridge(self.state)
         self.extensions = ExtensionsBridge(self.state)
         self.downloads = DownloadBridge()
+        self.trash = TrashBridge(self.profiles)
         self.downloads.changed.connect(self.profiles._render_accounts)
         self.scenarios = ScenariosBridge(self.profiles, self.state)
         self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
@@ -155,6 +157,7 @@ class QmlApplication:
         context.setContextProperty("apiBridge", self.api)
         context.setContextProperty("updateBridge", self.updates)
         context.setContextProperty("downloadBridge", self.downloads)
+        context.setContextProperty("trashBridge", self.trash)
         context.setContextProperty("SettingsBridge", self.settings)
         context.setContextProperty("settingsBridge", self.settings)
         context.setContextProperty("UserBridge", self.user)
