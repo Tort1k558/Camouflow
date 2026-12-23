@@ -71,11 +71,11 @@ def test_supported_engine_is_available_to_recorder_ui(engine):
     assert RecorderBridge.recordingIssue(bridge, "QA") == ""
 
 
-@pytest.mark.parametrize("engine", ["unknown", "cloakbrowser"])
+@pytest.mark.parametrize("engine", ["unknown", "firefox"])
 def test_unsupported_recorder_engine_is_explicit(engine):
     profiles = SimpleNamespace(_cached_account=Mock(return_value={"name": "QA", "browser_engine": engine}))
     bridge = SimpleNamespace(operations=SimpleNamespace(profiles=profiles))
-    assert "Recording works in Camoufox and Glint" in RecorderBridge.recordingIssue(bridge, "QA")
+    assert "does not support recording" in RecorderBridge.recordingIssue(bridge, "QA")
 
 
 def test_recorder_still_requires_profile_start_permission():

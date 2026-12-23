@@ -6,6 +6,9 @@ build attached.
 
 ## Unreleased
 
+- **Recording works in CloakBrowser profiles**, including clicks that immediately open
+  another page, frames and password fields.
+
 ## 0.4.17 - 2026-12-23
 
 AI tasks that return their answers again on every profile, without the model.
