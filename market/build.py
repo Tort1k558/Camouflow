@@ -54,7 +54,7 @@ def scenarios():
                   "Tells whether a page contains a phrase, such as In stock, and writes FOUND or MISSING." + HOW.format("phrases.csv"),
                   "QA", ["text", "stock", "monitoring"], {"page_url": "Page address", "phrase": "Phrase to look for"}, [
                       _open(),
-                      {"action": "extract_text", "tag": "Read page", "selector": "body", "selector_type": "css", "to_var": "page_text"},
+                      {"action": "extract_text", "tag": "Read page", "selector": "body", "selector_type": "css", "format": "visible", "to_var": "page_text"},
                       {"action": "compare", "tag": "Is it there?", "left_var": "page_text", "op": "contains", "value": "{{phrase}}", "next_success_step": "Write found", "next_error_step": "Write missing"},
                       _write("Write found", "phrases.csv", "{{timestamp}};FOUND;{{phrase}};{{page_url}}", next_success_step="Finish"),
                       _write("Write missing", "phrases.csv", "{{timestamp}};MISSING;{{phrase}};{{page_url}}"), dict(END)]),
@@ -63,7 +63,7 @@ def scenarios():
                   "Every run creates its own file in the outputs folder.",
                   "Scraping", ["text", "archive"], {"page_url": "Page address"}, [
                       _open(),
-                      {"action": "extract_text", "tag": "Read page", "selector": "body", "selector_type": "css", "to_var": "page_text"},
+                      {"action": "extract_text", "tag": "Read page", "selector": "body", "selector_type": "css", "format": "visible", "to_var": "page_text"},
                       _write("Save", "page-{{timestamp}}.txt", "{{page_url}}\n\n{{page_text}}"), dict(END)]),
         _scenario("Check the address of every profile",
                   "Shows which IP address sites see for a profile. Run it on many profiles to find a proxy that is missing or shared. "

@@ -13,6 +13,8 @@ Conditions that understand prices, and useful scenarios in the market.
 - **The scenario market has six ready scenarios**: save a table, save the text of a page,
   watch a price, check that a site works, find a phrase, and check the address of every
   profile. Install one, open Tasks and fill in the fields.
+- **Extract text no longer includes program code and styles** of the page, and can keep line
+  breaks: choose Visible text with line breaks.
 - **Conditions understand prices as pages show them**: "€1,299.00", "1 299,50 zł", "-15%".
   Before, "is less than" stopped the scenario at anything but a bare number. Text with
   several numbers is explained instead of guessed.

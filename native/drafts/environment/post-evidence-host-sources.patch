@@ -606,6 +606,25 @@ diff --git a/app/services/steps/data.py b/app/services/steps/data.py
                  if op in {"gt", ">"}:
                      result = a_num > b_num
                  elif op in {"gte", ">="}:
+@@ -404,8 +404,17 @@ class DataSteps:
+             content = json.dumps(await extract_table(element), ensure_ascii=False)
+         elif step.get("exclude_editable"):
+             content = await element.evaluate("el => { if (el.matches('input,textarea,[contenteditable]')) throw new Error('Editable extraction is forbidden'); const copy = el.cloneNode(true); copy.querySelectorAll('input,textarea,[contenteditable],script,style').forEach(e => e.remove()); return (copy.textContent || '').trim(); }")
++        elif attribute:
++            content = await element.get_attribute(attribute)
++        elif step.get("format") == "visible":
++            content = await element.inner_text()
+         else:
+-            content = await element.get_attribute(attribute) if attribute else await element.text_content()
++            # A page body also contains program code and styles, which nobody means by its text.
++            content = await element.evaluate("""el => {
++                if (!el.querySelector('script,style,template,noscript')) return el.textContent;
++                const copy = el.cloneNode(true);
++                copy.querySelectorAll('script,style,template,noscript').forEach(e => e.remove());
++                return copy.textContent; }""")
+         if step.get("require_nonempty") and not str(content or "").strip():
+             return StepResult.stop("Required extraction result is empty")
+         if content is None:
 diff --git a/app/ui/bridge/ai.py b/app/ui/bridge/ai.py
 --- a/app/ui/bridge/ai.py
 +++ b/app/ui/bridge/ai.py

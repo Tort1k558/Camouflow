@@ -55,7 +55,7 @@ FIELDS: Dict[str, List[Dict[str, Any]]] = {
     "parse_var": [_field(("from_var", "var", "name"), "Variable to split"), _PATTERN],
     "pop_shared": [_field("value", "Shared list", hint="Name of a shared variable"), _PATTERN],
     "extract_text": [*_SELECTOR, _field(("to_var", "var", "name"), "Save to variable"),
-                     _field("format", "Take", "choice", choices=[("", "Text"), ("table", "Table as JSON")]),
+                     _field("format", "Take", "choice", choices=[("", "Text"), ("visible", "Visible text with line breaks"), ("table", "Table as JSON")]),
                      _field("attribute", "Attribute instead of text", hint="For example: href"), _TIMEOUT],
     "write_file": [_field(("filename", "file"), "File in outputs", hint="results.txt"), _field(("value", "text", "message"), "Line to add", "multiline")],
     "http_request": [_field(("value", "url"), "Address", hint="https://api.example.com"),

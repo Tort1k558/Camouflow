@@ -38,7 +38,7 @@ def test_set_var_preserves_value_without_logging_it(runner, scope):
 
 
 def test_extract_preserves_content_without_logging_it(runner):
-    runner._locate_element = AsyncMock(return_value=SimpleNamespace(text_content=AsyncMock(return_value=SECRET)))
+    runner._locate_element = AsyncMock(return_value=SimpleNamespace(evaluate=AsyncMock(return_value=SECRET)))
     result = asyncio.run(runner._action_extract({"to_var": "private_content"}))
     assert result.status == "next" and runner.variables["private_content"] == SECRET
     assert_private_logs(runner)
