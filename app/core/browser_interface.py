@@ -532,7 +532,7 @@ class BrowserInterface:
             raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
 
     async def _start_native(self) -> None:
-        from .glint_launch import for_launch
+        from .glint_launch import for_launch, text_rendering
         from .native.configuration import NativeConfiguration
         from .native.distribution import resolve_native_executable
         from .native.runtime import NativeRuntime
@@ -562,7 +562,8 @@ class BrowserInterface:
         if proxied:
             locale = await asyncio.to_thread(self._detect_proxy_locale) or ""
             timezone = await asyncio.to_thread(self._detect_browser_timezone) or ""
-        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone)
+        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
+                                   text=await asyncio.to_thread(text_rendering, self.profile_root))
         self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
         self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())
         self.browser = self.context.browser

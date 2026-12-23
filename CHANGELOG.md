@@ -6,6 +6,11 @@ build attached.
 
 ## Unreleased
 
+- **Glint profiles differ from each other.** Each profile keeps its own Windows text
+  rendering, so its canvas fingerprint is its own and the same on every launch. Pixels are
+  not altered after drawing, which sites can detect. An existing Glint profile gets its
+  setting at the next launch. The graphics card and sound are still those of this computer.
+
 ## 0.4.9 - 2026-12-23
 
 Overview and Proxies are rebuilt to show what is wrong and why.

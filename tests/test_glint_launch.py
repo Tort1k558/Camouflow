@@ -70,3 +70,36 @@ def test_language_is_set_for_the_whole_browser_not_only_for_documents():
         result = launch(headless=headless)
         assert "locale" not in result.context_options()
         assert {"--lang=pl-PL", "--accept-lang=pl-PL,pl,en-US,en"} <= set(result.launch_arguments())
+
+
+def test_text_rendering_is_chosen_once_and_differs_between_profiles(tmp_path):
+    from app.core.glint_launch import RENDERING_FILE, text_rendering
+
+    chosen = []
+    for index in range(30):
+        root = tmp_path / str(index)
+        root.mkdir()
+        first = text_rendering(root)
+        assert text_rendering(root) == first
+        assert [path.name for path in root.iterdir()] == [RENDERING_FILE]
+        chosen.append(first)
+    assert len(set(chosen)) > 15
+
+
+@pytest.mark.parametrize("content", ["", "{", "[]", '{"text_gamma": 180}', '{"text_gamma": 900, "text_contrast": 5}', '{"text_gamma": true, "text_contrast": 5}'])
+def test_damaged_text_rendering_is_replaced_once(tmp_path, content):
+    from app.core.glint_launch import RENDERING_FILE, text_rendering
+
+    (tmp_path / RENDERING_FILE).write_text(content, encoding="utf-8")
+    repaired = text_rendering(tmp_path)
+    assert text_rendering(tmp_path) == repaired
+
+
+def test_text_rendering_arguments_yield_to_an_explicit_policy():
+    from app.core.native.privacy import NativePrivacyPolicy
+
+    assert {"--text-gamma=1.85", "--text-contrast=0.4"} <= set(launch(text=(185, 40)).launch_arguments())
+    assert not any(argument.startswith("--text-") for argument in launch().launch_arguments())
+    chosen = replace(launch(text=(185, 40)), privacy_policy=NativePrivacyPolicy(text_tuning="gamma-1400"))
+    object.__setattr__(chosen.privacy_policy, "require_verified_runtime", lambda admission=None: None)
+    assert [argument for argument in chosen.launch_arguments() if argument.startswith("--text-")] == ["--text-gamma=1.4"]
