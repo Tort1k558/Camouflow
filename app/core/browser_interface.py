@@ -536,6 +536,7 @@ class BrowserInterface:
     async def _start_native(self) -> None:
         from .glint_launch import for_launch, host_screen, profile_device
         from .native.configuration import NativeConfiguration
+        from .extensions import enabled_paths
         from .glint_install import resolve_executable
         from .native.runtime import NativeRuntime
 
@@ -566,7 +567,8 @@ class BrowserInterface:
             timezone = await asyncio.to_thread(self._detect_browser_timezone) or ""
         configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
                                    device=await asyncio.to_thread(profile_device, self.profile_root),
-                                   screen=host_screen() if headless else None)
+                                   screen=host_screen() if headless else None,
+                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native")))
         self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
         self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())
         self.browser = self.context.browser

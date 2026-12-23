@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.4.12 - 2026-12-23
+
+Extensions from the stores by link, many profiles at once, notes, and cookies from other tools.
+
+- **Extensions page.** Paste a link from the Chrome Web Store or Firefox Add-ons, or choose a
+  file, and every profile of a suitable browser loads the extension at its next launch.
+  Glint runs extensions for the first time. Extensions can be switched off, updated or
+  removed in one place; paths entered earlier in engine settings keep working.
 - **Notes on profiles.** A note is shown in the list and found by search. It stays on this
   computer, is not passed to scenarios, and goes into a profile archive only together with
   secrets.

@@ -105,6 +105,7 @@ ApplicationWindow {
                         if (appState.currentPage === "Profiles") return profilesPage
                         if (appState.currentPage === "Browser") return browserPage
                         if (appState.currentPage === "Proxies") return proxiesPage
+                        if (appState.currentPage === "Extensions") return extensionsPage
                         if (appState.currentPage === "Marketplace") return marketplacePage
                         if (appState.currentPage === "Tasks") return tasksPage
                         if (appState.currentPage === "ScenarioAI") return null
@@ -181,6 +182,7 @@ ApplicationWindow {
     Component { id: profilesPage; ProfilesPage {} }
     Component { id: browserPage; BrowserPage {} }
     Component { id: proxiesPage; ProxiesPage {} }
+    Component { id: extensionsPage; ExtensionsPage {} }
     Component { id: marketplacePage; MarketplacePage {} }
     Component { id: scenariosPage; ScenariosWorkspacePage {} }
     Component { id: aiPage; AIAssistantPanel {} }

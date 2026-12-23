@@ -98,6 +98,7 @@ class GlintLaunch(NativeConfiguration):
     hidden: bool = False
     device: GlintDevice | None = None
     screen: tuple[int, int, int, float] | None = None
+    extensions: tuple[str, ...] = ()
 
     def context_options(self, *, admission=None) -> dict:
         options = super().context_options(admission=admission)
@@ -136,6 +137,9 @@ class GlintLaunch(NativeConfiguration):
             arguments.append(f"--camouflow-hardware-concurrency={self.device.threads}")
         if self.device and not policy.memory_limit:
             arguments.append(f"--camouflow-device-memory={self.device.memory}")
+        if self.extensions:
+            folders = ",".join(self.extensions)
+            arguments += [f"--disable-extensions-except={folders}", f"--load-extension={folders}"]
         return arguments
 
     def relevant_mismatches(self, mismatches: list[str]) -> list[str]:
@@ -147,7 +151,7 @@ class GlintLaunch(NativeConfiguration):
 
 def for_launch(configuration: NativeConfiguration, *, proxied: bool, headless: bool,
                proxy_locale: str = "", proxy_timezone: str = "", device: GlintDevice | None = None,
-               screen: tuple[int, int, int, float] | None = None) -> GlintLaunch:
+               screen: tuple[int, int, int, float] | None = None, extensions: tuple[str, ...] = ()) -> GlintLaunch:
     """Match an unchanged default environment to the proxy exit and use the real window."""
     values = {field.name: getattr(configuration, field.name) for field in fields(NativeConfiguration)}
     if proxied and proxy_locale and configuration.locale == "en-US":
@@ -156,6 +160,6 @@ def for_launch(configuration: NativeConfiguration, *, proxied: bool, headless: b
         values["timezone"] = proxy_timezone
     real_window = (configuration.environment == "desktop" and configuration.device_scale_factor == 1
                    and (configuration.width, configuration.height) == (1366, 768))
-    result = GlintLaunch(**values, proxied=proxied, real_window=real_window, hidden=headless, device=device, screen=screen)
+    result = GlintLaunch(**values, proxied=proxied, real_window=real_window, hidden=headless, device=device, screen=screen, extensions=tuple(extensions))
     result.validate()
     return result

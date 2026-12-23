@@ -23,6 +23,7 @@ from app.version import APP_VERSION
 from app.ui.bridge.logs import LogsBridge
 from app.ui.bridge.operations import OperationsBridge
 from app.ui.bridge.recorder import RecorderBridge
+from app.ui.bridge.extensions import ExtensionsBridge
 from app.ui.bridge.glint import GlintBridge
 from app.ui.bridge.profiles import ProfilesBridge
 from app.ui.bridge.proxies import ProxiesBridge
@@ -56,6 +57,7 @@ class QmlApplication:
         self.state = AppState()
         self.profiles = ProfilesBridge(self.state)
         self.glint = GlintBridge(self.state)
+        self.extensions = ExtensionsBridge(self.state)
         self.scenarios = ScenariosBridge(self.profiles, self.state)
         self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
         self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
@@ -130,6 +132,7 @@ class QmlApplication:
         context.setContextProperty("LogsBridge", self.logs)
         context.setContextProperty("logsBridge", self.logs)
         context.setContextProperty("glintBridge", self.glint)
+        context.setContextProperty("extensionsBridge", self.extensions)
         context.setContextProperty("SettingsBridge", self.settings)
         context.setContextProperty("settingsBridge", self.settings)
         context.setContextProperty("UserBridge", self.user)

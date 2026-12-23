@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 
+from .extensions import enabled_paths
 from .browser_proxy_service import BrowserProxyService
 from .proxy_utils import LocalSocksProxyServer, ProxyDetails
 
@@ -271,7 +272,7 @@ class CamoufoxLaunchBuilder:
         os_payload = self._target_systems(merged.get("os"), self.user_data_dir)
 
         fonts_list = split_setting_list(merged.get("fonts"))
-        addons_list = split_setting_list(merged.get("addons"))
+        addons_list = [*split_setting_list(merged.get("addons")), *enabled_paths("camoufox")]
         exclude_list = self._normalize_exclude_addons(split_setting_list(merged.get("exclude_addons")))
         window_tuple = self._window_tuple(merged.get("window_width"), merged.get("window_height"))
 
@@ -637,7 +638,7 @@ class CloakBrowserLaunchBuilder:
         if webrtc_ip:
             args.append(f"--fingerprint-webrtc-ip={webrtc_ip}")
 
-        extension_paths = split_setting_list(merged.get("extension_paths"))
+        extension_paths = [*split_setting_list(merged.get("extension_paths")), *enabled_paths("cloakbrowser")]
         if extension_paths:
             extension_arg = ",".join(extension_paths)
             args.extend(

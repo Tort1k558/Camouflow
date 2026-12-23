@@ -9,7 +9,7 @@ Rectangle {
     color: Theme.sidebar
     property var pages: [
         ["Dashboard", "dashboard", "Overview"], ["Profiles", "user", "Profiles"],
-        ["Browser", "globe", "Browser engines"], ["Proxies", "network", "Proxies"],
+        ["Browser", "globe", "Browser engines"], ["Proxies", "network", "Proxies"], ["Extensions", "blocks", "Extensions"],
         ["Tasks", "play", "Tasks"], ["Scenarios", "workflow", "Scenarios"], ["ScenarioAI", "zap", "AI workspace"],
         ["Marketplace", "globe", "Scenario market"], ["Logs", "logs", "Activity log"],
         ["Settings", "settings", "Settings"]
@@ -20,14 +20,15 @@ Rectangle {
         font.family: Theme.monoFamily; font.pixelSize: 10; font.letterSpacing: 1.4
     }
     Column {
-        x: 14; y: 128; width: parent.width - 28; spacing: 6
+        x: 14; y: 128; width: parent.width - 28; spacing: 4
         Repeater {
             model: root.pages
             delegate: Button {
                 id: navButton
                 required property var modelData
                 readonly property bool selected: appState && (appState.currentPage === modelData[0] || (modelData[0] === "Scenarios" && (appState.currentPage === "ScenarioRuns" || appState.currentPage === "ScenarioRecord")))
-                width: parent.width; height: 44
+                // The whole menu stays above the account card in the smallest window.
+                width: parent.width; height: Math.min(44, Math.floor((root.height - 128 - 90) / root.pages.length) - 4)
                 text: modelData[2]
                 Accessible.name: text
                 background: Rectangle {

@@ -93,13 +93,14 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          use_persistent = launch_kwargs.get("persistent_context", False)
          camoufox_result = await self._camoufox_ctx.__aenter__()
-@@ -494,15 +534,16 @@ class BrowserInterface:
+@@ -494,15 +534,17 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
 +        from .glint_launch import for_launch, host_screen, profile_device
          from .native.configuration import NativeConfiguration
 -        from .native.distribution import resolve_native_executable
++        from .extensions import enabled_paths
 +        from .glint_install import resolve_executable
          from .native.runtime import NativeRuntime
  
@@ -112,7 +113,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,6 +559,14 @@ class BrowserInterface:
+@@ -518,6 +560,15 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -123,11 +124,12 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +            timezone = await asyncio.to_thread(self._detect_browser_timezone) or ""
 +        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
 +                                   device=await asyncio.to_thread(profile_device, self.profile_root),
-+                                   screen=host_screen() if headless else None)
++                                   screen=host_screen() if headless else None,
++                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native")))
          self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
          self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())
          self.browser = self.context.browser
-@@ -587,6 +636,10 @@ class BrowserInterface:
+@@ -587,6 +638,10 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -141,7 +143,15 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
 --- a/app/core/browser_launchers.py
 +++ b/app/core/browser_launchers.py
-@@ -246,6 +246,18 @@ class CamoufoxLaunchBuilder:
+@@ -4,6 +4,7 @@ import time
+ from pathlib import Path
+ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
+ 
++from .extensions import enabled_paths
+ from .browser_proxy_service import BrowserProxyService
+ from .proxy_utils import LocalSocksProxyServer, ProxyDetails
+ 
+@@ -246,6 +247,18 @@ class CamoufoxLaunchBuilder:
          self.detect_browser_locale = detect_browser_locale
          self.local_proxy: Optional[LocalSocksProxyServer] = None
  
@@ -160,7 +170,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
      def build(self) -> Dict[str, object]:
          proxy_for_launch = self._build_proxy_for_launch()
          config_overrides: Dict[str, object] = {}
-@@ -256,14 +268,7 @@ class CamoufoxLaunchBuilder:
+@@ -256,17 +269,10 @@ class CamoufoxLaunchBuilder:
          locale_raw = str(merged.get("locale") or "").strip() or self.detect_browser_locale()
          locale_value = normalize_locale_token(locale_raw) or "en-US"
          timezone_value = str(merged.get("timezone") or "").strip()
@@ -175,8 +185,12 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
 +        os_payload = self._target_systems(merged.get("os"), self.user_data_dir)
  
          fonts_list = split_setting_list(merged.get("fonts"))
-         addons_list = split_setting_list(merged.get("addons"))
-@@ -531,15 +536,9 @@ class CamoufoxLaunchBuilder:
+-        addons_list = split_setting_list(merged.get("addons"))
++        addons_list = [*split_setting_list(merged.get("addons")), *enabled_paths("camoufox")]
+         exclude_list = self._normalize_exclude_addons(split_setting_list(merged.get("exclude_addons")))
+         window_tuple = self._window_tuple(merged.get("window_width"), merged.get("window_height"))
+ 
+@@ -531,15 +537,9 @@ class CamoufoxLaunchBuilder:
  
      @staticmethod
      def _webgl_pair_matches_user_agent(user_agent: str, renderer: str) -> bool:
@@ -195,6 +209,15 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
  
      def _valid_webgl_pair(
          self,
+@@ -638,7 +638,7 @@ class CloakBrowserLaunchBuilder:
+         if webrtc_ip:
+             args.append(f"--fingerprint-webrtc-ip={webrtc_ip}")
+ 
+-        extension_paths = split_setting_list(merged.get("extension_paths"))
++        extension_paths = [*split_setting_list(merged.get("extension_paths")), *enabled_paths("cloakbrowser")]
+         if extension_paths:
+             extension_arg = ",".join(extension_paths)
+             args.extend(
 diff --git a/app/core/browser_lifecycle.py b/app/core/browser_lifecycle.py
 --- a/app/core/browser_lifecycle.py
 +++ b/app/core/browser_lifecycle.py
@@ -1508,23 +1531,25 @@ diff --git a/app/ui/bridge/settings.py b/app/ui/bridge/settings.py
 diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 --- a/app/ui/qml_app.py
 +++ b/app/ui/qml_app.py
-@@ -23,6 +23,7 @@ from app.version import APP_VERSION
+@@ -23,6 +23,8 @@ from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
  from app.ui.bridge.recorder import RecorderBridge
++from app.ui.bridge.extensions import ExtensionsBridge
 +from app.ui.bridge.glint import GlintBridge
  from app.ui.bridge.profiles import ProfilesBridge
  from app.ui.bridge.proxies import ProxiesBridge
  from app.ui.bridge.scenarios import ScenariosBridge
-@@ -54,6 +55,7 @@ class QmlApplication:
+@@ -54,6 +56,8 @@ class QmlApplication:
          self.root_dir = self._resource_path("app/qml")
          self.state = AppState()
          self.profiles = ProfilesBridge(self.state)
 +        self.glint = GlintBridge(self.state)
++        self.extensions = ExtensionsBridge(self.state)
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -81,6 +83,8 @@ class QmlApplication:
+@@ -81,6 +85,8 @@ class QmlApplication:
          self._install_context()
          self._install_icon()
          QTimer.singleShot(4000, self.user.maybeAutoSync)
@@ -1533,11 +1558,12 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self._workspace_lock.unlock)
  
      def _resource_path(self, relative: str) -> Path:
-@@ -125,6 +129,7 @@ class QmlApplication:
+@@ -125,6 +131,8 @@ class QmlApplication:
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
          context.setContextProperty("LogsBridge", self.logs)
          context.setContextProperty("logsBridge", self.logs)
 +        context.setContextProperty("glintBridge", self.glint)
++        context.setContextProperty("extensionsBridge", self.extensions)
          context.setContextProperty("SettingsBridge", self.settings)
          context.setContextProperty("settingsBridge", self.settings)
          context.setContextProperty("UserBridge", self.user)
@@ -1549,4 +1575,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.4.11"
++APP_VERSION = "0.4.12"
