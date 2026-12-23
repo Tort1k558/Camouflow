@@ -33,7 +33,7 @@ then run it on as many profiles as you need. The model is needed once, not on ev
 
 - **Everything comes back.** Tabs, cookies and logins return after closing and after a crash.
 - **One identity.** Fingerprint, language and time zone stay the same and fit the proxy country.
-- **Many at once.** Select profiles to open or stop them, or to run a task on all of them.
+- **Many at once.** Select profiles to open, tag, delete or give each its own proxy.
 - **Nothing is lost by accident.** Deleted profiles can be restored for 30 days.
 - **Extensions** from the Chrome and Firefox stores, for all profiles or for one.
 

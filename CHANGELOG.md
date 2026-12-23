@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+## 0.4.20 - 2026-12-24
+
+Teams work in the app for every role, and many profiles can be changed at once.
+
 - **Team profiles open for everyone who may open them.** For viewers, operators and managers the
   app asked for the team history, was refused, and took that for a broken server: every
   button in the team was disabled.
