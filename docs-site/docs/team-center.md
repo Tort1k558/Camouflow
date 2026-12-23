@@ -1,94 +1,69 @@
 ---
-title: Team center
+title: Assignments
 order: 81
 ---
 
-# Team center
+# Assignments
 
-The Team center connects human assignments to actual browser execution. It is
-an optional private-server feature, not a sprint planner or a replacement for
-your local scenario queue. Availability requires backend revision
-`0012_team_center`; older servers do not support this page.
+Assignments show who does what in a team, and by when. They are part of the
+optional team server and live in the web console: **Assignments**, or
+**Tasks → Team center** in the desktop app. Local work does not need them.
 
-## Assign work
+## Give work to a person
 
-1. Open **Tasks → Team center**, sign in independently to the web console,
-   and select the workspace.
-2. A manager creates an assignment with a title, description, assignee,
-   priority and optional deadline. Deadlines use the creator's local timezone
-   in the form and are stored as timezone-aware instants.
-3. Choose an existing hosted task, or a local scenario and optional profile.
-   All resources and the assignee must belong to that workspace. Viewers cannot
-   be assigned execution work. Resource references cannot change after runs
-   have been linked: create another assignment for a different workflow.
-4. The assignee or a manager starts the hosted task, or runs the local scenario
-   in desktop and links the matching server-recorded run afterwards. Assignment
-   creation does not enable schedules or start work automatically.
+A manager presses **New assignment** and fills in what to do. Everything else is
+optional: details, a person, a due date, a priority, and a linked scenario or
+cloud task. Viewers cannot be given work.
 
-An assignment and a run are separate records. Multiple runs can be attached;
-failed runs do not complete the assignment. Scheduled hosted runs and explicit
-retries can be linked to the same assignment through **Link run**.
+A link matters. With a linked scenario or cloud task, the assignment can go to
+review only after a successful run. Without one, people decide when it is done.
+The link cannot be changed once there are runs.
 
-## Review results
+## Do the work
 
-Assignments move through **Ready → In progress → On review → Completed**.
-The assignee submits work for review; only a manager can mark it completed,
-cancel it or reopen it. The latest linked run must have succeeded, and no linked
-run may still be active when submitting or completing work. Review does not
-independently verify third-party data: the manager must inspect the results.
+An assignment moves **To do → In progress → To review → Done**. The person who
+has it, or a manager, starts it and sends it to review. Only a manager accepts,
+cancels or reopens it.
 
-Open **View results** to inspect the run. Comments support discussion, but are
-visible to workspace members: never paste passwords, cookies or tokens.
-Concurrent edits are rejected with a conflict; refresh before saving again.
+- **Linked cloud task:** press **Run on the server**, or link a run that has
+  already finished, for example a scheduled one.
+- **Linked scenario:** run it in the desktop app, then link the finished run.
 
-## Help queue
+A successful run means that the steps worked, not that the data is right. Look at
+the result before accepting. Comments are visible to the whole team, so never put
+passwords, cookies or tokens there.
 
-**Needs help** lists unexpired browser rows awaiting human action. It shows the
-task, row, reason, original deadline and teammate currently handling it.
+If two people change an assignment at once, the second one is asked to look again.
 
-- The run initiator, assignment's current assignee or a manager may help.
-- **Take ownership** creates a two-minute claim; an open Team center renews it.
-- Other teammates cannot control or view that claimed browser row until the
-  claim expires or is released. Managers can explicitly release a claim.
-- Reassignment or access revocation invalidates a claim when its holder no
-  longer has permission to help; the next authorized teammate need not wait
-  for the claim timeout.
-- Claim renewal never extends the worker's original intervention deadline.
-- **Continue task** resumes execution through the existing authenticated
-  browser controls. Browser state remains ephemeral.
+## Help a page that waits for a person
 
-Closing the page lets the claim expire. Help ownership is coordination, not a
-grant of access to another workspace or to arbitrary profiles.
+A cloud task may stop at a page that needs a person. The console then shows who can
+help and until when. **Help** opens that page, and it belongs to one person at a
+time: nobody else can see or control it while it is open. Closing it frees the page.
+A manager can release it for someone who has left.
 
-## Existing roles remain
+Helping does not extend the deadline of the page.
 
-| Role | Team center permissions |
+## Roles
+
+| Role | What it allows |
 | --- | --- |
-| Viewer | Read assignments, discussion, run results and help queue |
-| Operator | Execute assigned work, link matching runs, submit review, comment; intervene in own or assigned runs |
-| Manager | Create/edit/assign work, review/cancel/reopen assignments, manage help claims |
-| Admin | Manager permissions plus invitations and management of lower-ranked members |
-| Owner | Admin permissions plus team settings and ownership transfer |
+| Viewer | See assignments, comments and results |
+| Operator | Do their own assignments, link runs, comment, help with their own runs |
+| Manager | Create, edit, accept, cancel and reopen assignments; help with any run |
+| Admin | Also invite people and manage those below their role |
+| Owner | Also rename, transfer and delete the team |
 
-**Settings → Transfer ownership** promotes an existing active teammate to owner
-and changes the caller to admin in one transaction. Existing additional owners
-are retained. Admins cannot invite or promote peers/owners, or reset passwords
-of higher-ranked members. The last owner cannot be removed or demoted.
+Roles apply to the whole team. An assignment does not open or close access to a
+particular profile.
 
-Assignments do not introduce profile-level ACLs or change existing team-wide
-profile, scenario, export or pool permissions. Existing invitations and access
-revocation remain in **Members / Invites**. Hosted execution stays restricted
-to approved domains and the available server capacity.
-
-Limits: 500 assignments per workspace, 100 linked runs and 200 comments per
-assignment; comments are at most 2,000 characters. Lists are paginated. Filters
-currently apply to the displayed page.
+Limits: 500 assignments per team; 100 runs and 200 comments per assignment;
+2,000 characters per comment.
 
 ## Кратко по-русски
 
-**Командный центр** связывает поручение, ответственного и реальные запуски.
-Менеджер назначает работу, исполнитель запускает hosted-задачу либо локальный
-сценарий и передаёт успешный результат на проверку. Менеджер завершает поручение.
-Очередь «Нужна помощь» позволяет одному участнику взять браузер в работу,
-не продлевая исходный срок ручного вмешательства. Спринты и отдельная система
-ролей не добавляются; серверный код остаётся приватным.
+**Задания** показывают, кто что делает и к какому сроку. Менеджер создаёт задание,
+исполнитель берёт его в работу и отдаёт на проверку, менеджер принимает. Если
+задание связано со сценарием или облачной задачей, сначала нужен успешный запуск.
+Когда странице на сервере нужен человек, помогает кто-то один: остальные в это
+время её не видят.
