@@ -116,3 +116,16 @@ def test_action_is_performed_although_a_banner_appeared():
         return ""
     _, result = run(page, [{"name": "click", "index": 0}, {**DONE, "status": "failed"}], before_action=approve)
     assert page.clicked == ["#next"] and "click" in [step["action"] for step in result["steps"]]
+
+
+@pytest.mark.parametrize("text,reading,replaced", [("45 comments", False, True), ("Next", False, False), ("2", False, False), ("Breaking headline", True, True), ("Глава 3", False, True)])
+def test_changing_text_is_not_a_way_to_find_an_element(text, reading, replaced):
+    from app.services.ai_agent.extraction import steady_selector
+
+    async def describe(script, shown):
+        assert shown == text
+        return "td > a:nth-of-type(3)"
+    page = SimpleNamespace(locator=lambda selector: SimpleNamespace(evaluate=describe))
+    selector = asyncio.run(steady_selector(page, {"selector": f'a:text-is("{text}")', "text": text}, reading))
+    assert (selector == "td > a:nth-of-type(3)") is replaced
+    assert asyncio.run(steady_selector(page, {"selector": "#more", "text": text}, reading)) == "#more"

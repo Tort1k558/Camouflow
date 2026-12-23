@@ -219,8 +219,10 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str, 
     elif name == "click":
         element = elements[action["index"]]
         url_before = page.url
-        await _click(page, element["selector"])
-        steps.append({"action": "click", "selector": element["selector"]})
+        from app.services.ai_agent.extraction import steady_selector
+        selector = await steady_selector(page, element, reading=False)
+        await _click(page, selector)
+        steps.append({"action": "click", "selector": selector})
         await _settle(page)
         if _normalized_url(page.url) != _normalized_url(url_before):
             steps.append({"action": "wait_for_load_state", "state": "domcontentloaded"})
@@ -264,7 +266,9 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str, 
             if not element["selector"]:
                 raise ActionError("This text is not visible on the page; copy it exactly from TEXT")
         else:
+            from app.services.ai_agent.extraction import steady_selector
             element = elements[action["index"]]
+            element = {**element, "selector": await steady_selector(page, element, reading=True)}
         if element.get("type") or element.get("editable"):
             raise ActionError("Cannot extract editable field contents")
         locator = page.locator(element["selector"])

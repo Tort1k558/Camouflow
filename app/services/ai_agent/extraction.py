@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import csv
 import io
 import json
@@ -59,27 +60,21 @@ def table_csv(rows: list[dict]) -> str:
     return output.getvalue()
 
 
-# Finds the smallest visible element with the given text and describes it without using the text
-# itself: the next run is expected to find a different price or status in the same place.
-LOCATE_TEXT_JS = r"""wanted => {
+# Describes an element without using its text or a record number: the next run is expected to find
+# a different price, title or count in the same place.
+DESCRIBE_JS = r"""(el, wanted) => {
     const plain = value => String(value || '').replace(/\s+/g, '');
     const target = plain(wanted);
-    const skipped = 'input,textarea,select,[contenteditable],script,style,noscript,template';
-    const visible = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-        return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
-    const holds = el => !el.closest(skipped) && plain(el.textContent).includes(target) && visible(el);
-    const found = [...document.body.querySelectorAll('*')].filter(el => holds(el) && ![...el.children].some(holds));
-    const el = found.find(item => plain(item.textContent) === target) || found[0];
-    if (!el) return null;
+    const steady = value => value && !value.includes('{{') && !/\d{4}|^\d/.test(value);
     const tag = el.tagName.toLowerCase();
     const matches = selector => { try { return [...document.querySelectorAll(selector)]; } catch (_) { return []; } };
     for (const name of ['data-testid', 'id', 'itemprop', 'data-test', 'name']) {
         const value = el.getAttribute(name);
-        if (!value || value.includes('{{') || plain(value).includes(target)) continue;
+        if (!steady(value) || plain(value).includes(target)) continue;
         const selector = tag + '[' + name + '=' + JSON.stringify(value) + ']';
         if (matches(selector).length === 1) return selector;
     }
-    const classes = [...el.classList].filter(name => /^[a-zA-Z][\w-]*$/.test(name) && !plain(name).includes(target));
+    const classes = [...el.classList].filter(name => /^[a-zA-Z][\w-]*$/.test(name) && steady(name) && !plain(name).includes(target));
     for (const name of classes) if (matches(tag + '.' + name).length === 1) return tag + '.' + name;
     if (classes.length) {
         const selector = tag + '.' + classes.join('.'), all = matches(selector), place = all.indexOf(el);
@@ -89,7 +84,7 @@ LOCATE_TEXT_JS = r"""wanted => {
     const parts = [];
     for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
         const id = node.getAttribute('id');
-        if (node !== el && id && !id.includes('{{') && matches('[id=' + JSON.stringify(id) + ']').length === 1) {
+        if (node !== el && steady(id) && matches('[id=' + JSON.stringify(id) + ']').length === 1) {
             parts.unshift('[id=' + JSON.stringify(id) + ']');
             break;
         }
@@ -99,7 +94,35 @@ LOCATE_TEXT_JS = r"""wanted => {
     return parts.join(' > ');
 }"""
 
+# Finds the smallest visible element with the given text.
+LOCATE_TEXT_JS = r"""wanted => {
+    const plain = value => String(value || '').replace(/\s+/g, '');
+    const target = plain(wanted);
+    const skipped = 'input,textarea,select,[contenteditable],script,style,noscript,template';
+    const visible = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
+    const holds = el => !el.closest(skipped) && plain(el.textContent).includes(target) && visible(el);
+    const found = [...document.body.querySelectorAll('*')].filter(el => holds(el) && ![...el.children].some(holds));
+    const el = found.find(item => plain(item.textContent) === target) || found[0];
+    return el ? (""" + DESCRIBE_JS + r""")(el, wanted) : null;
+}"""
+
 
 async def locate_text(page, text: str) -> str:
     """A selector for the place where this text is shown, or an empty string."""
     return str(await page.evaluate(LOCATE_TEXT_JS, text) or "")
+
+
+_COUNTED = re.compile(r"(?=.*\d)(?=.*[^\W\d_])", re.S)
+
+
+async def steady_selector(page, element: dict, reading: bool) -> str:
+    """Replace a selector made of changing text, such as "45 comments", by the place of the element.
+
+    A button called "Next" or a page number is better found by its text and is left alone.
+    """
+    selector = str(element.get("selector") or "")
+    shown = str(element.get("text") or "")
+    if ":text-is(" not in selector or not (reading or _COUNTED.search(shown)):
+        return selector
+    return str(await page.locator(selector).evaluate(DESCRIBE_JS, shown) or "") or selector

@@ -6,6 +6,12 @@ build attached.
 
 ## Unreleased
 
+## 0.4.18 - 2026-12-23
+
+Recording in CloakBrowser, and saved AI tasks that survive new content on a page.
+
+- **Saved AI tasks keep working when the page has new content.** A link such as "45 comments"
+  or a headline is remembered by its place, not by the text that will be different tomorrow.
 - **Recording works in CloakBrowser profiles**, including clicks that immediately open
   another page, frames and password fields.
 
