@@ -40,7 +40,7 @@ Flickable {
         PageHeader { title: "Record a task"; subtitle: "1. Show the actions   →   2. Choose changing inputs   →   3. Save your task"; Layout.fillWidth: true }
         Text {
             Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted
-            text: "Camoufox and Glint profiles. Cloud profiles are locked while recording. Close the profile browser before starting. Records clicks, text, single-choice selects, checkboxes and Enter in one tab and its nested iframes. Frames need a unique stable id, name or test attribute. CloakBrowser, uploads and popup actions are not yet supported."
+            text: "A browser opens, you do the task once, and your clicks and typing become steps. Close the profile before starting and work in one tab: file uploads and actions in other tabs are not recorded."
         }
         RowLayout {
             Layout.fillWidth: true; spacing: 12
@@ -50,7 +50,7 @@ Flickable {
                 PlainComboBox { id: profile; onCurrentTextChanged: root.recordingProblem = recorderBridge.recordingIssue(currentText); Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name"; visible: !recorderBridge.active && !recorderBridge.hasDraft }
                 Text { textFormat: Text.PlainText; text: recorderBridge.profileName; visible: recorderBridge.active || recorderBridge.hasDraft; Layout.fillWidth: true; Layout.preferredHeight: 38; color: Theme.text; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
             }
-            FormField { id: startUrl; Layout.fillWidth: true; label: "Start URL"; text: recorderBridge.startUrl; placeholder: "https://example.com"; enabled: !recorderBridge.active && !recorderBridge.hasDraft }
+            FormField { id: startUrl; Layout.fillWidth: true; label: "Website address"; text: recorderBridge.startUrl; placeholder: "https://example.com"; enabled: !recorderBridge.active && !recorderBridge.hasDraft }
         }
         Text { Layout.fillWidth: true; visible: !recorderBridge.active && !recorderBridge.hasDraft && root.recordingProblem !== ""; textFormat: Text.PlainText; text: root.recordingProblem; color: Theme.warning; wrapMode: Text.WordWrap }
         RowLayout {

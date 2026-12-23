@@ -71,11 +71,11 @@ def test_supported_engine_is_available_to_recorder_ui(engine):
     assert RecorderBridge.recordingIssue(bridge, "QA") == ""
 
 
-@pytest.mark.parametrize("engine", ["cloakbrowser", "unknown"])
+@pytest.mark.parametrize("engine", ["unknown", "cloakbrowser"])
 def test_unsupported_recorder_engine_is_explicit(engine):
     profiles = SimpleNamespace(_cached_account=Mock(return_value={"name": "QA", "browser_engine": engine}))
     bridge = SimpleNamespace(operations=SimpleNamespace(profiles=profiles))
-    assert "does not support recording" in RecorderBridge.recordingIssue(bridge, "QA")
+    assert "Recording works in Camoufox and Glint" in RecorderBridge.recordingIssue(bridge, "QA")
 
 
 def test_recorder_still_requires_profile_start_permission():
@@ -221,3 +221,13 @@ def test_document_open_repair_does_not_admit_failing_bfcache_binding_flush():
     assert full["passed"] and full["measurement_complete"] and full["source_unchanged"] and full["core_unchanged"]
     assert len(full["checks"]) == 18 and "existing-recorder-capture-and-replay" in full["checks"]
     assert all(record[name] is False for name in ("history_recorded_draft_replay_verified", "manager_bfcache_default_changed", "production_admitted", "privacy_admitted"))
+
+
+@pytest.mark.parametrize("typed,address", [
+    ("shop.com", "https://shop.com"), (" shop.com/a?b=1 ", "https://shop.com/a?b=1"), ("shop.com:8080", "https://shop.com:8080"), ("localhost:3000", "http://localhost:3000"),
+    ("127.0.0.1:80/x", "http://127.0.0.1:80/x"), ("http://a.com", "http://a.com"), ("", ""), ("file:///c:/x", "file:///c:/x"), ("javascript:alert(1)", "javascript:alert(1)"),
+])
+def test_address_is_completed_like_in_a_browser(typed, address):
+    from app.ui.bridge.recorder import full_address
+
+    assert full_address(typed) == address

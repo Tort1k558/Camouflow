@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import re
 import threading
 from urllib.parse import urlsplit
 
@@ -16,6 +17,19 @@ from app.services.scenario_recorder import RECORDING_ENGINES, ScenarioRecorder
 from app.services.task_inputs import prepare_recording, recording_candidates
 from app.services.server_client import ServerClient, get_server_session, role_allows
 from app.storage import db
+
+# CloakBrowser hides the channel through which a page reports actions, so they would be lost silently.
+NOT_RECORDED = "Recording works in Camoufox and Glint profiles. The recorded task can then run in CloakBrowser too"
+
+
+def full_address(text: str) -> str:
+    """What people type into an address bar: "shop.com" means https, a local address means http."""
+    text = text.strip()
+    if not text or re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", text) or re.match(r"(about|data|file|javascript|mailto|blob):", text, re.I):
+        return text
+    host = urlsplit("//" + text).hostname or ""
+    local = host == "localhost" or host.startswith(("127.", "192.168.", "10."))
+    return ("http://" if local else "https://") + text
 
 
 class RecorderBridge(QObject):
@@ -113,7 +127,7 @@ class RecorderBridge(QObject):
             return "Choose a loaded profile"
         engine = account.get("_browser_engine") or account.get("browser_engine") or db.db_get_browser_engine()
         if engine not in RECORDING_ENGINES:
-            return "This engine does not support recording; choose Camoufox or Native"
+            return NOT_RECORDED
         if not self.operations.profiles.actionState(profile).get("startAllowed"):
             return "Profile is unavailable or you do not have permission to start it"
         return ""
@@ -127,16 +141,17 @@ class RecorderBridge(QObject):
             session = get_server_session()
             if session.enabled and not self.scenarios._ensure_allowed("operator"):
                 return
-            parsed = urlsplit(url.strip())
+            url = full_address(url)
+            parsed = urlsplit(url)
             if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
-                raise ValueError("Enter an HTTP(S) start URL without credentials")
+                raise ValueError("Enter a website address, for example shop.com, without a login and password in it")
             account = (self.operations.profiles._cached_account(profile.strip()) if session.enabled else
                        next((a for a in db.db_get_accounts() if a["name"] == profile.strip()), None))
             if account is None:
                 raise ValueError("Select an existing profile; wait for the profile list to load")
             engine = str(account.get("_browser_engine") or account.get("browser_engine") or db.db_get_browser_engine())
             if engine not in RECORDING_ENGINES:
-                raise ValueError("Recording supports Camoufox or Native. Select a supported profile first.")
+                raise ValueError(NOT_RECORDED)
             account["browser_engine"] = engine
             self.operations._reserve([account["name"]])
         except Exception as exc:
@@ -174,7 +189,7 @@ class RecorderBridge(QObject):
                     raise ValueError("Cloud profile was removed or renamed; refresh the profile list")
                 account = fresh
                 if (account.get("_browser_engine") or account.get("browser_engine") or "camoufox") not in RECORDING_ENGINES:
-                    raise ValueError("Recording supports Camoufox or Native")
+                    raise ValueError(NOT_RECORDED)
                 if self._stop.is_set():
                     return
                 client.lock_profile(profile_id)

@@ -6,6 +6,12 @@ build attached.
 
 ## Unreleased
 
+## 0.4.17 - 2026-12-23
+
+AI tasks that return their answers again on every profile, without the model.
+
+- **Recording is easier to start**: the website address can be typed without https://, and
+  the page says which profiles can record. A recorded task runs in CloakBrowser too.
 - **AI tasks save the answer, not only the way to it.** A price, a status or a name can be
   extracted from any element, so a saved task returns it again on other profiles without
   the model. Before, only headings, paragraphs and tables could be saved.
