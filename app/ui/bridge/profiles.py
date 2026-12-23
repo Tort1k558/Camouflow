@@ -1583,6 +1583,7 @@ class ProfilesBridge(QObject):
         thread.start()
 
     SHUTDOWN_SECONDS = 15.0
+    RELEASE_SECONDS = 6.0
 
     def shutdown(self) -> None:
         """Close open profiles on application exit so their tabs and cookies are saved."""
@@ -1590,6 +1591,16 @@ class ProfilesBridge(QObject):
             stopped.set()
         deadline = time.monotonic() + self.SHUTDOWN_SECONDS
         for thread in list(self._browser_threads.values()):
+            thread.join(timeout=max(0.0, deadline - time.monotonic()))
+        # The event loop is over, so nothing else frees team profiles: colleagues would wait for the lock to expire.
+        releases = []
+        for name in list(self._live_server_profile_ids):
+            profile_id, client = self._live_server_profile_ids.pop(name), self._live_server_clients.pop(name, None)
+            if profile_id and client:
+                releases.append(threading.Thread(target=self._release_server_lock, args=(client, profile_id), daemon=True, name="profile-unlock"))
+                releases[-1].start()
+        deadline = time.monotonic() + self.RELEASE_SECONDS
+        for thread in releases:
             thread.join(timeout=max(0.0, deadline - time.monotonic()))
 
     def _proxy_for(self, acc: Dict[str, Any]) -> str:
@@ -1675,16 +1686,13 @@ class ProfilesBridge(QObject):
         if self._heartbeat_in_flight or not self._live_server_profile_ids:
             self._ensure_heartbeat_timer()
             return
-        client = self._server_client()
-        if not client:
-            self._ensure_heartbeat_timer()
-            return
-        items = dict(self._live_server_profile_ids)
+        # Each profile is renewed in its own team: the person may be looking at another one now.
+        items = [(name, profile_id, self._live_server_clients.get(name)) for name, profile_id in self._live_server_profile_ids.items()]
         self._heartbeat_in_flight = True
 
         def worker() -> None:
             failed: List[str] = []
-            for name, profile_id in items.items():
+            for name, profile_id, client in items:
                 try:
                     client.heartbeat_profile_lock(profile_id, ttl_minutes=LOCK_TTL_MINUTES)
                 except Exception:

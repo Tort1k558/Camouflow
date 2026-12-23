@@ -11,6 +11,9 @@ build attached.
   button in the team was disabled.
 - **The team list shows real roles.** Everyone looked like a viewer, and pressing Save next to a
   person silently made them one. Save now appears only after a change.
+- **Closing the app frees its team profiles at once.** Colleagues had to wait a few minutes.
+- **An open team profile stays taken after switching to another team.** Its lock was renewed in
+  the wrong team and expired, so a second person could open the same profile.
 - **Invitations are shown and can be accepted in the app.** The list of pending invitations
   never appeared. An accepted team now opens at once.
 - **After signing in, the app opens the team where the work is.** An invited person used to
