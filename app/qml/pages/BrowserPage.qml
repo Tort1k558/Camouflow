@@ -178,20 +178,52 @@ Item {
             id: content
             width: settingsScroll.width - 14
             spacing: 18
+            Rectangle {
+                objectName: "glintInstallCard"
+                visible: root.isNative && root.tab === "Runtime"
+                width: parent.width; height: glintCard.implicitHeight + 40
+                radius: Theme.radius; color: Theme.card; border.color: Theme.border
+                RowLayout {
+                    id: glintCard
+                    x: 20; y: 20; width: parent.width - 40; spacing: 16
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 6
+                        Text { text: glintBridge.installed ? "Glint " + glintBridge.version : "Glint browser"; color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold }
+                        Text {
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
+                            color: glintBridge.error !== "" ? Theme.danger : Theme.muted
+                            text: glintBridge.error !== "" ? glintBridge.error
+                                  : glintBridge.running ? glintBridge.stage + (glintBridge.stage === "Downloading" ? " " + glintBridge.percent + "%" : "...")
+                                  : glintBridge.updateAvailable ? "Version " + glintBridge.availableVersion + " is available (" + glintBridge.downloadSize + "). Profiles keep their data."
+                                  : glintBridge.installed ? "Installed and ready. New Glint profiles use it automatically."
+                                  : glintBridge.available ? "CamouFlow's own Chromium. Download " + glintBridge.downloadSize + " once and use it for any number of profiles."
+                                  : "This version of CamouFlow has no Glint package yet. You can point to your own build below."
+                        }
+                        Rectangle {
+                            visible: glintBridge.running
+                            Layout.fillWidth: true; Layout.preferredHeight: 6; Layout.topMargin: 4
+                            radius: 3; color: Theme.subtle
+                            Rectangle { height: parent.height; radius: 3; color: Theme.primaryLight; width: parent.width * (glintBridge.stage === "Downloading" ? glintBridge.percent / 100 : 1) }
+                        }
+                    }
+                    PrimaryButton { objectName: "glintInstall"; visible: !glintBridge.running && glintBridge.available && (!glintBridge.installed || glintBridge.updateAvailable); text: glintBridge.installed ? "Update" : "Install"; icon: "save"; onClicked: glintBridge.install() }
+                    PrimaryButton { objectName: "glintCancel"; visible: glintBridge.running; text: "Cancel"; secondary: true; onClicked: glintBridge.cancel() }
+                }
+            }
             SettingsSection {
                 objectName: "nativeConfigurationSection"
                 visible: root.isNative && root.tab === "Runtime"
                 width: parent.width; height: nativeFields.implicitHeight + 100
-                title: "Glint"; subtitle: "Preview runtime; native fingerprint patches are not yet verified."; icon: "play"
+                title: "Glint"; subtitle: "Settings for new Glint profiles. Leave the browser path empty to use the installed Glint."; icon: "play"
                 Column {
                     id: nativeFields
                     anchors.fill: parent; spacing: 16
                     RowLayout {
                         width: parent.width; spacing: 10
-                        ModeButton { Layout.fillWidth: true; label: "Local executable"; active: browserSettingsBridge.nativeBinarySource === "explicit"; onClicked: browserSettingsBridge.setValue("binary_source", "explicit") }
+                        ModeButton { Layout.fillWidth: true; label: "Installed or my own build"; active: browserSettingsBridge.nativeBinarySource === "explicit"; onClicked: browserSettingsBridge.setValue("binary_source", "explicit") }
                         ModeButton { Layout.fillWidth: true; label: "Managed release"; active: browserSettingsBridge.nativeBinarySource === "managed"; onClicked: browserSettingsBridge.setValue("binary_source", "managed") }
                     }
-                    FormField { visible: browserSettingsBridge.nativeBinarySource === "explicit"; width: parent.width; label: "Chromium executable"; placeholder: "Absolute path to an installed compatible build"; text: browserSettingsBridge.nativeExecutable; onEditingFinished: browserSettingsBridge.setValue("executable_path", text) }
+                    FormField { visible: browserSettingsBridge.nativeBinarySource === "explicit"; width: parent.width; label: "My own build (optional)"; placeholder: "Empty = the installed Glint"; text: browserSettingsBridge.nativeExecutable; onEditingFinished: browserSettingsBridge.setValue("executable_path", text) }
                     FormField { visible: browserSettingsBridge.nativeBinarySource === "managed"; width: parent.width; label: "Native binary store"; placeholder: "Absolute path to the store with an activated release"; text: browserSettingsBridge.nativeBinaryStore; onEditingFinished: browserSettingsBridge.setValue("binary_store", text) }
                     RowLayout {
                         width: parent.width; spacing: 10
@@ -212,7 +244,7 @@ Item {
                     }
                     ToggleRow { width: parent.width; label: "Headless"; checked: browserSettingsBridge.headlessMode === "headless"; onToggled: function(value) { browserSettingsBridge.setBool("headless", value) } }
                     MultiField { width: parent.width; label: "Permissions"; placeholder: "One supported permission per line"; text: browserSettingsBridge.permissionsText; onEditingFinished: browserSettingsBridge.setValue("permissions", text) }
-                    Text { width: parent.width; wrapMode: Text.WordWrap; text: "Persistent storage is always enabled. Canvas, WebGL, audio, fonts and hardware retain native values. Proxy is assigned to each profile."; color: Theme.muted; font.pixelSize: 12 }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; text: "Persistent storage is always enabled. Canvas text, processor and memory differ between profiles; the graphics card, sound and screen are those of this computer. Proxy is assigned to each profile."; color: Theme.muted; font.pixelSize: 12 }
                 }
             }
             SettingsSection {

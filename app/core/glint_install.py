@@ -1,0 +1,168 @@
+"""One-click installation of the Glint browser published with this application.
+
+The address, size and SHA-256 of the package are part of the application, so a changed download
+is refused. The verified store in native/distribution.py keeps versions side by side; this module
+only downloads the package and picks the installed browser at launch.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Optional
+from urllib.parse import urlsplit
+
+from app.storage.db import DATA_ROOT
+
+CHUNK = 1024 * 1024
+ATTEMPTS = 3
+NOT_INSTALLED = "Glint is not installed. Open Browser engines, choose Glint and press Install."
+_LOCK = threading.Lock()
+
+
+@dataclass(frozen=True)
+class GlintRelease:
+    version: str  # Chromium version, shown to people
+    url: str
+    sha256: str
+    size: int
+
+
+# Set together with the published package. None means this build of the app offers no download.
+RELEASE: Optional[GlintRelease] = None
+
+
+class Cancelled(RuntimeError):
+    pass
+
+
+def store_directory() -> Path:
+    return (Path(DATA_ROOT) / "engines" / "glint").resolve()
+
+
+def installed() -> Optional[dict]:
+    """The active installed browser, without hashing it again: every file was checked at installation."""
+    root = store_directory()
+    try:
+        digest = json.loads((root / "current.json").read_text(encoding="utf-8"))["active"]
+        if not isinstance(digest, str) or len(digest) != 64 or not digest.isalnum():
+            return None
+        release = root / "releases" / digest
+        metadata = json.loads((release / "native-release.json").read_text(encoding="utf-8"))
+        executable = (release / metadata["executable"]).resolve()
+        if not executable.is_relative_to(release) or not executable.is_file():
+            return None
+        return {"version": str(metadata["chromium_version"]), "sha256": digest, "executable": executable}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def update_available() -> bool:
+    current = installed()
+    return RELEASE is not None and current is not None and current["sha256"] != RELEASE.sha256
+
+
+def resolve_executable(settings: dict) -> Path:
+    """A browser chosen by hand wins; otherwise use the installed one."""
+    from .native.distribution import resolve_native_executable
+
+    source = settings.get("binary_source", "explicit")
+    chosen = settings.get("binary_store" if source == "managed" else "executable_path")
+    try:
+        return resolve_native_executable(settings)
+    except ValueError as error:
+        if source not in ("explicit", "managed") or chosen not in ("", None):
+            raise
+        current = installed()
+        if current is not None:
+            return current["executable"]
+        if source == "managed":
+            raise
+        raise ValueError(NOT_INSTALLED) from error
+
+
+def _download(release: GlintRelease, target: Path, progress: Callable[[int, int], None], cancelled: Callable[[], bool]) -> None:
+    import httpx
+
+    address = urlsplit(release.url)
+    if address.scheme != "https" and address.hostname != "127.0.0.1":
+        raise ValueError("The Glint package must be downloaded over HTTPS")
+    digest, received = hashlib.sha256(), 0
+    with httpx.stream("GET", release.url, follow_redirects=True, timeout=httpx.Timeout(30, read=60)) as response, target.open("wb") as output:
+        response.raise_for_status()
+        for chunk in response.iter_bytes(CHUNK):
+            if cancelled():
+                raise Cancelled("Installation cancelled")
+            received += len(chunk)
+            if received > release.size:
+                raise ValueError("The downloaded package is larger than published")
+            digest.update(chunk)
+            output.write(chunk)
+            progress(received, release.size)
+    if received != release.size or digest.hexdigest() != release.sha256:
+        raise ValueError("The downloaded package differs from the published one")
+
+
+def _remove_unused(root: Path) -> None:
+    """Keep the active and the previous version; a browser in use cannot be deleted and stays for next time."""
+    try:
+        current = json.loads((root / "current.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    keep = {current.get("active"), current.get("previous")}
+    for path in (root / "releases").iterdir():
+        if path.name not in keep and path.is_dir() and not path.is_symlink() and not path.is_junction():
+            shutil.rmtree(path, ignore_errors=True)
+
+
+def install(progress: Callable[[int, int], None] = lambda done, total: None, stage: Callable[[str], None] = lambda text: None,
+            cancelled: Callable[[], bool] = lambda: False, release: Optional[GlintRelease] = None) -> dict:
+    """Download, verify, try to start and activate the published browser."""
+    import httpx
+
+    from .native.distribution import NativeBinaryStore
+
+    release = release or RELEASE
+    if release is None:
+        raise ValueError("This version of CamouFlow has no Glint package yet")
+    if not _LOCK.acquire(blocking=False):
+        raise ValueError("Glint is already being installed")
+    try:
+        root = store_directory()
+        root.parent.mkdir(parents=True, exist_ok=True)
+        # The package, its verified copy and the unpacked browser exist together for a moment.
+        needed = release.size * 5
+        if shutil.disk_usage(root.parent).free < needed:
+            raise OSError(f"Not enough disk space: {needed / 2**30:.1f} GB is needed during installation")
+        handle, name = tempfile.mkstemp(prefix="glint-download-", suffix=".tmp", dir=root.parent)
+        os.close(handle)
+        package = Path(name)
+        try:
+            for attempt in range(1, ATTEMPTS + 1):
+                try:
+                    stage("Downloading")
+                    _download(release, package, progress, cancelled)
+                    break
+                except (httpx.TransportError, httpx.HTTPStatusError) as error:
+                    if attempt == ATTEMPTS:
+                        raise OSError(f"Cannot download Glint: {type(error).__name__}") from error
+            stage("Checking and unpacking")
+            store = NativeBinaryStore(root)
+            metadata = store.install_archive(package, release.sha256)
+        finally:
+            package.unlink(missing_ok=True)
+        if cancelled():
+            raise Cancelled("Installation cancelled")
+        stage("Starting for the first time")
+        asyncio.run(store.activate(metadata["release_sha256"]))
+        _remove_unused(root)
+        return installed() or {}
+    finally:
+        _LOCK.release()

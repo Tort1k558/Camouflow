@@ -1,0 +1,141 @@
+import hashlib
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from app.core import glint_install
+from app.core.glint_install import GlintRelease, resolve_executable
+from app.core.native import distribution
+
+PAYLOAD = bytes(range(256)) * 12000
+
+
+@pytest.fixture
+def server():
+    class Handler(BaseHTTPRequestHandler):
+        failures = 0
+        body = PAYLOAD
+
+        def do_GET(self):
+            if Handler.failures:
+                Handler.failures -= 1
+                self.send_response(503)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(Handler.body)))
+            self.end_headers()
+            self.wfile.write(Handler.body)
+
+        def log_message(self, *args):
+            pass
+
+    instance = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=instance.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{instance.server_port}/glint.tar.gz", Handler
+    instance.shutdown()
+    instance.server_close()
+
+
+@pytest.fixture
+def workspace(tmp_path, monkeypatch):
+    monkeypatch.setattr(glint_install, "DATA_ROOT", tmp_path)
+    calls = []
+
+    def install_archive(self, archive, digest):
+        calls.append((archive.read_bytes(), digest))
+        release = self.root / "releases" / digest
+        release.mkdir(parents=True)
+        (release / "chrome.exe").write_bytes(b"browser")
+        (release / "native-release.json").write_text(json.dumps({"chromium_version": "159.0.1.2", "executable": "chrome.exe"}), encoding="utf-8")
+        return {"release_sha256": digest}
+
+    async def activate(self, digest):
+        current = self.root / "current.json"
+        previous = json.loads(current.read_text(encoding="utf-8"))["active"] if current.exists() else None
+        current.write_text(json.dumps({"active": digest, "previous": previous}), encoding="utf-8")
+
+    monkeypatch.setattr(distribution.NativeBinaryStore, "install_archive", install_archive)
+    monkeypatch.setattr(distribution.NativeBinaryStore, "activate", activate)
+    return tmp_path, calls
+
+
+def published(url, payload=PAYLOAD, **changes):
+    return GlintRelease(**{"version": "159.0.1.2", "url": url, "sha256": hashlib.sha256(payload).hexdigest(), "size": len(payload), **changes})
+
+
+def leftovers(root):
+    return list((root / "engines").glob("glint-download-*"))
+
+
+def test_install_makes_the_browser_the_default(server, workspace):
+    root, calls = workspace
+    with pytest.raises(ValueError, match="press Install"):
+        resolve_executable({})
+    seen = []
+    result = glint_install.install(lambda done, total: seen.append((done, total)), release=published(server[0]))
+    assert calls[0][0] == PAYLOAD and result["version"] == "159.0.1.2"
+    assert seen[-1] == (len(PAYLOAD), len(PAYLOAD))
+    assert resolve_executable({}) == result["executable"] and resolve_executable({"binary_source": "managed", "binary_store": ""}) == result["executable"]
+    assert leftovers(root) == []
+
+
+def test_own_build_wins_over_the_installed_one(server, workspace):
+    glint_install.install(release=published(server[0]))
+    own = workspace[0] / "own.exe"
+    own.write_bytes(b"own")
+    assert resolve_executable({"executable_path": str(own)}) == own
+
+
+@pytest.mark.parametrize("changes", [{"sha256": "0" * 64}, {"size": 100}, {"size": len(PAYLOAD) + 1}])
+def test_changed_package_is_refused(server, workspace, changes):
+    with pytest.raises(ValueError, match="published"):
+        glint_install.install(release=published(server[0], **changes))
+    assert workspace[1] == [] and glint_install.installed() is None and leftovers(workspace[0]) == []
+
+
+def test_only_https_is_accepted(workspace):
+    with pytest.raises(ValueError, match="HTTPS"):
+        glint_install.install(release=published("http://example.com/glint.tar.gz"))
+
+
+def test_temporary_server_errors_are_retried(server, workspace):
+    server[1].failures = 2
+    assert glint_install.install(release=published(server[0]))
+    server[1].failures = 3
+    with pytest.raises(OSError, match="Cannot download"):
+        glint_install.install(release=published(server[0]))
+
+
+def test_cancel_leaves_nothing_behind(server, workspace):
+    with pytest.raises(glint_install.Cancelled):
+        glint_install.install(cancelled=lambda: True, release=published(server[0]))
+    assert workspace[1] == [] and leftovers(workspace[0]) == []
+
+
+def test_update_keeps_the_previous_version_only(server, workspace):
+    digests = []
+    for number in range(3):
+        server[1].body = PAYLOAD + bytes([number])
+        release = published(server[0], server[1].body)
+        glint_install.install(release=release)
+        digests.append(release.sha256)
+    kept = {path.name for path in (glint_install.store_directory() / "releases").iterdir()}
+    assert kept == set(digests[1:]) and glint_install.installed()["sha256"] == digests[2]
+
+
+@pytest.mark.parametrize("content", ["", "{}", '{"active": null}', '{"active": "../../x"}', '{"active": 5}'])
+def test_damaged_store_means_not_installed(workspace, content):
+    root = glint_install.store_directory()
+    root.mkdir(parents=True)
+    (root / "current.json").write_text(content, encoding="utf-8")
+    assert glint_install.installed() is None
+
+
+def test_app_without_a_package_explains_itself(workspace, monkeypatch):
+    monkeypatch.setattr(glint_install, "RELEASE", None)
+    with pytest.raises(ValueError, match="no Glint package"):
+        glint_install.install()

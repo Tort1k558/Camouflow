@@ -1450,7 +1450,8 @@ def test_native_browser_interface_uses_separate_storage_and_never_falls_back(tmp
     assert browser.user_data_dir == (tmp_path / "profile/native").resolve()
     assert browser._browser_settings["environment"] == "desktop"
     assert "fingerprint_noise" not in browser._browser_settings
-    with pytest.raises(RuntimeError, match="explicit Native Chromium executable"):
+    monkeypatch.setattr("app.core.glint_install.installed", lambda: None)
+    with pytest.raises(RuntimeError, match="Glint is not installed"):
         asyncio.run(browser.start())
     fallback.assert_not_called()
 

@@ -11,6 +11,9 @@ build attached.
   fingerprint is therefore its own, without altering pixels after drawing, which sites can
   detect. An existing Glint profile gets its device at the next launch. The graphics card,
   sound and screen are still those of this computer.
+- **Glint installs with one button** in Browser engines, once a package is published for
+  this version. The download is checked against a checksum built into the app, started
+  once before use, and the previous version is kept.
 - **Hidden Glint no longer calls itself HeadlessChrome** and reports this computer's screen
   instead of 800x600.
 
