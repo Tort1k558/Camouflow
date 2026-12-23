@@ -6,6 +6,9 @@ build attached.
 
 ## Unreleased
 
+- **Notes on profiles.** A note is shown in the list and found by search. It stays on this
+  computer, is not passed to scenarios, and goes into a profile archive only together with
+  secrets.
 - **Create many profiles at once** with numbered names, a tag, and one proxy per profile from
   a pasted list or a proxy group. Either all of them are created or none.
 - **Cookies from other tools are accepted**: exports of EditThisCookie, Cookie-Editor and

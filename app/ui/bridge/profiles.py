@@ -67,7 +67,7 @@ class ProfilesBridge(QObject):
     def __init__(self, app_state=None, parent=None) -> None:
         super().__init__(parent)
         self._model = DictListModel([
-            "name", "id", "browser", "proxy", "health", "healthTooltip", "lastActive", "status", "stage", "tags", "running", "lockedBy", "lockExpires", "startAllowed", "stopAllowed", "editAllowed", "deleteAllowed", "unlockAllowed"
+            "name", "note", "id", "browser", "proxy", "health", "healthTooltip", "lastActive", "status", "stage", "tags", "running", "lockedBy", "lockExpires", "startAllowed", "stopAllowed", "editAllowed", "deleteAllowed", "unlockAllowed"
         ], parent=self)
         self._selection_model = DictListModel(["name"], parent=self)
         self._stages_model = DictListModel(["name", "count", "selected"], parent=self)
@@ -464,6 +464,7 @@ class ProfilesBridge(QObject):
                 browser_label = "Camoufox"
             rows.append({
                 "name": name,
+                "note": str(acc.get("_notes") or ""),
                 "id": str(acc.get("id") or f"#{index:04d}"),
                 "browser": browser_label,
                 "proxy": self._proxy_label(acc),
@@ -489,7 +490,7 @@ class ProfilesBridge(QObject):
         query = self._search_query
         self._model.set_rows(
             row for row in self._profile_rows
-            if not query or query in " ".join(str(row.get(key) or "") for key in ("name", "tags", "proxy")).casefold()
+            if not query or query in " ".join(str(row.get(key) or "") for key in ("name", "tags", "proxy", "note")).casefold()
         )
 
     @pyqtSlot(str)
@@ -725,6 +726,7 @@ class ProfilesBridge(QObject):
             "proxy_url": account_proxy(acc),
             "name": str(acc.get("name") or ""),
             "stage": str(acc.get("stage") or ""),
+            "note": str(acc.get("_notes") or ""),
             "proxy_host": str(acc.get("proxy_host") or ""),
             "proxy_port": "" if acc.get("proxy_port") in (None, "") else str(acc.get("proxy_port")),
             "proxy_user": str(acc.get("proxy_user") or ""),
@@ -1032,6 +1034,8 @@ class ProfilesBridge(QObject):
 
         if not value("name"):
             return "Enter a profile name."
+        if len(str(form.get("note") or "")) > 5000:
+            return "The note is longer than 5000 characters."
         if value("proxy") and not value("pool"):
             parsed = ProfilesBridge._parse_proxy_value(value("proxy"))
             if not parsed:
@@ -1154,6 +1158,8 @@ class ProfilesBridge(QObject):
                     updates = {"name": name, "stage": form.get("stage") or "", "_browser_engine": engine,
                                key: settings, "proxy_host": "", "proxy_port": None, "proxy_user": "",
                                "proxy_password": "", "proxy_scheme": "socks5", "proxy_pool": pool, **parsed}
+                    if "note" in form:  # kept on this computer; cloud profiles have no such field
+                        updates["_notes"] = str(form["note"] or "").strip()
                     db_update_account(original, updates)
                     for details in pools.values():
                         for entry in details.get("proxies", []):

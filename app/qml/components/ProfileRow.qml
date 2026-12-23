@@ -7,6 +7,7 @@ import "."
 Rectangle {
     id: root
     property string name: "Profile"
+    property string note: ""
     property string ident: "#0000"
     property string browser: "Camoufox"
     property string proxy: "None"
@@ -63,7 +64,21 @@ Rectangle {
             Layout.minimumWidth: 110
             spacing: 2
             Text { textFormat: Text.PlainText; text: root.name; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-            Text { textFormat: Text.PlainText; visible: text !== ""; text: root.tags === "#profile" ? "" : root.tags; color: Theme.primaryLight; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width }
+            RowLayout {
+                visible: tagText.text !== "" || root.note !== ""
+                width: parent.width; spacing: 8
+                Text { id: tagText; visible: text !== ""; textFormat: Text.PlainText; text: root.tags === "#profile" ? "" : root.tags; color: Theme.primaryLight; font.pixelSize: 11 }
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.note !== ""
+                    textFormat: Text.PlainText; text: root.note.replace(/\s+/g, " "); color: Theme.muted; font.pixelSize: 11; elide: Text.ElideRight
+                    HoverHandler { id: noteHover }
+                    ToolTip.visible: noteHover.hovered
+                    ToolTip.text: root.note.length > 600 ? root.note.slice(0, 600) + "..." : root.note
+                    ToolTip.delay: 400
+                }
+                Item { Layout.fillWidth: true; visible: root.note === "" }
+            }
         }
         Text {
             Layout.preferredWidth: columns.browser

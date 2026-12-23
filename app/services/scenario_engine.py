@@ -93,6 +93,8 @@ class ScenarioExecutor(
         payload = dict(account_payload or {})
         self.account_payload = payload
         for key, val in payload.items():
+            if key == "_notes":  # personal text, not a scenario variable
+                continue
             if key == "extra_fields" and isinstance(val, dict):
                 for ek, ev in val.items():
                     self.variables[str(ek)] = "" if ev is None else str(ev)

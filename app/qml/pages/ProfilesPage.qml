@@ -41,6 +41,7 @@ Item {
         editingProfile = profileName
         editName.text = data.name || profileName
         editStage.text = data.stage || ""
+        editNote.text = data.note || ""
         loadedTabs = ({})
         cookiesLoading = false
         proxyChoices = profilesBridge.proxyOptions()
@@ -118,7 +119,7 @@ Item {
         if (profileSettingsTab === "cookies") return saveCookieDraft()
         var choice = proxyChoices[editProxyChoice.currentIndex] || {}
         var form = JSON.stringify({
-            name: editName.text, stage: editStage.text, engine: editingEngine,
+            name: editName.text, stage: editStage.text, note: editNote.text, engine: editingEngine,
             pool: choice.pool || "", proxy: editProxyChoice.currentIndex > 0 ? choice.value : editProxy.text,
             locale: editLocale.text, timezone: editTimezone.text, user_agent: editUserAgent.text,
             webgl_vendor: editWebgl.text, hardware_concurrency: editCpu.text
@@ -204,7 +205,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true; Layout.preferredHeight: 42; spacing: 10
             visible: root.chosen.length === 0
-            SearchBox { id: search; Layout.preferredWidth: 340; Layout.preferredHeight: 40; placeholder: "Search profiles, tags or proxies"; onTextChanged: profilesBridge.setSearch(text) }
+            SearchBox { id: search; Layout.preferredWidth: 340; Layout.preferredHeight: 40; placeholder: "Search profiles, tags, notes or proxies"; onTextChanged: profilesBridge.setSearch(text) }
             ListView {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
@@ -300,6 +301,7 @@ Item {
                     chosen: root.chosen.indexOf(model.name) >= 0
                     onSelectionToggled: function(selected) { operationsBridge.selectProfile(model.name, selected) }
                     name: model.name
+                    note: model.note
                     ident: model.id
                     browser: model.browser
                     proxy: model.proxy
@@ -594,6 +596,18 @@ Item {
                                 Layout.fillWidth: true; spacing: 14
                                 FormField { id: editName; objectName: "profileName"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Name" }
                                 FormField { id: editStage; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Tag"; placeholder: "For example: shop" }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 7
+                                visible: !appState.cloudEnabled
+                                Text { text: "Note"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                                CodeEditor {
+                                    Layout.fillWidth: true; Layout.preferredHeight: 74
+                                    ScrollView {
+                                        anchors.fill: parent; anchors.margins: 4; clip: true
+                                        TextArea { id: editNote; objectName: "profileNote"; color: Theme.text; placeholderText: "Anything to remember. Shown in the list, stays on this computer."; placeholderTextColor: Theme.dim; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.pixelSize: 13; background: Item {} Accessible.name: "Note" }
+                                    }
+                                }
                             }
                             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
                             SectionTitle { text: "Proxy" }
