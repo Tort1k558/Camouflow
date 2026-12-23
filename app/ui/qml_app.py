@@ -23,6 +23,7 @@ from app.version import APP_VERSION
 from app.ui.bridge.logs import LogsBridge
 from app.ui.bridge.operations import OperationsBridge
 from app.ui.bridge.recorder import RecorderBridge
+from app.ui.bridge.api import ApiBridge
 from app.ui.bridge.extensions import ExtensionsBridge
 from app.ui.bridge.glint import GlintBridge
 from app.ui.bridge.profiles import ProfilesBridge
@@ -81,10 +82,12 @@ class QmlApplication:
         self.profiles.modelChanged.connect(self.ai.refresh)
         self.user = UserBridge(self.state)
         self.dashboard = DashboardBridge(self.profiles, self.state)
+        self.api = ApiBridge(self.profiles, self.scenarios, self.operations, self.state)
         self._connect_messages()
         self._install_context()
         self._install_icon()
         QTimer.singleShot(4000, self.user.maybeAutoSync)
+        self.app.aboutToQuit.connect(self.api.shutdown)
         self.app.aboutToQuit.connect(self.glint.shutdown)
         self.app.aboutToQuit.connect(self.profiles.shutdown)
         self.app.aboutToQuit.connect(self._workspace_lock.unlock)
@@ -133,6 +136,7 @@ class QmlApplication:
         context.setContextProperty("logsBridge", self.logs)
         context.setContextProperty("glintBridge", self.glint)
         context.setContextProperty("extensionsBridge", self.extensions)
+        context.setContextProperty("apiBridge", self.api)
         context.setContextProperty("SettingsBridge", self.settings)
         context.setContextProperty("settingsBridge", self.settings)
         context.setContextProperty("UserBridge", self.user)

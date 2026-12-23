@@ -1,0 +1,287 @@
+"""Local API: its settings for QML and the calls it offers to scripts."""
+
+from __future__ import annotations
+
+import logging
+import secrets
+import time
+from concurrent.futures import Future
+from typing import Any, Callable, Dict
+
+from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QGuiApplication
+
+from app.core.extensions import ENGINE_NAMES
+from app.services.local_api import ApiError, LocalApi
+from app.services.server_client import get_server_session
+from app.storage.db import db_add_account, db_get_accounts, db_get_setting, db_set_settings
+from app.version import APP_VERSION
+
+LOGGER = logging.getLogger(__name__)
+DEFAULT_PORT = 36120
+OPEN_SECONDS = 150
+CLOSE_SECONDS = 40
+
+
+def _engine(account: Dict[str, Any]) -> str:
+    return str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox")
+
+
+def _text(arguments: Dict[str, Any], key: str) -> str:
+    value = arguments.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ApiError(400, f'"{key}" is required and must be text')
+    return value.strip()
+
+
+class ApiBridge(QObject):
+    changed = pyqtSignal()
+    _call = pyqtSignal(object, object)
+
+    def __init__(self, profiles, scenarios, operations, app_state=None, parent=None) -> None:
+        super().__init__(parent)
+        self._profiles, self._scenarios, self._operations, self._app_state = profiles, scenarios, operations, app_state
+        self._error = ""
+        self._failures: Dict[str, str] = {}
+        self._call.connect(self._execute)
+        profiles.message.connect(self._remember_failure)
+        self._api = LocalApi({
+            ("GET", "/v1/status"): lambda arguments: {"application": "CamouFlow", "version": APP_VERSION},
+            ("GET", "/v1/profiles"): lambda arguments: self._on_main(self._list_profiles),
+            ("POST", "/v1/profiles"): lambda arguments: self._on_main(lambda: self._create_profile(arguments)),
+            ("POST", "/v1/profiles/open"): self._open_profile,
+            ("POST", "/v1/profiles/close"): self._close_profile,
+            ("GET", "/v1/scenarios"): lambda arguments: self._on_main(self._list_scenarios),
+            ("GET", "/v1/runs"): self._list_runs,
+            ("POST", "/v1/runs"): lambda arguments: self._on_main(lambda: self._run(arguments)),
+        }, lambda: str(db_get_setting("local_api_key") or ""))
+        if self.enabled:
+            self._start()
+
+    # Settings
+
+    @pyqtProperty(bool, notify=changed)
+    def enabled(self) -> bool:
+        return str(db_get_setting("local_api_enabled") or "") == "true"
+
+    @pyqtProperty(int, notify=changed)
+    def port(self) -> int:
+        try:
+            port = int(db_get_setting("local_api_port") or DEFAULT_PORT)
+        except ValueError:
+            return DEFAULT_PORT
+        return port if 1024 <= port <= 65535 else DEFAULT_PORT
+
+    @pyqtProperty(str, notify=changed)
+    def address(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    @pyqtProperty(str, notify=changed)
+    def error(self) -> str:
+        return self._error
+
+    def _start(self) -> None:
+        self._error = ""
+        try:
+            self._api.start(self.port)
+        except OSError:
+            self._error = f"Port {self.port} is used by another program. Choose a different one."
+            LOGGER.warning("Local API did not start: port %d is busy", self.port)
+
+    @pyqtSlot(bool)
+    def setEnabled(self, enabled: bool) -> None:  # noqa: N802
+        values = {"local_api_enabled": "true" if enabled else "false"}
+        if enabled and not db_get_setting("local_api_key"):
+            values["local_api_key"] = secrets.token_urlsafe(32)
+        db_set_settings(values)
+        if enabled:
+            self._start()
+        else:
+            self._api.stop()
+            self._error = ""
+        self.changed.emit()
+
+    @pyqtSlot(str)
+    def setPort(self, text: str) -> None:  # noqa: N802
+        text = str(text or "").strip()
+        if not text.isdecimal() or not 1024 <= int(text) <= 65535:
+            self._error = "The port must be a number from 1024 to 65535"
+        elif int(text) != self.port or self._error:
+            db_set_settings({"local_api_port": text})
+            self._error = ""
+            if self.enabled:
+                self._start()
+        self.changed.emit()
+
+    @pyqtSlot()
+    def newKey(self) -> None:  # noqa: N802
+        """The previous key stops working at once."""
+        db_set_settings({"local_api_key": secrets.token_urlsafe(32)})
+        self.copyKey()
+
+    @pyqtSlot()
+    def copyKey(self) -> None:  # noqa: N802
+        QGuiApplication.clipboard().setText(str(db_get_setting("local_api_key") or ""))
+        if self._app_state is not None:
+            self._app_state.notify("The API key is copied")
+
+    def shutdown(self) -> None:
+        self._api.stop()
+
+    # Calls. Requests arrive on server threads; everything touching the application runs on the main one.
+
+    @pyqtSlot(object, object)
+    def _execute(self, work: Callable[[], Any], future: Future) -> None:
+        if future.set_running_or_notify_cancel():
+            try:
+                future.set_result(work())
+            except BaseException as error:
+                future.set_exception(error)
+
+    def _on_main(self, work: Callable[[], Any]) -> Any:
+        future: Future = Future()
+        self._call.emit(work, future)
+        try:
+            return future.result(timeout=20)
+        except TimeoutError:
+            future.cancel()
+            raise ApiError(503, "The application is busy, try again") from None
+
+    def _local(self) -> None:
+        if get_server_session().enabled:
+            raise ApiError(409, "The API works in the local workspace; the application is connected to a team")
+
+    def _remember_failure(self, text: str) -> None:
+        if text.startswith("Cannot start ") and ": " in text:
+            name, _, reason = text[len("Cannot start "):].partition(": ")
+            self._failures[name] = reason
+
+    def _account(self, name: str) -> Dict[str, Any]:
+        self._local()
+        account = next((row for row in db_get_accounts() if row["name"] == name), None)
+        if account is None:
+            raise ApiError(404, "There is no such profile")
+        return account
+
+    def _list_profiles(self) -> Dict[str, Any]:
+        self._local()
+        return {"profiles": [{"name": row["name"], "browser": _engine(row), "tag": str(row.get("stage") or ""),
+                              "open": row["name"] in self._profiles._live_browsers} for row in db_get_accounts()]}
+
+    def _create_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        self._local()
+        name, engine = _text(arguments, "name"), str(arguments.get("browser") or "camoufox")
+        if engine not in ENGINE_NAMES:
+            raise ApiError(400, '"browser" must be one of: ' + ", ".join(ENGINE_NAMES))
+        account = {"name": name, "stage": str(arguments.get("tag") or ""), "_browser_engine": engine}
+        if arguments.get("proxy"):
+            proxy = self._profiles._parse_proxy_value(str(arguments["proxy"]))
+            if not proxy:
+                raise ApiError(400, "The proxy is not recognized")
+            account.update(proxy)
+        if any(row["name"].lower() == name.lower() for row in db_get_accounts()):
+            raise ApiError(409, "A profile with this name already exists")
+        try:
+            db_add_account(account)
+        except ValueError as error:
+            raise ApiError(400, str(error)) from error
+        self._profiles.refresh()
+        return {"name": name, "browser": engine}
+
+    def _open_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        name = _text(arguments, "name")
+        hidden = arguments.get("hidden", False)
+        if not isinstance(hidden, bool):
+            raise ApiError(400, '"hidden" must be true or false')
+
+        def begin() -> str:
+            engine = _engine(self._account(name))
+            if name in self._profiles._live_browsers or name in self._profiles._pending_starts:
+                return engine
+            if self._operations.isReserved(name):
+                raise ApiError(409, "The profile is used by a run or another operation")
+            self._failures.pop(name, None)
+            self._profiles.automation_requests[name] = hidden
+            self._profiles.startProfile(name)
+            if name not in self._profiles._pending_starts:
+                self._profiles.automation_requests.pop(name, None)
+                raise ApiError(409, "The profile cannot be opened now")
+            return engine
+
+        def look() -> Any:
+            browser = self._profiles._live_browsers.get(name)
+            return browser, name in self._profiles._pending_starts, self._failures.get(name)
+
+        engine = self._on_main(begin)
+        deadline = time.monotonic() + OPEN_SECONDS
+        while time.monotonic() < deadline:
+            browser, pending, failure = self._on_main(look)
+            if browser is not None and browser.ready:
+                result = {"name": name, "browser": engine, "cdp": browser.automation_url or None}
+                if not browser.automation_url:
+                    result["note"] = ("Camoufox is a Firefox and has no CDP address; run a scenario instead" if engine == "camoufox"
+                                      else "The profile was opened without the API; close it and open it again to get an address")
+                return result
+            if browser is None and not pending:
+                raise ApiError(502, "The browser did not start: " + (failure or "it was closed"))
+            time.sleep(0.15)
+        raise ApiError(504, "The browser is still starting")
+
+    def _close_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        name = _text(arguments, "name")
+
+        def busy() -> bool:
+            return name in self._profiles._live_browsers or name in self._profiles._pending_starts
+
+        def begin() -> bool:
+            self._account(name)
+            was_open = busy()
+            self._profiles.stopProfile(name)
+            return was_open
+
+        was_open = self._on_main(begin)
+        deadline = time.monotonic() + CLOSE_SECONDS
+        while self._on_main(busy):
+            if time.monotonic() > deadline:
+                raise ApiError(504, "The browser is still closing")
+            time.sleep(0.15)
+        return {"name": name, "closed": was_open}
+
+    def _list_scenarios(self) -> Dict[str, Any]:
+        self._local()
+        return {"scenarios": [{"name": row.name, "description": row.description or ""} for row in self._scenarios._list_scenarios()]}
+
+    @staticmethod
+    def _run_row(job: Dict[str, Any]) -> Dict[str, Any]:
+        return {"id": job["id"], "scenario": job.get("scenario", ""), "profile": job.get("profile", ""), "status": job.get("status", ""),
+                "started": job.get("started") or None, "finished": job.get("finished") or None, "error": job.get("error") or ""}
+
+    def _list_runs(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        def read() -> Any:
+            self._local()
+            workspace = self._operations._workspace()
+            return [job for job in self._operations.queue.snapshot() if job.get("workspace") == workspace]
+
+        jobs = self._on_main(read)
+        if arguments.get("id"):
+            jobs = [job for job in jobs if job["id"] == arguments["id"]]
+            if not jobs:
+                raise ApiError(404, "There is no such run")
+        return {"runs": [self._run_row(job) for job in jobs]}
+
+    def _run(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        scenario, names = _text(arguments, "scenario"), arguments.get("profiles")
+        if not isinstance(names, list) or not names or not all(isinstance(name, str) and name.strip() and "\n" not in name for name in names):
+            raise ApiError(400, '"profiles" must be a list of profile names')
+        for name in names:
+            self._account(name)
+        if self._scenarios._get_scenario(scenario) is None:
+            raise ApiError(404, "There is no such scenario")
+        queue, before = self._operations.queue, {job["id"] for job in self._operations.queue.snapshot()}
+        approval = self._operations._pending_python
+        accepted = self._operations.runNow("\n".join(names), scenario, "unchanged", "")
+        if self._operations._pending_python is not approval:
+            raise ApiError(409, "This scenario contains Python code. Approve it once in the application window, then repeat the call")
+        if not accepted:
+            raise ApiError(400, str(getattr(self._app_state, "_message", "") or "The scenario was not started"))
+        return {"runs": [self._run_row(job) for job in queue.snapshot() if job["id"] not in before]}

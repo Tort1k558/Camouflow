@@ -65,7 +65,38 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
      def _probe_proxy_endpoint(self) -> bool:
          return self._proxy_service.probe_endpoint()
-@@ -417,6 +451,7 @@ class BrowserInterface:
+@@ -389,7 +423,30 @@ class BrowserInterface:
+     def _detect_browser_timezone(self) -> Optional[str]:
+         return self._proxy_service.detect_timezone()
+ 
++    # Set before start() to let scripts on this computer join the browser. Chromium engines only.
++    allow_automation = False
++    automation_url = ""
++    ready = False
++
++    def _automation_arguments(self) -> list[str]:
++        """The application keeps its private pipe; the port is an additional way in."""
++        if not self.allow_automation:
++            return []
++        Path(self.user_data_dir, "DevToolsActivePort").unlink(missing_ok=True)
++        return ["--remote-debugging-port=0"]
++
++    def _read_automation_url(self) -> str:
++        if not self.allow_automation or self.browser_engine == BROWSER_ENGINE_CAMOUFOX:
++            return ""
++        try:
++            port, path = Path(self.user_data_dir, "DevToolsActivePort").read_text(encoding="ascii").splitlines()[:2]
++            return f"ws://127.0.0.1:{int(port)}{path}"
++        except (OSError, ValueError):
++            self.logger.warning("The browser of %s did not report its automation address", self.profile_name)
++            return ""
++
+     async def start(self):
++        self.ready, self.automation_url = False, ""
+         self._last_native_close_report = None
+         self._lifecycle.reset_for_start()
+         self._storage_state_payload = self._load_storage_state_payload()
+@@ -417,6 +474,7 @@ class BrowserInterface:
              else:
                  await self._start_camoufox()
              await self._restore_storage_state()
@@ -73,12 +104,14 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -431,13 +466,18 @@ class BrowserInterface:
+@@ -431,13 +489,20 @@ class BrowserInterface:
          self.logger.info("%s context started for %s", self.browser_engine, self.profile_name)
          self.page.set_default_navigation_timeout(60000)
          self.page.set_default_timeout(60000)
 +        if self._session_keeper is not None:
 +            await self._session_keeper.start(self.context, self.page)
++        self.automation_url = self._read_automation_url()
++        self.ready = True
          self._notify_browser_ready()
  
      async def _start_camoufox(self) -> None:
@@ -93,7 +126,15 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          use_persistent = launch_kwargs.get("persistent_context", False)
          camoufox_result = await self._camoufox_ctx.__aenter__()
-@@ -494,15 +534,17 @@ class BrowserInterface:
+@@ -478,6 +543,7 @@ class BrowserInterface:
+             context_kwargs.pop("storage_state", None)
+             if use_persistent:
+                 persistent_kwargs = dict(launch_kwargs)
++                persistent_kwargs["args"] = [*(persistent_kwargs.get("args") or []), *self._automation_arguments()]
+                 persistent_kwargs.update(context_kwargs)
+                 self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
+                 self._cloakbrowser_context = self.context
+@@ -494,15 +560,17 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -113,7 +154,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,6 +560,15 @@ class BrowserInterface:
+@@ -518,6 +586,16 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -125,11 +166,12 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
 +                                   device=await asyncio.to_thread(profile_device, self.profile_root),
 +                                   screen=host_screen() if headless else None,
-+                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native")))
++                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native")),
++                                   extra_arguments=tuple(self._automation_arguments()))
          self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
          self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())
          self.browser = self.context.browser
-@@ -587,6 +638,10 @@ class BrowserInterface:
+@@ -587,6 +665,10 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -802,15 +844,19 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          ], parent=self)
          self._selection_model = DictListModel(["name"], parent=self)
          self._stages_model = DictListModel(["name", "count", "selected"], parent=self)
-@@ -82,6 +86,7 @@ class ProfilesBridge(QObject):
+@@ -80,8 +84,11 @@ class ProfilesBridge(QObject):
+         self._browser_resources: Dict[str, Dict[str, Any]] = {}
+         self._live_server_profile_ids: Dict[str, str] = {}
          self._live_server_clients = {}
++        # Profiles being opened by the local API, with whether to hide the window.
++        self.automation_requests: Dict[str, bool] = {}
          self._pending_starts = {}
          self._browser_stops = {}
 +        self._browser_threads = {}
          self._cookie_request_id = 0
          self._heartbeat_in_flight = False
          self._app_state = app_state
-@@ -459,6 +464,7 @@ class ProfilesBridge(QObject):
+@@ -459,6 +466,7 @@ class ProfilesBridge(QObject):
                  browser_label = "Camoufox"
              rows.append({
                  "name": name,
@@ -818,7 +864,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  "id": str(acc.get("id") or f"#{index:04d}"),
                  "browser": browser_label,
                  "proxy": self._proxy_label(acc),
-@@ -484,7 +490,7 @@ class ProfilesBridge(QObject):
+@@ -484,7 +492,7 @@ class ProfilesBridge(QObject):
          query = self._search_query
          self._model.set_rows(
              row for row in self._profile_rows
@@ -827,7 +873,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          )
  
      @pyqtSlot(str)
-@@ -563,6 +569,51 @@ class ProfilesBridge(QObject):
+@@ -563,6 +571,51 @@ class ProfilesBridge(QObject):
              return f"Profile {name} created"
          self._mutate(work)
  
@@ -879,7 +925,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      def _take_server_proxy_from_pool(self, client, pool_name: str) -> str:
          """Resolve an available pool connection or fail without a direct fallback."""
          rows = client.proxies()
-@@ -675,6 +726,7 @@ class ProfilesBridge(QObject):
+@@ -675,6 +728,7 @@ class ProfilesBridge(QObject):
              "proxy_url": account_proxy(acc),
              "name": str(acc.get("name") or ""),
              "stage": str(acc.get("stage") or ""),
@@ -887,7 +933,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              "proxy_host": str(acc.get("proxy_host") or ""),
              "proxy_port": "" if acc.get("proxy_port") in (None, "") else str(acc.get("proxy_port")),
              "proxy_user": str(acc.get("proxy_user") or ""),
-@@ -970,6 +1022,70 @@ class ProfilesBridge(QObject):
+@@ -970,6 +1024,70 @@ class ProfilesBridge(QObject):
                      options.append({"label": pool + " / " + self._proxy_label(parsed), "pool": pool, "value": value})
          return options
  
@@ -958,7 +1004,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str, str)
      def saveProfileForm(self, original, payload):
          if not self._ensure_allowed("manager"):
-@@ -977,8 +1093,9 @@ class ProfilesBridge(QObject):
+@@ -977,8 +1095,9 @@ class ProfilesBridge(QObject):
          try:
              form = json.loads(payload)
              name = str(form["name"]).strip()
@@ -970,7 +1016,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          except (ValueError, KeyError, TypeError) as exc:
              self._emit_message(str(exc))
              return
-@@ -992,8 +1109,10 @@ class ProfilesBridge(QObject):
+@@ -992,8 +1111,10 @@ class ProfilesBridge(QObject):
              engine = str(form.get("engine") or "camoufox")
              key = browser_settings_key(engine)
              settings = dict(self._settings_dict(account.get(key)) or {})
@@ -982,7 +1028,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  settings.pop(field, None)
                  if value:
                      settings[field] = int(value) if field == "hardware_concurrency" else value
-@@ -1039,6 +1158,8 @@ class ProfilesBridge(QObject):
+@@ -1039,6 +1160,8 @@ class ProfilesBridge(QObject):
                      updates = {"name": name, "stage": form.get("stage") or "", "_browser_engine": engine,
                                 key: settings, "proxy_host": "", "proxy_port": None, "proxy_user": "",
                                 "proxy_password": "", "proxy_scheme": "socks5", "proxy_pool": pool, **parsed}
@@ -991,7 +1037,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      db_update_account(original, updates)
                      for details in pools.values():
                          for entry in details.get("proxies", []):
-@@ -1064,12 +1185,9 @@ class ProfilesBridge(QObject):
+@@ -1064,12 +1187,9 @@ class ProfilesBridge(QObject):
      def _cookie_draft(raw: str) -> List[Dict[str, Any]]:
          if not str(raw or "").strip():
              raise ValueError("Cookies JSON is empty; use [] only to explicitly clear cookies")
@@ -1007,7 +1053,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          clean = []
          for index, cookie in enumerate(cookies, start=1):
              if not isinstance(cookie, dict) or any(not isinstance(cookie.get(key), str) for key in ("name", "domain", "value")):
-@@ -1286,6 +1404,23 @@ class ProfilesBridge(QObject):
+@@ -1286,6 +1406,23 @@ class ProfilesBridge(QObject):
              return f"Profile {name} deleted"
          self._mutate(work, [name])
  
@@ -1031,7 +1077,27 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str)
      def startProfile(self, name: str) -> None:  # noqa: N802
          if getattr(self, "operations", None) and self.operations.isReserved(name):
-@@ -1359,6 +1494,7 @@ class ProfilesBridge(QObject):
+@@ -1334,6 +1471,7 @@ class ProfilesBridge(QObject):
+                 if operations:
+                     operations._release([name])
+                 if error or canceled.is_set() or session != get_server_session():
++                    getattr(self, "automation_requests", {}).pop(name, None)
+                     if profile_id:
+                         threading.Thread(target=lambda: self._release_server_lock(client, profile_id), daemon=True).start()
+                     if error:
+@@ -1349,8 +1487,11 @@ class ProfilesBridge(QObject):
+ 
+     def _start_prepared(self, name, acc):
+         proxy = self._proxy_for(acc)
++        requested = getattr(self, "automation_requests", {}).pop(name, None)
+         engine = str(acc.get("_browser_engine") or acc.get("browser_engine") or "camoufox")
+         settings = self._settings_dict(acc.get(browser_settings_key(engine)))
++        if requested:
++            settings = {**(settings or {}), "headless": True}
+         try:
+             browser = BrowserInterface(
+                 profile_name=name,
+@@ -1359,10 +1500,12 @@ class ProfilesBridge(QObject):
                  browser_engine=engine,
                  browser_settings=settings,
                  storage_scope=acc.get("_storage_scope"),
@@ -1039,7 +1105,12 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              )
          except Exception as exc:
              self._on_browser_failed(name, None, exc)
-@@ -1390,13 +1526,26 @@ class ProfilesBridge(QObject):
+             return
++        browser.allow_automation = requested is not None
+         stopped = threading.Event()
+         self._browser_stops[name] = stopped
+         browser.add_ready_callback(lambda: self.uiCall.emit(self._render_accounts))
+@@ -1390,13 +1533,26 @@ class ProfilesBridge(QObject):
              else:
                  self.uiCall.emit(lambda: self._on_browser_closed(name, browser))
  
@@ -1067,7 +1138,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1406,6 +1555,7 @@ class ProfilesBridge(QObject):
+@@ -1406,6 +1562,7 @@ class ProfilesBridge(QObject):
  
      def _on_browser_closed(self, name: str, browser: BrowserInterface) -> None:
          self._browser_stops.pop(name, None)
@@ -1075,7 +1146,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1530,11 +1680,11 @@ class ProfilesBridge(QObject):
+@@ -1530,11 +1687,11 @@ class ProfilesBridge(QObject):
                              webgl: (() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); return gl ? { vendor: gl.getParameter(gl.VENDOR), renderer: gl.getParameter(gl.RENDERER) } : null; })()
                          })""")
                          if engine == "native":
@@ -1531,16 +1602,17 @@ diff --git a/app/ui/bridge/settings.py b/app/ui/bridge/settings.py
 diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 --- a/app/ui/qml_app.py
 +++ b/app/ui/qml_app.py
-@@ -23,6 +23,8 @@ from app.version import APP_VERSION
+@@ -23,6 +23,9 @@ from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
  from app.ui.bridge.recorder import RecorderBridge
++from app.ui.bridge.api import ApiBridge
 +from app.ui.bridge.extensions import ExtensionsBridge
 +from app.ui.bridge.glint import GlintBridge
  from app.ui.bridge.profiles import ProfilesBridge
  from app.ui.bridge.proxies import ProxiesBridge
  from app.ui.bridge.scenarios import ScenariosBridge
-@@ -54,6 +56,8 @@ class QmlApplication:
+@@ -54,6 +57,8 @@ class QmlApplication:
          self.root_dir = self._resource_path("app/qml")
          self.state = AppState()
          self.profiles = ProfilesBridge(self.state)
@@ -1549,21 +1621,28 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -81,6 +85,8 @@ class QmlApplication:
+@@ -77,10 +82,14 @@ class QmlApplication:
+         self.profiles.modelChanged.connect(self.ai.refresh)
+         self.user = UserBridge(self.state)
+         self.dashboard = DashboardBridge(self.profiles, self.state)
++        self.api = ApiBridge(self.profiles, self.scenarios, self.operations, self.state)
+         self._connect_messages()
          self._install_context()
          self._install_icon()
          QTimer.singleShot(4000, self.user.maybeAutoSync)
++        self.app.aboutToQuit.connect(self.api.shutdown)
 +        self.app.aboutToQuit.connect(self.glint.shutdown)
 +        self.app.aboutToQuit.connect(self.profiles.shutdown)
          self.app.aboutToQuit.connect(self._workspace_lock.unlock)
  
      def _resource_path(self, relative: str) -> Path:
-@@ -125,6 +131,8 @@ class QmlApplication:
+@@ -125,6 +134,9 @@ class QmlApplication:
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
          context.setContextProperty("LogsBridge", self.logs)
          context.setContextProperty("logsBridge", self.logs)
 +        context.setContextProperty("glintBridge", self.glint)
 +        context.setContextProperty("extensionsBridge", self.extensions)
++        context.setContextProperty("apiBridge", self.api)
          context.setContextProperty("SettingsBridge", self.settings)
          context.setContextProperty("settingsBridge", self.settings)
          context.setContextProperty("UserBridge", self.user)

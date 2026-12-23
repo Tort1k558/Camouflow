@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+- **Local API for your own scripts**, off by default. Open a CloakBrowser or Glint profile and
+  connect Playwright or Puppeteer to it, create profiles, and run scenarios on any profile.
+  It listens only on this computer, needs a key and refuses web pages. See docs/LOCAL_API.md.
+
 ## 0.4.12 - 2026-12-23
 
 Extensions from the stores by link, many profiles at once, notes, and cookies from other tools.

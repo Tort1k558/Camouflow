@@ -84,6 +84,8 @@ class ProfilesBridge(QObject):
         self._browser_resources: Dict[str, Dict[str, Any]] = {}
         self._live_server_profile_ids: Dict[str, str] = {}
         self._live_server_clients = {}
+        # Profiles being opened by the local API, with whether to hide the window.
+        self.automation_requests: Dict[str, bool] = {}
         self._pending_starts = {}
         self._browser_stops = {}
         self._browser_threads = {}
@@ -1469,6 +1471,7 @@ class ProfilesBridge(QObject):
                 if operations:
                     operations._release([name])
                 if error or canceled.is_set() or session != get_server_session():
+                    getattr(self, "automation_requests", {}).pop(name, None)
                     if profile_id:
                         threading.Thread(target=lambda: self._release_server_lock(client, profile_id), daemon=True).start()
                     if error:
@@ -1484,8 +1487,11 @@ class ProfilesBridge(QObject):
 
     def _start_prepared(self, name, acc):
         proxy = self._proxy_for(acc)
+        requested = getattr(self, "automation_requests", {}).pop(name, None)
         engine = str(acc.get("_browser_engine") or acc.get("browser_engine") or "camoufox")
         settings = self._settings_dict(acc.get(browser_settings_key(engine)))
+        if requested:
+            settings = {**(settings or {}), "headless": True}
         try:
             browser = BrowserInterface(
                 profile_name=name,
@@ -1499,6 +1505,7 @@ class ProfilesBridge(QObject):
         except Exception as exc:
             self._on_browser_failed(name, None, exc)
             return
+        browser.allow_automation = requested is not None
         stopped = threading.Event()
         self._browser_stops[name] = stopped
         browser.add_ready_callback(lambda: self.uiCall.emit(self._render_accounts))

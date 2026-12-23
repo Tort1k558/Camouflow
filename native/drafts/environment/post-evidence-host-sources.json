@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "bf313054f63264ecefc961c5d22a8ad1093fb1db7665c18cb3cd39f1e8942fe3",
+  "patch_sha256": "e7a422efcdec23b94bfaf71ca68af18d7d23a6760536940c1cbfe1adf93bd5ff",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -30,9 +30,11 @@
     "app/core/session_snapshot.py",
     "app/services/cookie_formats.py",
     "app/services/diagnostics.py",
+    "app/services/local_api.py",
     "app/services/partners.py",
     "app/services/profile_batch.py",
     "app/services/step_form.py",
+    "app/ui/bridge/api.py",
     "app/ui/bridge/extensions.py",
     "app/ui/bridge/glint.py"
   ]

@@ -423,7 +423,30 @@ class BrowserInterface:
     def _detect_browser_timezone(self) -> Optional[str]:
         return self._proxy_service.detect_timezone()
 
+    # Set before start() to let scripts on this computer join the browser. Chromium engines only.
+    allow_automation = False
+    automation_url = ""
+    ready = False
+
+    def _automation_arguments(self) -> list[str]:
+        """The application keeps its private pipe; the port is an additional way in."""
+        if not self.allow_automation:
+            return []
+        Path(self.user_data_dir, "DevToolsActivePort").unlink(missing_ok=True)
+        return ["--remote-debugging-port=0"]
+
+    def _read_automation_url(self) -> str:
+        if not self.allow_automation or self.browser_engine == BROWSER_ENGINE_CAMOUFOX:
+            return ""
+        try:
+            port, path = Path(self.user_data_dir, "DevToolsActivePort").read_text(encoding="ascii").splitlines()[:2]
+            return f"ws://127.0.0.1:{int(port)}{path}"
+        except (OSError, ValueError):
+            self.logger.warning("The browser of %s did not report its automation address", self.profile_name)
+            return ""
+
     async def start(self):
+        self.ready, self.automation_url = False, ""
         self._last_native_close_report = None
         self._lifecycle.reset_for_start()
         self._storage_state_payload = self._load_storage_state_payload()
@@ -468,6 +491,8 @@ class BrowserInterface:
         self.page.set_default_timeout(60000)
         if self._session_keeper is not None:
             await self._session_keeper.start(self.context, self.page)
+        self.automation_url = self._read_automation_url()
+        self.ready = True
         self._notify_browser_ready()
 
     async def _start_camoufox(self) -> None:
@@ -518,6 +543,7 @@ class BrowserInterface:
             context_kwargs.pop("storage_state", None)
             if use_persistent:
                 persistent_kwargs = dict(launch_kwargs)
+                persistent_kwargs["args"] = [*(persistent_kwargs.get("args") or []), *self._automation_arguments()]
                 persistent_kwargs.update(context_kwargs)
                 self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                 self._cloakbrowser_context = self.context
@@ -568,7 +594,8 @@ class BrowserInterface:
         configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
                                    device=await asyncio.to_thread(profile_device, self.profile_root),
                                    screen=host_screen() if headless else None,
-                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native")))
+                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native")),
+                                   extra_arguments=tuple(self._automation_arguments()))
         self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
         self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())
         self.browser = self.context.browser

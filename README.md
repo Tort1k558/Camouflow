@@ -120,6 +120,7 @@ Glint has a separate [Chromium build guide](native/BUILDING.md).
 [Hosted tasks](docs-site/docs/hosted-tasks.md) ·
 [Team center](docs-site/docs/team-center.md) ·
 [Python scenarios](docs-site/docs/python-scripting.md) ·
+[Local API](docs/LOCAL_API.md) ·
 [API](https://camouflow.site/api) · [Changelog](CHANGELOG.md)
 
 <details>

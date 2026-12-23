@@ -53,6 +53,43 @@ Flickable {
 
         SettingsSection {
             width: parent.width
+            height: apiBody.implicitHeight + 96
+            title: "Local API"
+            subtitle: "Open profiles and run scenarios from your own scripts"
+            icon: "link"
+            accent: Theme.primary
+            Column {
+                id: apiBody
+                width: parent.width
+                spacing: 12
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    Text { text: "Accept requests from programs on this computer"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    PlainCheckBox { objectName: "apiEnabled"; Accessible.name: "Local API"; checked: apiBridge.enabled; onToggled: apiBridge.setEnabled(checked) }
+                }
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    visible: apiBridge.enabled
+                    FormField { id: apiPort; objectName: "apiPort"; Layout.preferredWidth: 180; label: "Port"; text: String(apiBridge.port); onEditingFinished: apiBridge.setPort(text) }
+                    PrimaryButton { Layout.alignment: Qt.AlignBottom; text: "Copy key"; secondary: true; onClicked: apiBridge.copyKey() }
+                    PrimaryButton { Layout.alignment: Qt.AlignBottom; text: "New key"; secondary: true; onClicked: apiKeyDialog.ask("Replace the key? Scripts with the current key will stop working.", function() { apiBridge.newKey() }, "Replace") }
+                    PrimaryButton { Layout.alignment: Qt.AlignBottom; text: "How to use"; secondary: true; onClicked: Qt.openUrlExternally("https://github.com/Tort1k558/Camouflow/blob/main/docs/LOCAL_API.md") }
+                    Item { Layout.fillWidth: true }
+                }
+                Text {
+                    objectName: "apiStatus"
+                    width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 11
+                    color: apiBridge.error !== "" ? Theme.danger : Theme.muted
+                    text: apiBridge.error !== "" ? apiBridge.error
+                          : apiBridge.enabled ? "Working at " + apiBridge.address + ". Anyone with the key can control your profiles, so keep it private."
+                          : "Off. When on, scripts can connect Playwright or Puppeteer to CloakBrowser and Glint profiles and run scenarios on all of them."
+                }
+            }
+            ConfirmDialog { id: apiKeyDialog }
+        }
+
+        SettingsSection {
+            width: parent.width
             height: 294
             title: "App Settings"
             subtitle: "Runtime configuration"
