@@ -33,8 +33,21 @@ def chromium_version(executable: Path) -> str:
     return subprocess.run(["powershell", "-NoProfile", "-Command", command], check=True, capture_output=True, text=True).stdout.strip()
 
 
+def check_settings(build: Path) -> None:
+    """Refuse a build made with other settings than args.gn next to this script."""
+    def read(path: Path) -> dict[str, str]:
+        lines = (line.split("#", 1)[0] for line in path.read_text(encoding="utf-8").splitlines())
+        return {name.strip(): value.strip() for name, _, value in (line.partition("=") for line in lines) if value}
+
+    expected, actual = read(Path(__file__).with_name("args.gn")), read(build / "args.gn") if (build / "args.gn").is_file() else {}
+    different = sorted(name for name in expected.keys() | actual.keys() if expected.get(name) != actual.get(name))
+    if different:
+        raise SystemExit("the build has other settings: " + ", ".join(different))
+
+
 def main() -> None:
     build, version, output = Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]).resolve()
+    check_settings(build)
     names = [name for name in FILES if (build / name).is_file()]
     missing = REQUIRED - set(names)
     if missing:

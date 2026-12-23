@@ -1,0 +1,24 @@
+# Build settings of the Glint browser given to people.
+is_debug = false
+is_component_build = false
+is_chrome_branded = false
+generate_about_credits = true
+
+# An official build needs link-time optimization, which does not fit into 24 GB of memory.
+is_official_build = false
+# Non-official builds enable internal debug checks by default. They made pages several times
+# slower than in Chrome and stop the browser where a released one continues.
+dcheck_always_on = false
+
+# H.264 and AAC, as in Chrome: many sites offer no other video.
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+# Heavy links share one slot; --jobs still controls compile parallelism.
+concurrent_links = 1
+use_remoteexec = false
+# Bind the build to the actual source revision, not the dummy stamp.
+use_dummy_lastchange = false
