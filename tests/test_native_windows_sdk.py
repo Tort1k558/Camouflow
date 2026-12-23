@@ -196,6 +196,9 @@ def toolchain_preparation_fixture(local_toolchain_fixture, monkeypatch):
     from scripts import native_build as build
     from scripts import native_windows_toolchain as prep
 
+    # The machine that runs the tests may have less free space than a real build needs.
+    space = prep.shutil.disk_usage(local_toolchain_fixture[0])
+    monkeypatch.setattr(prep.shutil, "disk_usage", lambda _: space._replace(free=1024**4))
     workspace, sdk_root, vc, _, _ = local_toolchain_fixture
     (workspace / "chromium/src/build/win_toolchain.json").unlink()
     candidate = build.load_candidate("upstream-156")
