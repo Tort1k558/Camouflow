@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+- **Glint, our own browser, can be installed.** Open Browser engines, choose Glint and press Install (200 MB).
+  It is Chromium 159 with a small set of open patches: profiles differ in processor, memory and text
+  rendering and stay the same after a restart. Video and sound work as in Chrome, extensions of the
+  current format (Manifest V3) too. It is a preview: the graphics card, sound and screen are those of
+  your computer, and no browser is guaranteed to pass every check.
+- **Installing Glint waits for the antivirus.** Windows refused to move the unpacked browser while it was
+  being scanned, and the installation failed.
+
 ## 0.4.21 - 2026-12-24
 
 Start scenarios on your computer from anywhere, and open team profiles already signed in.

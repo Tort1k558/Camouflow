@@ -1,3 +1,4 @@
+import sys
 import hashlib
 import json
 import threading
@@ -139,3 +140,18 @@ def test_app_without_a_package_explains_itself(workspace, monkeypatch):
     monkeypatch.setattr(glint_install, "RELEASE", None)
     with pytest.raises(ValueError, match="no Glint package"):
         glint_install.install()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows refuses to move a folder with an open file")
+def test_an_antivirus_reading_the_new_files_only_delays_the_installation(tmp_path):
+    folder = tmp_path / "payload"
+    folder.mkdir()
+    (folder / "chrome.dll").write_bytes(b"x")
+    scanner = (folder / "chrome.dll").open("rb")
+    timer = threading.Timer(1.2, scanner.close)
+    timer.start()
+    glint_install._wait_until_movable(folder, 15)
+    timer.join()
+    assert [path.name for path in tmp_path.iterdir()] == ["payload"] and (folder / "chrome.dll").read_bytes() == b"x"
+    with (folder / "chrome.dll").open("rb"), pytest.raises(OSError, match="antivirus"):
+        glint_install._wait_until_movable(folder, 0.6)

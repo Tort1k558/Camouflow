@@ -14,6 +14,7 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -25,6 +26,7 @@ CHUNK = 1024 * 1024
 ATTEMPTS = 3
 NOT_INSTALLED = "Glint is not installed. Open Browser engines, choose Glint and press Install."
 _LOCK = threading.Lock()
+MOVE_SECONDS = 90.0
 
 
 @dataclass(frozen=True)
@@ -36,7 +38,12 @@ class GlintRelease:
 
 
 # Set together with the published package. None means this build of the app offers no download.
-RELEASE: Optional[GlintRelease] = None
+RELEASE: Optional[GlintRelease] = GlintRelease(
+    "159.0.8154.113",
+    "https://github.com/Tort1k558/Camouflow/releases/download/glint-159.0.8154.113/glint-159.0.8154.113-windows-x64.tar.gz",
+    "3d427e07dcc741dca7ba87f1bc425405f7e43422918aaae43ec080fa23e826aa",
+    209982020,
+)
 
 
 class Cancelled(RuntimeError):
@@ -110,6 +117,40 @@ def _download(release: GlintRelease, target: Path, progress: Callable[[int, int]
         raise ValueError("The downloaded package differs from the published one")
 
 
+def _wait_until_movable(folder: Path, seconds: float = MOVE_SECONDS) -> None:
+    """An antivirus opens fresh files to scan them, and Windows then refuses to move their folder."""
+    probe = folder.with_name(folder.name + "-probe")
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            folder.rename(probe)
+            break
+        except PermissionError:
+            if time.monotonic() >= end:
+                raise OSError("Windows does not let CamouFlow move the unpacked browser. An antivirus may be checking it: "
+                              "wait a minute and press Install again") from None
+            time.sleep(0.5)
+    for attempt in range(20):
+        try:
+            probe.rename(folder)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.5)
+
+
+def _patient_store(base, root: Path):
+    class Store(base):
+        def _inspect_directory(self, release: Path, digest: str) -> dict:
+            metadata = super()._inspect_directory(release, digest)
+            if release.name == "payload":  # verified and about to be moved into place
+                _wait_until_movable(release)
+            return metadata
+
+    return Store(root)
+
+
 def _remove_unused(root: Path) -> None:
     """Keep the active and the previous version; a browser in use cannot be deleted and stays for next time."""
     try:
@@ -154,7 +195,7 @@ def install(progress: Callable[[int, int], None] = lambda done, total: None, sta
                     if attempt == ATTEMPTS:
                         raise OSError(f"Cannot download Glint: {type(error).__name__}") from error
             stage("Checking and unpacking")
-            store = NativeBinaryStore(root)
+            store = _patient_store(NativeBinaryStore, root)
             metadata = store.install_archive(package, release.sha256)
         finally:
             package.unlink(missing_ok=True)
