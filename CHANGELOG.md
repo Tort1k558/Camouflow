@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-24
+
+Glint, our own Chromium browser, installs with one button.
+
 - **Glint, our own browser, can be installed.** Open Browser engines, choose Glint and press Install (200 MB).
   It is Chromium 159 with a small set of open patches: profiles differ in processor, memory and text
   rendering and stay the same after a restart. Video and sound work as in Chrome, extensions of the
