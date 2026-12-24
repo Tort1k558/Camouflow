@@ -25,6 +25,13 @@ class ApiError(Exception):
         self.status = status
 
 
+class Reply:
+    """An answer with its own status; without a body for messages that need no answer."""
+
+    def __init__(self, status: int, body: Optional[Dict[str, Any]] = None) -> None:
+        self.status, self.body = status, body
+
+
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
     # On Windows address reuse would let two programs share the port.
@@ -104,6 +111,8 @@ class LocalApi:
                 known = any(path == address.path.rstrip("/") for _, path in self._routes)
                 raise ApiError(405 if known else 404, "Wrong method for this address" if known else "Unknown address")
             status, result = 200, handler(self._arguments(request, method, address.query))
+            if isinstance(result, Reply):
+                status, result = result.status, result.body
         except ApiError as error:
             status, result = error.status, {"error": str(error)}
         except OSError:
@@ -111,7 +120,7 @@ class LocalApi:
         except Exception as error:
             LOGGER.exception("Local API call failed")
             status, result = 500, {"error": f"Internal error: {type(error).__name__}"}
-        data = json.dumps(result, ensure_ascii=False).encode("utf-8")
+        data = b"" if status == 202 else json.dumps(result, ensure_ascii=False).encode("utf-8")
         try:
             request.send_response(status)
             request.send_header("Content-Type", "application/json; charset=utf-8")

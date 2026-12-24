@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+- **AI agents work in your profiles.** Turn on the local API in Settings, press Connect an AI agent and paste the
+  settings into Claude Code, Cursor or another agent with MCP support. It can open a profile, read pages,
+  click, type, take screenshots and run your scenarios, with the cookies and proxy of that profile, in
+  every browser including Camoufox. It cannot open files of your computer.
 - **Notes and states for team profiles.** Mark a profile as warming up, ready, blocked or needing a check and
   leave a note: colleagues see both in the list, in the app and in the console.
 

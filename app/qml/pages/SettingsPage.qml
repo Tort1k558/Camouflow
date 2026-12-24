@@ -105,8 +105,8 @@ Flickable {
         SettingsSection {
             width: parent.width
             height: apiBody.implicitHeight + 96
-            title: "Local API"
-            subtitle: "Open profiles and run scenarios from your own scripts"
+            title: "AI agents and local API"
+            subtitle: "For AI agents such as Claude and Cursor, and for your own scripts"
             icon: "link"
             accent: Theme.primary
             Column {
@@ -124,6 +124,7 @@ Flickable {
                     FormField { id: apiPort; objectName: "apiPort"; Layout.preferredWidth: 180; label: "Port"; text: String(apiBridge.port); onEditingFinished: apiBridge.setPort(text) }
                     PrimaryButton { Layout.alignment: Qt.AlignBottom; text: "Copy key"; secondary: true; onClicked: apiBridge.copyKey() }
                     PrimaryButton { Layout.alignment: Qt.AlignBottom; text: "New key"; secondary: true; onClicked: apiKeyDialog.ask("Replace the key? Scripts with the current key will stop working.", function() { apiBridge.newKey() }, "Replace") }
+                    PrimaryButton { objectName: "copyAgent"; Layout.alignment: Qt.AlignBottom; text: "Connect an AI agent"; onClicked: apiBridge.copyAgentSetup() }
                     PrimaryButton { Layout.alignment: Qt.AlignBottom; text: "How to use"; secondary: true; onClicked: Qt.openUrlExternally("https://github.com/Tort1k558/Camouflow/blob/main/docs/LOCAL_API.md") }
                     Item { Layout.fillWidth: true }
                 }
@@ -133,7 +134,7 @@ Flickable {
                     color: apiBridge.error !== "" ? Theme.danger : Theme.muted
                     text: apiBridge.error !== "" ? apiBridge.error
                           : apiBridge.enabled ? "Working at " + apiBridge.address + ". Anyone with the key can control your profiles, so keep it private."
-                          : "Off. When on, scripts can connect Playwright or Puppeteer to CloakBrowser and Glint profiles and run scenarios on all of them."
+                          : "Off. When on, an AI agent can work in your profiles, and scripts can connect Playwright or Puppeteer to CloakBrowser and Glint."
                 }
             }
             ConfirmDialog { id: apiKeyDialog }

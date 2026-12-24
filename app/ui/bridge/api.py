@@ -13,6 +13,7 @@ from PyQt6.QtGui import QGuiApplication
 
 from app.core.extensions import ENGINE_NAMES
 from app.services.local_api import ApiError, LocalApi
+from app.services.mcp_server import McpServer
 from app.services.server_client import get_server_session
 from app.services.profile_trash import make_room
 from app.storage.db import db_add_account, db_get_accounts, db_get_setting, db_set_settings
@@ -46,7 +47,11 @@ class ApiBridge(QObject):
         self._failures: Dict[str, str] = {}
         self._call.connect(self._execute)
         profiles.message.connect(self._remember_failure)
+        self._mcp = McpServer({"profiles": lambda arguments: self._on_main(self._list_profiles), "open": self._open_profile, "close": self._close_profile,
+                               "scenarios": lambda arguments: self._on_main(self._list_scenarios), "runs": self._list_runs, "run": lambda arguments: self._on_main(lambda: self._run(arguments))},
+                              lambda name: self._on_main(lambda: self._ready_browser(name)))
         self._api = LocalApi({
+            ("POST", "/mcp"): self._mcp.answer,
             ("GET", "/v1/status"): lambda arguments: {"application": "CamouFlow", "version": APP_VERSION},
             ("GET", "/v1/profiles"): lambda arguments: self._on_main(self._list_profiles),
             ("POST", "/v1/profiles"): lambda arguments: self._on_main(lambda: self._create_profile(arguments)),
@@ -125,6 +130,16 @@ class ApiBridge(QObject):
         QGuiApplication.clipboard().setText(str(db_get_setting("local_api_key") or ""))
         if self._app_state is not None:
             self._app_state.notify("The API key is copied")
+
+    @pyqtSlot()
+    def copyAgentSetup(self) -> None:  # noqa: N802
+        """The settings most agents accept: Claude Code, Cursor, Windsurf, VS Code."""
+        import json
+
+        setup = {"mcpServers": {"camouflow": {"type": "http", "url": f"http://127.0.0.1:{self.port}/mcp", "headers": {"Authorization": "Bearer " + str(db_get_setting("local_api_key") or "")}}}}
+        QGuiApplication.clipboard().setText(json.dumps(setup, indent=2))
+        if self._app_state is not None:
+            self._app_state.notify("Agent settings are copied. They contain your key")
 
     def shutdown(self) -> None:
         self._api.stop()
@@ -228,6 +243,11 @@ class ApiBridge(QObject):
                 raise ApiError(502, "The browser did not start: " + (failure or "it was closed"))
             time.sleep(0.15)
         raise ApiError(504, "The browser is still starting")
+
+    def _ready_browser(self, name: str) -> Any:
+        self._account(name)
+        browser = self._profiles._live_browsers.get(name)
+        return browser if browser is not None and browser.ready else None
 
     def _close_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
         name = _text(arguments, "name")

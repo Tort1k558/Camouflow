@@ -85,6 +85,7 @@ class BrowserInterface:
     ) -> None:
         self.profile_name = profile_name
         self._restore_tabs = bool(restore_tabs)
+        self.loop = None  # the event loop this browser lives in, for calls from other threads
         self._session_keeper = None
         self.proxy = proxy
         self.keep_browser_open = keep_browser_open
@@ -446,6 +447,7 @@ class BrowserInterface:
             return ""
 
     async def start(self):
+        self.loop = asyncio.get_running_loop()
         self.ready, self.automation_url = False, ""
         self._last_native_close_report = None
         self._lifecycle.reset_for_start()

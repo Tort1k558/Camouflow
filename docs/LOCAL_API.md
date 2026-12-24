@@ -1,7 +1,7 @@
 # Local API
 
 Open profiles and run scenarios from your own scripts. The API is off until you enable it in
-**Settings → Local API**. It works in the local workspace while the application is open.
+**Settings → AI agents and local API**. It works in the local workspace while the application is open.
 
 - It listens only on `127.0.0.1` (port `36120` unless changed) and refuses requests from web pages.
 - Every request needs the key from Settings: `Authorization: Bearer KEY`.
@@ -17,6 +17,28 @@ Open profiles and run scenarios from your own scripts. The API is off until you 
 | `GET /v1/scenarios` | | names and descriptions |
 | `POST /v1/runs` | `scenario`, `profiles` (a list) | starts the scenario and returns run ids |
 | `GET /v1/runs?id=ID` | | status and error of one run; without `id`, of all |
+
+## AI agents (MCP)
+
+An agent with MCP support can work in your profiles, in all three browsers including Camoufox.
+
+1. Turn the API on and press **Connect an AI agent**. The settings, with your key, are now in the clipboard.
+2. Paste them into the MCP settings of your agent (an `mcpServers` block, for example `.mcp.json` of Claude Code
+   or `mcp.json` of Cursor). In Claude Code one command does the same:
+
+```
+claude mcp add --transport http camouflow http://127.0.0.1:36120/mcp --header "Authorization: Bearer KEY"
+```
+
+3. Ask, for example: "Open the profile Shop 01 and tell me what is new in the orders".
+
+The agent can list, open and close profiles, read pages and tables, click, type, choose, scroll, switch tabs, take
+screenshots and run saved scenarios. It cannot open local files, run its own code or create profiles.
+
+- It acts with the sign-ins of the profile. Give it only the profiles and tasks you would give to a person.
+- What it reads, including page text and screenshots, goes to the provider of that agent.
+- A page can contain text written to mislead an agent. Watch actions that send, buy or delete something.
+- Do not commit the file with the key. **New key** disconnects everyone who has the old one.
 
 ## Playwright
 

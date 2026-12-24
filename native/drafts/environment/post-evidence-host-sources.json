@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "5c0482156c5829a4b12fbfc0659ab2df65b3a3bc5b63c2b8f64e8b6fa09522ba",
+  "patch_sha256": "c3ed6dbf2c1a7fd8b9bb2c5df48feddd46f7b7bf05476cc5c88376afac820b97",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -42,6 +42,7 @@
     "app/services/cookie_formats.py",
     "app/services/diagnostics.py",
     "app/services/local_api.py",
+    "app/services/mcp_server.py",
     "app/services/partners.py",
     "app/services/profile_batch.py",
     "app/services/profile_bulk.py",
