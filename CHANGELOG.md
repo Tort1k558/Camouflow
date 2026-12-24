@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+## 0.5.2 - 2026-12-24
+
+AI agents such as Claude Code and Cursor can work in your profiles.
+
 - **AI agents work in your profiles.** Turn on the local API in Settings, press Connect an AI agent and paste the
   settings into Claude Code, Cursor or another agent with MCP support. It can open a profile, read pages,
   click, type, take screenshots and run your scenarios, with the cookies and proxy of that profile, in
