@@ -15,6 +15,9 @@ from typing import Any, Dict
 
 PREFIX = "CAMOU_CONFIG_"
 CHUNK = 2047 if sys.platform == "win32" else 32767
+# Firefox on Windows stops drawing a window that other windows cover completely. A click of a scenario waits
+# for the next drawing, so it never ended in the lower of two profiles. Pages cannot read this preference.
+KEEP_DRAWING = {"widget.windows.window_occlusion_tracking.enabled": False}
 _HOST_MARK = {"win32": "windows nt", "darwin": "macintosh", "linux": "linux"}
 
 
@@ -47,6 +50,7 @@ def with_own_fonts(options: Dict[str, Any]) -> Dict[str, Any]:
 
 def finalize(kwargs: Dict[str, Any]) -> Dict[str, Any]:
     """Arguments for AsyncCamoufox. Fonts chosen by the user and virtual displays are left to the wrapper."""
+    kwargs = {**kwargs, "firefox_user_prefs": {**KEEP_DRAWING, **(kwargs.get("firefox_user_prefs") or {})}}
     if kwargs.get("fonts") or kwargs.get("headless") == "virtual":
         return kwargs
     from camoufox.utils import launch_options

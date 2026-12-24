@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.core.glint_launch import DEVICE_FILE, GlintDevice, accept_languages, for_launch, host_screen, profile_device
+from app.core.glint_launch import DEVICE_FILE, GlintDevice, accept_languages, for_launch, host_screen, profile_device, set_aside_unfinished
 from app.core.native.privacy import NativePrivacyPolicy
 from app.core.native.configuration import NativeConfiguration
 
@@ -133,3 +133,33 @@ def test_hidden_browser_has_an_ordinary_name_and_screen():
 def test_host_screen_is_plausible():
     width, height, taskbar, scale = host_screen()
     assert width >= 1024 and height >= 600 and 0 <= taskbar < height / 2 and 0.5 <= scale <= 5
+
+
+def test_an_unfinished_first_start_does_not_block_the_profile(tmp_path):
+    data = tmp_path / "native"
+    (data / "Default").mkdir(parents=True)
+    (data / "Default/Preferences").write_text("{}")
+    (data / "camouflow-native.json").write_text("{}")
+    moved = set_aside_unfinished(data)
+    assert moved.name == "native-unfinished-1" and (moved / "Default/Preferences").exists() and list(data.iterdir()) == []
+    assert set_aside_unfinished(data) is None  # an empty folder is a new profile
+
+
+@pytest.mark.parametrize("files", [("Last Version", "Default/Preferences"), ("camouflow-native.json",), ()])
+def test_a_working_or_new_profile_is_never_moved(tmp_path, files):
+    data = tmp_path / "native"
+    for name in ("Default", *files):
+        (data / name).parent.mkdir(parents=True, exist_ok=True)
+        if name != "Default":
+            (data / name).write_text("159.0.8154.113")
+    before = sorted(path.name for path in data.rglob("*")) if data.exists() else []
+    assert set_aside_unfinished(data) is None and (sorted(path.name for path in data.rglob("*")) if data.exists() else []) == before
+
+
+def test_a_used_profile_without_its_version_is_left_for_the_engine_to_explain(tmp_path):
+    data = tmp_path / "native"
+    (data / "Default/Network").mkdir(parents=True)
+    for name in ("Default/Network/Cookies", "Default/History"):
+        (data / name).write_text("x")
+    (data / "Default/Preferences").write_text("x" * 30_000)
+    assert set_aside_unfinished(data) is None and data.exists()

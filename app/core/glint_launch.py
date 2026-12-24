@@ -77,6 +77,27 @@ def profile_device(profile_root: Path, host_threads: int | None = None, whole: b
     return device
 
 
+def set_aside_unfinished(directory: Path) -> Path | None:
+    """Move away browser data of a first start that never finished, so that the profile can start again.
+
+    Chromium writes "Last Version" when it has started. Without it the browser was stopped while
+    creating the profile: nobody could have used it, but every later start would be refused.
+    Nothing is deleted.
+    """
+    directory = Path(directory)
+    if directory.is_symlink() or (directory / "Last Version").exists() or not any((directory / name).exists() for name in ("Default", "Local State")):
+        return None
+    if (directory / "Default/Network/Cookies").exists() and (directory / "Default/History").exists() and (directory / "Default/Preferences").stat().st_size > 20_000:
+        return None  # looks used; the engine explains what is wrong
+    for number in range(1, 100):
+        target = directory.with_name(f"{directory.name}-unfinished-{number}")
+        if not target.exists():
+            directory.rename(target)
+            directory.mkdir()
+            return target
+    return None
+
+
 def host_screen() -> tuple[int, int, int, float]:
     """Width, height, taskbar height and scale of this computer's main screen, as a page sees them."""
     try:

@@ -36,9 +36,9 @@ def test_list_is_dropped_only_for_the_real_system(monkeypatch, host, claimed):
 
 def test_fonts_chosen_by_the_user_are_left_alone():
     kwargs = {"fonts": ["Arial"], "headless": False, "persistent_context": True}
-    assert subject.finalize(kwargs) is kwargs
+    assert subject.finalize(kwargs) == {**kwargs, "firefox_user_prefs": subject.KEEP_DRAWING}
     kwargs = {"headless": "virtual"}
-    assert subject.finalize(kwargs) is kwargs
+    assert subject.finalize(kwargs) == {**kwargs, "firefox_user_prefs": subject.KEEP_DRAWING}
 
 
 @pytest.mark.parametrize("setting,saved,expected", [

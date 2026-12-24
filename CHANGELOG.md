@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.6.2 - 2026-12-24
+
+Several visible profiles work reliably at the same time.
+
+- **Scenarios no longer freeze under other windows.** With two visible Camoufox profiles, one exactly over the other,
+  the first click in the lower one never ended. Hidden profiles were not affected.
+- **A Glint profile no longer stays broken after a slow first start.** If the very first start took too long, for
+  example on a busy hard disk, the profile refused to open ever again. Such profiles open now.
+
 ## 0.6.1 - 2026-12-24
 
 You decide what a connected AI agent may do.

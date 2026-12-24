@@ -578,7 +578,7 @@ class BrowserInterface:
 
     async def _start_native(self) -> None:
         from .glint_device import scaled_screen
-        from .glint_launch import for_launch, host_screen, profile_device, whole_device_arguments
+        from .glint_launch import for_launch, host_screen, profile_device, set_aside_unfinished, whole_device_arguments
         from .native.configuration import NativeConfiguration
         from .extensions import enabled_paths
         from .glint_install import resolve_executable, supports_chrome_name, supports_whole_device
@@ -618,6 +618,7 @@ class BrowserInterface:
                                    extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *self._automation_arguments()))
         proxy = self._prepare_chromium_proxy()
         for attempt in (1, 2):
+            await self._forget_unfinished_start(set_aside_unfinished)
             self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
             try:
                 self.context = await self._native_runtime.start(headless=headless, proxy=proxy)
@@ -636,6 +637,20 @@ class BrowserInterface:
             except Exception as error:
                 self._native_resource_error = type(error).__name__
                 self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
+
+    async def _forget_unfinished_start(self, set_aside) -> None:
+        for remaining in range(20, -1, -1):
+            try:
+                moved = await asyncio.to_thread(set_aside, Path(self.user_data_dir))
+                break
+            except OSError:
+                # The stopped browser may still be letting its files go.
+                if not remaining:
+                    self.logger.warning("An unfinished Glint start could not be moved away for %s", self.profile_name)
+                    return
+                await asyncio.sleep(0.5)
+        if moved is not None:
+            self.logger.warning("The first start of Glint for %s had not finished; its data was moved to %s", self.profile_name, moved.name)
 
     def _native_resource_snapshot(self) -> Dict[str, Any]:
         monitor = self._native_process_monitor
