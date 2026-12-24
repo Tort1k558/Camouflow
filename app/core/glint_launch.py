@@ -9,9 +9,10 @@ from __future__ import annotations
 import json
 import os
 import random
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 
+from .glint_device import gpu_argument, gpu_choices, host_gpu, scale_choices
 from .native.configuration import NativeConfiguration
 
 _EMULATED_GEOMETRY = ("viewport", "screen", "device_scale_factor", "is_mobile")
@@ -34,24 +35,29 @@ class GlintDevice:
     text_contrast: int
     threads: int
     memory: int
+    # Profiles made before Glint 1.1 have neither and keep the card and scale of the computer.
+    gpu: str = ""
+    scale: int = 0
 
     @property
     def valid(self) -> bool:
-        return (all(type(value) is int for value in (self.text_gamma, self.text_contrast, self.threads, self.memory))
+        return (type(self.gpu) is str and len(self.gpu) <= 80 and type(self.scale) is int and (self.scale == 0 or self.scale in range(100, 501, 25))
+                and all(type(value) is int for value in (self.text_gamma, self.text_contrast, self.threads, self.memory))
                 and self.text_gamma in _GAMMA and self.text_contrast in _CONTRAST and (self.threads, self.memory) in _HARDWARE)
 
 
-def profile_device(profile_root: Path, host_threads: int | None = None) -> GlintDevice:
+def profile_device(profile_root: Path, host_threads: int | None = None, whole: bool = False) -> GlintDevice:
     """The device of one profile, chosen once.
 
     Canvas text differs between profiles because it is drawn differently. Changing pixels after
     drawing would be visible to a page that reads back an image it has just written. Hardware is
     never above this computer's: a page can measure that a claimed core does not exist.
+    `whole` also chooses a graphics card and a display scale; the browser must support them.
     """
     path = Path(profile_root) / DEVICE_FILE
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        device = GlintDevice(**{field.name: data[field.name] for field in fields(GlintDevice)})
+        device = GlintDevice(**{field.name: data[field.name] for field in fields(GlintDevice) if field.name in data or field.name not in ("gpu", "scale")})
         if device.valid:
             return device
     except (OSError, ValueError, KeyError, TypeError):
@@ -59,6 +65,9 @@ def profile_device(profile_root: Path, host_threads: int | None = None) -> Glint
     available = host_threads or os.cpu_count() or 4
     threads, memory = random.choice([pair for pair in _HARDWARE if pair[0] <= available] or [_HARDWARE[0]])
     device = GlintDevice(random.choice(_GAMMA), random.choice(_CONTRAST), threads, memory)
+    if whole:
+        cards = [f"{identifier}:{name}" for identifier, name in gpu_choices(host_gpu())]
+        device = replace(device, gpu=random.choice(cards or [""]), scale=random.choice(scale_choices(host_screen())))
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps({"schema": 1, **asdict(device)}), encoding="utf-8")
     os.replace(temporary, path)
@@ -83,6 +92,14 @@ def host_screen() -> tuple[int, int, int, float]:
     except (AttributeError, OSError, ImportError):
         pass
     return 1920, 1080, 40, 1.0
+
+
+def whole_device_arguments(device: GlintDevice, hidden: bool) -> tuple[str, ...]:
+    """The card and the scale of the profile, for a browser that supports them."""
+    card = gpu_argument(host_gpu(), device.gpu) if device.gpu else ""
+    # A hidden browser gets its scale together with its screen.
+    scale = f"--force-device-scale-factor={device.scale / 100:g}" if device.scale and not hidden else ""
+    return tuple(argument for argument in (card, scale) if argument)
 
 
 def accept_languages(locale: str) -> str:
@@ -127,10 +144,11 @@ class GlintLaunch(NativeConfiguration):
         if self.real_window and not self.hidden:
             arguments.append("--start-maximized")
         elif self.real_window and self.screen:
-            # Without a display Chromium reports an 800x600 screen.
+            # Without a display Chromium reports an 800x600 screen. The screen is given in physical
+            # pixels and divided by its ratio; the window is given as pages see it.
             width, height, taskbar, scale = self.screen
             arguments += [f"--window-size={width},{height - taskbar}", "--window-position=0,0",
-                          f"--screen-info={{{width}x{height} workAreaBottom={taskbar} devicePixelRatio={scale:g}}}"]
+                          f"--screen-info={{{round(width * scale)}x{round(height * scale)} workAreaBottom={round(taskbar * scale)} devicePixelRatio={scale:g}}}"]
         policy = self.privacy_policy
         if self.device and policy.text_tuning == "native" and policy.font_rasterization == "native":
             arguments += [f"--text-gamma={self.device.text_gamma / 100:g}", f"--text-contrast={self.device.text_contrast / 100:g}"]

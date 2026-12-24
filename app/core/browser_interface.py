@@ -577,10 +577,11 @@ class BrowserInterface:
             raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
 
     async def _start_native(self) -> None:
-        from .glint_launch import for_launch, host_screen, profile_device
+        from .glint_device import scaled_screen
+        from .glint_launch import for_launch, host_screen, profile_device, whole_device_arguments
         from .native.configuration import NativeConfiguration
         from .extensions import enabled_paths
-        from .glint_install import resolve_executable
+        from .glint_install import resolve_executable, supports_whole_device
         from .native.runtime import NativeRuntime
 
         if self._native_runtime is not None and self._native_runtime.has_resources:
@@ -608,11 +609,13 @@ class BrowserInterface:
         if proxied:
             locale = await asyncio.to_thread(self._detect_proxy_locale) or ""
             timezone = await asyncio.to_thread(self._detect_browser_timezone) or ""
+        whole = await asyncio.to_thread(supports_whole_device, executable)
+        device = await asyncio.to_thread(profile_device, self.profile_root, None, whole)
         configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
-                                   device=await asyncio.to_thread(profile_device, self.profile_root),
-                                   screen=host_screen() if headless else None,
+                                   device=device,
+                                   screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,
                                    extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
-                                   extra_arguments=tuple(self._automation_arguments()))
+                                   extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *self._automation_arguments()))
         proxy = self._prepare_chromium_proxy()
         for attempt in (1, 2):
             self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)

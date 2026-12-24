@@ -6,6 +6,17 @@ build attached.
 
 ## Unreleased
 
+## 0.5.4 - 2026-12-24
+
+Glint profiles on one computer no longer share a graphics card and screen.
+
+- **Glint 1.1: profiles differ in graphics card and screen.** A new Glint profile reports another card of the same
+  generation as yours, for example RX 6600 XT instead of RX 6700 XT, and may use a display scale of 125% or 150%.
+  Both are chosen once. Profiles you already have do not change. Cards that CamouFlow does not know, such as
+  built-in and laptop ones, are reported as they are. Sound stays the same as in ordinary Chrome.
+  Press Update in Browser engines to get the new Glint.
+- **A hidden Glint reports the right screen on computers with display scaling.** At 125% it was too small.
+
 ## 0.5.3 - 2026-12-24
 
 Results of remote runs can be downloaded in the console.

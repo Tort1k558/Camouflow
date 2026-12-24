@@ -119,7 +119,7 @@ def test_device_arguments_yield_to_an_explicit_policy():
 def test_hidden_browser_has_an_ordinary_name_and_screen():
     hidden = launch(headless=True, screen=(1536, 864, 40, 1.25)).launch_arguments()
     assert {"--camouflow-native-user-agent", "--window-size=1536,824", "--window-position=0,0",
-            "--screen-info={1536x864 workAreaBottom=40 devicePixelRatio=1.25}"} <= set(hidden)
+            "--screen-info={1920x1080 workAreaBottom=50 devicePixelRatio=1.25}"} <= set(hidden)
     assert "--start-maximized" not in hidden
     visible = launch(screen=(1536, 864, 40, 1.25)).launch_arguments()
     assert "--start-maximized" in visible and not any(a.startswith(("--screen-info", "--camouflow-native-user-agent")) for a in visible)

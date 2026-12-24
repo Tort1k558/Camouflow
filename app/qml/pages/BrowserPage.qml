@@ -194,7 +194,7 @@ Item {
                             color: glintBridge.error !== "" ? Theme.danger : Theme.muted
                             text: glintBridge.error !== "" ? glintBridge.error
                                   : glintBridge.running ? glintBridge.stage + (glintBridge.stage === "Downloading" ? " " + glintBridge.percent + "%" : "...")
-                                  : glintBridge.updateAvailable ? "Version " + glintBridge.availableVersion + " is available (" + glintBridge.downloadSize + "). Profiles keep their data."
+                                  : glintBridge.updateAvailable ? "A newer build is available (" + glintBridge.downloadSize + "). Profiles keep their data and what sites know about them."
                                   : glintBridge.installed ? "Installed and ready. New Glint profiles use it automatically."
                                   : glintBridge.available ? "CamouFlow's own Chromium. Download " + glintBridge.downloadSize + " once and use it for any number of profiles."
                                   : "This version of CamouFlow has no Glint package yet. You can point to your own build below."
@@ -244,7 +244,7 @@ Item {
                     }
                     ToggleRow { width: parent.width; label: "Headless"; checked: browserSettingsBridge.headlessMode === "headless"; onToggled: function(value) { browserSettingsBridge.setBool("headless", value) } }
                     MultiField { width: parent.width; label: "Permissions"; placeholder: "One supported permission per line"; text: browserSettingsBridge.permissionsText; onEditingFinished: browserSettingsBridge.setValue("permissions", text) }
-                    Text { width: parent.width; wrapMode: Text.WordWrap; text: "Persistent storage is always enabled. Canvas text, processor and memory differ between profiles; the graphics card, sound and screen are those of this computer. Proxy is assigned to each profile."; color: Theme.muted; font.pixelSize: 12 }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; text: "Persistent storage is always enabled. Canvas text, processor, memory, graphics card and display scale differ between new profiles and never change later. Sound is that of ordinary Chrome. Proxy is assigned to each profile."; color: Theme.muted; font.pixelSize: 12 }
                 }
             }
             SettingsSection {

@@ -1,0 +1,126 @@
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+index 5bde05f554ff4a877c968e778b213b208a90763e..dc29bdcdf43739542c0003c54d34cc176a6940c0 100644
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -4193,6 +4193,8 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
+   CHECK(camouflow::native::ParseHardwareLimits(native_concurrency, native_memory))
+       << "Invalid CamouFlow Native hardware limits";
+   renderer_cmd->CopySwitchesFrom(browser_cmd, kCamouFlowHardwareSwitches);
++  static constexpr const char* kCamouFlowGpuSwitch[] = {"camouflow-gpu"};
++  renderer_cmd->CopySwitchesFrom(browser_cmd, kCamouFlowGpuSwitch);
+ 
+   CopyFeatureSwitch(browser_cmd, renderer_cmd, switches::kEnableBlinkFeatures);
+   CopyFeatureSwitch(browser_cmd, renderer_cmd, switches::kDisableBlinkFeatures);
+diff --git a/third_party/blink/renderer/modules/webgl/BUILD.gn b/third_party/blink/renderer/modules/webgl/BUILD.gn
+index 7c80852a48dea720e8dc6a4f9903202ac841d992..430163e4932094e18efabce3fc16cbc21724bf4e 100644
+--- a/third_party/blink/renderer/modules/webgl/BUILD.gn
++++ b/third_party/blink/renderer/modules/webgl/BUILD.gn
+@@ -113,6 +113,7 @@ blink_modules_sources("webgl") {
+     "webgl_context_object_support.h",
+     "webgl_debug_renderer_info.cc",
+     "webgl_debug_renderer_info.h",
++    "camouflow_gpu_identity.h",
+     "webgl_debug_shaders.cc",
+     "webgl_debug_shaders.h",
+     "webgl_depth_texture.cc",
+diff --git a/third_party/blink/renderer/modules/webgl/camouflow_gpu_identity.h b/third_party/blink/renderer/modules/webgl/camouflow_gpu_identity.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c70b3dfff2da408808eb0090197859a762ef16a
+--- /dev/null
++++ b/third_party/blink/renderer/modules/webgl/camouflow_gpu_identity.h
+@@ -0,0 +1,36 @@
++// Copyright 2026 CamouFlow contributors.
++// SPDX-License-Identifier: MIT
++#ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGL_CAMOUFLOW_GPU_IDENTITY_H_
++#define THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGL_CAMOUFLOW_GPU_IDENTITY_H_
++
++#include <string>
++
++#include "base/command_line.h"
++#include "base/no_destructor.h"
++
++namespace camouflow::native {
++
++// Names another graphics card of the same generation. The switch holds
++// "<real device id>><reported device id>><reported name>", ids as eight hex
++// digits. The text changes only while the real card is the expected one, so a
++// second card or the software renderer is never given a wrong name.
++inline std::string ReportedGpu(std::string actual) {
++  static const base::NoDestructor<std::string> configured(
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          "camouflow-gpu"));
++  const std::string& value = *configured;
++  if (value.size() < 19 || value[8] != '>' || value[17] != '>') {
++    return actual;
++  }
++  const std::string expected = " (0x" + value.substr(0, 8) + ")";
++  const size_t id = actual.find(expected);
++  const size_t vendor = actual.find(", ");
++  if (id == std::string::npos || vendor == std::string::npos || vendor > id) {
++    return actual;
++  }
++  return actual.replace(vendor + 2, id + expected.size() - vendor - 2,
++                        value.substr(18) + " (0x" + value.substr(9, 8) + ")");
++}
++
++}  // namespace camouflow::native
++#endif  // THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGL_CAMOUFLOW_GPU_IDENTITY_H_
+diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+index afc98792b62968f98c3a5eb5349fae4672f46c44..9e77b788c872f497efad3334f72163cb9444687b 100644
+--- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -123,6 +123,7 @@
+ #include "third_party/blink/renderer/modules/webgl/webgl_compressed_texture_s3tc_srgb.h"
+ #include "third_party/blink/renderer/modules/webgl/webgl_context_attribute_helpers.h"
+ #include "third_party/blink/renderer/modules/webgl/webgl_context_event.h"
++#include "third_party/blink/renderer/modules/webgl/camouflow_gpu_identity.h"
+ #include "third_party/blink/renderer/modules/webgl/webgl_debug_renderer_info.h"
+ #include "third_party/blink/renderer/modules/webgl/webgl_debug_shaders.h"
+ #include "third_party/blink/renderer/modules/webgl/webgl_depth_texture.h"
+@@ -771,11 +772,18 @@ static String ExtractWebGLContextCreationError(
+   FormatWebGLStatusString(
+       "VENDOR", info.vendor_id ? Format("0x{:04x}", info.vendor_id) : "0xffff",
+       builder);
++  // The card of this computer must not appear here when a page is told another.
++  const std::string reported_renderer =
++      camouflow::native::ReportedGpu(info.renderer_info.Utf8());
++  const bool other_gpu = reported_renderer != info.renderer_info.Utf8();
+   FormatWebGLStatusString(
+-      "DEVICE", info.device_id ? Format("0x{:04x}", info.device_id) : "0xffff",
++      "DEVICE",
++      info.device_id && !other_gpu ? Format("0x{:04x}", info.device_id)
++                                   : "0xffff",
+       builder);
+   FormatWebGLStatusString("GL_VENDOR", info.vendor_info, builder);
+-  FormatWebGLStatusString("GL_RENDERER", info.renderer_info, builder);
++  FormatWebGLStatusString("GL_RENDERER", String::FromUtf8(reported_renderer),
++                          builder);
+   FormatWebGLStatusString("GL_VERSION", info.driver_version, builder);
+   FormatWebGLStatusString("Sandboxed", info.sandboxed ? "yes" : "no", builder);
+   FormatWebGLStatusString("Optimus", info.optimus ? "yes" : "no", builder);
+@@ -4356,7 +4364,9 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
+     case WebGLDebugRendererInfo::kUnmaskedRendererWebgl:
+       if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
+         return WebGLAny(script_state,
+-                        String(ContextGL()->GetString(GL_RENDERER)));
++                        String::FromUtf8(camouflow::native::ReportedGpu(
++                            reinterpret_cast<const char*>(
++                                ContextGL()->GetString(GL_RENDERER)))));
+       }
+       SynthesizeGLError(
+           GL_INVALID_ENUM, "getParameter",
+diff --git a/ui/display/win/screen_win.cc b/ui/display/win/screen_win.cc
+index 7413df5c56524a2297c37c251c688aeff0b4e923..b7add471bc1ae72a34194ea9b24d4ad29b0498a8 100644
+--- a/ui/display/win/screen_win.cc
++++ b/ui/display/win/screen_win.cc
+@@ -293,6 +293,10 @@ Display CreateDisplayFromDisplayInfo(
+   const gfx::Rect bounds = gfx::ScaleToEnclosingRect(display_info.screen_rect(),
+                                                      1.0f / scale_factor);
+   Display display(display_info.id(), bounds);
++  if (Display::HasForceDeviceScaleFactor()) {
++    // The constructor has divided the already scaled bounds once more.
++    display.set_bounds(bounds);
++  }
+   display.set_device_scale_factor(scale_factor);
+   display.set_text_scale_multiplier(display_info.text_scale_multiplier());
+   display.set_work_area(gfx::ScaleToEnclosingRect(

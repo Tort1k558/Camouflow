@@ -158,15 +158,16 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  persistent_kwargs.update(context_kwargs)
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
-@@ -494,15 +577,17 @@ class BrowserInterface:
+@@ -494,15 +577,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
-+        from .glint_launch import for_launch, host_screen, profile_device
++        from .glint_device import scaled_screen
++        from .glint_launch import for_launch, host_screen, profile_device, whole_device_arguments
          from .native.configuration import NativeConfiguration
 -        from .native.distribution import resolve_native_executable
 +        from .extensions import enabled_paths
-+        from .glint_install import resolve_executable
++        from .glint_install import resolve_executable, supports_whole_device
          from .native.runtime import NativeRuntime
  
          if self._native_runtime is not None and self._native_runtime.has_resources:
@@ -178,7 +179,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +603,27 @@ class BrowserInterface:
+@@ -518,8 +604,29 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -189,11 +190,13 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        if proxied:
 +            locale = await asyncio.to_thread(self._detect_proxy_locale) or ""
 +            timezone = await asyncio.to_thread(self._detect_browser_timezone) or ""
++        whole = await asyncio.to_thread(supports_whole_device, executable)
++        device = await asyncio.to_thread(profile_device, self.profile_root, None, whole)
 +        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
-+                                   device=await asyncio.to_thread(profile_device, self.profile_root),
-+                                   screen=host_screen() if headless else None,
++                                   device=device,
++                                   screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,
 +                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
-+                                   extra_arguments=tuple(self._automation_arguments()))
++                                   extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *self._automation_arguments()))
 +        proxy = self._prepare_chromium_proxy()
 +        for attempt in (1, 2):
 +            self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
@@ -208,7 +211,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -587,6 +691,10 @@ class BrowserInterface:
+@@ -587,6 +694,10 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -3074,4 +3077,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.5.3"
++APP_VERSION = "0.5.4"

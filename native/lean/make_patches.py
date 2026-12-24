@@ -1,7 +1,8 @@
 """Build the lean Glint patch set for one Chromium version from the reviewed originals.
 
 Glint needs only what Chromium has no switch for: hardware limits and an ordinary name for a
-hidden browser, plus one fix that lets a non-English Windows build it. Everything else (WebRTC routing, text rendering, languages, screen, automation
+hidden browser, plus one fix that lets a non-English Windows build it. 0004-profile-device.patch (another
+graphics card of the same generation, a right screen at any scale) is written by hand on top of these three. Everything else (WebRTC routing, text rendering, languages, screen, automation
 flag) uses stock switches; see app/core/glint_launch.py.
 
 Usage: make_patches.py <directory with original files of the version> <output directory>
