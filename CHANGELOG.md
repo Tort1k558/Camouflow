@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+- **Assignments in the app.** Work your team gave you has its own page with a number in the menu. Choose
+  profiles and press Start: the scenario runs on this computer, results are linked by themselves, and after
+  success the assignment goes to review. Managers accept or send work back in the same place.
+- **You are told when something happens**: a new assignment, an answer, a review or a new person in the team.
+  The taskbar button blinks when the window is in the background.
+- **Glint tries once more when its first start is slow.** On a busy hard disk it could fail with a timeout.
+
 ## 0.5.0 - 2026-12-24
 
 Glint, our own Chromium browser, installs with one button.

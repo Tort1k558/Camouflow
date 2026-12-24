@@ -176,10 +176,12 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,6 +601,16 @@ class BrowserInterface:
+@@ -518,8 +601,27 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
+-        self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
+-        self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())
 +        proxied = self._proxy_config is not None
 +        locale, timezone = "", ""
 +        if proxied:
@@ -190,10 +192,21 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +                                   screen=host_screen() if headless else None,
 +                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
 +                                   extra_arguments=tuple(self._automation_arguments()))
-         self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
-         self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())
++        proxy = self._prepare_chromium_proxy()
++        for attempt in (1, 2):
++            self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
++            try:
++                self.context = await self._native_runtime.start(headless=headless, proxy=proxy)
++                break
++            except Exception as error:
++                # The first start reads hundreds of megabytes: on a busy hard disk it can take too long once.
++                if attempt == 2 or type(error).__name__ != "TimeoutError" or self._native_runtime.has_resources:
++                    raise
++                self.logger.warning("Glint did not start in time for %s, trying once more", self.profile_name)
          self.browser = self.context.browser
-@@ -587,6 +680,10 @@ class BrowserInterface:
+ 
+         if os.name == "nt":
+@@ -587,6 +689,10 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -2888,11 +2901,12 @@ diff --git a/app/ui/bridge/user.py b/app/ui/bridge/user.py
 diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 --- a/app/ui/qml_app.py
 +++ b/app/ui/qml_app.py
-@@ -23,11 +23,18 @@ from app.version import APP_VERSION
+@@ -23,11 +23,19 @@ from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
  from app.ui.bridge.recorder import RecorderBridge
 +from app.ui.bridge.remote import RemoteBridge
++from app.ui.bridge.assignments import AssignmentsBridge
 +from app.ui.bridge.api import ApiBridge
 +from app.ui.bridge.downloads import DownloadBridge
 +from app.ui.bridge.extensions import ExtensionsBridge
@@ -2907,7 +2921,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  from app.ui.bridge.user import UserBridge
  
  LOGGER = logging.getLogger(__name__)
-@@ -54,6 +61,11 @@ class QmlApplication:
+@@ -54,6 +62,11 @@ class QmlApplication:
          self.root_dir = self._resource_path("app/qml")
          self.state = AppState()
          self.profiles = ProfilesBridge(self.state)
@@ -2919,7 +2933,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -69,7 +81,7 @@ class QmlApplication:
+@@ -69,7 +82,7 @@ class QmlApplication:
          self.browser_settings = BrowserSettingsBridge(self.state)
          self.logs = LogsBridge(self.state)
          self.ai = AIBridge(self.operations, self.scenarios, self.state)
@@ -2928,12 +2942,13 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +89,30 @@ class QmlApplication:
+@@ -77,12 +90,32 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
 +        self.api = ApiBridge(self.profiles, self.scenarios, self.operations, self.state)
 +        self.remote = RemoteBridge(self.operations, self.scenarios, self.state)
++        self.assignments = AssignmentsBridge(self.remote, self.state)
 +        self.updates = UpdateBridge(self._work_in_progress, self.state)
          self._connect_messages()
          self._install_context()
@@ -2941,6 +2956,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          QTimer.singleShot(4000, self.user.maybeAutoSync)
 +        self.app.aboutToQuit.connect(self.api.shutdown)
 +        self.app.aboutToQuit.connect(self.remote.shutdown)
++        self.app.aboutToQuit.connect(self.assignments.shutdown)
 +        self.app.aboutToQuit.connect(self.updates.shutdown)
 +        self.app.aboutToQuit.connect(self.glint.shutdown)
 +        self.app.aboutToQuit.connect(self.profiles.shutdown)
@@ -2959,7 +2975,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,7 +132,7 @@ class QmlApplication:
+@@ -102,7 +135,7 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -2968,7 +2984,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  
      def _install_context(self) -> None:
          context = self.engine.rootContext()
-@@ -125,6 +155,13 @@ class QmlApplication:
+@@ -125,6 +158,14 @@ class QmlApplication:
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
          context.setContextProperty("LogsBridge", self.logs)
          context.setContextProperty("logsBridge", self.logs)
@@ -2976,6 +2992,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +        context.setContextProperty("extensionsBridge", self.extensions)
 +        context.setContextProperty("apiBridge", self.api)
 +        context.setContextProperty("remoteBridge", self.remote)
++        context.setContextProperty("assignmentsBridge", self.assignments)
 +        context.setContextProperty("updateBridge", self.updates)
 +        context.setContextProperty("downloadBridge", self.downloads)
 +        context.setContextProperty("trashBridge", self.trash)

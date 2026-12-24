@@ -118,6 +118,7 @@ ApplicationWindow {
                         if (appState.currentPage === "Extensions") return extensionsPage
                         if (appState.currentPage === "Marketplace") return marketplacePage
                         if (appState.currentPage === "Tasks") return tasksPage
+                        if (appState.currentPage === "Assignments") return assignmentsPage
                         if (appState.currentPage === "ScenarioAI") return null
                         if (appState.currentPage === "Scenarios" || appState.currentPage === "ScenarioRuns" || appState.currentPage === "ScenarioRecord") return scenariosPage
                         if (appState.currentPage === "Logs") return logsPage
@@ -141,6 +142,7 @@ ApplicationWindow {
 
     WelcomeDialog {}
     Component { id: tasksPage; TasksPage {} }
+    Component { id: assignmentsPage; AssignmentsPage {} }
 
     Rectangle {
         id: appToast

@@ -7,13 +7,14 @@ Rectangle {
     id: root
     width: Theme.sidebarWidth
     color: Theme.sidebar
-    property var pages: [
-        ["Dashboard", "dashboard", "Overview"], ["Profiles", "user", "Profiles"],
+    readonly property bool team: typeof assignmentsBridge !== "undefined" && !!assignmentsBridge && assignmentsBridge.available
+    property var pages: [["Dashboard", "dashboard", "Overview"]].concat(team ? [["Assignments", "check", "Assignments"]] : [], [
+        ["Profiles", "user", "Profiles"],
         ["Browser", "globe", "Browser engines"], ["Proxies", "network", "Proxies"], ["Extensions", "blocks", "Extensions"],
         ["Tasks", "play", "Tasks"], ["Scenarios", "workflow", "Scenarios"], ["ScenarioAI", "zap", "AI workspace"],
         ["Marketplace", "globe", "Scenario market"], ["Logs", "logs", "Activity log"],
         ["Settings", "settings", "Settings"]
-    ]
+    ])
     Brand { x: 23; y: 28; ink: Theme.sidebarText }
     Text {
         x: 26; y: 96; text: "YOUR WORKSPACE"; color: Theme.sidebarMuted
@@ -25,6 +26,7 @@ Rectangle {
             model: root.pages
             delegate: Button {
                 id: navButton
+                objectName: "nav_" + modelData[0]
                 required property var modelData
                 readonly property bool selected: appState && (appState.currentPage === modelData[0] || (modelData[0] === "Scenarios" && (appState.currentPage === "ScenarioRuns" || appState.currentPage === "ScenarioRecord")))
                 // The whole menu stays above the account card in the smallest window.
@@ -43,6 +45,14 @@ Rectangle {
                     Text { text: navButton.text; color: navButton.selected ? Theme.primaryText : Theme.sidebarMuted; font.pixelSize: 13; font.weight: navButton.selected ? Font.DemiBold : Font.Normal; anchors.verticalCenter: parent.verticalCenter }
                 }
                 onClicked: if (appState) appState.setPage(modelData[0])
+                Rectangle {
+                    objectName: "assignmentsCount"
+                    anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                    visible: navButton.modelData[0] === "Assignments" && root.team && assignmentsBridge.unread > 0
+                    width: Math.max(20, countText.implicitWidth + 12); height: 20; radius: 10
+                    color: navButton.selected ? Theme.primaryInk : Theme.primary
+                    Text { id: countText; anchors.centerIn: parent; text: root.team ? (assignmentsBridge.unread > 99 ? "99+" : assignmentsBridge.unread) : ""; color: navButton.selected ? "#ffffff" : Theme.primaryText; font.pixelSize: 12; font.weight: Font.DemiBold }
+                }
                 Rectangle {
                     anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                     width: 6; height: 6; radius: 3

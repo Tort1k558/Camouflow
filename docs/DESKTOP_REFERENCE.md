@@ -113,6 +113,15 @@ The desktop lives in `app/` and its CI runs from this repository. The optional b
 
 `build.bat` writes a separate timestamped release under `dist/` and never deletes previous builds or stops running browsers. Portable data lives beside the executable; upgrading the executable does not migrate it automatically. Stop the application and back up `settings/`, `profiles/`, `scenaries/` and `outputs/` before transferring a portable workspace.
 
+### Assignments
+
+The **Assignments** page appears after signing in to a team. It lists open work given to you; managers also see
+work waiting for review. The number in the menu counts unread notices.
+
+**Start** runs the linked scenario on this computer and needs **Remote runs**; the app asks once before turning
+them on. When the last run on every profile is successful, the assignment goes to review by itself. A failure is
+shown next to its profile with the reason. A person limited to some tags sees only those profiles.
+
 ### Remote runs
 
 **Settings → Remote runs** lets this computer accept runs you start in the team console

@@ -611,8 +611,17 @@ class BrowserInterface:
                                    screen=host_screen() if headless else None,
                                    extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
                                    extra_arguments=tuple(self._automation_arguments()))
-        self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
-        self.context = await self._native_runtime.start(headless=headless, proxy=self._prepare_chromium_proxy())
+        proxy = self._prepare_chromium_proxy()
+        for attempt in (1, 2):
+            self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
+            try:
+                self.context = await self._native_runtime.start(headless=headless, proxy=proxy)
+                break
+            except Exception as error:
+                # The first start reads hundreds of megabytes: on a busy hard disk it can take too long once.
+                if attempt == 2 or type(error).__name__ != "TimeoutError" or self._native_runtime.has_resources:
+                    raise
+                self.logger.warning("Glint did not start in time for %s, trying once more", self.profile_name)
         self.browser = self.context.browser
 
         if os.name == "nt":
