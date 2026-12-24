@@ -483,6 +483,7 @@ class OperationsBridge(QObject):
         self._reserve([name], reason="Scenario running")
         client = ServerClient() if get_server_session().enabled else None
         locked = False
+        shared = None
         heartbeat_stop = threading.Event()
         heartbeat_errors = []
         run_id = ""
@@ -514,6 +515,8 @@ class OperationsBridge(QObject):
                             cancel.set()
                             return
                 threading.Thread(target=renew, daemon=True, name="queue-lock-heartbeat").start()
+                from app.services import team_sessions
+                shared = team_sessions.begin(client, account, row["id"], lambda text: self.uiCall.emit(lambda: self._notify(text)))
             else:
                 account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
                 if account is None:
@@ -620,6 +623,8 @@ class OperationsBridge(QObject):
         finally:
             heartbeat_stop.set()
             if client and locked and not cleanup_failed:
+                if shared is not None:
+                    shared.finish()
                 try:
                     client.unlock_profile(job["profile_id"])
                 except Exception as exc:

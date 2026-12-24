@@ -38,6 +38,7 @@ class RecorderBridge(QObject):
     changed = pyqtSignal()
     updated = pyqtSignal(object, object)
     finished = pyqtSignal(str)
+    teamNote = pyqtSignal(str)  # from a worker thread to the message line
     saveFinished = pyqtSignal(object, str)
 
     def __init__(self, operations, scenarios, state, parent=None):
@@ -58,6 +59,7 @@ class RecorderBridge(QObject):
         self._ready = False
         self.updated.connect(self._updated)
         self.finished.connect(self._finished)
+        self.teamNote.connect(self.state.notify)
         self.saveFinished.connect(self._save_finished)
 
     @staticmethod
@@ -176,6 +178,7 @@ class RecorderBridge(QObject):
         client = ServerClient(session) if session.enabled else None
         profile_id = str(account.get("id") or "")
         locked = False
+        shared = None
         heartbeat_stop = threading.Event()
         heartbeat_thread = None
         heartbeat_errors = []
@@ -209,6 +212,8 @@ class RecorderBridge(QObject):
                             return
                 heartbeat_thread = threading.Thread(target=renew, daemon=True, name="recording-lock-heartbeat")
                 heartbeat_thread.start()
+                from app.services import team_sessions
+                shared = team_sessions.begin(client, account, profile_id, self.teamNote.emit)
             asyncio.run(self._record(account, url))
         except asyncio.CancelledError:
             pass
@@ -222,6 +227,8 @@ class RecorderBridge(QObject):
             if heartbeat_thread:
                 heartbeat_thread.join()
             if client and locked:
+                if shared is not None:
+                    shared.finish()
                 try:
                     client.unlock_profile(profile_id)
                 except Exception:

@@ -81,11 +81,13 @@ def read_snapshot(directory: Path) -> Optional[dict[str, Any]]:
     if not isinstance(tabs, list) or not isinstance(cookies, list):
         return None
     return {"tabs": [url for url in tabs if restorable(url)][:MAX_TABS],
-            "cookies": [cookie for cookie in cookies if isinstance(cookie, dict)]}
+            "cookies": [cookie for cookie in cookies if isinstance(cookie, dict)],
+            "apply": data["apply"] if data.get("apply") in ("merge", "replace") else ""}
 
 
-def write_snapshot(directory: Path, tabs: list[str], cookies: list[dict]) -> None:
-    payload = json.dumps({"schema": SCHEMA, "saved": int(time.time()), "tabs": tabs, "cookies": cookies},
+def write_snapshot(directory: Path, tabs: list[str], cookies: list[dict], apply: str = "") -> None:
+    """`apply` marks cookies from a teammate: at the next start they win over the browser's own."""
+    payload = json.dumps({"schema": SCHEMA, "saved": int(time.time()), "tabs": tabs, "cookies": cookies, "apply": apply},
                          ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     data = _HEADER + (b"D" + _dpapi(payload, True) if sys.platform == "win32" else b"P" + payload)
     directory = Path(directory)
@@ -140,7 +142,10 @@ class SessionKeeper:
         if snapshot is None:
             return 0
         self._saved_tabs = snapshot["tabs"]
-        cookies = missing_cookies(snapshot["cookies"], await context.cookies(), time.time())
+        if snapshot["apply"] == "replace":
+            await context.clear_cookies()
+        present = [] if snapshot["apply"] else await context.cookies()
+        cookies = missing_cookies(snapshot["cookies"], present, time.time())
         if not cookies:
             return 0
         try:

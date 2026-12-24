@@ -86,6 +86,7 @@ class ProfilesBridge(QObject):
         self._browser_resources: Dict[str, Dict[str, Any]] = {}
         self._live_server_profile_ids: Dict[str, str] = {}
         self._live_server_clients = {}
+        self._live_team_sessions = {}
         # Profiles being opened by the local API, with whether to hide the window.
         self.automation_requests: Dict[str, bool] = {}
         self._pending_starts = {}
@@ -1490,6 +1491,7 @@ class ProfilesBridge(QObject):
         def worker():
             client = ServerClient(session) if session.enabled else None
             profile_id = ""
+            shared = None
             try:
                 accounts = self._server_accounts(client) if client else db_get_accounts()
                 acc = next((a for a in accounts if a.get("name") == name), None)
@@ -1502,6 +1504,8 @@ class ProfilesBridge(QObject):
                 if client:
                     client.lock_profile(acc["id"], ttl_minutes=LOCK_TTL_MINUTES)
                     profile_id = acc["id"]
+                    from app.services import team_sessions
+                    shared = team_sessions.begin(client, acc, profile_id, lambda text: self.uiCall.emit(lambda: self._emit_message(text)))
                     client.start_profile(profile_id)
                 error = ""
             except Exception as exc:
@@ -1520,6 +1524,7 @@ class ProfilesBridge(QObject):
                 if client:
                     self._live_server_profile_ids[name] = profile_id
                     self._live_server_clients[name] = client
+                    self._live_team_sessions[name] = shared
                     self._ensure_heartbeat_timer()
                 self._start_prepared(name, acc)
             self.uiCall.emit(finish)
@@ -1583,7 +1588,7 @@ class ProfilesBridge(QObject):
         thread.start()
 
     SHUTDOWN_SECONDS = 15.0
-    RELEASE_SECONDS = 6.0
+    RELEASE_SECONDS = 10.0
 
     def shutdown(self) -> None:
         """Close open profiles on application exit so their tabs and cookies are saved."""
@@ -1597,7 +1602,8 @@ class ProfilesBridge(QObject):
         for name in list(self._live_server_profile_ids):
             profile_id, client = self._live_server_profile_ids.pop(name), self._live_server_clients.pop(name, None)
             if profile_id and client:
-                releases.append(threading.Thread(target=self._release_server_lock, args=(client, profile_id), daemon=True, name="profile-unlock"))
+                releases.append(threading.Thread(target=self._release_server_lock, args=(client, profile_id, self._live_team_sessions.pop(name, None)),
+                                                 daemon=True, name="profile-unlock"))
                 releases[-1].start()
         deadline = time.monotonic() + self.RELEASE_SECONDS
         for thread in releases:
@@ -1661,12 +1667,15 @@ class ProfilesBridge(QObject):
         profile_id = self._live_server_profile_ids.pop(str(name or ""), "")
         self._ensure_heartbeat_timer()
         client = self._live_server_clients.pop(name, None)
+        shared = self._live_team_sessions.pop(name, None)
         if not profile_id or not client:
             return
-        threading.Thread(target=lambda: self._release_server_lock(client, profile_id), daemon=True, name="profile-unlock").start()
+        threading.Thread(target=lambda: self._release_server_lock(client, profile_id, shared), daemon=True, name="profile-unlock").start()
 
     @staticmethod
-    def _release_server_lock(client, profile_id):
+    def _release_server_lock(client, profile_id, shared=None):
+        if shared is not None:
+            shared.finish()  # while the profile is still ours
         try:
             try:
                 client.stop_profile(profile_id)

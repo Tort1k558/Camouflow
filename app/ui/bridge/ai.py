@@ -54,6 +54,7 @@ class AIBridge(QObject):
     message = pyqtSignal(str)
     eventFired = pyqtSignal(object)
     finished = pyqtSignal(str)
+    teamNote = pyqtSignal(str)  # from a worker thread to the message line
     saveFinished = pyqtSignal(object, str)
     resultReady = pyqtSignal(object, str)
     validationReady = pyqtSignal(str, str)
@@ -99,6 +100,7 @@ class AIBridge(QObject):
         self.resultReady.connect(self._accept_result)
         self.eventFired.connect(self._append_event)
         self.finished.connect(self._finished)
+        self.teamNote.connect(self.state.notify)
         self.saveFinished.connect(self._save_finished)
 
     @staticmethod
@@ -589,6 +591,7 @@ class AIBridge(QObject):
         client = ServerClient(session) if session.enabled else None
         profile_id = str(account.get("id") or "")
         locked = False
+        shared = None
         heartbeat_stop = threading.Event()
         heartbeat_thread = None
         try:
@@ -606,6 +609,8 @@ class AIBridge(QObject):
 
                 heartbeat_thread = threading.Thread(target=renew, daemon=True, name="ai-lock-heartbeat")
                 heartbeat_thread.start()
+                from app.services import team_sessions
+                shared = team_sessions.begin(client, account, profile_id, self.teamNote.emit)
             if self._validation:
                 asyncio.run(self._run_validation(account))
             else:
@@ -620,6 +625,8 @@ class AIBridge(QObject):
             if heartbeat_thread:
                 heartbeat_thread.join()
             if client and locked:
+                if shared is not None:
+                    shared.finish()
                 try:
                     client.unlock_profile(profile_id)
                 except Exception:

@@ -295,6 +295,8 @@ Flickable {
             }
         }
 
+        SharedSignins { width: parent.width; bridge: root.bridge }
+
         GlassCard {
             width: parent.width
             height: 470

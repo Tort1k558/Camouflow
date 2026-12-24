@@ -75,7 +75,7 @@ async def launch(directory, context, tabs=True):
 
 def test_round_trip_and_nothing_readable_on_disk(tmp_path):
     snap.write_snapshot(tmp_path, ["https://a.example/x"], [cookie("sid")])
-    assert snap.read_snapshot(tmp_path) == {"tabs": ["https://a.example/x"], "cookies": [cookie("sid")]}
+    assert snap.read_snapshot(tmp_path) == {"tabs": ["https://a.example/x"], "cookies": [cookie("sid")], "apply": ""}
     assert [p.name for p in tmp_path.iterdir()] == [snap.FILE_NAME]
     if sys.platform == "win32":
         assert b"sid-value" not in (tmp_path / snap.FILE_NAME).read_bytes()

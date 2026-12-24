@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+- **A teammate opens a profile already signed in.** Turn on Shared sign-ins on the Account page and send
+  the team key to your teammates. When a profile closes, its cookies are encrypted on your computer and
+  saved for the team; the next person gets them when they open it. The server never has the key and cannot
+  read them. Works in Camoufox and CloakBrowser. Make a new key when someone leaves the team.
 - **"Sync + cookies" is gone.** It sent the cookies of your profiles to the team server, where nothing
   used them and every member could read them. The server no longer accepts them from older versions
   either. Ordinary sync never included cookies.

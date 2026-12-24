@@ -113,6 +113,24 @@ The desktop lives in `app/` and its CI runs from this repository. The optional b
 
 `build.bat` writes a separate timestamped release under `dist/` and never deletes previous builds or stops running browsers. Portable data lives beside the executable; upgrading the executable does not migrate it automatically. Stop the application and back up `settings/`, `profiles/`, `scenaries/` and `outputs/` before transferring a portable workspace.
 
+### Shared sign-ins
+
+**Account → Shared sign-ins** lets a teammate open a team profile already signed in to its sites.
+
+1. An admin presses **Turn on** and sends the team key to teammates, outside CamouFlow.
+2. Each teammate pastes it once on the same page. The key is kept encrypted for their Windows account.
+3. Closing a profile saves its cookies for the team; opening it takes the latest ones.
+
+Cookies are encrypted on the computer (AES-256-GCM) before they are sent. The server stores them without the
+key and cannot read them. Only the person who holds a profile can read or replace its saved sign-ins. The
+first time, a person keeps their own sign-ins and the team's are added; after that, the last person to
+work decides. Without a connection the profile opens with the sign-ins of this computer.
+
+Cookies are shared, not saved passwords, site storage or tabs, so a site that keeps the sign-in elsewhere may
+ask again. A site may also ask again when it sees a new address or browser. Each browser engine has its own
+sign-ins. Anyone with the key who can open team profiles gets into the accounts signed in there: press
+**Replace key** when someone leaves, and sign out on the sites themselves if they should lose access at once.
+
 Local synchronization binds that data directory to one server/team. Switching the active team still permits direct cloud work, but does not authorize transferring local resources to a different team. Manual synchronization confirms the destination; cookie upload requires separate confirmation. Deletions require an explicit conflict resolution and browser directories are retained.
 
 ## Desktop operations

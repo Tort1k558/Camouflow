@@ -32,6 +32,7 @@ class UserBridge(QObject):
     uiCall = pyqtSignal(object)  # run a callable on the UI thread
     authChanged = pyqtSignal()
     loginSucceeded = pyqtSignal()
+    sharedChanged = pyqtSignal()
 
     def __init__(self, app_state=None, parent=None) -> None:
         super().__init__(parent)
@@ -55,6 +56,10 @@ class UserBridge(QObject):
         self._last_invite_link = ""
         self._auth_busy = False
         self._auth_message = ""
+        self._shared = {"state": "", "sessions": 0}  # sign-ins shared in the team, see team_sessions
+        self._shared_busy = False
+        self._shared_message = ""
+        self._shared_key = ""  # shown only while its dialog is open
         self.cloudRefreshFinished.connect(self._apply_cloud_refresh)
         self.cloudSyncFinished.connect(self._apply_cloud_sync)
         self.uiCall.connect(lambda fn: fn())
@@ -205,6 +210,94 @@ class UserBridge(QObject):
         if self._app_state is not None:
             self._app_state.notify(text)
 
+    # ── sign-ins shared in the team ──
+
+    @pyqtProperty(str, notify=sharedChanged)
+    def sharedState(self) -> str:  # noqa: N802
+        return str(self._shared.get("state") or "")
+
+    @pyqtProperty(int, notify=sharedChanged)
+    def sharedSessions(self) -> int:  # noqa: N802
+        return int(self._shared.get("sessions") or 0)
+
+    @pyqtProperty(bool, notify=sharedChanged)
+    def sharedBusy(self) -> bool:  # noqa: N802
+        return self._shared_busy
+
+    @pyqtProperty(str, notify=sharedChanged)
+    def sharedMessage(self) -> str:  # noqa: N802
+        return self._shared_message
+
+    @pyqtProperty(str, notify=sharedChanged)
+    def sharedKey(self) -> str:  # noqa: N802
+        return self._shared_key
+
+    @staticmethod
+    def _shared_status(client: ServerClient) -> dict:
+        """Never breaks the account page: sharing is an addition to the team."""
+        if not client.configured:
+            return {}
+        try:
+            from app.services import team_sessions
+            return team_sessions.status(client)
+        except Exception:
+            return {}
+
+    def _change_shared(self, action, done_text: str = "") -> None:
+        if self._shared_busy:
+            return
+        client = ServerClient()
+        if not client.configured:
+            return
+        self._shared_busy, self._shared_message = True, ""
+        self.sharedChanged.emit()
+
+        def work():
+            from app.services import team_sessions
+            key = action(team_sessions, client)
+            return key or "", team_sessions.status(client)
+
+        def same_team() -> bool:
+            now = get_server_session()
+            return (now.url, now.team_id) == (client.session.url, client.session.team_id)
+
+        def done(result) -> None:
+            self._shared_busy = False
+            if same_team():
+                self._shared_key, self._shared = result
+                if done_text:
+                    self._notify(done_text)
+            self.sharedChanged.emit()
+
+        def failed(exc) -> None:
+            self._shared_busy = False
+            if same_team():
+                self._shared_message = str(exc)
+            self.sharedChanged.emit()
+
+        self._async(work, then=done, fail=failed)
+
+    @pyqtSlot()
+    def newTeamKey(self) -> None:  # noqa: N802
+        self._change_shared(lambda sessions, client: sessions.turn_on(client))
+
+    @pyqtSlot()
+    def showTeamKey(self) -> None:  # noqa: N802
+        self._change_shared(lambda sessions, client: sessions.key_text(client))
+
+    @pyqtSlot()
+    def hideTeamKey(self) -> None:  # noqa: N802
+        self._shared_key = ""
+        self.sharedChanged.emit()
+
+    @pyqtSlot(str)
+    def enterTeamKey(self, text: str) -> None:  # noqa: N802
+        self._change_shared(lambda sessions, client: sessions.enter_key(client, text), "Team key saved. Profiles now open signed in")
+
+    @pyqtSlot()
+    def turnOffSharing(self) -> None:  # noqa: N802
+        self._change_shared(lambda sessions, client: sessions.turn_off(client), "Sign-ins are no longer shared")
+
     def _pending_conflicts(self) -> list:
         return CloudWorkspaceSync(ServerClient()).pending_conflicts()
 
@@ -268,6 +361,8 @@ class UserBridge(QObject):
             self._members_model.set_rows([])
             self._audit_model.set_rows([])
             self._sent_invites_model.set_rows([])
+            self._shared, self._shared_message, self._shared_key = {}, "", ""
+            self.sharedChanged.emit()
             self._sync_app_state(False)
             self.changed.emit()
             return
@@ -276,7 +371,8 @@ class UserBridge(QObject):
 
         def worker() -> None:
             try:
-                self.cloudRefreshFinished.emit(self._load_team(ServerClient(session)), "")
+                client = ServerClient(session)
+                self.cloudRefreshFinished.emit({**self._load_team(client), "shared": self._shared_status(client)}, "")
             except ServerClientError as exc:
                 self.cloudRefreshFinished.emit({}, str(exc))
 
@@ -315,11 +411,15 @@ class UserBridge(QObject):
             self._members_model.set_rows([])
             self._audit_model.set_rows([])
             self._sent_invites_model.set_rows([])
+            self._shared, self._shared_message, self._shared_key = {}, "", ""
+            self.sharedChanged.emit()
             self._sync_app_state(False)
             self.changed.emit()
             return
         data = payload if isinstance(payload, dict) else {}
         context = data.get("context") if isinstance(data.get("context"), dict) else {}
+        self._shared = data.get("shared") or {}
+        self.sharedChanged.emit()
         user = context.get("user") or {}
         self._email = str(user.get("email") or session.email)
         self._name = str(user.get("full_name") or "")

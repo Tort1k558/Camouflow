@@ -320,6 +320,23 @@ class ServerClient:
     def heartbeat_profile_lock(self, profile_id: str, *, ttl_minutes: int = 3) -> Dict[str, Any]:
         return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/heartbeat", {"ttl_minutes": int(ttl_minutes)}) or {})
 
+    # Sealed team sign-ins: the server stores bytes it cannot read (app/services/shared_session.py).
+    def session_key(self) -> Dict[str, Any]:
+        return dict(self.request("GET", f"/api/v1/teams/{self.session.team_id}/session-key") or {})
+
+    def set_session_key(self, key_id: str, replaces: Optional[str]) -> Dict[str, Any]:
+        return dict(self.request("PUT", f"/api/v1/teams/{self.session.team_id}/session-key", {"key_id": key_id, "replaces": replaces}) or {})
+
+    def delete_session_key(self) -> None:
+        self.request("DELETE", f"/api/v1/teams/{self.session.team_id}/session-key")
+
+    def read_profile_session(self, profile_id: str, engine: str) -> Dict[str, Any]:
+        return dict(self.request("GET", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/session?engine={engine}") or {})
+
+    def save_profile_session(self, profile_id: str, engine: str, key_id: str, revision: int, data: str) -> None:
+        self.request("PUT", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/session",
+                     {"engine": engine, "key_id": key_id, "revision": revision, "data": data})
+
     def unlock_profile(self, profile_id: str) -> None:
         self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/unlock", {})
 
