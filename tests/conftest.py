@@ -1142,7 +1142,8 @@ def historical_surface_source_sha256(surface_sources_before_retained, native_too
 
     def source_sha256(relative, *, normalized=False):
         name = Path(relative).as_posix()
-        if name in host_sources_after_evidence['sources']:
+        # Files measured with mixed line endings have a more exact record below.
+        if name in host_sources_after_evidence['sources'] and name not in historical_source_newlines:
             value = host_sources_after_evidence['sources'][name]
             if normalized:
                 value = value.replace(b'\r\n', b'\n')
