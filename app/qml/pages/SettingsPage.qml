@@ -89,6 +89,16 @@ Flickable {
                     Text { text: "Accept my runs on this computer"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     PlainCheckBox { objectName: "remoteEnabled"; Accessible.name: "Remote runs"; enabled: remoteBridge.available; checked: remoteBridge.enabled; onToggled: remoteBridge.setEnabled(checked) }
                 }
+                RowLayout {
+                    visible: remoteBridge.enabled
+                    width: parent.width; spacing: 10
+                    Column {
+                        Layout.fillWidth: true; spacing: 4
+                        Text { width: parent.width; text: "Send result files to the console"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                        Text { width: parent.width; text: "What a run started from the console writes with \"Write file\" steps is kept on the server for 30 days, visible only to you. Up to 256 KB per run."; color: Theme.muted; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                    }
+                    PlainCheckBox { objectName: "remoteFiles"; Accessible.name: "Send result files to the console"; checked: remoteBridge.sendsFiles; onToggled: remoteBridge.setSendsFiles(checked) }
+                }
                 Text {
                     objectName: "remoteStatus"
                     width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 11

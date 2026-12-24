@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.5.3 - 2026-12-24
+
+Results of remote runs can be downloaded in the console.
+
+- **Download results in the console.** Turn on Send result files to the console in Settings, Remote runs. What
+  a run started from the console writes with "Write file" steps can then be downloaded there, one file at a time
+  or as one table of all profiles. Off until you allow it; files are kept for 30 days and only you see them.
+
 ## 0.5.2 - 2026-12-24
 
 AI agents such as Claude Code and Cursor can work in your profiles.

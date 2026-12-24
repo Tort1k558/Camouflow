@@ -9,6 +9,20 @@ from app.storage.db import OUTPUTS_DIR, db_update_account
 from .base import StepResult
 
 
+def keep_run_result(run, name: Path, payload: str) -> None:
+    """The file in outputs is shared by all runs; keep next to the run only what this run wrote."""
+    directory = getattr(run, "_run_artifact_dir", None)
+    if not directory:
+        return
+    try:
+        copy = Path(directory) / "results" / name
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        with copy.open("a", encoding="utf-8", newline="") as stream:
+            stream.write(payload + "\n")
+    except OSError as exc:
+        run.logger.warning("The result of this run was not kept separately: %s", type(exc).__name__)
+
+
 class DataSteps:
     async def _action_log(self, step: Dict) -> StepResult:
         message = self._apply_template(step.get("value") or step.get("message") or step.get("text") or "")
@@ -234,6 +248,7 @@ class DataSteps:
         except Exception as exc:
             return StepResult.stop(f"Failed to write file {file_path}: {exc}")
 
+        keep_run_result(self, file_path.relative_to(output_directory), payload)
         return StepResult.next()
 
     async def _action_set_var(self, step: Dict) -> StepResult:

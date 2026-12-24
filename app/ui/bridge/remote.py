@@ -13,7 +13,8 @@ import logging
 import platform
 import threading
 import uuid
-from typing import Any, Dict, List
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
 
 from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
@@ -25,6 +26,7 @@ from app.version import APP_VERSION
 LOGGER = logging.getLogger(__name__)
 INTERVAL_MS = 15_000
 CAPACITY = 20
+MAX_FILES, MAX_RESULT = 20, 256 * 1024  # the same limits as on the server
 PYTHON_TEXT = "This scenario contains Python code. Run it once in the application on that computer and approve it, then repeat"
 
 
@@ -40,6 +42,24 @@ def device_id(session) -> str:
         secret = uuid.uuid4().hex
         db.db_set_setting("remote_install_id", secret)
     return str(uuid.uuid5(uuid.UUID(hex=secret), f"{session.url}|{session.email.lower()}"))
+
+
+def result_files(artifacts: str) -> Tuple[List[Dict[str, str]], str]:
+    """What the run wrote with "write file" steps, and a note about anything that does not fit."""
+    root = Path(artifacts) / "results"
+    if not artifacts or not root.is_dir():
+        return [], ""
+    files, left, skipped = [], MAX_RESULT, []
+    for path in sorted(item for item in root.rglob("*") if item.is_file()):
+        name = path.relative_to(root).as_posix()
+        size = path.stat().st_size
+        if len(files) == MAX_FILES or size > left or len(name) > 200:
+            skipped.append(name)
+            continue
+        content = path.read_bytes().decode("utf-8", errors="ignore").replace("\x00", "")
+        files.append({"name": name, "content": content})
+        left -= size
+    return files, f"Too large to send, look on the computer: {', '.join(skipped)}"[:500] if skipped else ""
 
 
 class RemoteBridge(QObject):
@@ -89,6 +109,17 @@ class RemoteBridge(QObject):
         self.changed.emit()
         self.poll()
 
+    @pyqtProperty(bool, notify=changed)
+    def sendsFiles(self) -> bool:  # noqa: N802
+        return self.enabled and db.db_get_setting(_setting(get_server_session(), "files")) == "true"
+
+    @pyqtSlot(bool)
+    def setSendsFiles(self, enabled: bool) -> None:  # noqa: N802
+        session = get_server_session()
+        if session.enabled:
+            db.db_set_setting(_setting(session, "files"), "true" if enabled else "false")
+        self.changed.emit()
+
     def _session_changed(self) -> None:
         self._error = ""
         self.changed.emit()
@@ -109,6 +140,8 @@ class RemoteBridge(QObject):
             old = known.get(remote)
             if old is None or (old["status"] != job["status"] and old["status"] not in TERMINAL):
                 known[remote] = {"workspace": job["workspace"], "status": job["status"], "error": str(job.get("error") or "")[:2000], "sent": False}
+                if job["status"] in TERMINAL and job.get("artifacts"):
+                    known[remote]["artifacts"] = str(job["artifacts"])
                 updated = True
         if updated:
             self._save_reports()
@@ -139,11 +172,12 @@ class RemoteBridge(QObject):
         # A paused queue with other work in it is the person's decision: do not start that work for them.
         held = queue.paused and any(job["status"] == "queued" and not job.get("remote_id") for job in jobs)
         self._busy = True
+        with_files = self.sendsFiles
         payload = {"device_id": device_id(session), "name": self.computer, "version": APP_VERSION, "accepting": allowed,
                    "capacity": 0 if held else max(0, CAPACITY - len(mine)), "active": [*mine, *(key for key in reports if key not in mine)]}
-        threading.Thread(target=self._ask, args=(session, workspace, reports, payload), daemon=True, name="remote-runs").start()
+        threading.Thread(target=self._ask, args=(session, workspace, reports, payload, with_files), daemon=True, name="remote-runs").start()
 
-    def _ask(self, session, workspace, reports, payload) -> None:
+    def _ask(self, session, workspace, reports, payload, with_files=False) -> None:
         result: Dict[str, Any] = {"workspace": workspace, "sent": [], "jobs": [], "cancel": [], "scenarios": [], "profiles": []}
         error = ""
         try:
@@ -151,7 +185,7 @@ class RemoteBridge(QObject):
             base = f"/api/v1/teams/{session.team_id}/remote"
             for key, row in reports.items():
                 try:
-                    client.request("POST", f"{base}/jobs/{key}/report", {"device_id": payload["device_id"], "status": row["status"], "error": row["error"]})
+                    self._report(client, f"{base}/jobs/{key}/report", {"device_id": payload["device_id"], "status": row["status"], "error": row["error"]}, row if with_files else {})
                 except ServerClientError as exc:
                     if not str(exc).startswith("404"):
                         raise
@@ -173,6 +207,26 @@ class RemoteBridge(QObject):
             LOGGER.exception("Remote runs failed")
             error = f"Remote runs failed: {type(exc).__name__}"
         self._finished.emit(result, session, error)
+
+    @staticmethod
+    def _report(client, path: str, body: Dict[str, Any], row: Dict[str, Any]) -> None:
+        files: List[Dict[str, str]] = []
+        if row.get("artifacts"):
+            try:
+                files, note = result_files(row["artifacts"])
+            except OSError as exc:
+                note = f"The result files could not be read: {type(exc).__name__}"
+            body = {**body, "error": body["error"] or note}
+        if files:
+            try:
+                client.request("POST", path, {**body, "files": files})
+                return
+            except ServerClientError as exc:
+                # A server without this feature, or one with lower limits: the status matters more than the files.
+                if not str(exc).startswith(("413", "422")):
+                    raise
+                body = {**body, "error": body["error"] or "The server did not accept the result files; they are on the computer"}
+        client.request("POST", path, body)
 
     def _done(self, result, session, error) -> None:
         self._busy = False
