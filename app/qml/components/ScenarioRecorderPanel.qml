@@ -37,33 +37,33 @@ Flickable {
     ColumnLayout {
         id: body
         x: 28; y: 24; width: parent.width - 56; spacing: 16
-        PageHeader { title: "Record a task"; subtitle: "1. Show the actions   →   2. Choose changing inputs   →   3. Save your task"; Layout.fillWidth: true }
+        PageHeader { title: qsTr("Record a task"); subtitle: qsTr("1. Show the actions   →   2. Choose changing inputs   →   3. Save your task"); Layout.fillWidth: true }
         Text {
             Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted
-            text: "A browser opens, you do the task once, and your clicks and typing become steps. Close the profile before starting and work in one tab: file uploads and actions in other tabs are not recorded."
+            text: qsTr("A browser opens, you do the task once, and your clicks and typing become steps. Close the profile before starting and work in one tab: file uploads and actions in other tabs are not recorded.")
         }
         RowLayout {
             Layout.fillWidth: true; spacing: 12
             ColumnLayout {
                 Layout.preferredWidth: 220
-                Text { text: "Profile"; color: Theme.muted }
+                Text { text: qsTr("Profile"); color: Theme.muted }
                 PlainComboBox { id: profile; onCurrentTextChanged: root.recordingProblem = recorderBridge.recordingIssue(currentText); Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name"; visible: !recorderBridge.active && !recorderBridge.hasDraft }
                 Text { textFormat: Text.PlainText; text: recorderBridge.profileName; visible: recorderBridge.active || recorderBridge.hasDraft; Layout.fillWidth: true; Layout.preferredHeight: 38; color: Theme.text; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
             }
-            FormField { id: startUrl; Layout.fillWidth: true; label: "Website address"; text: recorderBridge.startUrl; placeholder: "https://example.com"; enabled: !recorderBridge.active && !recorderBridge.hasDraft }
+            FormField { id: startUrl; Layout.fillWidth: true; label: qsTr("Website address"); text: recorderBridge.startUrl; placeholder: "https://example.com"; enabled: !recorderBridge.active && !recorderBridge.hasDraft }
         }
-        Text { Layout.fillWidth: true; visible: !recorderBridge.active && !recorderBridge.hasDraft && root.recordingProblem !== ""; textFormat: Text.PlainText; text: root.recordingProblem; color: Theme.warning; wrapMode: Text.WordWrap }
+        Text { Layout.fillWidth: true; visible: !recorderBridge.active && !recorderBridge.hasDraft && root.recordingProblem !== ""; textFormat: Text.PlainText; text: language.shown(root.recordingProblem, language.current); color: Theme.warning; wrapMode: Text.WordWrap }
         RowLayout {
-            PrimaryButton { text: "Start recording"; icon: "play"; enabled: !recorderBridge.active && !recorderBridge.hasDraft && profile.currentIndex >= 0 && root.recordingProblem === "" && startUrl.text.trim() !== ""; onClicked: recorderBridge.start(profile.currentText, startUrl.text) }
-            PrimaryButton { text: "Stop"; secondary: true; enabled: recorderBridge.active; onClicked: recorderBridge.stop() }
-            Text { textFormat: Text.PlainText; text: recorderBridge.status; color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            PrimaryButton { text: qsTr("Start recording"); icon: "play"; enabled: !recorderBridge.active && !recorderBridge.hasDraft && profile.currentIndex >= 0 && root.recordingProblem === "" && startUrl.text.trim() !== ""; onClicked: recorderBridge.start(profile.currentText, startUrl.text) }
+            PrimaryButton { text: qsTr("Stop"); secondary: true; enabled: recorderBridge.active; onClicked: recorderBridge.stop() }
+            Text { textFormat: Text.PlainText; text: language.shown(recorderBridge.status, language.current); color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         }
         Text {
             Layout.fillWidth: true; color: Theme.muted; wrapMode: Text.WordWrap
-            text: "Password fields become {{password}}; other recognized sensitive fields use recorded_secret_N profile variables. Other typed text and URLs are recorded as entered: review them before sharing. Cloud saves require manager access. Stopping closes the recording browser. Unsaved drafts remain only until the application exits."
+            text: qsTr("Password fields become {{password}}; other recognized sensitive fields use recorded_secret_N profile variables. Other typed text and URLs are recorded as entered: review them before sharing. Cloud saves require manager access. Stopping closes the recording browser. Unsaved drafts remain only until the application exits.")
         }
-        Text { Layout.fillWidth: true; visible: text !== ""; textFormat: Text.PlainText; text: recorderBridge.warnings; color: Theme.warning; wrapMode: Text.WordWrap }
-        Text { text: "Recorded actions"; color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold; visible: recorderBridge.hasDraft }
+        Text { Layout.fillWidth: true; visible: text !== ""; textFormat: Text.PlainText; text: language.shown(recorderBridge.warnings, language.current); color: Theme.warning; wrapMode: Text.WordWrap }
+        Text { text: qsTr("Recorded actions"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold; visible: recorderBridge.hasDraft }
         ListView {
             objectName: "recordedActionsList"
             Layout.fillWidth: true; Layout.preferredHeight: 230; visible: recorderBridge.hasDraft
@@ -73,15 +73,15 @@ Flickable {
                 width: ListView.view.width; height: actionBody.implicitHeight + 20; radius: Theme.radiusSm; color: Theme.card; border.color: Theme.border
                 ColumnLayout {
                     id: actionBody; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10; spacing: 4
-                    Text { text: modelData.number + ". " + modelData.title; color: Theme.text; font.weight: Font.DemiBold }
-                    Text { Layout.fillWidth: true; text: modelData.detail; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                    Text { text: modelData.number + ". " + language.shown(modelData.title, language.current); color: Theme.text; font.weight: Font.DemiBold }
+                    Text { Layout.fillWidth: true; text: language.shown(modelData.detail, language.current); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
                 }
             }
         }
         ColumnLayout {
             Layout.fillWidth: true; visible: recorderBridge.hasDraft && !recorderBridge.active; spacing: 10
-            Text { text: "What changes between runs?"; color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
-            Text { Layout.fillWidth: true; text: "Select values to ask for when running the task. Equal recorded values change together. Secrets stay in profile variables."; color: Theme.muted; wrapMode: Text.WordWrap }
+            Text { text: qsTr("What changes between runs?"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
+            Text { Layout.fillWidth: true; text: qsTr("Select values to ask for when running the task. Equal recorded values change together. Secrets stay in profile variables."); color: Theme.muted; wrapMode: Text.WordWrap }
             Repeater {
                 model: inputs
                 ColumnLayout {
@@ -91,12 +91,12 @@ Flickable {
                     PlainCheckBox { text: model.label + ": " + model.value.substring(0, 100); checked: model.selected; onClicked: inputs.setProperty(index, "selected", checked) }
                     RowLayout {
                         Layout.fillWidth: true; visible: model.selected
-                        FormField { Layout.fillWidth: true; label: "Field label"; text: model.label; onTextChanged: inputs.setProperty(index, "label", text) }
-                        FormField { Layout.preferredWidth: 200; visible: showDefinition.checked; label: "Variable name"; text: model.name; onTextChanged: inputs.setProperty(index, "name", text) }
+                        FormField { Layout.fillWidth: true; label: qsTr("Field label"); text: model.label; onTextChanged: inputs.setProperty(index, "label", text) }
+                        FormField { Layout.preferredWidth: 200; visible: showDefinition.checked; label: qsTr("Variable name"); text: model.name; onTextChanged: inputs.setProperty(index, "name", text) }
                     }
                 }
             }
-            PlainCheckBox { id: showDefinition; text: "Show technical definition" }
+            PlainCheckBox { id: showDefinition; text: qsTr("Show technical definition") }
             ScrollView {
                 Layout.fillWidth: true; Layout.preferredHeight: 200; visible: showDefinition.checked
                 TextArea { text: recorderBridge.preview; readOnly: true; selectByMouse: true; font.family: Theme.monoFamily; font.pixelSize: 12; color: Theme.text; wrapMode: TextEdit.Wrap }
@@ -104,10 +104,10 @@ Flickable {
         }
         RowLayout {
             Layout.fillWidth: true
-            FormField { id: recordingName; Layout.fillWidth: true; label: "Task name"; placeholder: "Download monthly report" }
-            PrimaryButton { objectName: "saveRecordedTask"; text: "Save task"; icon: "save"; enabled: !recorderBridge.active && !recorderBridge.saving && recorderBridge.hasDraft && recordingName.text.trim() !== "" && scenariosBridge.canManage; onClicked: recorderBridge.saveTask(recordingName.text, root.selectedInputs()) }
-            PrimaryButton { text: "Save & edit"; secondary: true; icon: "save"; enabled: !recorderBridge.active && !recorderBridge.saving && recorderBridge.hasDraft && recordingName.text.trim() !== "" && scenariosBridge.canManage; onClicked: recorderBridge.save(recordingName.text) }
-            PrimaryButton { text: "Discard"; danger: true; enabled: !recorderBridge.active && !recorderBridge.saving && recorderBridge.hasDraft; onClicked: discardDialog.ask("Discard this unsaved recording?", function() { recorderBridge.discard() }, "Discard") }
+            FormField { id: recordingName; Layout.fillWidth: true; label: qsTr("Task name"); placeholder: qsTr("Download monthly report") }
+            PrimaryButton { objectName: "saveRecordedTask"; text: qsTr("Save task"); icon: "save"; enabled: !recorderBridge.active && !recorderBridge.saving && recorderBridge.hasDraft && recordingName.text.trim() !== "" && scenariosBridge.canManage; onClicked: recorderBridge.saveTask(recordingName.text, root.selectedInputs()) }
+            PrimaryButton { text: qsTr("Save & edit"); secondary: true; icon: "save"; enabled: !recorderBridge.active && !recorderBridge.saving && recorderBridge.hasDraft && recordingName.text.trim() !== "" && scenariosBridge.canManage; onClicked: recorderBridge.save(recordingName.text) }
+            PrimaryButton { text: qsTr("Discard"); danger: true; enabled: !recorderBridge.active && !recorderBridge.saving && recorderBridge.hasDraft; onClicked: discardDialog.ask(qsTr("Discard this unsaved recording?"), function() { recorderBridge.discard() }, qsTr("Discard")) }
         }
     }
 }

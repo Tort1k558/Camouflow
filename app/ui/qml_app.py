@@ -15,6 +15,7 @@ from PyQt6.QtCore import QTimer, QUrl
 from PyQt6.QtGui import QFont, QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 
+from app.ui.language import LanguageBridge
 from app.ui.bridge.app_state import AppState
 from app.ui.bridge.ai import AIBridge
 from app.ui.bridge.browser_settings import BrowserSettingsBridge
@@ -60,6 +61,7 @@ class QmlApplication:
         self._workspace_lock = acquire_workspace_lock()
         self.engine = QQmlApplicationEngine()
         self.root_dir = self._resource_path("app/qml")
+        self.language = LanguageBridge(self.engine, self._resource_path("app/qml/i18n"))
         self.state = AppState()
         self.profiles = ProfilesBridge(self.state)
         self.glint = GlintBridge(self.state)
@@ -140,6 +142,7 @@ class QmlApplication:
     def _install_context(self) -> None:
         context = self.engine.rootContext()
         context.setContextProperty("appVersion", APP_VERSION)
+        context.setContextProperty("language", self.language)
         context.setContextProperty("operationsBridge", self.operations)
         context.setContextProperty("recorderBridge", self.recorder)
         context.setContextProperty("tasksBridge", self.tasks)

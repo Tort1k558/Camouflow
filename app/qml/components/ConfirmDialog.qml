@@ -6,12 +6,12 @@ WorkspaceDialog {
     id: root
     objectName: "confirmDialog"
     property string message: ""
-    property string actionText: "Delete"
+    property string actionText: qsTr(qsTr("Delete"))
     property var action: null
     function ask(message, callback, actionText) {
         root.message = message
         root.action = callback
-        root.actionText = actionText || "Delete"
+        root.actionText = actionText || qsTr("Delete")
         open()
     }
     anchors.centerIn: Overlay.overlay
@@ -20,7 +20,7 @@ WorkspaceDialog {
     closePolicy: Popup.CloseOnEscape
     contentItem: Column {
         spacing: 14
-        Text { text: "Confirm action"; color: Theme.text; font.pixelSize: 22; font.weight: Font.Medium }
+        Text { text: qsTr("Confirm action"); color: Theme.text; font.pixelSize: 22; font.weight: Font.Medium }
         Text { width: parent.width; textFormat: Text.PlainText; text: root.message; color: Theme.muted; wrapMode: Text.WordWrap; font.pixelSize: 13 }
     }
     footer: DialogActions {

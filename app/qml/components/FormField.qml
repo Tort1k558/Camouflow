@@ -7,7 +7,7 @@ Column {
     id: root
     Layout.minimumWidth: 180
     Layout.preferredWidth: 260
-    property string label: "Label"
+    property string label: qsTr("Label")
     property alias text: input.text
     property alias validator: input.validator
     property string placeholder: ""

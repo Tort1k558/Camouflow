@@ -52,12 +52,12 @@ WorkspaceDialog {
     contentItem: ColumnLayout {
         id: body
         anchors.fill: parent; anchors.margins: 24; spacing: 12
-        Text { text: root.mode === "tag" ? "Tag" : "Proxy"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+        Text { text: root.mode === "tag" ? qsTr("Tag") : qsTr("Proxy"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
         Text {
             Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13
-            text: (root.names.length === 1 ? "For 1 profile. " : "For " + root.names.length + " profiles. ") + (root.mode === "tag" ? "Leave empty to remove the tag." : "Each profile gets its own free proxy from the group.")
+            text: (root.names.length === 1 ? qsTr("For 1 profile. ") : qsTr("For ") + root.names.length + qsTr(" profiles. ")) + (root.mode === "tag" ? qsTr("Leave empty to remove the tag.") : qsTr("Each profile gets its own free proxy from the group."))
         }
-        FormField { id: tagField; objectName: "bulkTag"; visible: root.mode === "tag"; Layout.fillWidth: true; label: "Tag"; placeholder: "For example, shops" }
+        FormField { id: tagField; objectName: "bulkTag"; visible: root.mode === "tag"; Layout.fillWidth: true; label: qsTr("Tag"); placeholder: qsTr("For example, shops") }
         Flow {
             visible: root.mode === "tag"; Layout.fillWidth: true; spacing: 6
             Repeater {
@@ -72,20 +72,20 @@ WorkspaceDialog {
                 delegate: Choice {
                     required property var modelData
                     objectName: "bulkGroup"
-                    title: modelData.name; note: modelData.free + " free"
+                    title: modelData.name; note: modelData.free + qsTr(" free")
                     selected: root.chosen && root.group === modelData.name; possible: modelData.free > 0
                     onPicked: { root.group = modelData.name; root.chosen = true }
                 }
             }
-            Choice { objectName: "bulkNoProxy"; title: "Remove proxy"; note: "sites will see your own address"; selected: root.chosen && root.group === ""; onPicked: { root.group = ""; root.chosen = true } }
-            Text { visible: root.groups.length === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "There are no proxy groups yet. Add them on the Proxies page."; color: Theme.dim; font.pixelSize: 12 }
+            Choice { objectName: "bulkNoProxy"; title: qsTr("Remove proxy"); note: qsTr("sites will see your own address"); selected: root.chosen && root.group === ""; onPicked: { root.group = ""; root.chosen = true } }
+            Text { visible: root.groups.length === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("There are no proxy groups yet. Add them on the Proxies page."); color: Theme.dim; font.pixelSize: 12 }
         }
         RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 6; spacing: 8
             Item { Layout.fillWidth: true }
-            PrimaryButton { text: "Cancel"; secondary: true; onClicked: root.close() }
+            PrimaryButton { text: qsTr("Cancel"); secondary: true; onClicked: root.close() }
             PrimaryButton {
-                objectName: "bulkApply"; text: "Apply"; enabled: !profilesBridge.busy && (root.mode === "tag" || root.chosen)
+                objectName: "bulkApply"; text: qsTr("Apply"); enabled: !profilesBridge.busy && (root.mode === "tag" || root.chosen)
                 onClicked: {
                     if (root.mode === "tag") profilesBridge.tagProfiles(root.names, tagField.text)
                     else profilesBridge.setProfileProxies(root.names, root.group)

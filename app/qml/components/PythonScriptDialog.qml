@@ -6,7 +6,7 @@ import theme 1.0
 WorkspaceDialog {
     id: root
     objectName: "pythonScriptDialog"
-    title: "Python script · API v1"
+    title: qsTr("Python script · API v1")
     width: Math.min(1040, Overlay.overlay.width - 60)
     height: Math.min(740, Overlay.overlay.height - 40)
     anchors.centerIn: Overlay.overlay
@@ -48,7 +48,7 @@ WorkspaceDialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: "async def main(ctx) · Current page: ctx.page · Browser: ctx.context · Inputs: ctx.inputs · Variables: ctx.variables · Log: ctx.log · Files: ctx.artifacts_dir · Return a JSON-compatible result."
+            text: qsTr("async def main(ctx) · Current page: ctx.page · Browser: ctx.context · Inputs: ctx.inputs · Variables: ctx.variables · Log: ctx.log · Files: ctx.artifacts_dir · Return a JSON-compatible result.")
             color: Theme.muted
         }
         Rectangle {
@@ -103,10 +103,10 @@ WorkspaceDialog {
         }
         RowLayout {
             Layout.fillWidth: true
-            FormField { id: resultName; Layout.fillWidth: true; Layout.minimumWidth: 0; label: "Result variable (optional)" }
-            FormField { id: timeout; Layout.preferredWidth: 170; label: "Timeout ms" }
+            FormField { id: resultName; Layout.fillWidth: true; Layout.minimumWidth: 0; label: qsTr("Result variable (optional)") }
+            FormField { id: timeout; Layout.preferredWidth: 170; label: qsTr("Timeout ms") }
         }
-        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Inputs (JSON object): {{variables}} are resolved in values, never in code"; color: Theme.muted }
+        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Inputs (JSON object): {{variables}} are resolved in values, never in code"); color: Theme.muted }
         ScrollView {
             Layout.fillWidth: true
             Layout.preferredHeight: 90
@@ -114,14 +114,14 @@ WorkspaceDialog {
             clip: true
             TextArea { id: inputs; font.family: "Consolas"; selectByMouse: true; color: Theme.text }
         }
-        Label { Layout.fillWidth: true; text: root.validation; color: root.valid ? Theme.muted : "#b33d47"; wrapMode: Text.WordWrap; visible: text.length > 0 }
+        Label { Layout.fillWidth: true; text: language.shown(root.validation, language.current); color: root.valid ? Theme.muted : "#b33d47"; wrapMode: Text.WordWrap; visible: text.length > 0 }
         RowLayout {
             Layout.fillWidth: true
-            PrimaryButton { text: "Check syntax"; secondary: true; onClicked: root.check() }
+            PrimaryButton { text: qsTr("Check syntax"); secondary: true; onClicked: root.check() }
             Item { Layout.fillWidth: true }
-            PrimaryButton { text: "Cancel"; secondary: true; onClicked: root.close() }
+            PrimaryButton { text: qsTr("Cancel"); secondary: true; onClicked: root.close() }
             PrimaryButton {
-                text: "Save script"
+                text: qsTr("Save script")
                 enabled: scenariosBridge.canManage && !scenariosBridge.saving
                 onClicked: {
                     var milliseconds = Number(timeout.text)
@@ -136,7 +136,7 @@ WorkspaceDialog {
         }
         Label {
             Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.dim
-            text: "Test in Scenarios → Runs with the step debugger. This is native Python, not a sandbox. Saving or checking syntax does not run the script."
+            text: qsTr("Test in Scenarios → Runs with the step debugger. This is native Python, not a sandbox. Saving or checking syntax does not run the script.")
         }
     }
 }

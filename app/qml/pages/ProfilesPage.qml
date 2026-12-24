@@ -37,7 +37,7 @@ Item {
 
     function openProfileModal(profileName) {
         var data = profilesBridge.getProfile(profileName, "")
-        if (!data.name) { appState.notify("Profile is unavailable; refresh the list"); return }
+        if (!data.name) { appState.notify(qsTr("Profile is unavailable; refresh the list")); return }
         editingEngine = data.engine
         editingId = data.id || ""
         editingProfile = profileName
@@ -95,7 +95,7 @@ Item {
 
     component ProfileTab: Rectangle {
         id: profileTab
-        property string title: "Tab"
+        property string title: qsTr("Tab")
         property string tabId: "profile"
         readonly property bool active: root.profileSettingsTab === tabId
         width: parent ? parent.width : 170
@@ -142,10 +142,10 @@ Item {
 
     Component.onCompleted: profilesBridge.setSearch("")
     function confirmDeleteMany(names) {
-        confirmDialog.ask("Delete " + (names.length === 1 ? "1 profile" : names.length + " profiles") + "? They can be restored with their cookies for 30 days: More ways to add, Deleted profiles.", function() { profilesBridge.deleteProfiles(names); operationsBridge.clearSelection() })
+        confirmDialog.ask(qsTr("Delete ") + (names.length === 1 ? qsTr("1 profile") : language.counted(names.length, "profile", language.current)) + qsTr("? They can be restored with their cookies for 30 days: More ways to add, Deleted profiles."), function() { profilesBridge.deleteProfiles(names); operationsBridge.clearSelection() })
     }
     function confirmDelete(name) {
-        confirmDialog.ask('Delete profile "' + name + '"? ' + (appState.cloudEnabled ? "This action cannot be undone." : "It can be restored with its cookies for 30 days: More ways to add, Deleted profiles."), function() { profilesBridge.deleteProfile(name) })
+        confirmDialog.ask(qsTr('Delete profile "') + name + '"? ' + (appState.cloudEnabled ? qsTr("This action cannot be undone.") : qsTr("It can be restored with its cookies for 30 days: More ways to add, Deleted profiles.")), function() { profilesBridge.deleteProfile(name) })
     }
     function saveCookieDraft() {
         var target = root.editingProfile
@@ -158,28 +158,28 @@ Item {
             profilesBridge.saveProfileCookiesJson(target, draft)
             return
         }
-        if (clearAll) confirmDialog.ask('Clear ALL cookies for local profile "' + target + '"?',
-            function() { profilesBridge.saveProfileCookiesJson(target, draft) }, "Clear cookies")
+        if (clearAll) confirmDialog.ask(qsTr('Clear ALL cookies for local profile "') + target + '"?',
+            function() { profilesBridge.saveProfileCookiesJson(target, draft) }, qsTr("Clear cookies"))
         else profilesBridge.saveProfileCookiesJson(target, draft)
     }
     ConfirmDialog { id: confirmDialog }
     Menu {
         id: selectedActionsMenu
         parent: selectedActionsButton; y: selectedActionsButton.height
-        MenuItem { text: "Schedule scenario"; enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
-        MenuItem { text: appState.cloudEnabled ? "Bulk edit / export (local only)" : "Bulk edit / export"; enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "bulk"; profileActionsDialog.open() } }
-        MenuItem { text: appState.cloudEnabled ? "Profile archive (local only)" : "Full profile archive"; enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "backup"; profileActionsDialog.open() } }
+        MenuItem { text: qsTr("Schedule scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
+        MenuItem { text: appState.cloudEnabled ? qsTr("Bulk edit / export (local only)") : qsTr("Bulk edit / export"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "bulk"; profileActionsDialog.open() } }
+        MenuItem { text: appState.cloudEnabled ? qsTr("Profile archive (local only)") : qsTr("Full profile archive"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "backup"; profileActionsDialog.open() } }
     }
     WorkspaceDialog {
         id: profileActionsDialog
         objectName: "profileActionsDialog"
         anchors.centerIn: Overlay.overlay
         width: Math.min(880, root.width - 48); height: Math.min(720, root.height - 48)
-        title: profileActions.mode === "bulk" ? "Selected profile actions" : profileActions.mode === "restore" ? "Restore profile archive" : "Profile archives"
+        title: profileActions.mode === "bulk" ? qsTr("Selected profile actions") : profileActions.mode === "restore" ? qsTr("Restore profile archive") : qsTr("Profile archives")
         contentItem: ProfileActionsPanel { id: profileActions; objectName: "profileActionsPanel" }
         footer: Item {
             height: 56
-            PrimaryButton { text: "Close"; secondary: true; anchors.right: parent.right; anchors.rightMargin: 20; onClicked: profileActionsDialog.close() }
+            PrimaryButton { text: qsTr("Close"); secondary: true; anchors.right: parent.right; anchors.rightMargin: 20; onClicked: profileActionsDialog.close() }
         }
     }
 
@@ -191,13 +191,13 @@ Item {
     Menu {
         id: moreMenu
         parent: moreButton; y: moreButton.height
-        MenuItem { text: "Create several profiles"; enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: batchDialog.openNew() }
-        MenuItem { text: "Import account list"; enabled: importButtonState.allowed; onTriggered: importDialog.open() }
-        MenuItem { text: appState.cloudEnabled ? "Restore archive (local workspace only)" : "Restore archive"; enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
-        MenuItem { text: "Deleted profiles"; visible: !appState.cloudEnabled; height: visible ? implicitHeight : 0; onTriggered: trashDialog.open() }
+        MenuItem { text: qsTr("Create several profiles"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: batchDialog.openNew() }
+        MenuItem { text: qsTr("Import account list"); enabled: importButtonState.allowed; onTriggered: importDialog.open() }
+        MenuItem { text: appState.cloudEnabled ? qsTr("Restore archive (local workspace only)") : qsTr("Restore archive"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
+        MenuItem { text: qsTr("Deleted profiles"); visible: !appState.cloudEnabled; height: visible ? implicitHeight : 0; onTriggered: trashDialog.open() }
         MenuSeparator {}
-        MenuItem { text: "Shared variables"; onTriggered: variablesDialog.open() }
-        MenuItem { text: "Tag presets"; enabled: importButtonState.allowed; onTriggered: root.openTagsModal() }
+        MenuItem { text: qsTr("Shared variables"); onTriggered: variablesDialog.open() }
+        MenuItem { text: qsTr("Tag presets"); enabled: importButtonState.allowed; onTriggered: root.openTagsModal() }
     }
     TrashDialog { id: trashDialog }
     BulkEditDialog { id: bulkEditDialog }
@@ -207,23 +207,23 @@ Item {
         anchors.fill: parent; anchors.margins: 28; spacing: 12
         RowLayout {
             Layout.fillWidth: true; spacing: 8
-            PageHeader { Layout.fillWidth: true; height: 64; title: "Profiles"; subtitle: "Each profile keeps its own cookies, fingerprint and proxy" }
-            PrimaryButton { id: moreButton; objectName: "profilesMore"; text: "More ways to add"; secondary: true; onClicked: moreMenu.open() }
+            PageHeader { Layout.fillWidth: true; height: 64; title: qsTr("Profiles"); subtitle: qsTr("Each profile keeps its own cookies, fingerprint and proxy") }
+            PrimaryButton { id: moreButton; objectName: "profilesMore"; text: qsTr("More ways to add"); secondary: true; onClicked: moreMenu.open() }
             PlainComboBox {
                 id: newProfileEngine
                 objectName: "newProfileEngine"
                 Layout.preferredWidth: 150
                 model: ["Camoufox", "CloakBrowser", "Glint (preview)"]
                 currentIndex: ["camoufox", "cloakbrowser", "native"].indexOf(browserSettingsBridge.engine)
-                Accessible.name: "New profile engine"
+                Accessible.name: qsTr("New profile engine")
                 enabled: profilesBridge.canManage && !profilesBridge.busy
             }
-            PrimaryButton { text: "New Profile"; icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
+            PrimaryButton { text: qsTr("New Profile"); icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
         }
         RowLayout {
             Layout.fillWidth: true; Layout.preferredHeight: 42; spacing: 10
             visible: root.chosen.length === 0
-            SearchBox { id: search; Layout.preferredWidth: 340; Layout.preferredHeight: 40; placeholder: "Search profiles, tags, notes or proxies"; onTextChanged: profilesBridge.setSearch(text) }
+            SearchBox { id: search; Layout.preferredWidth: 340; Layout.preferredHeight: 40; placeholder: qsTr("Search profiles, tags, notes or proxies"); onTextChanged: profilesBridge.setSearch(text) }
             ListView {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
@@ -241,7 +241,7 @@ Item {
                         id: tagText
                         textFormat: Text.PlainText
                         anchors.centerIn: parent
-                        text: model.name + "  " + model.count
+                        text: (model.name === "All tags" ? language.shown(model.name, language.current) : model.name) + "  " + model.count
                         color: model.selected ? Theme.sidebarText : Theme.muted
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -257,15 +257,15 @@ Item {
             radius: Theme.radiusSm; color: Theme.sidebar
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 5; spacing: 6
-                Text { Layout.fillWidth: true; text: root.chosen.length + " selected"; color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
-                PrimaryButton { objectName: "openSelected"; Layout.preferredHeight: 32; text: "Open"; icon: "play"; enabled: profilesBridge.canRun; onClicked: profilesBridge.startProfiles(root.chosen) }
-                PrimaryButton { objectName: "stopSelected"; Layout.preferredHeight: 32; text: "Stop"; icon: "stop"; secondary: true; onClicked: profilesBridge.stopProfiles(root.chosen) }
-                PrimaryButton { Layout.preferredHeight: 32; text: "Run scenario"; secondary: true; enabled: scenariosBridge.canRun; onClicked: appState.setPage("ScenarioRuns") }
-                PrimaryButton { objectName: "tagSelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: "Tag"; secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: bulkEditDialog.openFor("tag", root.chosen) }
-                PrimaryButton { objectName: "proxySelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: "Proxy"; secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: bulkEditDialog.openFor("proxy", root.chosen) }
-                PrimaryButton { objectName: "deleteSelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: "Delete"; secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: root.confirmDeleteMany(root.chosen.slice()) }
-                PrimaryButton { id: selectedActionsButton; Layout.preferredHeight: 32; text: "More"; secondary: true; onClicked: selectedActionsMenu.open() }
-                PrimaryButton { objectName: "clearSelection"; Layout.preferredHeight: 32; text: "Clear"; secondary: true; onClicked: operationsBridge.clearSelection() }
+                Text { Layout.fillWidth: true; text: root.chosen.length + qsTr(" selected"); color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
+                PrimaryButton { objectName: "openSelected"; Layout.preferredHeight: 32; text: qsTr("Open"); icon: "play"; enabled: profilesBridge.canRun; onClicked: profilesBridge.startProfiles(root.chosen) }
+                PrimaryButton { objectName: "stopSelected"; Layout.preferredHeight: 32; text: qsTr("Stop"); icon: "stop"; secondary: true; onClicked: profilesBridge.stopProfiles(root.chosen) }
+                PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Run scenario"); secondary: true; enabled: scenariosBridge.canRun; onClicked: appState.setPage("ScenarioRuns") }
+                PrimaryButton { objectName: "tagSelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: qsTr("Tag"); secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: bulkEditDialog.openFor("tag", root.chosen) }
+                PrimaryButton { objectName: "proxySelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: qsTr("Proxy"); secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: bulkEditDialog.openFor("proxy", root.chosen) }
+                PrimaryButton { objectName: "deleteSelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: qsTr("Delete"); secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: root.confirmDeleteMany(root.chosen.slice()) }
+                PrimaryButton { id: selectedActionsButton; Layout.preferredHeight: 32; text: qsTr("More"); secondary: true; onClicked: selectedActionsMenu.open() }
+                PrimaryButton { objectName: "clearSelection"; Layout.preferredHeight: 32; text: qsTr("Clear"); secondary: true; onClicked: operationsBridge.clearSelection() }
             }
         }
         Rectangle {
@@ -289,18 +289,18 @@ Item {
                         tristate: true
                         checkState: root.chosen.length === 0 ? Qt.Unchecked : root.chosen.length >= profileList.count ? Qt.Checked : Qt.PartiallyChecked
                         nextCheckState: function() { return checkState === Qt.Checked ? Qt.Unchecked : Qt.Checked }
-                        Accessible.name: "Select all shown profiles"
+                        Accessible.name: qsTr("Select all shown profiles")
                         onClicked: {
                             root.toggleAll(checkState === Qt.Checked)
                             checkState = Qt.binding(function() { return root.chosen.length === 0 ? Qt.Unchecked : root.chosen.length >= profileList.count ? Qt.Checked : Qt.PartiallyChecked })
                         }
                     }
-                    Heading { Layout.fillWidth: true; Layout.minimumWidth: 110; text: "Name" }
-                    Heading { Layout.preferredWidth: headerColumns.browser; text: "Browser" }
-                    Heading { Layout.preferredWidth: headerColumns.proxy; text: "Proxy" }
-                    Heading { visible: headerColumns.health > 0; Layout.preferredWidth: headerColumns.health; text: "Health" }
-                    Heading { Layout.preferredWidth: headerColumns.status; text: "Status" }
-                    Heading { Layout.preferredWidth: headerColumns.actions; text: profileList.count + (profileList.count === 1 ? " profile" : " profiles"); horizontalAlignment: Text.AlignRight }
+                    Heading { Layout.fillWidth: true; Layout.minimumWidth: 110; text: qsTr("Name") }
+                    Heading { Layout.preferredWidth: headerColumns.browser; text: qsTr("Browser") }
+                    Heading { Layout.preferredWidth: headerColumns.proxy; text: qsTr("Proxy") }
+                    Heading { visible: headerColumns.health > 0; Layout.preferredWidth: headerColumns.health; text: qsTr("Health") }
+                    Heading { Layout.preferredWidth: headerColumns.status; text: qsTr("Status") }
+                    Heading { Layout.preferredWidth: headerColumns.actions; text: language.counted(profileList.count, "profile", language.current); horizontalAlignment: Text.AlignRight }
                 }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
             }
@@ -309,7 +309,9 @@ Item {
                 objectName: "profileList"
                 x: 1; y: tableHeader.visible ? 39 : 1
                 width: parent.width - 2; height: parent.height - y - 1
-                EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: profileList.count === 0 && !profilesBridge.loading; title: search.text ? "No matching profiles" : "Your first profile starts here"; description: search.text ? "Try a different name, tag or proxy." : "Create a browser profile or import existing accounts."; icon: "user" }
+                EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: profileList.count === 0 && !profilesBridge.loading; title: search.text ? qsTr("No matching profiles") : qsTr("Your first profile starts here"); description: search.text ? qsTr("Try a different name, tag or proxy.") : qsTr("Create a browser profile or import existing accounts."); icon: "user"
+                    PrimaryButton { objectName: "emptyCreate"; visible: !search.text && profilesBridge.canManage; text: qsTr("Create a profile"); icon: "plus"; enabled: !profilesBridge.busy; onClicked: profilesBridge.createProfile("camoufox") }
+                }
                 BusyIndicator { anchors.centerIn: parent; running: profilesBridge.loading && profileList.count === 0; visible: running }
                 model: profilesBridge.model
                 clip: true
@@ -380,34 +382,34 @@ Item {
         contentItem: ColumnLayout {
             id: batchForm
             anchors.fill: parent; anchors.margins: 22; spacing: 14
-            Text { text: "Create several profiles"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            Text { text: qsTr("Create several profiles"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
             RowLayout {
                 Layout.fillWidth: true; spacing: 14
-                FormField { id: batchName; objectName: "batchName"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Name"; placeholder: "Shop: becomes Shop 01, Shop 02" }
-                FormField { id: batchTag; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Tag"; placeholder: "Optional" }
+                FormField { id: batchName; objectName: "batchName"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Name"); placeholder: qsTr("Shop: becomes Shop 01, Shop 02") }
+                FormField { id: batchTag; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Tag"); placeholder: qsTr("Optional") }
             }
             RowLayout {
                 Layout.fillWidth: true; spacing: 14
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
-                    Text { text: "Browser"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                    PlainComboBox { id: batchEngine; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Camoufox", "CloakBrowser", "Glint (preview)"]; Accessible.name: "Browser" }
+                    Text { text: qsTr("Browser"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                    PlainComboBox { id: batchEngine; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Camoufox", "CloakBrowser", "Glint (preview)"]; Accessible.name: qsTr("Browser") }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
-                    Text { text: "Proxies"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                    PlainComboBox { objectName: "batchSource"; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Without proxies", "Paste a list, one per profile", "Free proxies of a group"]; currentIndex: batchDialog.source; onActivated: function(index) { batchDialog.source = index; batchDialog.error = "" } Accessible.name: "Proxies" }
+                    Text { text: qsTr("Proxies"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                    PlainComboBox { objectName: "batchSource"; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Without proxies", "Paste a list, one per profile", "Free proxies of a group"]; currentIndex: batchDialog.source; onActivated: function(index) { batchDialog.source = index; batchDialog.error = "" } Accessible.name: qsTr("Proxies") }
                 }
             }
             RowLayout {
                 Layout.fillWidth: true; spacing: 14
                 visible: batchDialog.source !== 1
-                FormField { id: batchCount; objectName: "batchCount"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "How many"; text: "10" }
+                FormField { id: batchCount; objectName: "batchCount"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("How many"); text: "10" }
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
                     opacity: batchDialog.source === 2 ? 1 : 0; enabled: batchDialog.source === 2
-                    Text { text: "Proxy group"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                    PlainComboBox { id: batchPool; Layout.fillWidth: true; Layout.preferredHeight: 40; model: proxiesBridge.poolsModel; textRole: "name"; displayText: currentText === "All pools" ? "Choose a group" : currentText; Accessible.name: "Proxy group" }
+                    Text { text: qsTr("Proxy group"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                    PlainComboBox { id: batchPool; Layout.fillWidth: true; Layout.preferredHeight: 40; model: proxiesBridge.poolsModel; textRole: "name"; displayText: currentText === "All pools" ? qsTr("Choose a group") : currentText; Accessible.name: qsTr("Proxy group") }
                 }
             }
             Rectangle {
@@ -418,14 +420,14 @@ Item {
                     TextArea { id: batchProxies; objectName: "batchProxies"; color: Theme.text; placeholderText: "203.0.113.10:1080:user:password\n203.0.113.11:1080:user:password"; placeholderTextColor: Theme.dim; background: Item {} font.family: Theme.monoFamily; font.pixelSize: 12; onTextChanged: batchDialog.error = "" }
                 }
             }
-            Text { objectName: "batchError"; visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: batchDialog.error; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12 }
+            Text { objectName: "batchError"; visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: language.shown(batchDialog.error, language.current); textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12 }
             RowLayout {
                 Layout.fillWidth: true; spacing: 8
                 Item { Layout.fillWidth: true }
-                PrimaryButton { text: "Cancel"; secondary: true; onClicked: batchDialog.close() }
+                PrimaryButton { text: qsTr("Cancel"); secondary: true; onClicked: batchDialog.close() }
                 PrimaryButton {
                     objectName: "batchCreate"
-                    text: batchDialog.total > 0 ? "Create " + batchDialog.total : "Create"
+                    text: batchDialog.total > 0 ? qsTr("Create ") + batchDialog.total : qsTr("Create")
                     icon: "plus"
                     enabled: importButtonState.allowed
                     onClicked: profilesBridge.createProfiles(JSON.stringify({
@@ -449,17 +451,17 @@ Item {
             anchors.fill: parent
             anchors.margins: 22
             spacing: 14
-            Text { text: "Import Profiles"; color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
-            FormField { id: importTemplate; objectName: "importTemplate"; width: parent.width; label: "Account parse template"; text: "{email};{password};{secret_key};{extra};{twofa_url}" }
+            Text { text: qsTr("Import Profiles"); color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
+            FormField { id: importTemplate; objectName: "importTemplate"; width: parent.width; label: qsTr("Account parse template"); text: "{email};{password};{secret_key};{extra};{twofa_url}" }
             Row {
                 width: parent.width
                 spacing: 12
-                FormField { id: importTag; width: (parent.width - 12) / 2; label: "Default tag" }
+                FormField { id: importTag; width: (parent.width - 12) / 2; label: qsTr("Default tag") }
                 Rectangle {
                     width: (parent.width - 12) / 2
                     height: 62
                     color: "transparent"
-                    Text { text: "Proxy pool"; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    Text { text: qsTr("Proxy pool"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
                     Rectangle {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                         height: 40; radius: Theme.radiusSm; color: Theme.subtle; border.color: Theme.border
@@ -471,12 +473,12 @@ Item {
                             model: proxiesBridge.poolsModel
                             textRole: "name"
                             background: Item {}
-                            contentItem: Text { text: importProxyPool.displayText || "Default"; textFormat: Text.PlainText; color: Theme.text; verticalAlignment: Text.AlignVCenter; font.pixelSize: 13 }
+                            contentItem: Text { text: importProxyPool.displayText || qsTr("Default"); textFormat: Text.PlainText; color: Theme.text; verticalAlignment: Text.AlignVCenter; font.pixelSize: 13 }
                         }
                     }
                 }
             }
-            Text { text: "Profiles, one per line"; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+            Text { text: qsTr("Profiles, one per line"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
             Rectangle {
                 width: parent.width
                 height: parent.height - 230
@@ -499,7 +501,7 @@ Item {
                 spacing: 10
                 PrimaryButton {
                     width: 120
-                    text: "Import"
+                    text: qsTr("Import")
                     objectName: "importSubmit"
                     icon: "save"
                     enabled: profilesBridge.canManage && !profilesBridge.busy
@@ -507,7 +509,7 @@ Item {
                         profilesBridge.importProfiles(importLines.text, importTemplate.text, importTag.text, importProxyPool.currentText === "All pools" ? "" : importProxyPool.currentText)
                     }
                 }
-                PrimaryButton { width: 100; text: "Cancel"; secondary: true; onClicked: importDialog.close() }
+                PrimaryButton { width: 100; text: qsTr("Cancel"); secondary: true; onClicked: importDialog.close() }
             }
         }
     }
@@ -526,10 +528,10 @@ Item {
             padding: 22
             RowLayout {
                 width: parent.width - 44
-                Text { text: "Profile Tags"; color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                Text { text: qsTr("Profile Tags"); color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 PrimaryButton { Layout.preferredWidth: 40; text: ""; icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: tagCreateDialog.open() }
             }
-            Text { width: parent.width - 44; text: "Create tags here, then assign them in profile settings."; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+            Text { width: parent.width - 44; text: qsTr("Create tags here, then assign them in profile settings."); color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
             ListView {
                 width: parent.width - 44
                 height: 360
@@ -561,12 +563,12 @@ Item {
         contentItem: Column {
             spacing: 14
             padding: 22
-            Text { text: "New Tag"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
-            FormField { id: tagName; width: parent.width - 44; label: "Tag name" }
+            Text { text: qsTr("New Tag"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            FormField { id: tagName; width: parent.width - 44; label: qsTr("Tag name") }
             Row {
                 spacing: 10
-                PrimaryButton { width: 110; text: "Create"; icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: { settingsBridge.addStage(tagName.text); profilesBridge.refresh(); tagCreateDialog.close() } }
-                PrimaryButton { width: 100; text: "Cancel"; secondary: true; onClicked: tagCreateDialog.close() }
+                PrimaryButton { width: 110; text: qsTr("Create"); icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: { settingsBridge.addStage(tagName.text); profilesBridge.refresh(); tagCreateDialog.close() } }
+                PrimaryButton { width: 100; text: qsTr("Cancel"); secondary: true; onClicked: tagCreateDialog.close() }
             }
         }
     }
@@ -594,12 +596,12 @@ Item {
                     x: 12; y: 22; width: parent.width - 24; spacing: 4
                     Text { x: 8; width: parent.width - 16; text: root.editingProfile; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Text { x: 8; bottomPadding: 14; text: root.engineLabel; color: Theme.muted; font.pixelSize: 12 }
-                    ProfileTab { title: "General"; tabId: "profile" }
-                    ProfileTab { title: "Fingerprint"; tabId: "fingerprint" }
-                    ProfileTab { title: "Cookies"; tabId: "cookies"; visible: profilesBridge.canEditCookies }
-                    ProfileTab { title: "Extensions"; tabId: "extensions" }
-                        ProfileTab { title: "Variables"; tabId: "variables" }
-                    ProfileTab { title: "Advanced"; tabId: "browser" }
+                    ProfileTab { title: qsTr("General"); tabId: "profile" }
+                    ProfileTab { title: qsTr("Fingerprint"); tabId: "fingerprint" }
+                    ProfileTab { title: qsTr("Cookies"); tabId: "cookies"; visible: profilesBridge.canEditCookies }
+                    ProfileTab { title: qsTr("Extensions"); tabId: "extensions" }
+                        ProfileTab { title: qsTr("Variables"); tabId: "variables" }
+                    ProfileTab { title: qsTr("Advanced"); tabId: "browser" }
                 }
             }
             ColumnLayout {
@@ -615,47 +617,47 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 16
                             visible: root.profileSettingsTab === "profile"
-                            SectionTitle { text: "General" }
+                            SectionTitle { text: qsTr("General") }
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 14
-                                FormField { id: editName; objectName: "profileName"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Name" }
-                                FormField { id: editStage; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Tag"; placeholder: "For example: shop" }
+                                FormField { id: editName; objectName: "profileName"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Name") }
+                                FormField { id: editStage; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Tag"); placeholder: qsTr("For example: shop") }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 7
                                 visible: !appState.cloudEnabled || root.teamNotes
-                                Text { visible: root.teamNotes; text: "State"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                                PlainComboBox { id: editLabel; objectName: "profileState"; visible: root.teamNotes; Layout.fillWidth: true; model: ["No state", "New", "Warming up", "Ready", "Needs a check", "Blocked"]; Accessible.name: "State" }
-                                Text { text: root.teamNotes ? "Note for the team" : "Note"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                                Text { visible: root.teamNotes; text: qsTr("State"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                                PlainComboBox { id: editLabel; objectName: "profileState"; visible: root.teamNotes; Layout.fillWidth: true; model: ["No state", "New", "Warming up", "Ready", "Needs a check", "Blocked"]; Accessible.name: qsTr("State") }
+                                Text { text: root.teamNotes ? qsTr("Note for the team") : qsTr("Note"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
                                 CodeEditor {
                                     Layout.fillWidth: true; Layout.preferredHeight: 74
                                     ScrollView {
                                         anchors.fill: parent; anchors.margins: 4; clip: true
-                                        TextArea { id: editNote; objectName: "profileNote"; color: Theme.text; placeholderText: root.teamNotes ? "Everyone with access to the profile sees it. No passwords here." : "Anything to remember. Shown in the list, stays on this computer."; placeholderTextColor: Theme.dim; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.pixelSize: 13; background: Item {} Accessible.name: "Note" }
+                                        TextArea { id: editNote; objectName: "profileNote"; color: Theme.text; placeholderText: root.teamNotes ? qsTr("Everyone with access to the profile sees it. No passwords here.") : qsTr("Anything to remember. Shown in the list, stays on this computer."); placeholderTextColor: Theme.dim; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.pixelSize: 13; background: Item {} Accessible.name: qsTr("Note") }
                                     }
                                 }
                             }
                             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
-                            SectionTitle { text: "Proxy" }
+                            SectionTitle { text: qsTr("Proxy") }
                             PlainComboBox { id: editProxyChoice; objectName: "profileProxyChoice"; Layout.fillWidth: true; model: root.proxyChoices; textRole: "label"; onActivated: root.proxyReport = ({}) }
                             FormField {
                                 id: editProxy; objectName: "profileProxy"; Layout.fillWidth: true
                                 visible: editProxyChoice.currentIndex <= 0
-                                label: "Address"; placeholder: "host:port:user:password or socks5://user:password@host:port"
+                                label: qsTr("Address"); placeholder: qsTr("host:port:user:password or socks5://user:password@host:port")
                                 onTextChanged: root.proxyReport = ({})
                             }
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 12
                                 PrimaryButton {
                                     objectName: "checkProfileProxy"
-                                    text: root.proxyReport.pending ? "Checking..." : "Check proxy"; secondary: true
+                                    text: root.proxyReport.pending ? qsTr("Checking...") : qsTr("Check proxy"); secondary: true
                                     enabled: !root.proxyReport.pending && root.proxyText() !== ""
                                     onClicked: { root.proxyReport = ({ pending: true }); profilesBridge.checkProxy(root.proxyText()) }
                                 }
                                 Text {
                                     objectName: "profileProxyResult"
                                     Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 13
-                                    text: root.proxyReport.message || (root.proxyText() === "" ? "Without a proxy, sites see your own address." : "")
+                                    text: root.proxyReport.message || (root.proxyText() === "" ? qsTr("Without a proxy, sites see your own address.") : "")
                                     color: root.proxyReport.ok === true ? Theme.success : root.proxyReport.ok === false ? Theme.danger : Theme.muted
                                 }
                             }
@@ -663,44 +665,44 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 16
                             visible: root.profileSettingsTab === "fingerprint"
-                            SectionTitle { text: "Fingerprint" }
-                            Hint { Layout.fillWidth: true; text: "Leave fields empty for a consistent automatic fingerprint: language and timezone follow the proxy's country, hardware stays the same for this profile. Change a value only when a site requires it." }
+                            SectionTitle { text: qsTr("Fingerprint") }
+                            Hint { Layout.fillWidth: true; text: qsTr("Leave fields empty for a consistent automatic fingerprint: language and timezone follow the proxy's country, hardware stays the same for this profile. Change a value only when a site requires it.") }
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 14
-                                FormField { id: editLocale; objectName: "profileLocale"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Language"; placeholder: "Automatic, or pl-PL" }
-                                FormField { id: editTimezone; objectName: "profileTimezone"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Timezone"; placeholder: "Automatic, or Europe/Warsaw" }
+                                FormField { id: editLocale; objectName: "profileLocale"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Language"); placeholder: qsTr("Automatic, or pl-PL") }
+                                FormField { id: editTimezone; objectName: "profileTimezone"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Timezone"); placeholder: qsTr("Automatic, or Europe/Warsaw") }
                             }
-                            Hint { visible: root.editingEngine === "native"; Layout.fillWidth: true; text: "Each Glint profile has its own processor, memory, text rendering, graphics card and display scale, chosen once. Profiles made before Glint 1.1 keep the card and screen of this computer." }
+                            Hint { visible: root.editingEngine === "native"; Layout.fillWidth: true; text: qsTr("Each Glint profile has its own processor, memory, text rendering, graphics card and display scale, chosen once. Profiles made before Glint 1.1 keep the card and screen of this computer.") }
                             RowLayout {
                                 visible: root.editingEngine !== "native"
                                 Layout.fillWidth: true; spacing: 14
-                                FormField { id: editWebgl; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Graphics vendor"; placeholder: "Automatic" }
-                                FormField { id: editCpu; objectName: "profileCpu"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Processor cores"; placeholder: "Automatic, or 8" }
+                                FormField { id: editWebgl; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Graphics vendor"); placeholder: qsTr("Automatic") }
+                                FormField { id: editCpu; objectName: "profileCpu"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Processor cores"); placeholder: qsTr("Automatic, or 8") }
                             }
-                            FormField { id: editUserAgent; visible: root.editingEngine !== "native"; Layout.fillWidth: true; label: "User agent"; placeholder: "Automatic (recommended: must match the browser version)" }
+                            FormField { id: editUserAgent; visible: root.editingEngine !== "native"; Layout.fillWidth: true; label: qsTr("User agent"); placeholder: qsTr("Automatic (recommended: must match the browser version)") }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 12
                             visible: root.profileSettingsTab === "cookies" && profilesBridge.canEditCookies
-                            SectionTitle { text: "Cookies" }
-                            Hint { Layout.fillWidth: true; text: "Paste an export to replace every cookie of this profile: JSON from another browser or an extension such as EditThisCookie or Cookie-Editor, or a cookies.txt file. The browser starts briefly to apply it. Encrypted values shown here cannot be reused." }
+                            SectionTitle { text: qsTr("Cookies") }
+                            Hint { Layout.fillWidth: true; text: qsTr("Paste an export to replace every cookie of this profile: JSON from another browser or an extension such as EditThisCookie or Cookie-Editor, or a cookies.txt file. The browser starts briefly to apply it. Encrypted values shown here cannot be reused.") }
                             CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 380
-                                ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileCookiesJson; objectName: "cookieEditor"; enabled: !root.cookiesLoading; placeholderText: root.cookiesLoading ? "Loading cookies..." : ""; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} } }
+                                ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileCookiesJson; objectName: "cookieEditor"; enabled: !root.cookiesLoading; placeholderText: root.cookiesLoading ? qsTr("Loading cookies...") : ""; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} } }
                             }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 12
                             visible: root.profileSettingsTab === "extensions"
-                            SectionTitle { text: "Extensions" }
-                            Hint { Layout.fillWidth: true; visible: root.extensionRows.length === 0; text: "No extensions for " + root.engineLabel + " yet. Add them on the Extensions page." }
+                            SectionTitle { text: qsTr("Extensions") }
+                            Hint { Layout.fillWidth: true; visible: root.extensionRows.length === 0; text: qsTr("No extensions for ") + root.engineLabel + qsTr(" yet. Add them on the Extensions page.") }
                             PlainCheckBox {
                                 objectName: "ownExtensions"
                                 visible: root.extensionRows.length > 0
-                                text: "Choose extensions for this profile"
+                                text: qsTr("Choose extensions for this profile")
                                 checked: root.ownExtensions
                                 onToggled: root.ownExtensions = checked
                             }
-                            Hint { Layout.fillWidth: true; visible: root.extensionRows.length > 0; text: root.ownExtensions ? "Only the extensions marked here are loaded, whatever the Extensions page says. New ones are not added by themselves." : "This profile loads the extensions switched on at the Extensions page." }
+                            Hint { Layout.fillWidth: true; visible: root.extensionRows.length > 0; text: root.ownExtensions ? qsTr("Only the extensions marked here are loaded, whatever the Extensions page says. New ones are not added by themselves.") : qsTr("This profile loads the extensions switched on at the Extensions page.") }
                             Repeater {
                                 model: root.extensionRows
                                 delegate: PlainCheckBox {
@@ -713,13 +715,13 @@ Item {
                                     onToggled: root.useExtension(modelData.id, checked)
                                 }
                             }
-                            Hint { Layout.fillWidth: true; visible: root.extensionRows.length > 0; text: "Changes apply the next time this profile opens." }
+                            Hint { Layout.fillWidth: true; visible: root.extensionRows.length > 0; text: qsTr("Changes apply the next time this profile opens.") }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 12
                             visible: root.profileSettingsTab === "variables"
-                            SectionTitle { text: "Variables" }
-                            Hint { Layout.fillWidth: true; text: "Values this profile passes to scenarios, as a JSON object. Use them in steps as {{name}}." }
+                            SectionTitle { text: qsTr("Variables") }
+                            Hint { Layout.fillWidth: true; text: qsTr("Values this profile passes to scenarios, as a JSON object. Use them in steps as {{name}}.") }
                             CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 380
                                 ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileVarsJson; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} } }
                             }
@@ -729,20 +731,20 @@ Item {
                             visible: root.profileSettingsTab === "browser"
                             RowLayout {
                                 Layout.fillWidth: true
-                                SectionTitle { Layout.fillWidth: true; text: "Advanced" }
+                                SectionTitle { Layout.fillWidth: true; text: qsTr("Advanced") }
                                 PrimaryButton {
                                     objectName: "nativePinEnvironment"
                                     visible: root.editingEngine === "native"
-                                    text: "Pin environment"; secondary: true
+                                    text: qsTr("Pin environment"); secondary: true
                                     enabled: profilesBridge.canManage && !profilesBridge.busy
-                                    tooltip: "Copy requested viewport, locale, media and privacy values into this draft. Permissions, binaries and headers are not copied. Save to apply."
+                                    tooltip: qsTr("Copy requested viewport, locale, media and privacy values into this draft. Permissions, binaries and headers are not copied. Save to apply.")
                                     onClicked: {
                                         var prepared = profilesBridge.pinNativeProfileDefaultsJson(profileBrowserSettingsJson.text)
                                         if (prepared !== "") profileBrowserSettingsJson.text = prepared
                                     }
                                 }
                             }
-                            Hint { Layout.fillWidth: true; text: "Every " + root.engineLabel + " setting of this profile as JSON. Settings that are not listed follow the Browser engines page." }
+                            Hint { Layout.fillWidth: true; text: qsTr("Every ") + root.engineLabel + qsTr(" setting of this profile as JSON. Settings that are not listed follow the Browser engines page.") }
                             CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 370
                                 ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileBrowserSettingsJson; objectName: "profileBrowserSettingsEditor"; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} wrapMode: TextArea.Wrap } }
                             }
@@ -752,12 +754,12 @@ Item {
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
                 RowLayout {
                     Layout.fillWidth: true; Layout.margins: 14; Layout.leftMargin: 24; spacing: 8
-                    Text { objectName: "profileFormError"; Layout.fillWidth: true; text: root.formError; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12; wrapMode: Text.WordWrap }
-                    PrimaryButton { visible: root.profileSettingsTab === "cookies"; text: "Reload"; secondary: true; enabled: !root.cookiesLoading; onClicked: { root.cookiesLoading = true; profilesBridge.loadCookies(root.editingProfile) } }
-                    PrimaryButton { text: "Cancel"; secondary: true; onClicked: profileDialog.close() }
+                    Text { objectName: "profileFormError"; Layout.fillWidth: true; text: language.shown(root.formError, language.current); textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                    PrimaryButton { visible: root.profileSettingsTab === "cookies"; text: qsTr("Reload"); secondary: true; enabled: !root.cookiesLoading; onClicked: { root.cookiesLoading = true; profilesBridge.loadCookies(root.editingProfile) } }
+                    PrimaryButton { text: qsTr("Cancel"); secondary: true; onClicked: profileDialog.close() }
                     PrimaryButton {
                         objectName: root.profileSettingsTab === "browser" ? "profileBrowserSettingsSave" : root.profileSettingsTab === "cookies" ? "cookieSave" : "profileSave"
-                        text: root.profileSettingsTab === "cookies" ? "Replace cookies" : "Save"
+                        text: root.profileSettingsTab === "cookies" ? qsTr("Replace cookies") : qsTr("Save")
                         enabled: profilesBridge.canManage && !profilesBridge.busy && !(root.profileSettingsTab === "cookies" && root.cookiesLoading)
                         onClicked: root.saveSection()
                     }
@@ -782,8 +784,8 @@ Item {
             RowLayout {
                 width: parent.width
                 height: 38
-                Text { text: "Variables on this computer"; color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                PrimaryButton { Layout.preferredWidth: 104; text: "Close"; secondary: true; onClicked: variablesDialog.close() }
+                Text { text: qsTr("Variables on this computer"); color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                PrimaryButton { Layout.preferredWidth: 104; text: qsTr("Close"); secondary: true; onClicked: variablesDialog.close() }
             }
             RowLayout {
                 width: parent.width
@@ -809,7 +811,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: 14
-                    FormField { id: sharedKey; width: parent.width; label: "Key" }
+                    FormField { id: sharedKey; width: parent.width; label: qsTr("Key") }
                     Row {
                         width: parent.width
                         spacing: 10
@@ -818,14 +820,14 @@ Item {
                         PrimaryButton { width: (parent.width - 20) / 3; text: "list"; secondary: sharedType.text !== "list"; onClicked: sharedType.text = "list" }
                     }
                     FormField { id: sharedType; visible: false; text: "string" }
-                    Text { text: "Value"; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    Text { text: qsTr("Value"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
                     Rectangle { width: parent.width; height: 190; radius: Theme.radiusSm; color: Theme.subtle; border.color: Theme.border
-                        TextArea { id: sharedValue; anchors.fill: parent; anchors.margins: 10; color: Theme.text; placeholderText: "Value or one list item per line"; placeholderTextColor: Theme.dim; background: Item {} wrapMode: TextArea.Wrap; font.pixelSize: 13 }
+                        TextArea { id: sharedValue; anchors.fill: parent; anchors.margins: 10; color: Theme.text; placeholderText: qsTr("Value or one list item per line"); placeholderTextColor: Theme.dim; background: Item {} wrapMode: TextArea.Wrap; font.pixelSize: 13 }
                     }
                     Row {
                         spacing: 10
-                        PrimaryButton { width: 130; text: "Save"; icon: "save"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: settingsBridge.saveVariable(sharedKey.text, sharedType.text, sharedValue.text) }
-                        PrimaryButton { width: 110; text: "Delete"; danger: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: settingsBridge.deleteVariable(sharedKey.text) }
+                        PrimaryButton { width: 130; text: qsTr("Save"); icon: "save"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: settingsBridge.saveVariable(sharedKey.text, sharedType.text, sharedValue.text) }
+                        PrimaryButton { width: 110; text: qsTr("Delete"); danger: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: settingsBridge.deleteVariable(sharedKey.text) }
                     }
                 }
             }
@@ -834,23 +836,23 @@ Item {
 
     Menu {
         id: profileMenu
-        MenuItem { text: "Open browser"; enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.startProfile(root.contextProfile) }
-        MenuItem { text: "Stop browser"; visible: !!root.contextActions.stopAllowed; onTriggered: profilesBridge.stopProfile(root.contextProfile) }
-        MenuItem { text: "Run scenario..."; enabled: !!root.contextActions.startAllowed; onTriggered: operationsBridge.prepareRun(root.contextProfile) }
+        MenuItem { text: qsTr("Open browser"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.startProfile(root.contextProfile) }
+        MenuItem { text: qsTr("Stop browser"); visible: !!root.contextActions.stopAllowed; onTriggered: profilesBridge.stopProfile(root.contextProfile) }
+        MenuItem { text: qsTr("Run scenario..."); enabled: !!root.contextActions.startAllowed; onTriggered: operationsBridge.prepareRun(root.contextProfile) }
         MenuSeparator {}
-        MenuItem { text: "Profile settings"; enabled: !!root.contextActions.editAllowed; onTriggered: root.openProfileModal(root.contextProfile) }
-        MenuItem { text: "Profile health check"; enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.runHealthCheck(root.contextProfile) }
+        MenuItem { text: qsTr("Profile settings"); enabled: !!root.contextActions.editAllowed; onTriggered: root.openProfileModal(root.contextProfile) }
+        MenuItem { text: qsTr("Profile health check"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.runHealthCheck(root.contextProfile) }
         MenuItem {
-            text: "Unlock profile"
+            text: qsTr("Unlock profile")
             visible: root.contextActions.status === "Locked"
             enabled: !!root.contextActions.unlockAllowed
             onTriggered: {
                 var name = root.contextProfile
-                confirmDialog.ask('Unlock "' + name + '"? Confirm its browser has stopped on all devices.',
-                                  function() { profilesBridge.forceUnlockProfile(name) }, "Unlock")
+                confirmDialog.ask(qsTr('Unlock "') + name + qsTr('"? Confirm its browser has stopped on all devices.'),
+                                  function() { profilesBridge.forceUnlockProfile(name) }, qsTr("Unlock"))
             }
         }
         MenuSeparator {}
-        MenuItem { text: "Delete profile"; enabled: !!root.contextActions.deleteAllowed; onTriggered: root.confirmDelete(root.contextProfile) }
+        MenuItem { text: qsTr("Delete profile"); enabled: !!root.contextActions.deleteAllowed; onTriggered: root.confirmDelete(root.contextProfile) }
     }
 }

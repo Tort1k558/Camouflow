@@ -29,7 +29,7 @@ Rectangle {
             Column {
                 Layout.fillWidth: true
                 spacing: 5
-                Text { text: "Shared sign-ins"; color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold }
+                Text { text: qsTr("Shared sign-ins"); color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold }
                 Text {
                     objectName: "sharedText"
                     width: parent.width
@@ -37,27 +37,27 @@ Rectangle {
                     lineHeight: 1.25
                     color: Theme.muted
                     font.pixelSize: 13
-                    text: root.mode === "ready" ? (root.bridge.sharedSessions > 0 ? "On. Saved for " + root.bridge.sharedSessions + (root.bridge.sharedSessions === 1 ? " profile." : " profiles.") : "On. The first profile you close will be saved.") + " A teammate opens a profile already signed in."
-                        : root.mode === "need_key" ? "This team shares sign-ins. Paste the team key to open profiles already signed in. An admin of the team has it."
-                        : "A teammate opens a profile and is already signed in to its sites. Cookies are encrypted on your computer, and the server never gets the key."
+                    text: root.mode === "ready" ? (root.bridge.sharedSessions > 0 ? qsTr("On. Saved for ") + root.bridge.sharedSessions + (root.bridge.sharedSessions === 1 ? qsTr(" profile.") : qsTr(" profiles.")) : qsTr("On. The first profile you close will be saved.")) + qsTr(" A teammate opens a profile already signed in.")
+                        : root.mode === "need_key" ? qsTr("This team shares sign-ins. Paste the team key to open profiles already signed in. An admin of the team has it.")
+                        : qsTr("A teammate opens a profile and is already signed in to its sites. Cookies are encrypted on your computer, and the server never gets the key.")
                 }
             }
-            PrimaryButton { objectName: "sharedOn"; visible: root.mode === "off"; enabled: !root.busy; text: "Turn on"; icon: "link"; onClicked: root.bridge.newTeamKey() }
+            PrimaryButton { objectName: "sharedOn"; visible: root.mode === "off"; enabled: !root.busy; text: qsTr("Turn on"); icon: "link"; onClicked: root.bridge.newTeamKey() }
         }
 
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
             visible: root.mode === "need_key"
-            FormField { id: keyField; objectName: "sharedField"; Layout.fillWidth: true; label: "Team key"; placeholder: "CFTEAM-…" }
-            PrimaryButton { objectName: "sharedUse"; Layout.alignment: Qt.AlignBottom; text: "Use key"; enabled: !root.busy && keyField.text.trim() !== ""; onClicked: root.bridge.enterTeamKey(keyField.text) }
+            FormField { id: keyField; objectName: "sharedField"; Layout.fillWidth: true; label: qsTr("Team key"); placeholder: qsTr("CFTEAM-…") }
+            PrimaryButton { objectName: "sharedUse"; Layout.alignment: Qt.AlignBottom; text: qsTr("Use key"); enabled: !root.busy && keyField.text.trim() !== ""; onClicked: root.bridge.enterTeamKey(keyField.text) }
         }
 
         Text {
             objectName: "sharedError"
             Layout.fillWidth: true
             visible: text !== ""
-            text: root.bridge ? root.bridge.sharedMessage : ""
+            text: language.shown(root.bridge ? root.bridge.sharedMessage : "", language.current)
             textFormat: Text.PlainText
             color: Theme.danger
             wrapMode: Text.WordWrap
@@ -68,16 +68,16 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 8
             visible: root.admin && root.mode !== "off"
-            PrimaryButton { objectName: "sharedShow"; visible: root.mode === "ready"; text: "Show team key"; secondary: true; enabled: !root.busy; onClicked: root.bridge.showTeamKey() }
+            PrimaryButton { objectName: "sharedShow"; visible: root.mode === "ready"; text: qsTr("Show team key"); secondary: true; enabled: !root.busy; onClicked: root.bridge.showTeamKey() }
             PrimaryButton {
                 objectName: "sharedReplace"
-                text: root.mode === "ready" ? "Replace key" : "Key lost? Make a new one"; secondary: true; enabled: !root.busy
-                onClicked: confirm.ask("Make a new team key? Sign-ins saved with the old one are erased from the server, and everyone needs the new key. Each profile is saved again when it is next closed. Do this when someone leaves the team.", function() { root.bridge.newTeamKey() }, "Make a new key")
+                text: root.mode === "ready" ? qsTr("Replace key") : qsTr("Key lost? Make a new one"); secondary: true; enabled: !root.busy
+                onClicked: confirm.ask(qsTr("Make a new team key? Sign-ins saved with the old one are erased from the server, and everyone needs the new key. Each profile is saved again when it is next closed. Do this when someone leaves the team."), function() { root.bridge.newTeamKey() }, qsTr("Make a new key"))
             }
             PrimaryButton {
                 objectName: "sharedOff"
-                text: "Turn off"; secondary: true; enabled: !root.busy
-                onClicked: confirm.ask("Stop sharing sign-ins? Saved sign-ins are erased from the server. Profiles stay signed in on the computers where they were opened.", function() { root.bridge.turnOffSharing() }, "Stop sharing")
+                text: qsTr("Turn off"); secondary: true; enabled: !root.busy
+                onClicked: confirm.ask(qsTr("Stop sharing sign-ins? Saved sign-ins are erased from the server. Profiles stay signed in on the computers where they were opened."), function() { root.bridge.turnOffSharing() }, qsTr("Stop sharing"))
             }
         }
     }
@@ -103,10 +103,10 @@ Rectangle {
         onClosed: if (root.bridge) root.bridge.hideTeamKey()
         contentItem: Column {
             spacing: 14
-            Text { text: "Team key"; color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
+            Text { text: qsTr("Team key"); color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
             Text {
                 width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.25; color: Theme.muted; font.pixelSize: 13
-                text: "Send it to your teammates yourself. They paste it on this page of their CamouFlow. Keep a copy: CamouFlow cannot recover it."
+                text: qsTr("Send it to your teammates yourself. They paste it on this page of their CamouFlow. Keep a copy: CamouFlow cannot recover it.")
             }
             Rectangle {
                 width: parent.width; height: keyText.implicitHeight + 28; radius: Theme.radiusSm; color: Theme.subtle; border.color: Theme.border
@@ -121,12 +121,12 @@ Rectangle {
             }
             Text {
                 width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.25; color: Theme.text; font.pixelSize: 13
-                text: "Anyone with this key who can open the team's profiles gets into the accounts signed in there."
+                text: qsTr("Anyone with this key who can open the team's profiles gets into the accounts signed in there.")
             }
             Row {
                 spacing: 10
-                PrimaryButton { text: "Copy key"; icon: "check"; onClicked: root.bridge.copyToClipboard(root.bridge.sharedKey) }
-                PrimaryButton { text: "Done"; secondary: true; onClicked: keyDialog.close() }
+                PrimaryButton { text: qsTr("Copy key"); icon: "check"; onClicked: root.bridge.copyToClipboard(root.bridge.sharedKey) }
+                PrimaryButton { text: qsTr("Done"); secondary: true; onClicked: keyDialog.close() }
             }
         }
     }

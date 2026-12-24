@@ -51,7 +51,7 @@ Item {
 
     function confirmDeleteStep() {
         var step = scenariosBridge.selectedStep()
-        confirmDialog.ask('Delete step "' + (step.tag || step.action || "untagged") + '" from the scenario?', function() { scenariosBridge.deleteStep() })
+        confirmDialog.ask(qsTr('Delete step "') + (step.tag || step.action || "untagged") + qsTr('" from the scenario?'), function() { scenariosBridge.deleteStep() })
     }
 
     Timer {
@@ -104,7 +104,7 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 14
                 spacing: 14
-                Text { text: "Current scenario"; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
+                Text { text: qsTr("Current scenario"); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
                 Rectangle {
                     width: parent.width
                     height: 76
@@ -117,15 +117,15 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.margins: 14
                         spacing: 4
-                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedName || "Select scenario"; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedDescription || "Click to choose/create"; color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width }
+                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedName || qsTr("Select scenario"); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedDescription || qsTr("Click to choose/create"); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width }
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: scenarioDialog.open() }
                 }
 
                 Text {
                     visible: appState && appState.cloudEnabled
-                    text: "Latest runs"
+                    text: qsTr("Latest runs")
                     color: Theme.text
                     font.pixelSize: 14
                     font.weight: Font.DemiBold
@@ -155,7 +155,7 @@ Item {
                             Row {
                                 width: parent.width
                                 spacing: 8
-                                Text { textFormat: Text.PlainText; text: model.status; color: model.accent; font.pixelSize: 11; font.weight: Font.DemiBold }
+                                Text { textFormat: Text.PlainText; text: language.shown(model.status, language.current); color: model.accent; font.pixelSize: 11; font.weight: Font.DemiBold }
                                 Text { textFormat: Text.PlainText; text: model.duration; color: Theme.dim; font.pixelSize: 11 }
                                 Text { textFormat: Text.PlainText; text: model.started; color: Theme.dim; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width - 120 }
                             }
@@ -165,7 +165,7 @@ Item {
                     }
                 }
 
-                Text { text: "Action Groups"; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
+                Text { text: qsTr("Action Groups"); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
                 ListView {
                     width: parent.width
                     height: 198
@@ -179,13 +179,13 @@ Item {
                         radius: 10
                         color: model.selected ? Theme.selection : Theme.input
                         border.color: model.selected ? Theme.primary : Theme.border
-                        Text { anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: model.name; color: model.selected ? Theme.primaryLight : Theme.muted; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Text { anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: language.shown(model.name, language.current); color: model.selected ? Theme.primaryLight : Theme.muted; font.pixelSize: 12; font.weight: Font.DemiBold }
                         Text { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: model.count; color: Theme.dim; font.pixelSize: 11 }
                         MouseArea { anchors.fill: parent; onClicked: scenariosBridge.setCategory(model.name) }
                     }
                 }
 
-                Text { text: "Action Templates"; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
+                Text { text: qsTr("Action Templates"); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
                 ListView {
                     width: parent.width
                     height: parent.height - y - 4
@@ -201,7 +201,7 @@ Item {
                         border.color: Theme.border
                         Row { anchors.fill: parent; anchors.margins: 12; spacing: 12
                             Rectangle { width: 30; height: 30; radius: 12; color: Theme.primary; Text { anchors.centerIn: parent; text: "+"; color: Theme.primaryText; font.weight: Font.DemiBold } }
-                            Column { width: parent.width - 42; spacing: 2; Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: model.title; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 13 } Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: model.subtitle; color: Theme.dim; font.pixelSize: 12 } }
+                            Column { width: parent.width - 42; spacing: 2; Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: language.shown(model.title, language.current); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 13 } Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: model.subtitle; color: Theme.dim; font.pixelSize: 12 } }
                         }
                         MouseArea { anchors.fill: parent; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.addAction(model.action) }
                     }
@@ -222,10 +222,10 @@ Item {
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.borderSubtle }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 18; anchors.rightMargin: 12; spacing: 8
-                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: scenariosBridge.selectedName || "Scenario"; color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                        PrimaryButton { text: "Shared variables"; secondary: true; enabled: scenariosBridge.canManage; onClicked: { root.openVariableEditor(""); variablesDialog.open() } }
-                        PrimaryButton { text: root.scenarioSaved ? "Saved" : "Save"; icon: "save"; secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.saveSelected(scenarioNameEdit.text, scenarioDescEdit.text) }
-                        PrimaryButton { text: "Run"; icon: "play"; enabled: scenariosBridge.canRun && scenariosBridge.selectedName !== ""; onClicked: operationsBridge.prepareRun(operationsBridge.selectedProfiles) }
+                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: scenariosBridge.selectedName || qsTr("Scenario"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        PrimaryButton { text: qsTr("Shared variables"); secondary: true; enabled: scenariosBridge.canManage; onClicked: { root.openVariableEditor(""); variablesDialog.open() } }
+                        PrimaryButton { text: root.scenarioSaved ? qsTr("Saved") : qsTr("Save"); icon: "save"; secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.saveSelected(scenarioNameEdit.text, scenarioDescEdit.text) }
+                        PrimaryButton { text: qsTr("Run"); icon: "play"; enabled: scenariosBridge.canRun && scenariosBridge.selectedName !== ""; onClicked: operationsBridge.prepareRun(operationsBridge.selectedProfiles) }
                     }
                 }
                 ScenarioCanvas {
@@ -280,7 +280,7 @@ Item {
                         property string chosen: ""
                         readonly property var targets: scenariosBridge.stepTargets
                         spacing: 7
-                        Caption { text: target.label }
+                        Caption { text: language.shown(target.label, language.current) }
                         PlainComboBox {
                             width: target.width
                             model: target.targets; textRole: "label"
@@ -291,19 +291,19 @@ Item {
                     }
                     RowLayout {
                         width: parent.width; spacing: 6
-                        Text { Layout.fillWidth: true; text: "Step settings"; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
-                        PrimaryButton { Layout.preferredHeight: 32; text: "Copy"; secondary: true; enabled: scenariosBridge.canManage && scenariosBridge.selectedStepIndex > 0; onClicked: scenariosBridge.duplicateStep() }
-                        PrimaryButton { Layout.preferredHeight: 32; Layout.preferredWidth: 34; icon: "trash"; text: ""; tooltip: "Delete step"; secondary: true; enabled: scenariosBridge.canManage && scenariosBridge.selectedStepIndex > 0; onClicked: root.confirmDeleteStep() }
+                        Text { Layout.fillWidth: true; text: qsTr("Step settings"); color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
+                        PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Copy"); secondary: true; enabled: scenariosBridge.canManage && scenariosBridge.selectedStepIndex > 0; onClicked: scenariosBridge.duplicateStep() }
+                        PrimaryButton { Layout.preferredHeight: 32; Layout.preferredWidth: 34; icon: "trash"; text: ""; tooltip: qsTr("Delete step"); secondary: true; enabled: scenariosBridge.canManage && scenariosBridge.selectedStepIndex > 0; onClicked: root.confirmDeleteStep() }
                     }
                     Column {
                         width: parent.width; spacing: 7
-                        Caption { text: "Action" }
+                        Caption { text: qsTr("Action") }
                         PlainComboBox {
                             id: actionBox
                             objectName: "stepActionBox"
                             width: parent.width
                             model: scenariosBridge.actionsModel; textRole: "label"; valueRole: "value"
-                            Accessible.name: "Action"
+                            Accessible.name: qsTr("Action")
                             enabled: scenariosBridge.canManage && scenariosBridge.selectedStepIndex > 0
                             property string action: scenariosBridge.stepAction
                             function sync() { currentIndex = indexOfValue(action) }
@@ -313,11 +313,11 @@ Item {
                             onActivated: { scenariosBridge.changeStepAction(currentValue); sync() }
                         }
                     }
-                    Text { width: parent.width; wrapMode: Text.WordWrap; visible: scenariosBridge.selectedStepIndex === 0; text: "The scenario begins here. Add actions from the left and connect them with arrows."; color: Theme.muted; font.pixelSize: 12 }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; visible: scenariosBridge.selectedStepIndex === 0; text: qsTr("The scenario begins here. Add actions from the left and connect them with arrows."); color: Theme.muted; font.pixelSize: 12 }
                     PrimaryButton {
                         width: parent.width
                         visible: scenariosBridge.stepAction === "python"
-                        text: "Edit Python script"
+                        text: qsTr("Edit Python script")
                         enabled: scenariosBridge.canManage
                         onClicked: pythonEditor.edit(scenariosBridge.selectedStep())
                     }
@@ -332,11 +332,11 @@ Item {
                             visible: modelData.hiddenBy === "" || modelData.hiddenValues.indexOf(root.stepValues[modelData.hiddenBy]) < 0
                             FormField {
                                 visible: !fieldRow.chooses && fieldRow.modelData.kind !== "boolean" && fieldRow.modelData.kind !== "multiline"
-                                width: parent.width; label: fieldRow.modelData.label; placeholder: fieldRow.modelData.hint
+                                width: parent.width; label: language.shown(fieldRow.modelData.label, language.current); placeholder: fieldRow.modelData.hint
                                 text: visible ? String(fieldRow.modelData.value) : ""
                                 onTextChanged: if (visible && text !== String(root.stepValues[fieldRow.modelData.key])) root.setStepValue(fieldRow.modelData.key, text)
                             }
-                            Caption { visible: fieldRow.chooses || fieldRow.modelData.kind === "multiline"; text: fieldRow.modelData.label }
+                            Caption { visible: fieldRow.chooses || fieldRow.modelData.kind === "multiline"; text: language.shown(fieldRow.modelData.label, language.current) }
                             PlainComboBox {
                                 visible: fieldRow.modelData.kind === "choice"
                                 width: parent.width; model: visible ? fieldRow.modelData.choices : []; textRole: "label"
@@ -349,7 +349,7 @@ Item {
                                 visible: fieldRow.modelData.kind === "scenario"
                                 width: parent.width; model: visible ? scenariosBridge.model : null; textRole: "name"
                                 Accessible.name: fieldRow.modelData.label
-                                displayText: String(root.stepValues[fieldRow.modelData.key] || "Choose a scenario")
+                                displayText: String(root.stepValues[fieldRow.modelData.key] || qsTr("Choose a scenario"))
                                 onActivated: function(index) { root.setStepValue(fieldRow.modelData.key, textAt(index)) }
                             }
                             Rectangle {
@@ -369,31 +369,31 @@ Item {
                             }
                             PlainCheckBox {
                                 visible: fieldRow.modelData.kind === "boolean"
-                                text: fieldRow.modelData.label
+                                text: language.shown(fieldRow.modelData.label, language.current)
                                 checked: fieldRow.modelData.kind === "boolean" && fieldRow.modelData.value === true
                                 onToggled: root.setStepValue(fieldRow.modelData.key, checked)
                             }
                         }
                     }
                     Rectangle { width: parent.width; height: 1; color: Theme.borderSubtle }
-                    TargetBox { id: stepNextOk; objectName: "stepNextOk"; width: parent.width; label: scenariosBridge.stepAction === "compare" ? "If true, go to" : "Then go to"; visible: scenariosBridge.stepAction !== "end" }
-                    TargetBox { id: stepNextErr; objectName: "stepNextErr"; width: parent.width; label: scenariosBridge.stepAction === "compare" ? "If false, go to" : "If it fails, go to"; visible: scenariosBridge.stepAction !== "end" && scenariosBridge.selectedStepIndex > 0 }
-                    PrimaryButton { width: parent.width; secondary: true; text: root.stepAdvanced ? "Hide advanced" : "Advanced"; onClicked: root.stepAdvanced = !root.stepAdvanced }
+                    TargetBox { id: stepNextOk; objectName: "stepNextOk"; width: parent.width; label: scenariosBridge.stepAction === "compare" ? qsTr("If true, go to") : qsTr("Then go to"); visible: scenariosBridge.stepAction !== "end" }
+                    TargetBox { id: stepNextErr; objectName: "stepNextErr"; width: parent.width; label: scenariosBridge.stepAction === "compare" ? qsTr("If false, go to") : qsTr("If it fails, go to"); visible: scenariosBridge.stepAction !== "end" && scenariosBridge.selectedStepIndex > 0 }
+                    PrimaryButton { width: parent.width; secondary: true; text: root.stepAdvanced ? qsTr("Hide advanced") : qsTr("Advanced"); onClicked: root.stepAdvanced = !root.stepAdvanced }
                     Column {
                         width: parent.width; spacing: 14
                         visible: root.stepAdvanced
-                        FormField { id: stepTag; width: parent.width; label: "Step name"; enabled: scenariosBridge.selectedStepIndex > 0 }
-                        Caption { text: "Other settings (JSON)" }
+                        FormField { id: stepTag; width: parent.width; label: qsTr("Step name"); enabled: scenariosBridge.selectedStepIndex > 0 }
+                        Caption { text: qsTr("Other settings (JSON)") }
                         Rectangle {
                             width: parent.width; height: 118; radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
                             ScrollView {
                                 anchors.fill: parent; anchors.margins: 6; clip: true
-                                TextArea { id: stepExtra; color: Theme.text; placeholderText: "None"; placeholderTextColor: Theme.dim; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} }
+                                TextArea { id: stepExtra; color: Theme.text; placeholderText: qsTr("None"); placeholderTextColor: Theme.dim; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} }
                             }
                         }
                     }
-                    Text { objectName: "stepError"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: root.stepError; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12 }
-                    PrimaryButton { objectName: "saveStep"; width: parent.width; text: "Save step"; icon: "save"; enabled: scenariosBridge.canManage && root.stepEditorBaseline !== "" && root.stepEditorSignature() !== root.stepEditorBaseline; onClicked: root.saveStep() }
+                    Text { objectName: "stepError"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: language.shown(root.stepError, language.current); textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12 }
+                    PrimaryButton { objectName: "saveStep"; width: parent.width; text: qsTr("Save step"); icon: "save"; enabled: scenariosBridge.canManage && root.stepEditorBaseline !== "" && root.stepEditorSignature() !== root.stepEditorBaseline; onClicked: root.saveStep() }
                 }
             }
         }
@@ -416,9 +416,9 @@ Item {
             RowLayout {
                 width: parent.width
                 height: 38
-                Text { text: "Shared Variables"; color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                PrimaryButton { Layout.preferredWidth: 104; text: "New"; icon: "plus"; enabled: scenariosBridge.canManage; onClicked: root.openVariableEditor("") }
-                PrimaryButton { Layout.preferredWidth: 104; text: "Close"; secondary: true; onClicked: variablesDialog.close() }
+                Text { text: qsTr("Shared Variables"); color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                PrimaryButton { Layout.preferredWidth: 104; text: qsTr("New"); icon: "plus"; enabled: scenariosBridge.canManage; onClicked: root.openVariableEditor("") }
+                PrimaryButton { Layout.preferredWidth: 104; text: qsTr("Close"); secondary: true; onClicked: variablesDialog.close() }
             }
 
             RowLayout {
@@ -483,7 +483,7 @@ Item {
                     Layout.fillHeight: true
                     spacing: 14
 
-                    FormField { id: sharedVarKey; width: parent.width; label: "Key" }
+                    FormField { id: sharedVarKey; width: parent.width; label: qsTr("Key") }
                     Row {
                         width: parent.width
                         spacing: 10
@@ -492,7 +492,7 @@ Item {
                         PrimaryButton { width: (parent.width - 20) / 3; text: "list"; secondary: sharedVarType.text !== "list"; onClicked: sharedVarType.text = "list" }
                     }
                     FormField { id: sharedVarType; visible: false; text: "string" }
-                    Text { text: "Value"; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    Text { text: qsTr("Value"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
                     Rectangle {
                         width: parent.width
                         height: 190
@@ -504,7 +504,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 10
                             color: Theme.text
-                            placeholderText: "Value or one list item per line"
+                            placeholderText: qsTr("Value or one list item per line")
                             placeholderTextColor: Theme.dim
                             background: Item {}
                             wrapMode: TextArea.Wrap
@@ -513,8 +513,8 @@ Item {
                     }
                     Row {
                         spacing: 10
-                        PrimaryButton { width: 130; text: "Save"; icon: "save"; enabled: scenariosBridge.canManage; onClicked: if (settingsBridge) settingsBridge.saveVariable(sharedVarKey.text, sharedVarType.text, sharedVarValue.text) }
-                        PrimaryButton { width: 110; text: "Clear"; secondary: true; onClicked: root.openVariableEditor("") }
+                        PrimaryButton { width: 130; text: qsTr("Save"); icon: "save"; enabled: scenariosBridge.canManage; onClicked: if (settingsBridge) settingsBridge.saveVariable(sharedVarKey.text, sharedVarType.text, sharedVarValue.text) }
+                        PrimaryButton { width: 110; text: qsTr("Clear"); secondary: true; onClicked: root.openVariableEditor("") }
                     }
                 }
             }
@@ -534,16 +534,16 @@ Item {
             anchors.fill: parent
             anchors.margins: 22
             spacing: 16
-            Text { text: "Scenario Library"; color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
+            Text { text: qsTr("Scenario Library"); color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
             Row {
                 width: parent.width
                 spacing: 12
-                PrimaryButton { width: 110; text: "New"; icon: "plus"; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.createScenario() }
-                PrimaryButton { width: 110; text: "Duplicate"; secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.duplicateSelected() }
-                PrimaryButton { width: 110; text: "Market"; icon: "globe"; secondary: true; onClicked: appState.setPage("Marketplace") }
+                PrimaryButton { width: 110; text: qsTr("New"); icon: "plus"; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.createScenario() }
+                PrimaryButton { width: 110; text: qsTr("Duplicate"); secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.duplicateSelected() }
+                PrimaryButton { width: 110; text: qsTr("Market"); icon: "globe"; secondary: true; onClicked: appState.setPage("Marketplace") }
                 PrimaryButton {
                     width: 110
-                    text: "Publish"
+                    text: qsTr("Publish")
                     icon: "globe"
                     secondary: true
                     enabled: scenariosBridge.canManage
@@ -555,10 +555,10 @@ Item {
                         publishDialog.open()
                     }
                 }
-                PrimaryButton { width: 100; text: "Delete"; danger: true; enabled: scenariosBridge.canAdmin; onClicked: scenariosBridge.deleteSelected() }
+                PrimaryButton { width: 100; text: qsTr("Delete"); danger: true; enabled: scenariosBridge.canAdmin; onClicked: scenariosBridge.deleteSelected() }
                 PrimaryButton {
                     width: 90
-                    text: root.scenarioSaved ? "Saved" : "Save"
+                    text: root.scenarioSaved ? qsTr("Saved") : qsTr("Save")
                     icon: "save"
                     secondary: true
                     enabled: scenariosBridge.canManage
@@ -586,7 +586,7 @@ Item {
                         color: scenariosBridge.selectedName === model.name ? Theme.selection : Theme.subtle
                         border.color: scenariosBridge.selectedName === model.name ? Theme.primary : Theme.border
                         Text { anchors.left: parent.left; anchors.leftMargin: 14; anchors.top: parent.top; anchors.topMargin: 8; textFormat: Text.PlainText; text: model.name; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width - 70 }
-                        Text { anchors.left: parent.left; anchors.leftMargin: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 8; textFormat: Text.PlainText; text: model.steps + " steps"; color: Theme.dim; font.pixelSize: 11 }
+                        Text { anchors.left: parent.left; anchors.leftMargin: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 8; textFormat: Text.PlainText; text: language.counted(model.steps, "step", language.current); color: Theme.dim; font.pixelSize: 11 }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: scenariosBridge.selectScenario(model.name) }
                     }
                 }
@@ -594,10 +594,10 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: 14
-                    Text { text: "Details"; color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
-                    FormField { id: scenarioNameEdit; width: parent.width; label: "Name"; text: scenariosBridge.selectedName }
-                    FormField { id: scenarioDescEdit; width: parent.width; label: "Description"; text: scenariosBridge.selectedDescription }
-                    PrimaryButton { width: 140; text: "Apply & Close"; enabled: scenariosBridge.canManage; onClicked: { scenariosBridge.saveSelected(scenarioNameEdit.text, scenarioDescEdit.text); scenarioDialog.close() } }
+                    Text { text: qsTr("Details"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
+                    FormField { id: scenarioNameEdit; width: parent.width; label: qsTr("Name"); text: scenariosBridge.selectedName }
+                    FormField { id: scenarioDescEdit; width: parent.width; label: qsTr("Description"); text: scenariosBridge.selectedDescription }
+                    PrimaryButton { width: 140; text: qsTr("Apply & Close"); enabled: scenariosBridge.canManage; onClicked: { scenariosBridge.saveSelected(scenarioNameEdit.text, scenarioDescEdit.text); scenarioDialog.close() } }
                 }
             }
         }
@@ -616,12 +616,12 @@ Item {
             anchors.fill: parent
             anchors.margins: 22
             spacing: 14
-            Text { text: "Publish Scenario"; color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
-            Text { text: "Publish current scenario to the global marketplace."; color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; width: parent.width }
-            FormField { id: publishTitle; width: parent.width; label: "Title" }
-            FormField { id: publishDescription; width: parent.width; label: "Description" }
-            FormField { id: publishCategory; width: parent.width; label: "Category: Social, Ads, E-commerce, Scraping, Warm-up, QA, Utility" }
-            Text { text: "Tags"; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+            Text { text: qsTr("Publish Scenario"); color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
+            Text { text: qsTr("Publish current scenario to the global marketplace."); color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; width: parent.width }
+            FormField { id: publishTitle; width: parent.width; label: qsTr("Title") }
+            FormField { id: publishDescription; width: parent.width; label: qsTr("Description") }
+            FormField { id: publishCategory; width: parent.width; label: qsTr("Category: Social, Ads, E-commerce, Scraping, Warm-up, QA, Utility") }
+            Text { text: qsTr("Tags"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
             Rectangle {
                 width: parent.width
                 height: 88
@@ -633,7 +633,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 10
                     color: Theme.text
-                    placeholderText: "comma separated tags"
+                    placeholderText: qsTr("comma separated tags")
                     placeholderTextColor: Theme.dim
                     background: Item {}
                     wrapMode: TextArea.Wrap
@@ -643,7 +643,7 @@ Item {
                 spacing: 10
                 PrimaryButton {
                     width: 130
-                    text: "Publish"
+                    text: qsTr("Publish")
                     icon: "globe"
                     enabled: scenariosBridge.canManage
                     onClicked: {
@@ -651,20 +651,20 @@ Item {
                         publishDialog.close()
                     }
                 }
-                PrimaryButton { width: 110; text: "Cancel"; secondary: true; onClicked: publishDialog.close() }
+                PrimaryButton { width: 110; text: qsTr("Cancel"); secondary: true; onClicked: publishDialog.close() }
             }
         }
     }
 
     Menu {
         id: stepMenu
-        MenuItem { text: "Edit step"; onTriggered: root.reloadStepEditor() }
-        MenuItem { text: "Duplicate step"; enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.duplicateStep() }
+        MenuItem { text: qsTr("Edit step"); onTriggered: root.reloadStepEditor() }
+        MenuItem { text: qsTr("Duplicate step"); enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.duplicateStep() }
         MenuSeparator {}
-        MenuItem { text: "Move before"; enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.moveStep(-1) }
-        MenuItem { text: "Move after"; enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.moveStep(1) }
+        MenuItem { text: qsTr("Move before"); enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.moveStep(-1) }
+        MenuItem { text: qsTr("Move after"); enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.moveStep(1) }
         MenuSeparator {}
-        MenuItem { text: "Delete step"; enabled: scenariosBridge.canManage; onTriggered: root.confirmDeleteStep() }
+        MenuItem { text: qsTr("Delete step"); enabled: scenariosBridge.canManage; onTriggered: root.confirmDeleteStep() }
     }
     Menu {
         id: linkMenu
@@ -672,7 +672,7 @@ Item {
         property int targetRow: -1
         property string kind: "ok"
         MenuItem {
-            text: linkMenu.kind === "err" ? "Delete error link" : "Delete success link"
+            text: linkMenu.kind === "err" ? qsTr("Delete error link") : qsTr("Delete success link")
             enabled: scenariosBridge.canManage
             onTriggered: scenariosBridge.deleteLink(linkMenu.sourceRow, linkMenu.targetRow, linkMenu.kind)
         }

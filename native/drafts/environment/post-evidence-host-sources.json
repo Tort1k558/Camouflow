@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "5714d6fb697f2827d92b7e35f2773d8a1b184b64217b0bbfc2f4e86ccee9de95",
+  "patch_sha256": "ecd2d2fc799e1aa0ad7a920f8d8ababc9db757f5eaf7d958de545166570eef77",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -61,6 +61,7 @@
     "app/ui/bridge/remote.py",
     "app/ui/bridge/trash.py",
     "app/ui/bridge/updates.py",
+    "app/ui/language.py",
     "app/updater.py"
   ]
 }

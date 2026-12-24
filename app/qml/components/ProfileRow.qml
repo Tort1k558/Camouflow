@@ -58,7 +58,7 @@ Rectangle {
         PlainCheckBox {
             Layout.preferredWidth: columns.check
             checked: root.chosen
-            Accessible.name: "Select " + root.name
+            Accessible.name: qsTr("Select ") + root.name
             onClicked: root.selectionToggled(checked)
         }
         Column {
@@ -93,7 +93,7 @@ Rectangle {
         }
         Text {
             Layout.preferredWidth: columns.proxy
-            textFormat: Text.PlainText; text: root.direct ? "No proxy" : root.proxy
+            textFormat: Text.PlainText; text: root.direct ? qsTr("No proxy") : root.proxy
             color: root.direct ? Theme.dim : Theme.text; font.pixelSize: 13; elide: Text.ElideRight
             HoverHandler { id: proxyHover }
             ToolTip.visible: proxyHover.hovered && truncated
@@ -103,7 +103,7 @@ Rectangle {
         Text {
             visible: columns.health > 0
             Layout.preferredWidth: columns.health
-            textFormat: Text.PlainText; text: root.health
+            textFormat: Text.PlainText; text: language.shown(root.health, language.current)
             color: root.health === "Not checked" ? Theme.dim : Theme.text; font.pixelSize: 13; elide: Text.ElideRight
             HoverHandler { id: healthHover }
             ToolTip.visible: healthHover.hovered && root.healthTooltip !== ""
@@ -117,8 +117,8 @@ Rectangle {
             Text {
                 textFormat: Text.PlainText
                 text: root.lockedBy && !root.running
-                    ? "Locked: " + root.lockedBy + (root.lockExpires ? " until " + new Date(root.lockExpires).toLocaleTimeString(Qt.locale(), "HH:mm") : "")
-                    : root.status
+                    ? qsTr("Locked: ") + root.lockedBy + (root.lockExpires ? qsTr(" until ") + new Date(root.lockExpires).toLocaleTimeString(Qt.locale(), qsTr("HH:mm")) : "")
+                    : language.shown(root.status, language.current)
                 color: root.running ? Theme.success : Theme.muted
                 font.pixelSize: 13
                 font.weight: root.running ? Font.DemiBold : Font.Normal
@@ -133,15 +133,15 @@ Rectangle {
             PrimaryButton {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
-                text: root.stopAllowed ? "Stop" : "Open"
+                text: root.stopAllowed ? qsTr("Stop") : qsTr("Open")
                 icon: root.stopAllowed ? "stop" : "play"
                 secondary: root.stopAllowed
-                tooltip: root.stopAllowed ? "Stop browser" : "Open browser"
+                tooltip: root.stopAllowed ? qsTr("Stop browser") : qsTr("Open browser")
                 enabled: root.startAllowed || root.stopAllowed
                 onClicked: root.stopAllowed ? root.stopClicked() : root.startClicked()
             }
-            PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; icon: "settings"; text: ""; secondary: true; tooltip: "Profile settings"; enabled: root.canManage; onClicked: root.settingsClicked() }
-            PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; text: "\u22ef"; tooltip: "Profile actions"; secondary: true; onClicked: root.contextRequested(root.width - 220, root.height) }
+            PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; icon: "settings"; text: ""; secondary: true; tooltip: qsTr("Profile settings"); enabled: root.canManage; onClicked: root.settingsClicked() }
+            PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; text: "\u22ef"; tooltip: qsTr("Profile actions"); secondary: true; onClicked: root.contextRequested(root.width - 220, root.height) }
         }
     }
 }

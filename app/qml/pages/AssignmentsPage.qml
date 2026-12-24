@@ -29,7 +29,7 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 28; spacing: 18
-        PageHeader { Layout.fillWidth: true; title: "Assignments"; subtitle: "Work your team gave you. Start it here, and the result goes back by itself" }
+        PageHeader { Layout.fillWidth: true; title: qsTr("Assignments"); subtitle: qsTr("Work your team gave you. Start it here, and the result goes back by itself") }
 
         Rectangle {
             Layout.fillWidth: true
@@ -45,11 +45,11 @@ Item {
                         Layout.fillWidth: true; Layout.preferredHeight: 34; padding: 0
                         background: null
                         Accessible.name: modelData.text + ": " + modelData.title
-                        contentItem: Text { text: modelData.text + ": " + modelData.title + "  ·  " + modelData.when; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 13; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter; font.underline: parent.hovered && modelData.assignment !== "" }
+                        contentItem: Text { text: language.shown(modelData.text, language.current) + ": " + modelData.title + "  ·  " + modelData.when; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 13; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter; font.underline: parent.hovered && modelData.assignment !== "" }
                         onClicked: modelData.assignment !== "" ? bridge.select(modelData.assignment) : bridge.readAll()
                     }
                 }
-                PrimaryButton { objectName: "readNotices"; text: "Mark all as read"; secondary: true; onClicked: bridge.readAll() }
+                PrimaryButton { objectName: "readNotices"; text: qsTr("Mark all as read"); secondary: true; onClicked: bridge.readAll() }
             }
         }
 
@@ -62,7 +62,7 @@ Item {
                 Layout.preferredWidth: 340; Layout.maximumWidth: 340; Layout.fillHeight: true
                 clip: true; spacing: 10; model: bridge.items
                 ScrollBar.vertical: ScrollBar {}
-                EmptyState { anchors.centerIn: parent; width: parent.width - 24; visible: list.count === 0; title: "Nothing to do"; description: "Assignments from your team appear here."; icon: "check" }
+                EmptyState { anchors.centerIn: parent; width: parent.width - 24; visible: list.count === 0; title: qsTr("Nothing to do"); description: qsTr("Assignments from your team appear here."); icon: "check" }
                 delegate: ItemDelegate {
                     required property var modelData
                     objectName: "assignment_" + modelData.title
@@ -72,27 +72,27 @@ Item {
                     contentItem: ColumnLayout {
                         spacing: 6
                         Text { Layout.fillWidth: true; text: modelData.title; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
-                        Text { Layout.fillWidth: true; text: modelData.state + (modelData.person ? " · " + modelData.person : "") + (modelData.urgent ? " · urgent" : ""); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
-                        Text { visible: modelData.due !== ""; text: (modelData.late ? "Overdue: " : "Due ") + modelData.due; color: modelData.late ? Theme.danger : Theme.muted; font.pixelSize: 12 }
+                        Text { Layout.fillWidth: true; text: language.shown(modelData.state, language.current) + (modelData.person ? " · " + modelData.person : "") + (modelData.urgent ? qsTr(" · urgent") : ""); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                        Text { visible: modelData.due !== ""; text: (modelData.late ? qsTr("Overdue: ") : qsTr("Due ")) + modelData.due; color: modelData.late ? Theme.danger : Theme.muted; font.pixelSize: 12 }
                     }
                     onClicked: bridge.select(modelData.id)
                 }
             }
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true; radius: Theme.radius; color: Theme.card; border.color: Theme.border
-                EmptyState { anchors.centerIn: parent; width: Math.min(380, parent.width - 48); visible: !root.opened && bridge.error === ""; title: list.count ? "Choose an assignment" : "All done"; description: list.count ? "Its details and buttons appear here." : "You will see a number in the menu when something new arrives."; icon: "check" }
+                EmptyState { anchors.centerIn: parent; width: Math.min(380, parent.width - 48); visible: !root.opened && bridge.error === ""; title: list.count ? qsTr("Choose an assignment") : qsTr("All done"); description: list.count ? qsTr("Its details and buttons appear here.") : qsTr("You will see a number in the menu when something new arrives."); icon: "check" }
                 ScrollView {
                     anchors.fill: parent; anchors.margins: 24; clip: true; contentWidth: availableWidth
                     ColumnLayout {
                         width: parent.width; spacing: 16
-                        Text { objectName: "assignmentError"; Layout.fillWidth: true; visible: text !== ""; text: bridge.error; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 13; wrapMode: Text.WordWrap }
+                        Text { objectName: "assignmentError"; Layout.fillWidth: true; visible: text !== ""; text: language.shown(bridge.error, language.current); textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 13; wrapMode: Text.WordWrap }
                         Text { Layout.fillWidth: true; visible: root.opened; text: root.opened ? root.item.title : ""; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
-                        Text { objectName: "assignmentState"; Layout.fillWidth: true; visible: root.opened; text: root.opened ? root.item.state + (root.item.due ? " · due " + root.item.due : "") : ""; color: Theme.muted; font.pixelSize: 13 }
+                        Text { objectName: "assignmentState"; Layout.fillWidth: true; visible: root.opened; text: root.opened ? language.shown(root.item.state, language.current) + (root.item.due ? qsTr(" · due ") + root.item.due : "") : ""; color: Theme.muted; font.pixelSize: 13 }
                         Text { Layout.fillWidth: true; visible: root.opened && root.item.description !== ""; text: root.opened ? root.item.description : ""; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; lineHeight: 1.25; wrapMode: Text.WordWrap }
 
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 8; visible: root.opened && root.item.results.length > 0
-                            Text { text: "Results"; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
+                            Text { text: qsTr("Results"); color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
                             Repeater {
                                 model: root.opened ? root.item.results : []
                                 delegate: RowLayout {
@@ -101,16 +101,16 @@ Item {
                                     ColumnLayout {
                                         Layout.fillWidth: true; spacing: 2
                                         Text { Layout.fillWidth: true; text: modelData.profile; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 13; elide: Text.ElideRight }
-                                        Text { Layout.fillWidth: true; visible: modelData.error !== ""; text: modelData.error; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                                        Text { Layout.fillWidth: true; visible: modelData.error !== ""; text: language.shown(modelData.error, language.current); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
                                     }
-                                    Text { text: modelData.state; color: modelData.bad ? Theme.danger : modelData.good ? Theme.primaryInk : Theme.muted; font.pixelSize: 13; font.weight: Font.DemiBold }
+                                    Text { text: language.shown(modelData.state, language.current); color: modelData.bad ? Theme.danger : modelData.good ? Theme.primaryInk : Theme.muted; font.pixelSize: 13; font.weight: Font.DemiBold }
                                 }
                             }
                         }
 
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 10; visible: root.opened && root.item.canLaunch
-                            Text { Layout.fillWidth: true; text: root.opened && root.item.scenario ? "Scenario: " + root.item.scenario : ""; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+                            Text { Layout.fillWidth: true; text: root.opened && root.item.scenario ? qsTr("Scenario: ") + root.item.scenario : ""; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
                             Flow {
                                 Layout.fillWidth: true; spacing: 8; visible: root.opened && !root.item.fixedProfile
                                 Repeater {
@@ -128,17 +128,17 @@ Item {
                                 model: root.opened ? root.item.inputs : []
                                 delegate: FormField {
                                     required property var modelData
-                                    Layout.fillWidth: true; label: modelData.label; placeholder: "Required"
+                                    Layout.fillWidth: true; label: modelData.label; placeholder: qsTr("Required")
                                     onTextChanged: { var next = Object.assign({}, root.values); next[modelData.name] = text; root.values = next }
                                 }
                             }
                             PrimaryButton {
                                 objectName: "startAssignment"
-                                text: root.picked.length > 1 ? "Start on " + root.picked.length + " profiles" : "Start"; icon: "play"
+                                text: root.picked.length > 1 ? qsTr("Start on ") + language.counted(root.picked.length, "profile", language.current) : qsTr("Start"); icon: "play"
                                 enabled: !bridge.busy && root.opened && root.filled()
-                                onClicked: bridge.runsHere ? root.start() : confirm.ask("This computer does not accept remote runs yet. Turn them on? Only runs you start yourself come here. You can turn it off in Settings.", root.start, "Turn on and start")
+                                onClicked: bridge.runsHere ? root.start() : confirm.ask(qsTr("This computer does not accept remote runs yet. Turn them on? Only runs you start yourself come here. You can turn it off in Settings."), root.start, qsTr("Turn on and start"))
                             }
-                            Text { Layout.fillWidth: true; text: "Runs on this computer. When every profile succeeds, the assignment goes to review by itself."; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                            Text { Layout.fillWidth: true; text: qsTr("Runs on this computer. When every profile succeeds, the assignment goes to review by itself."); color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
                         }
 
                         Flow {
@@ -157,7 +157,7 @@ Item {
 
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 10; visible: root.opened
-                            Text { text: "Discussion"; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
+                            Text { text: qsTr("Discussion"); color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
                             Repeater {
                                 model: root.opened ? root.item.comments : []
                                 delegate: ColumnLayout {
@@ -169,8 +169,8 @@ Item {
                             }
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 8
-                                FormField { id: comment; objectName: "assignmentComment"; Layout.fillWidth: true; label: "Write to the team"; placeholder: "Question or result" }
-                                PrimaryButton { objectName: "sendComment"; Layout.alignment: Qt.AlignBottom; text: "Send"; secondary: true; enabled: !bridge.busy && comment.text.trim() !== ""; onClicked: { bridge.comment(comment.text); comment.text = "" } }
+                                FormField { id: comment; objectName: "assignmentComment"; Layout.fillWidth: true; label: qsTr("Write to the team"); placeholder: qsTr("Question or result") }
+                                PrimaryButton { objectName: "sendComment"; Layout.alignment: Qt.AlignBottom; text: qsTr("Send"); secondary: true; enabled: !bridge.busy && comment.text.trim() !== ""; onClicked: { bridge.comment(comment.text); comment.text = "" } }
                             }
                         }
                     }

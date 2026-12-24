@@ -1,10 +1,14 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 
 import pytest
+
+# Tests look for English texts; the computer may have another language.
+os.environ["CAMOUFLOW_LANGUAGE"] = "en"
 
 
 @pytest.fixture

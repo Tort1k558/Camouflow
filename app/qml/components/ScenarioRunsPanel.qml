@@ -24,14 +24,14 @@ Flickable {
         anchors.centerIn: Overlay.overlay
         width: Math.min(620, root.width - 32)
         padding: 24
-        title: "Review selector repair"
+        title: qsTr("Review selector repair")
         property string preview: ""
         contentItem: ScrollView {
             implicitHeight: Math.min(300, root.height - 180)
             TextArea { text: selectorRepairConfirmation.preview; textFormat: TextEdit.PlainText; readOnly: true; wrapMode: TextEdit.Wrap; color: Theme.text; font.pixelSize: 13; background: null }
         }
         footer: DialogActions {
-            acceptText: "Save selector"
+            acceptText: qsTr("Save selector")
             onAccepted: { operationsBridge.approveSelectorRepair(true); selectorRepairConfirmation.close() }
             onRejected: selectorRepairConfirmation.close()
         }
@@ -58,7 +58,7 @@ Flickable {
             notes.push(operationsBridge.waitingJobs + (operationsBridge.waitingJobs === 1 ? " earlier job is" : " earlier jobs are") + " waiting in the queue and will start too.")
         if (policy.currentIndex === 2)
             notes.push("A failed proxy will be replaced from the pool, and the profile keeps the new one.")
-        if (notes.length) confirmation.ask(notes.join("\n\n"), go, now ? "Run now" : "Add to queue")
+        if (notes.length) confirmation.ask(notes.join("\n\n"), go, now ? qsTr("Run now") : qsTr("Add to queue"))
         else go()
     }
     component StatusChip: Rectangle {
@@ -66,7 +66,7 @@ Flickable {
         readonly property color tone: status === "success" ? Theme.success : status === "running" ? Theme.blue : status === "failed" || status === "interrupted" ? Theme.danger : Theme.muted
         implicitWidth: 92; implicitHeight: 24; radius: 12
         color: Qt.rgba(tone.r, tone.g, tone.b, 0.12)
-        Text { anchors.centerIn: parent; text: parent.status.charAt(0).toUpperCase() + parent.status.slice(1); textFormat: Text.PlainText; color: parent.tone; font.pixelSize: 11; font.weight: Font.DemiBold }
+        Text { anchors.centerIn: parent; text: language.shown(parent.status.charAt(0).toUpperCase() + parent.status.slice(1), language.current); textFormat: Text.PlainText; color: parent.tone; font.pixelSize: 11; font.weight: Font.DemiBold }
     }
     component RunRow: Rectangle {
         id: runRow
@@ -88,30 +88,30 @@ Flickable {
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 2
                 Text { Layout.fillWidth: true; text: runRow.scenarioName; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                Text { Layout.fillWidth: true; text: runRow.error || runRow.profileName; textFormat: Text.PlainText; color: runRow.error ? Theme.danger : Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
+                Text { Layout.fillWidth: true; text: runRow.error ? language.shown(runRow.error, language.current) : runRow.profileName; textFormat: Text.PlainText; color: runRow.error ? Theme.danger : Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
             }
             Text { text: runRow.moment; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
             Text { Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight; text: runRow.duration; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
-            PrimaryButton { Layout.preferredHeight: 32; text: "Details"; secondary: true; onClicked: operationsBridge.selectJob(runRow.jobId) }
-            PrimaryButton { Layout.preferredHeight: 32; text: "Cancel"; secondary: true; visible: runRow.status === "queued" || runRow.status === "running"; onClicked: operationsBridge.cancel(runRow.jobId) }
+            PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Details"); secondary: true; onClicked: operationsBridge.selectJob(runRow.jobId) }
+            PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Cancel"); secondary: true; visible: runRow.status === "queued" || runRow.status === "running"; onClicked: operationsBridge.cancel(runRow.jobId) }
         }
     }
     Menu {
         id: queueMenu
         parent: queueMenuButton; y: queueMenuButton.height
-        MenuItem { text: "Cancel all jobs"; onTriggered: confirmation.ask("Cancel waiting jobs and ask running jobs to stop?", function() { operationsBridge.cancel("") }, "Cancel jobs") }
-        MenuItem { text: "Clear finished jobs"; onTriggered: confirmation.ask("Remove finished jobs from the queue? Result files are kept.", function() { operationsBridge.clearFinished() }, "Clear") }
-        MenuItem { text: "Clear history"; onTriggered: confirmation.ask("Clear the run history of this workspace? Result files are kept.", function() { operationsBridge.clearHistory() }, "Clear history") }
+        MenuItem { text: qsTr("Cancel all jobs"); onTriggered: confirmation.ask(qsTr("Cancel waiting jobs and ask running jobs to stop?"), function() { operationsBridge.cancel("") }, qsTr("Cancel jobs")) }
+        MenuItem { text: qsTr("Clear finished jobs"); onTriggered: confirmation.ask(qsTr("Remove finished jobs from the queue? Result files are kept."), function() { operationsBridge.clearFinished() }, qsTr("Clear")) }
+        MenuItem { text: qsTr("Clear history"); onTriggered: confirmation.ask(qsTr("Clear the run history of this workspace? Result files are kept."), function() { operationsBridge.clearHistory() }, qsTr("Clear history")) }
     }
     ColumnLayout {
         id: body
         x: 28; y: 20; width: parent.width - 56; spacing: 14
         RowLayout {
             Layout.fillWidth: true; spacing: 8
-            PageHeader { Layout.fillWidth: true; height: 64; title: "Runs"; subtitle: "Run a scenario on one or many profiles. Keep the app open while jobs run." }
+            PageHeader { Layout.fillWidth: true; height: 64; title: qsTr("Runs"); subtitle: qsTr("Run a scenario on one or many profiles. Keep the app open while jobs run.") }
             PrimaryButton {
                 objectName: "toggleRunScheduling"
-                text: root.schedulingExpanded ? "Close" : "New run"
+                text: root.schedulingExpanded ? qsTr("Close") : qsTr("New run")
                 icon: root.schedulingExpanded ? "" : "plus"
                 secondary: root.schedulingExpanded
                 onClicked: root.schedulingExpanded = !root.schedulingExpanded
@@ -132,16 +132,16 @@ Flickable {
                     Layout.fillWidth: true; spacing: 24
                     ColumnLayout {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; spacing: 6
-                        Text { text: "Scenario"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { text: qsTr("Scenario"); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
                         PlainComboBox { id: scenario; objectName: "runScenario"; Layout.fillWidth: true; model: scenariosBridge.model; textRole: "name"; onCountChanged: { var selected = find(scenariosBridge.selectedName); if (selected >= 0) currentIndex = selected } }
-                        PrimaryButton { Layout.topMargin: 6; text: runForm.advanced ? "Fewer options" : "Schedule, proxy and debug options"; secondary: true; onClicked: runForm.advanced = !runForm.advanced }
+                        PrimaryButton { Layout.topMargin: 6; text: runForm.advanced ? qsTr("Fewer options") : qsTr("Schedule, proxy and debug options"); secondary: true; onClicked: runForm.advanced = !runForm.advanced }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; spacing: 6
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { Layout.fillWidth: true; text: root.chosen.length ? "Profiles: " + root.chosen.length + " selected" : "Profiles"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
-                            Text { visible: root.chosen.length > 0; text: "Clear"; color: Theme.primaryLight; font.pixelSize: 12; font.weight: Font.DemiBold; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: operationsBridge.clearSelection() } }
+                            Text { Layout.fillWidth: true; text: root.chosen.length ? qsTr("Profiles: ") + root.chosen.length + qsTr(" selected") : qsTr("Profiles"); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            Text { visible: root.chosen.length > 0; text: qsTr("Clear"); color: Theme.primaryLight; font.pixelSize: 12; font.weight: Font.DemiBold; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: operationsBridge.clearSelection() } }
                         }
                         Rectangle {
                             Layout.fillWidth: true; Layout.preferredHeight: 132
@@ -151,7 +151,7 @@ Flickable {
                                 anchors.fill: parent; anchors.margins: 6; clip: true
                                 model: profilesBridge.selectionModel
                                 ScrollBar.vertical: ScrollBar {}
-                                Text { anchors.centerIn: parent; visible: runProfiles.count === 0; text: "Create a profile first"; color: Theme.dim; font.pixelSize: 12 }
+                                Text { anchors.centerIn: parent; visible: runProfiles.count === 0; text: qsTr("Create a profile first"); color: Theme.dim; font.pixelSize: 12 }
                                 delegate: PlainCheckBox {
                                     width: ListView.view.width
                                     text: model.name
@@ -165,21 +165,21 @@ Flickable {
                 GridLayout {
                     visible: runForm.advanced
                     Layout.fillWidth: true; columns: 3; columnSpacing: 16; rowSpacing: 12
-                    FormField { id: scheduled; Layout.fillWidth: true; label: "Start at (empty = as soon as possible)"; placeholder: "YYYY-MM-DD HH:MM" }
+                    FormField { id: scheduled; Layout.fillWidth: true; label: qsTr("Start at (empty = as soon as possible)"); placeholder: qsTr("YYYY-MM-DD HH:MM") }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 6
-                        Text { text: "Proxy before start"; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Text { text: qsTr("Proxy before start"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
                         PlainComboBox { id: policy; Layout.fillWidth: true; model: ["Use the assigned proxy", "Check it, stop if it fails", "Replace it from a pool if it fails"] }
                     }
-                    FormField { id: pool; Layout.fillWidth: true; label: "Pool for replacement"; enabled: policy.currentIndex === 2 }
-                    PlainCheckBox { Layout.columnSpan: 3; text: "Debug step by step in a separate window"; checked: operationsBridge.debugEnabled; onToggled: operationsBridge.setDebugEnabled(checked) }
+                    FormField { id: pool; Layout.fillWidth: true; label: qsTr("Pool for replacement"); enabled: policy.currentIndex === 2 }
+                    PlainCheckBox { Layout.columnSpan: 3; text: qsTr("Debug step by step in a separate window"); checked: operationsBridge.debugEnabled; onToggled: operationsBridge.setDebugEnabled(checked) }
                 }
                 RowLayout {
                     Layout.fillWidth: true; spacing: 8
                     Item { Layout.fillWidth: true }
                     readonly property bool ready: scenariosBridge.canRun && root.chosen.length > 0 && scenario.currentIndex >= 0
-                    PrimaryButton { objectName: "addToQueue"; text: scheduled.text.trim() !== "" ? "Schedule" : "Add to queue"; secondary: scheduled.text.trim() === ""; enabled: parent.ready; onClicked: root.submit(false) }
-                    PrimaryButton { objectName: "runNow"; visible: scheduled.text.trim() === ""; text: root.chosen.length > 1 ? "Run on " + root.chosen.length + " profiles" : "Run now"; icon: "play"; enabled: parent.ready; onClicked: root.submit(true) }
+                    PrimaryButton { objectName: "addToQueue"; text: scheduled.text.trim() !== "" ? qsTr("Schedule") : qsTr("Add to queue"); secondary: scheduled.text.trim() === ""; enabled: parent.ready; onClicked: root.submit(false) }
+                    PrimaryButton { objectName: "runNow"; visible: scheduled.text.trim() === ""; text: root.chosen.length > 1 ? qsTr("Run on ") + language.counted(root.chosen.length, "profile", language.current) : qsTr("Run now"); icon: "play"; enabled: parent.ready; onClicked: root.submit(true) }
                 }
             }
         }
@@ -190,8 +190,8 @@ Flickable {
             radius: Theme.radiusSm; color: Theme.sidebar
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 6
-                Text { Layout.fillWidth: true; text: "Queue is paused. " + operationsBridge.waitingJobs + (operationsBridge.waitingJobs === 1 ? " job is waiting." : " jobs are waiting."); color: Theme.sidebarText; font.pixelSize: 13; elide: Text.ElideRight }
-                PrimaryButton { objectName: "resumeQueue"; Layout.preferredHeight: 34; text: "Resume"; icon: "play"; onClicked: operationsBridge.configure(operationsBridge.parallelism, false) }
+                Text { Layout.fillWidth: true; text: qsTr("Queue is paused. ") + operationsBridge.waitingJobs + (operationsBridge.waitingJobs === 1 ? qsTr(" job is waiting.") : qsTr(" jobs are waiting.")); color: Theme.sidebarText; font.pixelSize: 13; elide: Text.ElideRight }
+                PrimaryButton { objectName: "resumeQueue"; Layout.preferredHeight: 34; text: qsTr("Resume"); icon: "play"; onClicked: operationsBridge.configure(operationsBridge.parallelism, false) }
             }
         }
         RowLayout {
@@ -199,7 +199,7 @@ Flickable {
             SearchBox {
                 objectName: "runSearch"
                 Layout.fillWidth: true; Layout.preferredHeight: 40
-                placeholder: "Search scenario, profile or error"
+                placeholder: qsTr("Search scenario, profile or error")
                 text: operationsBridge.runQuery
                 onTextChanged: operationsBridge.setRunFilters(text, operationsBridge.runStatus)
             }
@@ -210,7 +210,7 @@ Flickable {
                 currentIndex: Math.max(0, model.indexOf(operationsBridge.runStatus))
                 onActivated: operationsBridge.setRunFilters(operationsBridge.runQuery, currentIndex === 0 ? "" : currentText)
             }
-            PrimaryButton { text: "Reset"; secondary: true; visible: root.filtersActive; onClicked: operationsBridge.setRunFilters("", "") }
+            PrimaryButton { text: qsTr("Reset"); secondary: true; visible: root.filtersActive; onClicked: operationsBridge.setRunFilters("", "") }
             PlainComboBox {
                 id: parallel
                 objectName: "parallelLimit"
@@ -219,8 +219,8 @@ Flickable {
                 currentIndex: operationsBridge.parallelism - 1
                 onActivated: function(index) { operationsBridge.configure(index + 1, operationsBridge.paused) }
             }
-            PrimaryButton { visible: !operationsBridge.paused; text: "Pause"; secondary: true; tooltip: "Running jobs finish; new ones wait"; onClicked: operationsBridge.configure(operationsBridge.parallelism, true) }
-            PrimaryButton { id: queueMenuButton; text: "\u22ef"; secondary: true; tooltip: "Queue actions"; onClicked: queueMenu.open() }
+            PrimaryButton { visible: !operationsBridge.paused; text: qsTr("Pause"); secondary: true; tooltip: qsTr("Running jobs finish; new ones wait"); onClicked: operationsBridge.configure(operationsBridge.parallelism, true) }
+            PrimaryButton { id: queueMenuButton; text: "\u22ef"; secondary: true; tooltip: qsTr("Queue actions"); onClicked: queueMenu.open() }
         }
         Rectangle {
             Layout.fillWidth: true
@@ -232,7 +232,7 @@ Flickable {
                 anchors.fill: parent; anchors.margins: 1; clip: true
                 model: operationsBridge.jobsModel
                 ScrollBar.vertical: ScrollBar {}
-                EmptyState { anchors.centerIn: parent; width: Math.min(380, parent.width); visible: queueList.count === 0; title: root.filtersActive ? "No matching jobs" : "Nothing is running"; description: root.filtersActive ? "Change or reset the filters." : "Press New run to start a scenario on your profiles."; icon: "play" }
+                EmptyState { anchors.centerIn: parent; width: Math.min(380, parent.width); visible: queueList.count === 0; title: root.filtersActive ? qsTr("No matching jobs") : qsTr("Nothing is running"); description: root.filtersActive ? qsTr("Change or reset the filters.") : qsTr("Press New run to start a scenario on your profiles."); icon: "play" }
                 delegate: RunRow {
                     width: ListView.view.width; first: index === 0
                     jobId: model.id; scenarioName: model.scenario; profileName: model.profile; status: model.status
@@ -250,28 +250,28 @@ Flickable {
                 x: 16; y: 14; width: parent.width - 32; spacing: 10
                 RowLayout {
                     Layout.fillWidth: true; spacing: 8
-                    Text { Layout.fillWidth: true; text: "Run details"; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
-                    PrimaryButton { text: "Screenshot"; secondary: true; onClicked: operationsBridge.openResultFile(root.selectedJob, "screenshot") }
-                    PrimaryButton { text: "Trace"; secondary: true; tooltip: "Open the step-by-step Playwright trace"; onClicked: operationsBridge.openResultFile(root.selectedJob, "trace") }
-                    PrimaryButton { text: "Files"; secondary: true; onClicked: operationsBridge.openArtifacts(root.selectedJob) }
-                    PrimaryButton { text: "Run again"; onClicked: confirmation.ask("Repeat the whole scenario on this profile? Actions that already succeeded, such as payments or submitted forms, will happen again.", function() { operationsBridge.retry(root.selectedJob) }, "Run again") }
-                    PrimaryButton { objectName: "closeRunDetails"; icon: "close"; text: ""; tooltip: "Close details"; secondary: true; onClicked: operationsBridge.selectJob("") }
+                    Text { Layout.fillWidth: true; text: qsTr("Run details"); color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
+                    PrimaryButton { text: qsTr("Screenshot"); secondary: true; onClicked: operationsBridge.openResultFile(root.selectedJob, "screenshot") }
+                    PrimaryButton { text: qsTr("Trace"); secondary: true; tooltip: qsTr("Open the step-by-step Playwright trace"); onClicked: operationsBridge.openResultFile(root.selectedJob, "trace") }
+                    PrimaryButton { text: qsTr("Files"); secondary: true; onClicked: operationsBridge.openArtifacts(root.selectedJob) }
+                    PrimaryButton { text: qsTr("Run again"); onClicked: confirmation.ask(qsTr("Repeat the whole scenario on this profile? Actions that already succeeded, such as payments or submitted forms, will happen again."), function() { operationsBridge.retry(root.selectedJob) }, qsTr("Run again")) }
+                    PrimaryButton { objectName: "closeRunDetails"; icon: "close"; text: ""; tooltip: qsTr("Close details"); secondary: true; onClicked: operationsBridge.selectJob("") }
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     visible: operationsBridge.selectorRepairAvailable
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "A replacement selector was verified on the failed page. Review it before saving."; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
-                    PrimaryButton { objectName: "reviewSelectorRepair"; text: "Review repair"; onClicked: operationsBridge.requestSelectorRepair(root.selectedJob) }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("A replacement selector was verified on the failed page. Review it before saving."); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
+                    PrimaryButton { objectName: "reviewSelectorRepair"; text: qsTr("Review repair"); onClicked: operationsBridge.requestSelectorRepair(root.selectedJob) }
                 }
                 ScrollView {
                     visible: operationsBridge.details !== ""
                     Layout.fillWidth: true; Layout.preferredHeight: Math.min(320, detailText.implicitHeight)
                     TextArea { id: detailText; text: operationsBridge.details; textFormat: TextEdit.PlainText; readOnly: true; selectByMouse: true; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; wrapMode: TextEdit.Wrap; background: Rectangle { color: Theme.input; radius: Theme.radiusSm } }
                 }
-                Text { Layout.fillWidth: true; text: "Screenshots and traces can show signed-in pages. Do not share them with people you do not trust."; color: Theme.dim; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                Text { Layout.fillWidth: true; text: qsTr("Screenshots and traces can show signed-in pages. Do not share them with people you do not trust."); color: Theme.dim; font.pixelSize: 11; wrapMode: Text.WordWrap }
             }
         }
-        Text { visible: historyCard.visible; Layout.topMargin: 6; text: "History"; color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
+        Text { visible: historyCard.visible; Layout.topMargin: 6; text: qsTr("History"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
         Rectangle {
             id: historyCard
             Layout.fillWidth: true

@@ -34,12 +34,12 @@ Item {
         RowLayout {
             Layout.fillWidth: true; spacing: 8
             PageHeader {
-                Layout.fillWidth: true; height: 64; title: "Proxies"
-                subtitle: !root.bridge || !root.bridge.hasProxies ? "Add proxies here, then assign them in profile settings"
-                          : root.bridge.active + " working" + (root.bridge.failed > 0 ? ", " + root.bridge.failed + " failed" : "") + (root.bridge.unchecked > 0 ? ", " + root.bridge.unchecked + " not checked" : "") + (root.bridge.checking > 0 ? ", checking " + root.bridge.checking : "")
+                Layout.fillWidth: true; height: 64; title: qsTr("Proxies")
+                subtitle: !root.bridge || !root.bridge.hasProxies ? qsTr("Add proxies here, then assign them in profile settings")
+                          : root.bridge.active + qsTr(" working") + (root.bridge.failed > 0 ? ", " + root.bridge.failed + qsTr(" failed") : "") + (root.bridge.unchecked > 0 ? ", " + root.bridge.unchecked + qsTr(" not checked") : "") + (root.bridge.checking > 0 ? qsTr(", checking ") + root.bridge.checking : "")
             }
-            PrimaryButton { objectName: "checkAllProxies"; text: root.bridge && root.bridge.checking > 0 ? "Checking..." : "Check all"; icon: "refresh"; secondary: true; visible: root.bridge && root.bridge.hasProxies; enabled: root.bridge && root.bridge.canRun && root.bridge.checking === 0; onClicked: root.bridge.checkAll() }
-            PrimaryButton { objectName: "importProxies"; text: "Add proxies"; icon: "plus"; enabled: root.bridge && root.bridge.canManage; onClicked: proxyImportDialog.open() }
+            PrimaryButton { objectName: "checkAllProxies"; text: root.bridge && root.bridge.checking > 0 ? qsTr("Checking...") : qsTr("Check all"); icon: "refresh"; secondary: true; visible: root.bridge && root.bridge.hasProxies; enabled: root.bridge && root.bridge.canRun && root.bridge.checking === 0; onClicked: root.bridge.checkAll() }
+            PrimaryButton { objectName: "importProxies"; text: qsTr("Add proxies"); icon: "plus"; enabled: root.bridge && root.bridge.canManage; onClicked: proxyImportDialog.open() }
         }
         Rectangle {
             objectName: "proxyPartners"
@@ -52,8 +52,8 @@ Item {
                 anchors.fill: parent; anchors.margins: 10; anchors.leftMargin: 16; spacing: 12
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 2
-                    Text { text: "Need proxies?"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
-                    Text { Layout.fillWidth: true; text: "Partner links. CamouFlow may earn a commission. Links open in your browser."; color: Theme.dim; font.pixelSize: 11; elide: Text.ElideRight }
+                    Text { text: qsTr("Need proxies?"); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    Text { Layout.fillWidth: true; text: qsTr("Partner links. CamouFlow may earn a commission. Links open in your browser."); color: Theme.dim; font.pixelSize: 11; elide: Text.ElideRight }
                 }
                 Repeater {
                     model: root.bridge ? root.bridge.partners : []
@@ -73,7 +73,7 @@ Item {
             SearchBox {
                 objectName: "proxySearch"
                 Layout.preferredWidth: 300; Layout.preferredHeight: 40
-                placeholder: "Search name, address or location"
+                placeholder: qsTr("Search name, address or location")
                 text: root.bridge ? root.bridge.proxyQuery : ""
                 onTextChanged: if (root.bridge) root.bridge.setProxyFilters(text, root.bridge.proxyStatus)
             }
@@ -84,20 +84,20 @@ Item {
                 currentIndex: root.bridge ? Math.max(0, root.filterStatuses.indexOf(root.bridge.proxyStatus)) : 0
                 onActivated: if (root.bridge) root.bridge.setProxyFilters(root.bridge.proxyQuery, root.filterStatuses[currentIndex])
             }
-            PrimaryButton { text: "Reset"; secondary: true; visible: root.filtersActive; onClicked: root.bridge.setProxyFilters("", "") }
+            PrimaryButton { text: qsTr("Reset"); secondary: true; visible: root.filtersActive; onClicked: root.bridge.setProxyFilters("", "") }
             ListView {
                 Layout.fillWidth: true; Layout.preferredHeight: 34
                 orientation: ListView.Horizontal; spacing: 6; clip: true
                 model: root.bridge ? root.bridge.poolsModel : null
                 delegate: Chip {
-                    label: model.name === "All pools" ? "All groups" : model.name
+                    label: model.name === "All pools" ? qsTr("All groups") : model.name
                     count: model.total
                     badge: model.source === "shared" ? "shared" : model.source === "global" ? "global" : ""
                     selected: model.selected
                     onClicked: if (root.bridge) root.bridge.selectPool(model.name)
                 }
             }
-            PrimaryButton { text: "Group"; secondary: true; onClicked: groupMenu.popup() }
+            PrimaryButton { text: qsTr("Group"); secondary: true; onClicked: groupMenu.popup() }
         }
         Rectangle {
             objectName: "proxySelectionBar"
@@ -106,11 +106,11 @@ Item {
             radius: Theme.radiusSm; color: Theme.sidebar
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 5; spacing: 6
-                Text { Layout.fillWidth: true; text: (root.bridge ? root.bridge.selectedCount : 0) + " selected"; color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
-                PrimaryButton { Layout.preferredHeight: 32; text: "Unassign from profiles"; secondary: true; enabled: root.bridge && root.bridge.canManage; onClicked: root.bridge.releaseSelected() }
-                PrimaryButton { objectName: "quarantineRelease"; Layout.preferredHeight: 32; text: "Remove quarantine"; secondary: true; visible: root.bridge && root.bridge.canReleaseQuarantine; enabled: visible; onClicked: root.bridge.releaseQuarantineSelected() }
-                PrimaryButton { Layout.preferredHeight: 32; text: "Delete"; danger: true; enabled: root.bridge && root.bridge.canAdmin; onClicked: confirmDialog.ask("Delete the selected proxies? This action cannot be undone.", function() { root.bridge.removeSelected() }) }
-                PrimaryButton { Layout.preferredHeight: 32; text: "Clear"; secondary: true; onClicked: root.bridge.clearSelection() }
+                Text { Layout.fillWidth: true; text: (root.bridge ? root.bridge.selectedCount : 0) + qsTr(" selected"); color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
+                PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Unassign from profiles"); secondary: true; enabled: root.bridge && root.bridge.canManage; onClicked: root.bridge.releaseSelected() }
+                PrimaryButton { objectName: "quarantineRelease"; Layout.preferredHeight: 32; text: qsTr("Remove quarantine"); secondary: true; visible: root.bridge && root.bridge.canReleaseQuarantine; enabled: visible; onClicked: root.bridge.releaseQuarantineSelected() }
+                PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Delete"); danger: true; enabled: root.bridge && root.bridge.canAdmin; onClicked: confirmDialog.ask(qsTr("Delete the selected proxies? This action cannot be undone."), function() { root.bridge.removeSelected() }) }
+                PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Clear"); secondary: true; onClicked: root.bridge.clearSelection() }
             }
         }
         Rectangle {
@@ -125,12 +125,12 @@ Item {
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 12; spacing: 14
                     Item { Layout.preferredWidth: 30 }
-                    Heading { Layout.preferredWidth: 190; text: "Name" }
-                    Heading { Layout.fillWidth: true; Layout.minimumWidth: 130; text: "Address" }
-                    Heading { visible: header.wide; Layout.preferredWidth: 160; text: "Location" }
-                    Heading { Layout.preferredWidth: 60; text: "Speed"; horizontalAlignment: Text.AlignRight }
-                    Heading { Layout.preferredWidth: header.wide ? 210 : 150; text: "Status" }
-                    Heading { Layout.preferredWidth: 152; text: proxyList.count + (proxyList.count === 1 ? " proxy" : " proxies"); horizontalAlignment: Text.AlignRight }
+                    Heading { Layout.preferredWidth: 190; text: qsTr("Name") }
+                    Heading { Layout.fillWidth: true; Layout.minimumWidth: 130; text: qsTr("Address") }
+                    Heading { visible: header.wide; Layout.preferredWidth: 160; text: qsTr("Location") }
+                    Heading { Layout.preferredWidth: 60; text: qsTr("Speed"); horizontalAlignment: Text.AlignRight }
+                    Heading { Layout.preferredWidth: header.wide ? 210 : 150; text: qsTr("Status") }
+                    Heading { Layout.preferredWidth: 152; text: proxyList.count + (proxyList.count === 1 ? qsTr(" proxy") : qsTr(" proxies")); horizontalAlignment: Text.AlignRight }
                 }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
             }
@@ -139,7 +139,7 @@ Item {
                 objectName: "proxyList"
                 x: 1; y: header.visible ? 39 : 1; width: parent.width - 2; height: parent.height - y - 1
                 BusyIndicator { anchors.centerIn: parent; running: root.bridge && root.bridge.loading && proxyList.count === 0; visible: running }
-                EmptyState { anchors.centerIn: parent; width: Math.min(400, parent.width); visible: proxyList.count === 0 && root.bridge && !root.bridge.loading; title: root.filtersActive ? "No matching proxies" : "No proxies yet"; description: root.filtersActive ? "Change the search or reset filters." : "Press Add proxies and paste the list from your provider."; icon: "network" }
+                EmptyState { anchors.centerIn: parent; width: Math.min(400, parent.width); visible: proxyList.count === 0 && root.bridge && !root.bridge.loading; title: root.filtersActive ? qsTr("No matching proxies") : qsTr("No proxies yet"); description: root.filtersActive ? qsTr("Change the search or reset filters.") : qsTr("Press Add proxies and paste the list from your provider."); icon: "network" }
                 model: root.bridge ? root.bridge.model : null
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -183,7 +183,7 @@ Item {
                         var payload = root.bridge.getProxy(pool, index)
                         if (!payload.value) return
                         var proxyId = payload.id || "local"
-                        confirmDialog.ask("Delete this proxy? This action cannot be undone.", function() { root.bridge.deleteProxy(pool, index, proxyId) })
+                        confirmDialog.ask(qsTr("Delete this proxy? This action cannot be undone."), function() { root.bridge.deleteProxy(pool, index, proxyId) })
                     }
                 }
             }
@@ -191,12 +191,12 @@ Item {
     }
     Menu {
         id: groupMenu
-        MenuItem { text: "New group"; enabled: root.bridge && root.bridge.canManage; onTriggered: { poolNameInput.text = ""; poolDialog.mode = "new"; poolDialog.open() } }
+        MenuItem { text: qsTr("New group"); enabled: root.bridge && root.bridge.canManage; onTriggered: { poolNameInput.text = ""; poolDialog.mode = "new"; poolDialog.open() } }
         MenuSeparator {}
-        MenuItem { text: "Share with another team"; enabled: root.bridge && root.bridge.selectedPool && root.bridge.canManage; onTriggered: { shareSlug.text = ""; shareDialog.open() } }
-        MenuItem { text: "Rename group"; enabled: root.bridge && root.bridge.selectedPool && root.bridge.canManage; onTriggered: { poolNameInput.text = root.bridge.selectedPool; poolDialog.mode = "rename"; poolDialog.open() } }
+        MenuItem { text: qsTr("Share with another team"); enabled: root.bridge && root.bridge.selectedPool && root.bridge.canManage; onTriggered: { shareSlug.text = ""; shareDialog.open() } }
+        MenuItem { text: qsTr("Rename group"); enabled: root.bridge && root.bridge.selectedPool && root.bridge.canManage; onTriggered: { poolNameInput.text = root.bridge.selectedPool; poolDialog.mode = "rename"; poolDialog.open() } }
         MenuSeparator {}
-        MenuItem { text: "Delete group"; enabled: root.bridge && root.bridge.selectedPool && root.bridge.canAdmin; onTriggered: confirmDialog.ask('Delete group "' + root.bridge.selectedPool + '" and its proxies?', function() { root.bridge.deleteSelectedPool() }) }
+        MenuItem { text: qsTr("Delete group"); enabled: root.bridge && root.bridge.selectedPool && root.bridge.canAdmin; onTriggered: confirmDialog.ask(qsTr('Delete group "') + root.bridge.selectedPool + qsTr('" and its proxies?'), function() { root.bridge.deleteSelectedPool() }) }
     }
     WorkspaceDialog {
         id: proxyImportDialog
@@ -206,9 +206,9 @@ Item {
         background: Rectangle { color: Theme.card; radius: Theme.radiusLg; border.color: Theme.border }
         contentItem: ColumnLayout {
             anchors.fill: parent; anchors.margins: 22; spacing: 12
-            Text { text: "Add proxies"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            Text { text: qsTr("Add proxies"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12
-                text: "One per line, in the format your provider gives. Without a scheme, SOCKS5 is assumed; for HTTP proxies add http:// in front. They go to " + (root.bridge && root.bridge.selectedPool ? "the group \"" + root.bridge.selectedPool + "\"." : "the Default group.") }
+                text: qsTr("One per line, in the format your provider gives. Without a scheme, SOCKS5 is assumed; for HTTP proxies add http:// in front. They go to ") + (root.bridge && root.bridge.selectedPool ? qsTr("the group \"") + root.bridge.selectedPool + "\"." : qsTr("the Default group.")) }
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true; radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
                 ScrollView {
@@ -219,8 +219,8 @@ Item {
             RowLayout {
                 Layout.fillWidth: true; spacing: 8
                 Item { Layout.fillWidth: true }
-                PrimaryButton { text: "Cancel"; secondary: true; onClicked: proxyImportDialog.close() }
-                PrimaryButton { objectName: "confirmImport"; text: "Add and check"; enabled: root.bridge && root.bridge.canManage && proxyInput.text.trim() !== ""; onClicked: { root.bridge.addProxies(proxyInput.text); proxyInput.text = ""; proxyImportDialog.close(); root.bridge.checkUnchecked() } }
+                PrimaryButton { text: qsTr("Cancel"); secondary: true; onClicked: proxyImportDialog.close() }
+                PrimaryButton { objectName: "confirmImport"; text: qsTr("Add and check"); enabled: root.bridge && root.bridge.canManage && proxyInput.text.trim() !== ""; onClicked: { root.bridge.addProxies(proxyInput.text); proxyInput.text = ""; proxyImportDialog.close(); root.bridge.checkUnchecked() } }
             }
         }
     }
@@ -234,11 +234,11 @@ Item {
         padding: 0
         background: Rectangle { color: Theme.elevated; radius: 18; border.color: Theme.border }
         contentItem: Column { anchors.fill: parent; anchors.margins: 22; spacing: 16
-            Text { text: poolDialog.mode === "rename" ? "Rename proxy group" : "New proxy group"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
-            FormField { id: poolNameInput; width: parent.width; label: "Group name"; placeholder: "US residential" }
+            Text { text: poolDialog.mode === "rename" ? qsTr("Rename proxy group") : qsTr("New proxy group"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            FormField { id: poolNameInput; width: parent.width; label: qsTr("Group name"); placeholder: qsTr("US residential") }
             Row { spacing: 10
-                PrimaryButton { width: 120; text: "Save"; icon: "save"; enabled: root.bridge && root.bridge.canManage; onClicked: { if (root.bridge) { if (poolDialog.mode === "rename") root.bridge.renameSelectedPool(poolNameInput.text); else root.bridge.createPool(poolNameInput.text) } poolDialog.close() } }
-                PrimaryButton { width: 120; text: "Cancel"; secondary: true; onClicked: poolDialog.close() }
+                PrimaryButton { width: 120; text: qsTr("Save"); icon: "save"; enabled: root.bridge && root.bridge.canManage; onClicked: { if (root.bridge) { if (poolDialog.mode === "rename") root.bridge.renameSelectedPool(poolNameInput.text); else root.bridge.createPool(poolNameInput.text) } poolDialog.close() } }
+                PrimaryButton { width: 120; text: qsTr("Cancel"); secondary: true; onClicked: poolDialog.close() }
             }
         }
     }
@@ -257,16 +257,16 @@ Item {
             anchors.fill: parent
             anchors.margins: 22
             spacing: 14
-            Text { text: "Proxy Settings"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
-            FormField { id: proxyEditPool; visible: false; width: parent.width; label: "Pool" }
-            FormField { id: proxyEditIndex; visible: false; width: parent.width; label: "Index" }
-            FormField { id: proxyEditName; width: parent.width; label: "Name"; placeholder: "Optional display name" }
-            FormField { id: proxyEditValue; width: parent.width; label: "Proxy"; placeholder: "socks5://host:port:user:password" }
+            Text { text: qsTr("Proxy Settings"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            FormField { id: proxyEditPool; visible: false; width: parent.width; label: qsTr("Pool") }
+            FormField { id: proxyEditIndex; visible: false; width: parent.width; label: qsTr("Index") }
+            FormField { id: proxyEditName; width: parent.width; label: qsTr("Name"); placeholder: qsTr("Optional display name") }
+            FormField { id: proxyEditValue; width: parent.width; label: qsTr("Proxy"); placeholder: "socks5://host:port:user:password" }
             Row {
                 spacing: 10
                 PrimaryButton {
                     width: 130
-                    text: "Save"
+                    text: qsTr("Save")
                     icon: "save"
                     enabled: root.bridge && root.bridge.canManage
                     onClicked: {
@@ -274,7 +274,7 @@ Item {
                         proxyEditDialog.close()
                     }
                 }
-                PrimaryButton { width: 120; text: "Cancel"; secondary: true; onClicked: proxyEditDialog.close() }
+                PrimaryButton { width: 120; text: qsTr("Cancel"); secondary: true; onClicked: proxyEditDialog.close() }
             }
         }
     }
@@ -292,13 +292,13 @@ Item {
             anchors.fill: parent
             anchors.margins: 22
             spacing: 14
-            Text { text: "Share pool"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
-            Text { text: root.bridge && root.bridge.selectedPool ? 'Pool "' + root.bridge.selectedPool + '" — share with another team by its slug.' : "Select a pool first."; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap; width: parent.width }
-            FormField { id: shareSlug; width: parent.width; label: "Target team slug"; placeholder: "team-slug" }
+            Text { text: qsTr("Share pool"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            Text { text: root.bridge && root.bridge.selectedPool ? qsTr('Pool "') + root.bridge.selectedPool + qsTr('" — share with another team by its slug.') : qsTr("Select a pool first."); color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap; width: parent.width }
+            FormField { id: shareSlug; width: parent.width; label: qsTr("Target team slug"); placeholder: "team-slug" }
             Column {
                 width: parent.width
                 spacing: 4
-                Text { text: "Permission"; color: Theme.dim; font.pixelSize: 11; font.weight: Font.DemiBold }
+                Text { text: qsTr("Permission"); color: Theme.dim; font.pixelSize: 11; font.weight: Font.DemiBold }
                 PlainComboBox {
                     id: sharePermission
                     width: parent.width
@@ -308,8 +308,8 @@ Item {
             }
             Row {
                 spacing: 10
-                PrimaryButton { width: 120; text: "Share"; icon: "link"; enabled: root.bridge && root.bridge.selectedPool && shareSlug.text !== ""; onClicked: { root.bridge.sharePool(root.bridge.selectedPool, shareSlug.text, sharePermission.currentText); shareDialog.close() } }
-                PrimaryButton { width: 100; text: "Cancel"; secondary: true; onClicked: shareDialog.close() }
+                PrimaryButton { width: 120; text: qsTr("Share"); icon: "link"; enabled: root.bridge && root.bridge.selectedPool && shareSlug.text !== ""; onClicked: { root.bridge.sharePool(root.bridge.selectedPool, shareSlug.text, sharePermission.currentText); shareDialog.close() } }
+                PrimaryButton { width: 100; text: qsTr("Cancel"); secondary: true; onClicked: shareDialog.close() }
             }
         }
     }

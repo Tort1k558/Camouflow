@@ -14,14 +14,14 @@ GlassCard {
     readonly property var outputs: aiBridge.outputPreviews
     readonly property var preview: outputs.length > 0 ? outputs[Math.min(outputIndex, outputs.length - 1)] : null
     Connections { target: aiBridge; function onChanged() { if (root.outputIndex >= root.outputs.length) root.outputIndex = 0 } }
-    FileDialog { id: exportDialog; title: "Export results"; fileMode: FileDialog.SaveFile; nameFilters: root.preview && root.preview.format === "table" ? ["JSON (*.json)", "CSV (*.csv)"] : ["JSON (*.json)"]; onAccepted: aiBridge.exportResults(selectedFile.toString(), root.preview ? root.preview.name : "") }
+    FileDialog { id: exportDialog; title: qsTr("Export results"); fileMode: FileDialog.SaveFile; nameFilters: root.preview && root.preview.format === "table" ? ["JSON (*.json)", "CSV (*.csv)"] : ["JSON (*.json)"]; onAccepted: aiBridge.exportResults(selectedFile.toString(), root.preview ? root.preview.name : "") }
 
     ColumnLayout {
         id: content; anchors.left: parent.left; anchors.right: parent.right; spacing: 16
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Result"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
-            PrimaryButton { objectName: "aiExportButton"; text: root.preview && root.preview.format === "table" ? "Export JSON / CSV" : "Export JSON"; icon: "save"; secondary: true; visible: root.outputs.length > 0; tooltip: "JSON includes all outputs. CSV exports the selected table."; onClicked: exportDialog.open() }
+            Text { Layout.fillWidth: true; text: qsTr("Result"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            PrimaryButton { objectName: "aiExportButton"; text: root.preview && root.preview.format === "table" ? qsTr("Export JSON / CSV") : qsTr("Export JSON"); icon: "save"; secondary: true; visible: root.outputs.length > 0; tooltip: qsTr("JSON includes all outputs. CSV exports the selected table."); onClicked: exportDialog.open() }
         }
         PlainComboBox {
             objectName: "aiOutputSelector"; Layout.fillWidth: true; visible: root.outputs.length > 1
@@ -32,7 +32,7 @@ GlassCard {
             visible: root.preview !== null; Layout.fillWidth: true
             Text { text: root.preview ? root.preview.name : ""; color: Theme.muted; font.pixelSize: 12; font.weight: Font.DemiBold }
             Item { Layout.fillWidth: true }
-            Text { text: root.preview && root.preview.format === "table" ? root.preview.count + " rows · " + root.preview.columns.length + " columns" : "Text"; color: Theme.dim; font.pixelSize: 11 }
+            Text { text: root.preview && root.preview.format === "table" ? language.counted(root.preview.count, "row", language.current) + " · " + language.counted(root.preview.columns.length, "column", language.current) : qsTr("Text"); color: Theme.dim; font.pixelSize: 11 }
         }
         Rectangle {
             Layout.fillWidth: true
@@ -72,17 +72,17 @@ GlassCard {
                 }
             }
         }
-        Text { visible: root.preview !== null && root.preview.format === "table" && root.preview.count > 30; text: "Preview shows the first 30 rows. Export includes every row."; color: Theme.dim; font.pixelSize: 11 }
+        Text { visible: root.preview !== null && root.preview.format === "table" && root.preview.count > 30; text: qsTr("Preview shows the first 30 rows. Export includes every row."); color: Theme.dim; font.pixelSize: 11 }
         ScrollView {
             Layout.fillWidth: true; Layout.preferredHeight: 240; visible: root.preview === null || root.preview.format === "text"
             TextArea { objectName: "aiTextResult"; text: root.preview ? root.preview.text : aiBridge.resultText; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; color: Theme.text; font.pixelSize: 13; padding: 14; background: Rectangle { color: Theme.input; radius: Theme.radiusSm } }
         }
         Text {
             Layout.fillWidth: true; visible: root.preview !== null && root.preview.source !== ""
-            text: root.preview ? "Source: " + root.preview.source : ""; textFormat: Text.PlainText
+            text: root.preview ? qsTr("Source: ") + root.preview.source : ""; textFormat: Text.PlainText
             color: Theme.dim; font.pixelSize: 11; wrapMode: Text.WrapAnywhere
         }
-        PrimaryButton { objectName: "aiResultDetails"; text: root.detailsOpen ? "Hide technical details" : "Technical details"; secondary: true; onClicked: root.detailsOpen = !root.detailsOpen }
+        PrimaryButton { objectName: "aiResultDetails"; text: root.detailsOpen ? qsTr("Hide technical details") : qsTr("Technical details"); secondary: true; onClicked: root.detailsOpen = !root.detailsOpen }
         ColumnLayout {
             Layout.fillWidth: true; visible: root.detailsOpen; spacing: 10
             Text { Layout.fillWidth: true; text: aiBridge.resultText; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap; visible: root.outputs.length > 0 }

@@ -4,7 +4,7 @@ import theme 1.0
 
 Rectangle {
     id: root
-    property string text: "Button"
+    property string text: qsTr("Button")
     property string icon: ""
     property bool danger: false
     property bool secondary: false

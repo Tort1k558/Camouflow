@@ -259,7 +259,7 @@ Rectangle {
                 property string tag: model.tag
                 property string nextOk: model.nextOk
                 property string nextErr: model.nextErr
-                title: model.title
+                title: language.shown(model.title, language.current)
                 subtitle: model.subtitle
                 name: model.tag
                 accent: model.accent
@@ -407,7 +407,7 @@ Rectangle {
         Text {
             id: hintText
             anchors.centerIn: parent
-            text: canvasRoot.linkingKind === "err" ? "Click target node for error link" : "Click target node for success link"
+            text: canvasRoot.linkingKind === "err" ? qsTr("Click target node for error link") : qsTr("Click target node for success link")
             color: Theme.text
             font.pixelSize: 12
             font.bold: true

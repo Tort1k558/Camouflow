@@ -4,8 +4,8 @@ import theme 1.0
 
 Rectangle {
     id: root
-    property string acceptText: "Save"
-    property string cancelText: "Cancel"
+    property string acceptText: qsTr("Save")
+    property string cancelText: qsTr("Cancel")
     property bool canAccept: true
     property bool destructive: false
     signal accepted()
@@ -17,7 +17,7 @@ Rectangle {
         anchors.fill: parent; anchors.leftMargin: 22; anchors.rightMargin: 22
         spacing: 12
         Item { Layout.fillWidth: true }
-        PrimaryButton { text: root.cancelText; secondary: true; onClicked: root.rejected() }
-        PrimaryButton { text: root.acceptText; danger: root.destructive; enabled: root.canAccept; onClicked: root.accepted() }
+        PrimaryButton { text: language.shown(root.cancelText, language.current); secondary: true; onClicked: root.rejected() }
+        PrimaryButton { text: language.shown(root.acceptText, language.current); danger: root.destructive; enabled: root.canAccept; onClicked: root.accepted() }
     }
 }

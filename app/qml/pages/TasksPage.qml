@@ -26,13 +26,13 @@ Item {
         anchors.fill: parent; anchors.margins: 28; spacing: 20
         ColumnLayout {
             Layout.fillWidth: true
-            PageHeader { Layout.fillWidth: true; title: "Your tasks"; subtitle: "Choose a saved task, fill its inputs and queue it. No editor or AI request needed." }
+            PageHeader { Layout.fillWidth: true; title: qsTr("Your tasks"); subtitle: qsTr("Choose a saved task, fill its inputs and queue it. No editor or AI request needed.") }
             RowLayout {
                 Layout.fillWidth: true
-                PrimaryButton { text: "Record a task"; icon: "plus"; onClicked: appState.setPage("ScenarioRecord") }
-                PrimaryButton { text: "Runs"; secondary: true; onClicked: appState.setPage("ScenarioRuns") }
-                PrimaryButton { objectName: "openHostedTasks"; text: "Hosted tasks"; secondary: true; onClicked: tasksBridge.openHostedTasks() }
-                PrimaryButton { objectName: "openTeamCenter"; text: "Team center"; secondary: true; onClicked: tasksBridge.openTeamCenter() }
+                PrimaryButton { text: qsTr("Record a task"); icon: "plus"; onClicked: appState.setPage("ScenarioRecord") }
+                PrimaryButton { text: qsTr("Runs"); secondary: true; onClicked: appState.setPage("ScenarioRuns") }
+                PrimaryButton { objectName: "openHostedTasks"; text: qsTr("Hosted tasks"); secondary: true; onClicked: tasksBridge.openHostedTasks() }
+                PrimaryButton { objectName: "openTeamCenter"; text: qsTr("Team center"); secondary: true; onClicked: tasksBridge.openTeamCenter() }
                 Item { Layout.fillWidth: true }
             }
         }
@@ -44,7 +44,7 @@ Item {
                     objectName: "savedTaskSearch"
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
-                    placeholder: "Search tasks"
+                    placeholder: qsTr("Search tasks")
                     text: tasksBridge.searchQuery
                     onTextChanged: tasksBridge.setSearch(text)
                 }
@@ -56,7 +56,7 @@ Item {
                     Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 10
                     model: tasksBridge.model
                     ScrollBar.vertical: ScrollBar {}
-                    EmptyState { anchors.centerIn: parent; width: parent.width - 24; visible: taskList.count === 0; title: tasksBridge.searchQuery.trim() ? "No matching tasks" : "No saved tasks"; description: tasksBridge.searchQuery.trim() ? "Try another name or description." : "Record your browser actions or save an AI workflow. Existing scenarios appear here too."; icon: "workflow" }
+                    EmptyState { anchors.centerIn: parent; width: parent.width - 24; visible: taskList.count === 0; title: tasksBridge.searchQuery.trim() ? qsTr("No matching tasks") : qsTr("No saved tasks"); description: tasksBridge.searchQuery.trim() ? qsTr("Try another name or description.") : qsTr("Record your browser actions or save an AI workflow. Existing scenarios appear here too."); icon: "workflow" }
                     delegate: Rectangle {
                         width: ListView.view.width; height: cardContent.implicitHeight + 32; radius: Theme.radius
                         color: tasksBridge.selectedName === model.name ? Theme.subtle : Theme.card
@@ -65,15 +65,15 @@ Item {
                             id: cardContent
                             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 16; spacing: 8
                             Text { Layout.fillWidth: true; text: model.name; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
-                            Text { Layout.fillWidth: true; text: model.steps + " steps · " + model.status + (model.profile ? " · " + model.profile : ""); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 11; wrapMode: Text.WordWrap }
-                            PrimaryButton { text: tasksBridge.selectedName === model.name ? "Selected" : "Open task"; secondary: true; onClicked: tasksBridge.select(model.name) }
+                            Text { Layout.fillWidth: true; text: language.counted(model.steps, "step", language.current) + " · " + language.shown(model.status, language.current) + (model.profile ? " · " + model.profile : ""); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                            PrimaryButton { text: tasksBridge.selectedName === model.name ? qsTr("Selected") : qsTr("Open task"); secondary: true; onClicked: tasksBridge.select(model.name) }
                         }
                     }
                 }
             }
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true; radius: Theme.radius; color: Theme.card; border.color: Theme.border
-                EmptyState { anchors.centerIn: parent; width: Math.min(380, parent.width - 48); visible: tasksBridge.selectedName === ""; title: "Select a task"; description: "Its input form and run controls will appear here."; icon: "play" }
+                EmptyState { anchors.centerIn: parent; width: Math.min(380, parent.width - 48); visible: tasksBridge.selectedName === ""; title: qsTr("Select a task"); description: qsTr("Its input form and run controls will appear here."); icon: "play" }
                 ScrollView {
                     anchors.fill: parent; anchors.margins: 24; visible: tasksBridge.selectedName !== ""; clip: true
                     contentWidth: availableWidth
@@ -82,12 +82,12 @@ Item {
                         Text { Layout.fillWidth: true; text: tasksBridge.selectedName; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
                         RowLayout {
                             Layout.fillWidth: true; visible: tasksBridge.lastRun.id !== ""
-                            Text { Layout.fillWidth: true; text: "Last run: " + tasksBridge.lastRun.status + " · " + tasksBridge.lastRun.profile; textFormat: Text.PlainText; color: Theme.muted; wrapMode: Text.WordWrap }
-                            PrimaryButton { text: "Run details"; secondary: true; onClicked: tasksBridge.inspect() }
+                            Text { Layout.fillWidth: true; text: qsTr("Last run: ") + language.shown(tasksBridge.lastRun.status, language.current) + " · " + tasksBridge.lastRun.profile; textFormat: Text.PlainText; color: Theme.muted; wrapMode: Text.WordWrap }
+                            PrimaryButton { text: qsTr("Run details"); secondary: true; onClicked: tasksBridge.inspect() }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 6
-                            Text { text: "Browser profile"; color: Theme.muted; font.pixelSize: 12 }
+                            Text { text: qsTr("Browser profile"); color: Theme.muted; font.pixelSize: 12 }
                             PlainComboBox { id: profile; objectName: "taskProfileSelector"; Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name" }
                         }
                         Repeater {
@@ -100,29 +100,29 @@ Item {
                                 Layout.fillWidth: true
                                 label: model.label
                                 text: model.value
-                                placeholder: "Required"
+                                placeholder: qsTr("Required")
                                 onTextChanged: fields.setProperty(index, "value", text)
                             }
                         }
-                        Text { Layout.fillWidth: true; visible: fields.count === 0; text: "No changing inputs. This task uses its saved steps and profile variables."; color: Theme.muted; wrapMode: Text.WordWrap }
-                        Text { Layout.fillWidth: true; text: tasksBridge.review; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
-                        Text { Layout.fillWidth: true; visible: tasksBridge.problem !== ""; text: tasksBridge.problem; textFormat: Text.PlainText; color: Theme.warning; wrapMode: Text.WordWrap }
+                        Text { Layout.fillWidth: true; visible: fields.count === 0; text: qsTr("No changing inputs. This task uses its saved steps and profile variables."); color: Theme.muted; wrapMode: Text.WordWrap }
+                        Text { Layout.fillWidth: true; text: language.shown(tasksBridge.review, language.current); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                        Text { Layout.fillWidth: true; visible: tasksBridge.problem !== ""; text: language.shown(tasksBridge.problem, language.current); textFormat: Text.PlainText; color: Theme.warning; wrapMode: Text.WordWrap }
                         RowLayout {
                             visible: !batch.expanded
                             PrimaryButton {
                                 objectName: "queueSavedTask"
-                                text: "Queue task"; icon: "play"
+                                text: qsTr("Queue task"); icon: "play"
                                 enabled: scenariosBridge.canRun && profile.currentIndex >= 0 && tasksBridge.problem === ""
                                 onClicked: {
                                     var inputs = {}
                                     for (var i = 0; i < fields.count; i++) inputs[fields.get(i).name] = fields.get(i).value
                                     var selectedProfile = profile.currentText
-                                    confirmation.ask("Queue “" + tasksBridge.selectedName + "” on “" + selectedProfile + "”? Website changes may be irreversible. The queue must be resumed separately; keep the application open.", function() {
+                                    confirmation.ask(qsTr("Queue “") + tasksBridge.selectedName + qsTr("” on “") + selectedProfile + qsTr("”? Website changes may be irreversible. The queue must be resumed separately; keep the application open."), function() {
                                         if (tasksBridge.run(selectedProfile, inputs)) appState.setPage("ScenarioRuns")
-                                    }, "Queue task")
+                                    }, qsTr("Queue task"))
                                 }
                             }
-                            PrimaryButton { text: "Review in editor"; secondary: true; onClicked: tasksBridge.edit() }
+                            PrimaryButton { text: qsTr("Review in editor"); secondary: true; onClicked: tasksBridge.edit() }
                         }
                         TaskBatchPanel {
                             id: batch

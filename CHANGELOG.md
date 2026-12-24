@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-24
+
+The program in Russian and a clearer first start.
+
+- **The program speaks Russian.** It follows the language of Windows; change it at any time in Settings or in the
+  first window. Your names, notes, scenarios and logs are never translated.
+- **A clearer start.** The first window asks what you want to do: keep accounts apart, automate a task or join a
+  team. Overview shows the first steps and marks the ones you have done.
+
 ## 0.5.5 - 2026-12-24
 
 Glint behaves like ordinary Chrome: it asks for permissions and uses the same name.

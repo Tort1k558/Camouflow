@@ -51,14 +51,14 @@ Profiles run on [Camoufox](https://github.com/daijro/camoucat) (Firefox) and
 
 1. [Download the archive](https://github.com/Tort1k558/Camouflow/releases/latest) and unpack it into any folder except Program Files.
 2. Start `CamouFlow.exe`. Windows may warn that the program is not signed: **More info → Run anyway**.
-3. Press **Try the demo**. The browser downloads once, and you see the first run.
+3. Choose what you want to do: keep several accounts apart or automate a task. The browser downloads once.
 
 Not sure what to automate? Install a [ready scenario](https://camouflow.site/scenarios):
 watch a price, save a table, check that a site works, find a phrase, or see the IP of every profile.
 
 ## Use it from your code
 
-Switch on **Settings → Local API**, and a profile opens for Playwright or Puppeteer:
+Switch on **Settings → AI agents and local API**, and a profile opens for Playwright or Puppeteer:
 
 ```python
 import httpx

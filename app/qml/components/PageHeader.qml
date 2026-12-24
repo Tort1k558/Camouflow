@@ -3,7 +3,7 @@ import theme 1.0
 
 Item {
     id: root
-    property string title: "Page"
+    property string title: qsTr("Page")
     property string subtitle: ""
     property string badge: ""
     implicitHeight: 92

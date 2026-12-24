@@ -15,6 +15,28 @@ Flickable {
     clip: true
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
+    component Step: RowLayout {
+        id: step
+        property bool done: false
+        property string title: ""
+        property string description: ""
+        property string action: ""
+        property string button: ""
+        signal clicked()
+        Layout.fillWidth: true; Layout.topMargin: 4; spacing: 14
+        Rectangle {
+            Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 12
+            color: step.done ? Theme.primary : "transparent"; border.width: step.done ? 0 : 1; border.color: Theme.sidebarMuted
+            LineIcon { anchors.centerIn: parent; visible: step.done; name: "check"; size: 14; color: Theme.primaryText }
+        }
+        Column {
+            Layout.fillWidth: true; spacing: 2
+            Text { width: parent.width; text: step.title; color: Theme.sidebarText; font.pixelSize: 14; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+            Text { width: parent.width; text: step.description; color: Theme.sidebarText; opacity: 0.75; font.pixelSize: 12; wrapMode: Text.WordWrap }
+        }
+        PrimaryButton { objectName: step.button; visible: !step.done; text: step.action; onClicked: step.clicked() }
+        Text { visible: step.done; text: qsTr("Done"); color: Theme.primary; font.pixelSize: 12; font.weight: Font.DemiBold }
+    }
     component Counter: Rectangle {
         id: counter
         property string label: ""
@@ -55,7 +77,7 @@ Flickable {
         Layout.preferredHeight: 56 + (list.count ? Math.min(rows, list.count) * 54 : 84)
         radius: Theme.radius; color: Theme.card; border.color: Theme.border; clip: true
         Text { x: 18; y: 18; text: panel.title; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
-        PrimaryButton { visible: panel.action !== ""; anchors.right: parent.right; anchors.rightMargin: 10; y: 10; height: 34; text: panel.action; secondary: true; onClicked: appState.setPage(panel.page) }
+        PrimaryButton { visible: panel.action !== ""; anchors.right: parent.right; anchors.rightMargin: 10; y: 10; height: 34; text: language.shown(panel.action, language.current); secondary: true; onClicked: appState.setPage(panel.page) }
         Text { visible: list.count === 0; x: 18; y: 62; width: parent.width - 36; text: panel.empty; color: Theme.muted; font.pixelSize: 13; wrapMode: Text.WordWrap }
         ListView {
             id: list
@@ -68,8 +90,8 @@ Flickable {
                 Rectangle { x: 18; width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: model.accent }
                 Column {
                     x: 38; width: parent.width - 38 - 110; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                    Text { width: parent.width; textFormat: Text.PlainText; text: model.title; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    Text { width: parent.width; textFormat: Text.PlainText; text: model.desc; color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
+                    Text { width: parent.width; textFormat: Text.PlainText; text: language.shown(model.title, language.current); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Text { width: parent.width; textFormat: Text.PlainText; text: language.shown(model.desc, language.current); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
                 }
                 Text { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: model.meta; color: Theme.dim; font.pixelSize: 12 }
             }
@@ -82,42 +104,40 @@ Flickable {
 
         RowLayout {
             Layout.fillWidth: true; spacing: 8
-            PageHeader { Layout.fillWidth: true; height: 64; title: "Overview"; subtitle: root.cloud ? root.bridge.operatorSummary : "What is running and what needs your attention" }
-            PrimaryButton { visible: root.started; text: "Open profiles"; icon: "user"; secondary: true; onClicked: appState.setPage("Profiles") }
-            PrimaryButton { visible: root.started; text: "New run"; icon: "play"; onClicked: { operationsBridge.clearSelection(); appState.setPage("ScenarioRuns") } }
+            PageHeader { Layout.fillWidth: true; height: 64; title: qsTr("Overview"); subtitle: root.cloud ? root.bridge.operatorSummary : qsTr("What is running and what needs your attention") }
+            PrimaryButton { visible: root.started; text: qsTr("Open profiles"); icon: "user"; secondary: true; onClicked: appState.setPage("Profiles") }
+            PrimaryButton { visible: root.started; text: qsTr("New run"); icon: "play"; onClicked: { operationsBridge.clearSelection(); appState.setPage("ScenarioRuns") } }
         }
 
         Rectangle {
             objectName: "overviewStart"
             Layout.fillWidth: true; Layout.preferredHeight: startColumn.implicitHeight + 48
-            visible: !root.started && !root.cloud
+            // Until the first profile has something to work with; people with several profiles know the way.
+            visible: !root.cloud && !!root.bridge && (root.bridge.profiles === 0 || root.bridge.profiles <= 2 && root.bridge.proxies === 0)
             radius: Theme.radius; color: Theme.sidebar
             ColumnLayout {
                 id: startColumn
                 x: 26; y: 24; width: parent.width - 52; spacing: 10
-                Text { text: "See it work in a minute"; color: Theme.sidebarText; font.pixelSize: 22; font.weight: Font.DemiBold }
-                Text { Layout.fillWidth: true; text: "The demo creates a profile and a ready scenario that saves a sample table to a file. No accounts and no network access."; color: Theme.sidebarText; opacity: 0.8; font.pixelSize: 13; wrapMode: Text.WordWrap }
-                RowLayout {
-                    Layout.topMargin: 6; spacing: 8
-                    PrimaryButton { objectName: "dashboardDemoButton"; text: "Try the demo"; icon: "play"; onClicked: aiBridge.openStarterDemo() }
-                    PrimaryButton { text: "Create my own profile"; secondary: true; onClicked: appState.setPage("Profiles") }
-                }
+                Text { text: qsTr("First steps"); color: Theme.sidebarText; font.pixelSize: 22; font.weight: Font.DemiBold }
+                Step { objectName: "stepProfile"; done: !!root.bridge && root.bridge.profiles > 0; title: qsTr("Create a profile"); description: qsTr("A separate browser for one account: its own cookies and fingerprint."); action: qsTr("Create"); onClicked: { appState.setPage("Profiles"); profilesBridge.createProfile("camoufox") } }
+                Step { objectName: "stepProxy"; done: !!root.bridge && root.bridge.proxies > 0; title: qsTr("Add a proxy"); description: qsTr("Then sites see the address of the proxy. The language and time zone follow it."); action: qsTr("Add"); onClicked: appState.setPage("Proxies") }
+                Step { objectName: "stepDemo"; done: false; button: "dashboardDemoButton"; title: qsTr("See a task done for you"); description: qsTr("The example reads a table from a built-in page and saves it to a file."); action: qsTr("Try the demo"); onClicked: aiBridge.openStarterDemo() }
             }
         }
 
         RowLayout {
             Layout.fillWidth: true; spacing: 12
-            Counter { label: "Profiles"; value: root.bridge ? root.bridge.profiles : 0; note: root.bridge && root.bridge.locked > 0 ? root.bridge.locked + " locked" : ""; page: "Profiles" }
-            Counter { label: "Open now"; value: root.bridge ? root.bridge.running : 0; page: "Profiles" }
-            Counter { label: "Failed runs"; value: root.bridge ? root.bridge.failedRuns : 0; alert: value > 0; page: "ScenarioRuns" }
-            Counter { label: "Proxies"; value: root.bridge ? root.bridge.proxies : 0; note: root.bridge && root.bridge.failedProxies > 0 ? root.bridge.failedProxies + " not working" : ""; alert: !!root.bridge && root.bridge.failedProxies > 0; page: "Proxies" }
+            Counter { label: qsTr("Profiles"); value: root.bridge ? root.bridge.profiles : 0; note: root.bridge && root.bridge.locked > 0 ? root.bridge.locked + qsTr(" locked") : ""; page: "Profiles" }
+            Counter { label: qsTr("Open now"); value: root.bridge ? root.bridge.running : 0; page: "Profiles" }
+            Counter { label: qsTr("Failed runs"); value: root.bridge ? root.bridge.failedRuns : 0; alert: value > 0; page: "ScenarioRuns" }
+            Counter { label: qsTr("Proxies"); value: root.bridge ? root.bridge.proxies : 0; note: root.bridge && root.bridge.failedProxies > 0 ? root.bridge.failedProxies + qsTr(" not working") : ""; alert: !!root.bridge && root.bridge.failedProxies > 0; page: "Proxies" }
         }
 
         RowLayout {
             Layout.fillWidth: true; spacing: 12
-            Panel { objectName: "overviewIssues"; title: "Needs attention"; model: root.bridge ? root.bridge.issuesModel : null; empty: "Nothing. No failed runs and no failed proxy checks." }
-            Panel { objectName: "overviewRuns"; title: "Recent runs"; action: "All runs"; page: "ScenarioRuns"; model: root.bridge ? root.bridge.operatorModel : null; empty: "Runs of your scenarios will appear here." }
+            Panel { objectName: "overviewIssues"; title: qsTr("Needs attention"); model: root.bridge ? root.bridge.issuesModel : null; empty: qsTr("Nothing. No failed runs and no failed proxy checks.") }
+            Panel { objectName: "overviewRuns"; title: qsTr("Recent runs"); action: "All runs"; page: "ScenarioRuns"; model: root.bridge ? root.bridge.operatorModel : null; empty: qsTr("Runs of your scenarios will appear here.") }
         }
-        Panel { objectName: "overviewTeam"; visible: root.cloud; title: "Team activity"; model: root.bridge ? root.bridge.activityModel : null; empty: "No team activity yet." }
+        Panel { objectName: "overviewTeam"; visible: root.cloud; title: qsTr("Team activity"); model: root.bridge ? root.bridge.activityModel : null; empty: qsTr("No team activity yet.") }
     }
 }

@@ -12,7 +12,7 @@ ApplicationWindow {
     minimumWidth: 1180
     minimumHeight: 720
     visible: true
-    title: "CamouFlow " + (typeof appVersion !== "undefined" ? appVersion : "")
+    title: qsTr("CamouFlow ") + (typeof appVersion !== "undefined" ? appVersion : "")
     color: Theme.background
     font.family: Theme.fontFamily
     palette.window: Theme.background
@@ -40,7 +40,7 @@ ApplicationWindow {
     }
     WorkspaceDialog {
         id: pythonApproval
-        title: "Review Python before running"
+        title: qsTr("Review Python before running")
         width: Math.min(920, root.width - 80)
         height: Math.min(660, root.height - 80)
         anchors.centerIn: Overlay.overlay
@@ -52,7 +52,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: "Python runs with your computer permissions, including files and network access. Only approve code you trust. Approval applies to this exact scenario version and its nested scripts on this computer. OK adds jobs to the queue; it does not bypass queue controls."
+                text: qsTr("Python runs with your computer permissions, including files and network access. Only approve code you trust. Approval applies to this exact scenario version and its nested scripts on this computer. OK adds jobs to the queue; it does not bypass queue controls.")
             }
             ScrollView {
                 Layout.fillWidth: true
@@ -84,23 +84,23 @@ ApplicationWindow {
                         objectName: "engineDownload"
                         visible: downloadBridge.active
                         anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText; text: downloadBridge.text; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold
+                        textFormat: Text.PlainText; text: language.shown(downloadBridge.text, language.current); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold
                         Accessible.role: Accessible.StaticText; Accessible.name: text
                     }
                     Row {
                         anchors.left: parent.left; anchors.leftMargin: 30; anchors.verticalCenter: parent.verticalCenter
                         spacing: 12
-                        Text { text: "WORKSPACE"; font.family: Theme.monoFamily; font.pixelSize: 10; font.letterSpacing: 1.2; color: Theme.dim }
+                        Text { text: qsTr("WORKSPACE"); font.family: Theme.monoFamily; font.pixelSize: 10; font.letterSpacing: 1.2; color: Theme.dim }
                         Text { text: "/"; color: Theme.border }
-                        Text { text: appState ? (appState.currentPage === "ScenarioRuns" ? "Scenarios / Runs" : appState.currentPage === "ScenarioRecord" ? "Scenarios / Record" : appState.currentPage === "ScenarioAI" ? "AI workspace" : ({"Dashboard": "Overview", "Browser": "Browser engines", "Marketplace": "Scenario market", "Logs": "Activity log", "User": "Account"})[appState.currentPage] || appState.currentPage) : "Overview"; color: Theme.text; font.pixelSize: 12 }
+                        Text { text: appState ? (appState.currentPage === "ScenarioRuns" ? qsTr("Scenarios / Runs") : appState.currentPage === "ScenarioRecord" ? qsTr("Scenarios / Record") : appState.currentPage === "ScenarioAI" ? qsTr("AI workspace") : ({"Dashboard": qsTr("Overview"), "Browser": qsTr("Browser engines"), "Marketplace": qsTr("Scenario market"), "Logs": qsTr("Activity log"), "User": qsTr("Account")})[appState.currentPage] || language.shown(appState.currentPage, language.current)) : qsTr("Overview"); color: Theme.text; font.pixelSize: 12 }
                     }
                     Row {
                         anchors.right: parent.right; anchors.rightMargin: 28; anchors.verticalCenter: parent.verticalCenter
                         spacing: 9
-                        PrimaryButton { objectName: "updateButton"; visible: updateBridge.available; height: 34; text: "Update to " + updateBridge.version; icon: "refresh"; anchors.verticalCenter: parent.verticalCenter; onClicked: updateDialog.open() }
+                        PrimaryButton { objectName: "updateButton"; visible: updateBridge.available; height: 34; text: qsTr("Update to ") + updateBridge.version; icon: "refresh"; anchors.verticalCenter: parent.verticalCenter; onClicked: updateDialog.open() }
                         Item { visible: updateBridge.available; width: 8; height: 1 }
                         Rectangle { width: 6; height: 6; radius: 3; color: Theme.success; anchors.verticalCenter: parent.verticalCenter }
-                        Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: appState && appState.cloudEnabled ? (appState.cloudTeamName || "Team workspace") : "This computer"; font.pixelSize: 11; color: Theme.muted }
+                        Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: appState && appState.cloudEnabled ? (appState.cloudTeamName || qsTr("Team workspace")) : qsTr("This computer"); font.pixelSize: 11; color: Theme.muted }
                     }
                 }
                 Loader {
@@ -182,7 +182,7 @@ ApplicationWindow {
             target: appState
             function onMessageChanged() {
                 if (appState && appState.message !== "") {
-                    appToast.text = appState.message
+                    appToast.text = language.shown(appState.message, language.current)
                     toastTimer.restart()
                 }
             }

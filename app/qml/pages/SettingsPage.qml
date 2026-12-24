@@ -19,7 +19,7 @@ Flickable {
         y: 24
         spacing: 22
 
-        PageHeader { width: parent.width; title: "Settings"; subtitle: "Local application preferences" }
+        PageHeader { width: parent.width; title: qsTr("Settings"); subtitle: qsTr("Local application preferences") }
         ConfirmDialog {
             id: privacyNotice
             width: Math.min(480, root.width - 56)
@@ -30,9 +30,19 @@ Flickable {
 
         SettingsSection {
             width: parent.width
+            height: 128
+            title: qsTr("Language · Язык")
+            subtitle: qsTr("Language of the program. Scenarios and logs do not change.")
+            icon: "globe"
+            accent: Theme.primary
+            LanguageSwitch {}
+        }
+
+        SettingsSection {
+            width: parent.width
             height: 178
-            title: "Browser sessions"
-            subtitle: "What a profile keeps between launches"
+            title: qsTr("Browser sessions")
+            subtitle: qsTr("What a profile keeps between launches")
             icon: "globe"
             accent: Theme.primary
             Column {
@@ -40,22 +50,22 @@ Flickable {
                 spacing: 8
                 RowLayout {
                     width: parent.width; spacing: 10
-                    Text { text: "Reopen tabs when a profile starts"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Text { text: qsTr("Reopen tabs when a profile starts"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     PlainCheckBox {
                         objectName: "restoreTabs"
                         checked: settingsBridge ? settingsBridge.restoreTabs : true
                         onToggled: settingsBridge.setRestoreTabs(checked)
                     }
                 }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: "Cookies, including login sessions, are always kept. Scenario and AI runs use the same cookies but start with one clean tab. Unsaved form text is not restored." }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Cookies, including login sessions, are always kept. Scenario and AI runs use the same cookies but start with one clean tab. Unsaved form text is not restored.") }
             }
         }
 
         SettingsSection {
             width: parent.width
             height: updateBody.implicitHeight + 96
-            title: "Updates"
-            subtitle: "You have CamouFlow " + updateBridge.currentVersion
+            title: qsTr("Updates")
+            subtitle: qsTr("You have CamouFlow ") + updateBridge.currentVersion
             icon: "refresh"
             accent: Theme.primary
             Column {
@@ -64,11 +74,11 @@ Flickable {
                 spacing: 12
                 RowLayout {
                     width: parent.width; spacing: 10
-                    Text { text: "Tell me about new versions"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    PlainCheckBox { objectName: "automaticUpdates"; Accessible.name: "Tell me about new versions"; checked: updateBridge.automatic; onToggled: updateBridge.setAutomatic(checked) }
+                    Text { text: qsTr("Tell me about new versions"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    PlainCheckBox { objectName: "automaticUpdates"; Accessible.name: qsTr("Tell me about new versions"); checked: updateBridge.automatic; onToggled: updateBridge.setAutomatic(checked) }
                 }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: "The application asks GitHub for the latest version twice a day and sends nothing about you or your profiles. Nothing is installed without your click." }
-                PrimaryButton { text: updateBridge.checking ? "Checking..." : "Check now"; secondary: true; enabled: !updateBridge.checking && !updateBridge.running; onClicked: updateBridge.check() }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("The application asks GitHub for the latest version twice a day and sends nothing about you or your profiles. Nothing is installed without your click.") }
+                PrimaryButton { text: updateBridge.checking ? qsTr("Checking...") : qsTr("Check now"); secondary: true; enabled: !updateBridge.checking && !updateBridge.running; onClicked: updateBridge.check() }
             }
         }
 
@@ -76,8 +86,8 @@ Flickable {
             objectName: "remoteSection"
             width: parent.width
             height: remoteBody.implicitHeight + 96
-            title: "Remote runs"
-            subtitle: "Start scenarios on this computer from the team console, on a schedule or from your scripts"
+            title: qsTr("Remote runs")
+            subtitle: qsTr("Start scenarios on this computer from the team console, on a schedule or from your scripts")
             icon: "play"
             accent: Theme.primary
             Column {
@@ -86,37 +96,37 @@ Flickable {
                 spacing: 12
                 RowLayout {
                     width: parent.width; spacing: 10
-                    Text { text: "Accept my runs on this computer"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    PlainCheckBox { objectName: "remoteEnabled"; Accessible.name: "Remote runs"; enabled: remoteBridge.available; checked: remoteBridge.enabled; onToggled: remoteBridge.setEnabled(checked) }
+                    Text { text: qsTr("Accept my runs on this computer"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    PlainCheckBox { objectName: "remoteEnabled"; Accessible.name: qsTr("Remote runs"); enabled: remoteBridge.available; checked: remoteBridge.enabled; onToggled: remoteBridge.setEnabled(checked) }
                 }
                 RowLayout {
                     visible: remoteBridge.enabled
                     width: parent.width; spacing: 10
                     Column {
                         Layout.fillWidth: true; spacing: 4
-                        Text { width: parent.width; text: "Send result files to the console"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; wrapMode: Text.WordWrap }
-                        Text { width: parent.width; text: "What a run started from the console writes with \"Write file\" steps is kept on the server for 30 days, visible only to you. Up to 256 KB per run."; color: Theme.muted; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                        Text { width: parent.width; text: qsTr("Send result files to the console"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                        Text { width: parent.width; text: qsTr("What a run started from the console writes with \"Write file\" steps is kept on the server for 30 days, visible only to you. Up to 256 KB per run."); color: Theme.muted; font.pixelSize: 11; wrapMode: Text.WordWrap }
                     }
-                    PlainCheckBox { objectName: "remoteFiles"; Accessible.name: "Send result files to the console"; checked: remoteBridge.sendsFiles; onToggled: remoteBridge.setSendsFiles(checked) }
+                    PlainCheckBox { objectName: "remoteFiles"; Accessible.name: qsTr("Send result files to the console"); checked: remoteBridge.sendsFiles; onToggled: remoteBridge.setSendsFiles(checked) }
                 }
                 Text {
                     objectName: "remoteStatus"
                     width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 11
                     color: remoteBridge.error !== "" ? Theme.danger : Theme.muted
-                    text: !remoteBridge.available ? "Sign in on the Account page first: runs come from your team."
+                    text: !remoteBridge.available ? qsTr("Sign in on the Account page first: runs come from your team.")
                           : remoteBridge.error !== "" ? remoteBridge.error
-                          : remoteBridge.enabled ? "Working as " + remoteBridge.computer + ". Keep the application open. Only runs you start yourself come here, not those of your teammates."
-                          : "Only runs you start yourself will come here, not those of your teammates. The application must be open."
+                          : remoteBridge.enabled ? qsTr("Working as ") + remoteBridge.computer + qsTr(". Keep the application open. Only runs you start yourself come here, not those of your teammates.")
+                          : qsTr("Only runs you start yourself will come here, not those of your teammates. The application must be open.")
                 }
-                PrimaryButton { visible: remoteBridge.enabled; text: "Open the console"; secondary: true; onClicked: Qt.openUrlExternally("https://camouflow.site/console/remote") }
+                PrimaryButton { visible: remoteBridge.enabled; text: qsTr("Open the console"); secondary: true; onClicked: Qt.openUrlExternally("https://camouflow.site/console/remote") }
             }
         }
 
         SettingsSection {
             width: parent.width
             height: apiBody.implicitHeight + 96
-            title: "AI agents and local API"
-            subtitle: "For AI agents such as Claude and Cursor, and for your own scripts"
+            title: qsTr("AI agents and local API")
+            subtitle: qsTr("For AI agents such as Claude and Cursor, and for your own scripts")
             icon: "link"
             accent: Theme.primary
             Column {
@@ -125,17 +135,17 @@ Flickable {
                 spacing: 12
                 RowLayout {
                     width: parent.width; spacing: 10
-                    Text { text: "Accept requests from programs on this computer"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    PlainCheckBox { objectName: "apiEnabled"; Accessible.name: "Local API"; checked: apiBridge.enabled; onToggled: apiBridge.setEnabled(checked) }
+                    Text { text: qsTr("Accept requests from programs on this computer"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    PlainCheckBox { objectName: "apiEnabled"; Accessible.name: qsTr("Local API"); checked: apiBridge.enabled; onToggled: apiBridge.setEnabled(checked) }
                 }
                 RowLayout {
                     width: parent.width; spacing: 10
                     visible: apiBridge.enabled
-                    FormField { id: apiPort; objectName: "apiPort"; Layout.preferredWidth: 180; label: "Port"; text: String(apiBridge.port); onEditingFinished: apiBridge.setPort(text) }
-                    PrimaryButton { Layout.alignment: Qt.AlignBottom; text: "Copy key"; secondary: true; onClicked: apiBridge.copyKey() }
-                    PrimaryButton { Layout.alignment: Qt.AlignBottom; text: "New key"; secondary: true; onClicked: apiKeyDialog.ask("Replace the key? Scripts with the current key will stop working.", function() { apiBridge.newKey() }, "Replace") }
-                    PrimaryButton { objectName: "copyAgent"; Layout.alignment: Qt.AlignBottom; text: "Connect an AI agent"; onClicked: apiBridge.copyAgentSetup() }
-                    PrimaryButton { Layout.alignment: Qt.AlignBottom; text: "How to use"; secondary: true; onClicked: Qt.openUrlExternally("https://github.com/Tort1k558/Camouflow/blob/main/docs/LOCAL_API.md") }
+                    FormField { id: apiPort; objectName: "apiPort"; Layout.preferredWidth: 180; label: qsTr("Port"); text: String(apiBridge.port); onEditingFinished: apiBridge.setPort(text) }
+                    PrimaryButton { Layout.alignment: Qt.AlignBottom; text: qsTr("Copy key"); secondary: true; onClicked: apiBridge.copyKey() }
+                    PrimaryButton { Layout.alignment: Qt.AlignBottom; text: qsTr("New key"); secondary: true; onClicked: apiKeyDialog.ask(qsTr("Replace the key? Scripts with the current key will stop working."), function() { apiBridge.newKey() }, qsTr("Replace")) }
+                    PrimaryButton { objectName: "copyAgent"; Layout.alignment: Qt.AlignBottom; text: qsTr("Connect an AI agent"); onClicked: apiBridge.copyAgentSetup() }
+                    PrimaryButton { Layout.alignment: Qt.AlignBottom; text: qsTr("How to use"); secondary: true; onClicked: Qt.openUrlExternally("https://github.com/Tort1k558/Camouflow/blob/main/docs/LOCAL_API.md") }
                     Item { Layout.fillWidth: true }
                 }
                 Text {
@@ -143,8 +153,8 @@ Flickable {
                     width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 11
                     color: apiBridge.error !== "" ? Theme.danger : Theme.muted
                     text: apiBridge.error !== "" ? apiBridge.error
-                          : apiBridge.enabled ? "Working at " + apiBridge.address + ". Anyone with the key can control your profiles, so keep it private."
-                          : "Off. When on, an AI agent can work in your profiles, and scripts can connect Playwright or Puppeteer to CloakBrowser and Glint."
+                          : apiBridge.enabled ? qsTr("Working at ") + apiBridge.address + qsTr(". Anyone with the key can control your profiles, so keep it private.")
+                          : qsTr("Off. When on, an AI agent can work in your profiles, and scripts can connect Playwright or Puppeteer to CloakBrowser and Glint.")
                 }
             }
             ConfirmDialog { id: apiKeyDialog }
@@ -153,14 +163,14 @@ Flickable {
         SettingsSection {
             width: parent.width
             height: 294
-            title: "App Settings"
-            subtitle: "Runtime configuration"
+            title: qsTr("App Settings")
+            subtitle: qsTr("Runtime configuration")
             icon: "settings"
             accent: Theme.primary
             Column {
                 anchors.fill: parent
                 spacing: 12
-                Text { text: "Data root"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12 }
+                Text { text: qsTr("Data root"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12 }
                 Rectangle {
                     width: parent.width
                     height: 42
@@ -172,20 +182,20 @@ Flickable {
                 FormField {
                     id: serverUrl
                     width: parent.width
-                    label: "Server URL (changing servers requires signing in again)"
+                    label: qsTr("Server URL (changing servers requires signing in again)")
                     placeholder: "https://api.example.com"
                     text: settingsBridge ? settingsBridge.serverUrl : ""
 
                 }
-                PrimaryButton { text: "Save server URL"; secondary: true; onClicked: settingsBridge.saveServerUrl(serverUrl.text) }
+                PrimaryButton { text: qsTr("Save server URL"); secondary: true; onClicked: settingsBridge.saveServerUrl(serverUrl.text) }
             }
         }
 
         SettingsSection {
             width: parent.width
             height: 546
-            title: "AI Assistant"
-            subtitle: "Browser agent provider (OpenAI-compatible: GLM, OpenAI, OpenRouter, Ollama…)"
+            title: qsTr("AI Assistant")
+            subtitle: qsTr("Browser agent provider (OpenAI-compatible: GLM, OpenAI, OpenRouter, Ollama…)")
             icon: "settings"
             accent: Theme.primary
             Column {
@@ -194,7 +204,7 @@ Flickable {
 
                 RowLayout {
                     width: parent.width; spacing: 10
-                    Text { text: "Enable AI assistant"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Text { text: qsTr("Enable AI assistant"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     PlainCheckBox {
                         id: aiEnabled
                         checked: settingsBridge ? settingsBridge.aiEnabled : false
@@ -203,30 +213,30 @@ Flickable {
                 }
                 Text {
                     width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11
-                    text: "Privacy: while running a task, the structure of the visited pages (page text, URLs and labels; editable document contents are excluded) is sent to the provider you configure. Run a local Ollama endpoint to keep everything on this machine."
+                    text: qsTr("Privacy: while running a task, the structure of the visited pages (page text, URLs and labels; editable document contents are excluded) is sent to the provider you configure. Run a local Ollama endpoint to keep everything on this machine.")
                 }
-                FormField { id: aiBaseUrl; width: parent.width; label: "Base URL (OpenAI-compatible, e.g. https://api.z.ai/api/paas/v4)"; placeholder: "http://localhost:11434/v1"; text: settingsBridge ? settingsBridge.aiBaseUrl : "" }
-                FormField { id: aiApiKey; width: parent.width; label: "API key (stored locally, like server tokens)"; placeholder: "sk-…"; echoMode: TextInput.Password; text: settingsBridge ? settingsBridge.aiApiKey : "" }
+                FormField { id: aiBaseUrl; width: parent.width; label: qsTr("Base URL (OpenAI-compatible, e.g. https://api.z.ai/api/paas/v4)"); placeholder: "http://localhost:11434/v1"; text: settingsBridge ? settingsBridge.aiBaseUrl : "" }
+                FormField { id: aiApiKey; width: parent.width; label: qsTr("API key (stored locally, like server tokens)"); placeholder: "sk-…"; echoMode: TextInput.Password; text: settingsBridge ? settingsBridge.aiApiKey : "" }
                 RowLayout {
                     width: parent.width; spacing: 10
-                    FormField { id: aiModel; Layout.fillWidth: true; label: "Model"; placeholder: "glm-4.7"; text: settingsBridge ? settingsBridge.aiModel : "" }
-                    FormField { id: aiMaxSteps; Layout.preferredWidth: 120; label: "Max steps"; text: settingsBridge ? settingsBridge.aiMaxSteps : "25" }
-                }
-                RowLayout {
-                    width: parent.width; spacing: 10
-                    PrimaryButton { text: "Save AI settings"; secondary: true; onClicked: settingsBridge.saveAiSettings(aiEnabled.checked, aiBaseUrl.text, aiApiKey.text, aiModel.text, aiMaxSteps.text) }
-                    PrimaryButton { text: "Test connection"; secondary: true; onClicked: settingsBridge.testAiDraft(aiBaseUrl.text, aiApiKey.text, aiModel.text) }
+                    FormField { id: aiModel; Layout.fillWidth: true; label: qsTr("Model"); placeholder: "glm-4.7"; text: settingsBridge ? settingsBridge.aiModel : "" }
+                    FormField { id: aiMaxSteps; Layout.preferredWidth: 120; label: qsTr("Max steps"); text: settingsBridge ? settingsBridge.aiMaxSteps : "25" }
                 }
                 RowLayout {
                     width: parent.width; spacing: 10
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Propose selector repairs for failed local runs"; color: Theme.text; font.pixelSize: 12 }
+                    PrimaryButton { text: qsTr("Save AI settings"); secondary: true; onClicked: settingsBridge.saveAiSettings(aiEnabled.checked, aiBaseUrl.text, aiApiKey.text, aiModel.text, aiMaxSteps.text) }
+                    PrimaryButton { text: qsTr("Test connection"); secondary: true; onClicked: settingsBridge.testAiDraft(aiBaseUrl.text, aiApiKey.text, aiModel.text) }
+                }
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Propose selector repairs for failed local runs"); color: Theme.text; font.pixelSize: 12 }
                     PlainCheckBox {
                         objectName: "aiSelectorRepairEnabled"
                         checked: settingsBridge ? settingsBridge.aiSelectorRepairEnabled : false
                         onToggled: settingsBridge.setAiSelectorRepairEnabled(checked)
                     }
                 }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: "Uses saved AI settings and sends element labels to your provider. Two requests maximum per proposal. Review it in Runs; saving requires confirmation and never repeats the action." }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Uses saved AI settings and sends element labels to your provider. Two requests maximum per proposal. Review it in Runs; saving requires confirmation and never repeats the action.") }
             }
         }
     }

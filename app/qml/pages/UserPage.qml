@@ -46,9 +46,9 @@ Flickable {
 
         PageHeader {
             width: parent.width
-            title: "Account & teams"
-            subtitle: "Account, teams, roles and invitations"
-            badge: root.bridge && root.bridge.serverEnabled ? "Cloud" : "Local mode"
+            title: qsTr("Account & teams")
+            subtitle: qsTr("Account, teams, roles and invitations")
+            badge: root.bridge && root.bridge.serverEnabled ? qsTr("Cloud") : qsTr("Local mode")
         }
 
         // ── profile header: no card, avatar + identity + actions ──
@@ -80,20 +80,20 @@ Flickable {
                 spacing: 2
                 Text {
                     Layout.fillWidth: true
-                    text: root.cloud ? (root.accountName || "Account") : "Local workspace"
+                    text: root.cloud ? (root.accountName || qsTr("Account")) : qsTr("Local workspace")
                     color: Theme.text; font.pixelSize: 21; font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: root.cloud ? root.bridge.email : "Profiles stored on this computer"
+                    text: root.cloud ? root.bridge.email : qsTr("Profiles stored on this computer")
                     color: Theme.muted; font.pixelSize: 13
                     elide: Text.ElideRight
                 }
                 Text {
                     Layout.fillWidth: true
                     visible: root.cloud
-                    text: root.bridge ? root.bridge.status : ""
+                    text: language.shown(root.bridge ? root.bridge.status : "", language.current)
                     color: Theme.primaryLight; font.pixelSize: 11
                     elide: Text.ElideMiddle
                 }
@@ -101,7 +101,7 @@ Flickable {
 
             PrimaryButton {
                 visible: !root.cloud
-                text: "Login"
+                text: qsTr("Login")
                 icon: "link"
                 onClicked: {
                     loginEmail.text = root.bridge ? root.bridge.serverEmail : ""
@@ -117,14 +117,14 @@ Flickable {
             visible: root.cloud
             spacing: 8
             PrimaryButton {
-                text: "Sync cloud"
+                text: qsTr("Sync cloud")
                 icon: "save"
                 secondary: true
                 enabled: root.bridge ? root.bridge.canManageCloud : false
-                onClicked: syncConfirm.ask("Synchronize all local profiles, proxies and scenarios with team " + root.bridge.selectedTeamId + " at " + root.bridge.serverUrl + "? This links local data to this team.", function() { root.bridge.syncCloudWorkspace() })
+                onClicked: syncConfirm.ask(qsTr("Synchronize all local profiles, proxies and scenarios with team ") + root.bridge.selectedTeamId + qsTr(" at ") + root.bridge.serverUrl + qsTr("? This links local data to this team."), function() { root.bridge.syncCloudWorkspace() })
             }
             PrimaryButton {
-                text: root.bridge && root.bridge.conflictCount > 0 ? "Conflicts (" + root.bridge.conflictCount + ")" : "Conflicts"
+                text: root.bridge && root.bridge.conflictCount > 0 ? qsTr("Conflicts (") + root.bridge.conflictCount + ")" : qsTr("Conflicts")
                 icon: "link"
                 secondary: true
                 visible: root.bridge && root.bridge.canManageCloud
@@ -134,11 +134,11 @@ Flickable {
             PlainCheckBox {
                 checked: root.bridge ? root.bridge.autoSyncEnabled : false
                 onToggled: root.bridge.setAutoSyncEnabled(checked)
-                text: "Auto-sync"
+                text: qsTr("Auto-sync")
                 font.pixelSize: 12
             }
             PrimaryButton {
-                text: "Logout"
+                text: qsTr("Logout")
                 icon: "stop"
                 danger: true
                 onClicked: root.bridge.logout()
@@ -149,7 +149,7 @@ Flickable {
         Text {
             width: parent.width
             visible: !root.cloud
-            text: "Login to unlock teams, roles, invites, profile locks between teammates and the audit log. Local profiles and saved scenarios do not require signing in."
+            text: qsTr("Login to unlock teams, roles, invites, profile locks between teammates and the audit log. Local profiles and saved scenarios do not require signing in.")
             color: Theme.muted
             font.pixelSize: 12
             wrapMode: Text.WordWrap
@@ -164,7 +164,7 @@ Flickable {
 
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "PENDING INVITES · " + (root.bridge ? root.bridge.invitesModel.count : 0); color: Theme.dim; font.family: Theme.monoFamily; font.pixelSize: 10; font.letterSpacing: 1.2 }
+                Text { text: qsTr("PENDING INVITES · ") + (root.bridge ? root.bridge.invitesModel.count : 0); color: Theme.dim; font.family: Theme.monoFamily; font.pixelSize: 10; font.letterSpacing: 1.2 }
                 Item { Layout.fillWidth: true }
             }
 
@@ -185,9 +185,9 @@ Flickable {
                             Layout.fillWidth: true
                             spacing: 1
                             Text { textFormat: Text.PlainText; text: model.team_name; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                            Text { textFormat: Text.PlainText; text: "invited as " + model.role + (model.invited_by_email ? " · by " + model.invited_by_email : ""); color: Theme.dim; font.pixelSize: 10; elide: Text.ElideRight; width: parent.width }
+                            Text { textFormat: Text.PlainText; text: qsTr("invited as ") + model.role + (model.invited_by_email ? qsTr(" · by ") + model.invited_by_email : ""); color: Theme.dim; font.pixelSize: 10; elide: Text.ElideRight; width: parent.width }
                         }
-                        PrimaryButton { Layout.preferredHeight: 27; text: "Accept"; icon: "check"; onClicked: root.bridge.acceptInvite(model.id) }
+                        PrimaryButton { Layout.preferredHeight: 27; text: qsTr("Accept"); icon: "check"; onClicked: root.bridge.acceptInvite(model.id) }
                     }
                 }
             }
@@ -203,7 +203,7 @@ Flickable {
                 Layout.fillWidth: true
                 spacing: 8
                 Text {
-                    text: "MY TEAMS · " + (root.bridge ? root.bridge.teamsModel.count : 0)
+                    text: qsTr("MY TEAMS · ") + (root.bridge ? root.bridge.teamsModel.count : 0)
                     color: Theme.dim
                     font.family: Theme.monoFamily
                     font.pixelSize: 10
@@ -262,7 +262,7 @@ Flickable {
                                     Layout.preferredHeight: 18
                                     radius: 9
                                     color: Theme.primary
-                                    Text { anchors.centerIn: parent; text: "ACTIVE"; color: Theme.primaryText; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 0.6 }
+                                    Text { anchors.centerIn: parent; text: qsTr("ACTIVE"); color: Theme.primaryText; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 0.6 }
                                 }
                             }
                             Text {
@@ -281,7 +281,7 @@ Flickable {
                             Layout.preferredHeight: 21
                             radius: 7
                             color: model.role === "owner" ? "#496b2c" : Theme.subtle
-                            Text { anchors.centerIn: parent; textFormat: Text.PlainText; text: model.role; color: model.role === "owner" ? "#edf4e6" : Theme.primaryLight; font.pixelSize: 10; font.weight: Font.DemiBold }
+                            Text { anchors.centerIn: parent; textFormat: Text.PlainText; text: language.shown(model.role, language.current); color: model.role === "owner" ? "#edf4e6" : Theme.primaryLight; font.pixelSize: 10; font.weight: Font.DemiBold }
                         }
                     }
                 }
@@ -289,7 +289,7 @@ Flickable {
 
             Text {
                 visible: root.bridge && root.bridge.teamsModel.count === 0
-                text: "No teams yet — create one on camouflow.site/console or accept an invite."
+                text: qsTr("No teams yet — create one on camouflow.site/console or accept an invite.")
                 color: Theme.muted
                 font.pixelSize: 12
             }
@@ -350,15 +350,15 @@ Flickable {
                 Rectangle { Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 12; color: "transparent"; border.color: Theme.primaryInk; LineIcon { anchors.centerIn: parent; name: "users"; color: Theme.primaryInk; size: 18 } }
                 Column {
                     Layout.fillWidth: true
-                    Text { text: "Team console"; color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-                    Text { textFormat: Text.PlainText; text: root.bridge && root.bridge.canManageTeam ? "Members, invites and activity for the active team." : "People in the active team."; color: Theme.muted; font.pixelSize: 12 }
+                    Text { text: qsTr("Team console"); color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold }
+                    Text { textFormat: Text.PlainText; text: root.bridge && root.bridge.canManageTeam ? qsTr("Members, invites and activity for the active team.") : qsTr("People in the active team."); color: Theme.muted; font.pixelSize: 12 }
                 }
                 PrimaryButton {
                     Layout.preferredHeight: 30
-                    text: "Leave team"
+                    text: qsTr("Leave team")
                     secondary: true
                     visible: root.bridge && root.bridge.canViewCloud
-                    onClicked: leaveConfirm.ask("Leave this team? You can come back via a new invite.", function() { root.bridge.leaveTeam() }, "Leave")
+                    onClicked: leaveConfirm.ask(qsTr("Leave this team? You can come back via a new invite."), function() { root.bridge.leaveTeam() }, qsTr("Leave"))
                 }
             }
 
@@ -372,9 +372,9 @@ Flickable {
                 property string picked: "members"
                 readonly property bool manage: !!root.bridge && root.bridge.canManageTeam
                 readonly property string current: manage ? picked : "members"
-                ConsoleTab { label: "Members"; active: consoleTabs.current === "members"; onSelected: consoleTabs.picked = "members" }
-                ConsoleTab { label: "Invites"; visible: consoleTabs.manage; active: consoleTabs.current === "invites"; onSelected: consoleTabs.picked = "invites" }
-                ConsoleTab { label: "Audit"; visible: consoleTabs.manage; active: consoleTabs.current === "audit"; onSelected: consoleTabs.picked = "audit" }
+                ConsoleTab { label: qsTr("Members"); active: consoleTabs.current === "members"; onSelected: consoleTabs.picked = "members" }
+                ConsoleTab { label: qsTr("Invites"); visible: consoleTabs.manage; active: consoleTabs.current === "invites"; onSelected: consoleTabs.picked = "invites" }
+                ConsoleTab { label: qsTr("Audit"); visible: consoleTabs.manage; active: consoleTabs.current === "audit"; onSelected: consoleTabs.picked = "audit" }
             }
 
             // ── Members tab ────────────────────────────────────────
@@ -408,7 +408,7 @@ Flickable {
                             Layout.fillWidth: true
                             spacing: 1
                             Text { textFormat: Text.PlainText; text: model.full_name !== "" ? model.full_name : model.email; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                            Text { textFormat: Text.PlainText; text: model.last_seen !== "" ? model.email + " · seen " + model.last_seen : model.email; color: Theme.dim; font.pixelSize: 10; elide: Text.ElideRight; width: parent.width }
+                            Text { textFormat: Text.PlainText; text: model.last_seen !== "" ? model.email + qsTr(" · seen ") + model.last_seen : model.email; color: Theme.dim; font.pixelSize: 10; elide: Text.ElideRight; width: parent.width }
                         }
                         PlainComboBox {
                             id: roleEdit
@@ -420,11 +420,11 @@ Flickable {
                             currentIndex: Math.max(0, ["viewer", "operator", "manager", "admin", "owner"].indexOf(memberRow.role))
                             enabled: root.bridge ? root.bridge.canManageTeam : false
                         }
-                        PrimaryButton { objectName: "memberSave"; readonly property bool changed: roleEdit.currentText !== memberRow.role; Layout.preferredWidth: 54; Layout.preferredHeight: 26; text: "Save"; secondary: true; visible: !!root.bridge && root.bridge.canManageTeam && changed; onClicked: root.bridge.updateMemberRole(model.id, roleEdit.currentText) }
-                        PrimaryButton { Layout.preferredWidth: 62; Layout.preferredHeight: 26; text: "Remove"; danger: true; visible: root.bridge && root.bridge.canManageTeam && model.role !== "owner"; onClicked: memberConfirm.ask('Remove "' + model.email + '" from the team?', function() { root.bridge.deleteMember(model.id) }) }
+                        PrimaryButton { objectName: "memberSave"; readonly property bool changed: roleEdit.currentText !== memberRow.role; Layout.preferredWidth: 54; Layout.preferredHeight: 26; text: qsTr("Save"); secondary: true; visible: !!root.bridge && root.bridge.canManageTeam && changed; onClicked: root.bridge.updateMemberRole(model.id, roleEdit.currentText) }
+                        PrimaryButton { Layout.preferredWidth: 62; Layout.preferredHeight: 26; text: qsTr("Remove"); danger: true; visible: root.bridge && root.bridge.canManageTeam && model.role !== "owner"; onClicked: memberConfirm.ask(qsTr('Remove "') + model.email + qsTr('" from the team?'), function() { root.bridge.deleteMember(model.id) }) }
                     }
                 }
-                EmptyState { anchors.centerIn: parent; width: Math.min(320, parent.width); visible: root.bridge && root.bridge.membersModel.count === 0; title: "No members"; description: "Invite people from the Invites tab."; icon: "users" }
+                EmptyState { anchors.centerIn: parent; width: Math.min(320, parent.width); visible: root.bridge && root.bridge.membersModel.count === 0; title: qsTr("No members"); description: qsTr("Invite people from the Invites tab."); icon: "users" }
             }
 
             // ── Invites tab ────────────────────────────────────────
@@ -441,11 +441,11 @@ Flickable {
                     visible: root.bridge && root.bridge.canManageTeam
                     Layout.fillWidth: true
                     spacing: 8
-                    FormField { id: inviteEmail; Layout.fillWidth: true; label: "Email"; placeholder: "user@company.com" }
+                    FormField { id: inviteEmail; Layout.fillWidth: true; label: qsTr("Email"); placeholder: "user@company.com" }
                     Column {
                         Layout.preferredWidth: 120
                         spacing: 3
-                        Text { text: "Role"; color: Theme.dim; font.pixelSize: 10; font.weight: Font.DemiBold }
+                        Text { text: qsTr("Role"); color: Theme.dim; font.pixelSize: 10; font.weight: Font.DemiBold }
                         PlainComboBox {
                             id: inviteRole
                             width: parent.width
@@ -453,7 +453,7 @@ Flickable {
                             currentIndex: 1
                         }
                     }
-                    PrimaryButton { Layout.preferredWidth: 90; Layout.alignment: Qt.AlignBottom; text: "Invite"; icon: "plus"; onClicked: root.bridge.createInvite(inviteEmail.text, inviteRole.currentText) }
+                    PrimaryButton { Layout.preferredWidth: 90; Layout.alignment: Qt.AlignBottom; text: qsTr("Invite"); icon: "plus"; onClicked: root.bridge.createInvite(inviteEmail.text, inviteRole.currentText) }
                 }
 
                 Rectangle {
@@ -468,8 +468,8 @@ Flickable {
                         anchors.margins: 8
                         spacing: 8
                         Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: root.bridge ? root.bridge.lastInviteLink : ""; color: Theme.text; font.pixelSize: 11; elide: Text.ElideMiddle }
-                        PrimaryButton { Layout.preferredWidth: 66; Layout.preferredHeight: 26; text: "Copy"; secondary: true; onClicked: root.bridge.copyToClipboard(root.bridge.lastInviteLink) }
-                        PrimaryButton { Layout.preferredWidth: 66; Layout.preferredHeight: 26; text: "Open"; secondary: true; onClicked: Qt.openUrlExternally(root.bridge.lastInviteLink) }
+                        PrimaryButton { Layout.preferredWidth: 66; Layout.preferredHeight: 26; text: qsTr("Copy"); secondary: true; onClicked: root.bridge.copyToClipboard(root.bridge.lastInviteLink) }
+                        PrimaryButton { Layout.preferredWidth: 66; Layout.preferredHeight: 26; text: qsTr("Open"); secondary: true; onClicked: Qt.openUrlExternally(root.bridge.lastInviteLink) }
                     }
                 }
 
@@ -492,16 +492,16 @@ Flickable {
                             anchors.rightMargin: 6
                             spacing: 8
                             Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: model.email; color: Theme.text; font.pixelSize: 12; elide: Text.ElideRight }
-                            Text { Layout.preferredWidth: 70; textFormat: Text.PlainText; text: model.role; color: Theme.dim; font.pixelSize: 11 }
+                            Text { Layout.preferredWidth: 70; textFormat: Text.PlainText; text: language.shown(model.role, language.current); color: Theme.dim; font.pixelSize: 11 }
                             Rectangle {
                                 Layout.preferredWidth: 62; Layout.preferredHeight: 19; radius: 9
                                 color: model.status === "active" ? Theme.selection : model.status === "used" ? Theme.subtle : Theme.dangerSurface
-                                Text { anchors.centerIn: parent; textFormat: Text.PlainText; text: model.status; color: model.status === "expired" ? Theme.danger : model.status === "active" ? Theme.primaryInk : Theme.dim; font.pixelSize: 9; font.weight: Font.DemiBold }
+                                Text { anchors.centerIn: parent; textFormat: Text.PlainText; text: language.shown(model.status, language.current); color: model.status === "expired" ? Theme.danger : model.status === "active" ? Theme.primaryInk : Theme.dim; font.pixelSize: 9; font.weight: Font.DemiBold }
                             }
-                            PrimaryButton { Layout.preferredWidth: 62; Layout.preferredHeight: 24; text: "Revoke"; danger: true; visible: root.bridge && root.bridge.canManageTeam && model.status === "active"; onClicked: inviteConfirm.ask('Revoke invite for "' + model.email + '"?', function() { root.bridge.revokeInvite(model.id) }) }
+                            PrimaryButton { Layout.preferredWidth: 62; Layout.preferredHeight: 24; text: qsTr("Revoke"); danger: true; visible: root.bridge && root.bridge.canManageTeam && model.status === "active"; onClicked: inviteConfirm.ask(qsTr('Revoke invite for "') + model.email + '"?', function() { root.bridge.revokeInvite(model.id) }) }
                         }
                     }
-                    EmptyState { anchors.centerIn: parent; width: Math.min(320, parent.width); visible: root.bridge && root.bridge.sentInvitesModel.count === 0; title: "No invites yet"; description: "Create one above — the link is copied automatically."; icon: "mail" }
+                    EmptyState { anchors.centerIn: parent; width: Math.min(320, parent.width); visible: root.bridge && root.bridge.sentInvitesModel.count === 0; title: qsTr("No invites yet"); description: qsTr("Create one above — the link is copied automatically."); icon: "mail" }
                 }
             }
 
@@ -529,12 +529,12 @@ Flickable {
                         anchors.rightMargin: 9
                         spacing: 8
                         Text { Layout.preferredWidth: 118; textFormat: Text.PlainText; text: model.time; color: Theme.dim; font.pixelSize: 10; font.family: Theme.monoFamily }
-                        Text { Layout.preferredWidth: 132; textFormat: Text.PlainText; text: model.action; color: Theme.primaryInk; font.pixelSize: 10; font.weight: Font.DemiBold; font.family: Theme.monoFamily; elide: Text.ElideRight }
+                        Text { Layout.preferredWidth: 132; textFormat: Text.PlainText; text: language.shown(model.action, language.current); color: Theme.primaryInk; font.pixelSize: 10; font.weight: Font.DemiBold; font.family: Theme.monoFamily; elide: Text.ElideRight }
                         Text { Layout.preferredWidth: 110; textFormat: Text.PlainText; text: model.entity; color: Theme.muted; font.pixelSize: 10; elide: Text.ElideRight }
                         Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: model.details; color: Theme.dim; font.pixelSize: 10; elide: Text.ElideRight }
                     }
                 }
-                EmptyState { anchors.centerIn: parent; width: Math.min(320, parent.width); visible: root.bridge && root.bridge.auditModel.count === 0; title: "No activity yet"; description: "Team actions will appear here."; icon: "logs" }
+                EmptyState { anchors.centerIn: parent; width: Math.min(320, parent.width); visible: root.bridge && root.bridge.auditModel.count === 0; title: qsTr("No activity yet"); description: qsTr("Team actions will appear here."); icon: "logs" }
             }
         }
 
@@ -564,17 +564,17 @@ Flickable {
                 width: parent.width
                 spacing: 14
 
-                Text { text: "Login"; color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
-                Text { text: "Connect your account to enable teams, roles, invites and cloud sync."; color: Theme.muted; font.pixelSize: 13; wrapMode: Text.WordWrap; width: parent.width }
-                FormField { id: loginEmail; width: parent.width; label: "Email"; placeholder: "you@company.com" }
-                FormField { id: loginPassword; width: parent.width; label: "Password"; placeholder: "Password"; echoMode: TextInput.Password }
+                Text { text: qsTr("Login"); color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
+                Text { text: qsTr("Connect your account to enable teams, roles, invites and cloud sync."); color: Theme.muted; font.pixelSize: 13; wrapMode: Text.WordWrap; width: parent.width }
+                FormField { id: loginEmail; width: parent.width; label: qsTr("Email"); placeholder: "you@company.com" }
+                FormField { id: loginPassword; width: parent.width; label: qsTr("Password"); placeholder: qsTr("Password"); echoMode: TextInput.Password }
                 Row {
                     width: parent.width
                     spacing: 10
-                    PrimaryButton { width: (parent.width - 10) / 2; text: "Cancel"; secondary: true; onClicked: loginDialog.close() }
+                    PrimaryButton { width: (parent.width - 10) / 2; text: qsTr("Cancel"); secondary: true; onClicked: loginDialog.close() }
                     PrimaryButton {
                         width: (parent.width - 10) / 2
-                        text: "Login"
+                        text: qsTr("Login")
                         enabled: root.bridge && !root.bridge.authBusy
                         icon: "link"
                         onClicked: {
@@ -583,18 +583,18 @@ Flickable {
                     }
                 }
                 Rectangle { width: parent.width; height: 1; color: Theme.borderSubtle }
-                Text { text: "OR SIGN IN WITH GOOGLE"; color: Theme.dim; font.pixelSize: 10; font.weight: Font.DemiBold; font.letterSpacing: 1 }
+                Text { text: qsTr("OR SIGN IN WITH GOOGLE"); color: Theme.dim; font.pixelSize: 10; font.weight: Font.DemiBold; font.letterSpacing: 1 }
                 PrimaryButton {
                     width: parent.width
-                    text: "Continue with Google"
+                    text: qsTr("Continue with Google")
                     enabled: root.bridge && !root.bridge.authBusy
                     icon: "user"
                     onClicked: { if (root.bridge) root.bridge.googleLogin() }
                 }
-                FormField { id: loginPairCode; width: parent.width; label: "Pairing code from browser"; placeholder: "cf_…" }
+                FormField { id: loginPairCode; width: parent.width; label: qsTr("Pairing code from browser"); placeholder: "cf_…" }
                 PrimaryButton {
                     width: parent.width
-                    text: "Link app"
+                    text: qsTr("Link app")
                     enabled: root.bridge && !root.bridge.authBusy && loginPairCode.text.trim() !== ""
                     secondary: true
                     onClicked: {
@@ -604,7 +604,7 @@ Flickable {
                 Text {
                     width: parent.width
                     visible: text !== ""
-                    text: root.bridge ? root.bridge.authMessage : ""
+                    text: language.shown(root.bridge ? root.bridge.authMessage : "", language.current)
                     color: Theme.muted
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
@@ -634,8 +634,8 @@ Flickable {
             anchors.fill: parent
             anchors.margins: 22
             spacing: 14
-            Text { text: "Conflict center"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
-            Text { text: "Items changed both locally and on the server. Pick which version wins."; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap; width: parent.width }
+            Text { text: qsTr("Conflict center"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            Text { text: qsTr("Items changed both locally and on the server. Pick which version wins."); color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap; width: parent.width }
             ListView {
                 id: conflictList
                 width: parent.width
@@ -655,16 +655,16 @@ Flickable {
                         spacing: 8
                         Column {
                             Layout.fillWidth: true
-                            Text { textFormat: Text.PlainText; text: model.resource + (model.reason === "remote_deleted" ? " / deleted on server" : model.reason === "local_deleted" ? " / deleted locally" : ""); color: Theme.primaryLight; font.pixelSize: 10; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase }
+                            Text { textFormat: Text.PlainText; text: model.resource + (model.reason === "remote_deleted" ? qsTr(" / deleted on server") : model.reason === "local_deleted" ? qsTr(" / deleted locally") : ""); color: Theme.primaryLight; font.pixelSize: 10; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase }
                             Text { width: parent.width; textFormat: Text.PlainText; text: model.key; color: Theme.text; font.pixelSize: 12; elide: Text.ElideMiddle }
                         }
-                        PrimaryButton { Layout.preferredWidth: 96; text: model.reason === "local_deleted" ? "Delete remote" : "Keep local"; secondary: true; onClicked: syncConfirm.ask("Apply the local version for " + model.key + "? If deleted locally, this deletes the server record.", function() { root.bridge.resolveConflict(model.resource + "|" + model.key + "|local") }) }
-                        PrimaryButton { Layout.preferredWidth: 104; text: model.reason === "remote_deleted" ? "Delete local" : "Keep remote"; secondary: true; onClicked: syncConfirm.ask("Apply the server version for " + model.key + "? If deleted on the server, this deletes the local record.", function() { root.bridge.resolveConflict(model.resource + "|" + model.key + "|remote") }) }
+                        PrimaryButton { Layout.preferredWidth: 96; text: model.reason === "local_deleted" ? qsTr("Delete remote") : qsTr("Keep local"); secondary: true; onClicked: syncConfirm.ask(qsTr("Apply the local version for ") + model.key + qsTr("? If deleted locally, this deletes the server record."), function() { root.bridge.resolveConflict(model.resource + "|" + model.key + "|local") }) }
+                        PrimaryButton { Layout.preferredWidth: 104; text: model.reason === "remote_deleted" ? qsTr("Delete local") : qsTr("Keep remote"); secondary: true; onClicked: syncConfirm.ask(qsTr("Apply the server version for ") + model.key + qsTr("? If deleted on the server, this deletes the local record."), function() { root.bridge.resolveConflict(model.resource + "|" + model.key + "|remote") }) }
                     }
                 }
-                EmptyState { anchors.centerIn: parent; width: Math.min(320, parent.width); visible: root.bridge && root.bridge.conflictCount === 0; title: "No conflicts"; description: "Local and cloud versions agree."; icon: "check" }
+                EmptyState { anchors.centerIn: parent; width: Math.min(320, parent.width); visible: root.bridge && root.bridge.conflictCount === 0; title: qsTr("No conflicts"); description: qsTr("Local and cloud versions agree."); icon: "check" }
             }
-            PrimaryButton { width: parent.width; text: "Close"; secondary: true; onClicked: conflictDialog.close() }
+            PrimaryButton { width: parent.width; text: qsTr("Close"); secondary: true; onClicked: conflictDialog.close() }
         }
     }
 

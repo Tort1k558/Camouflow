@@ -37,7 +37,7 @@ Rectangle {
         PlainCheckBox {
             Layout.preferredWidth: 30
             checked: root.selected
-            Accessible.name: "Select " + root.name
+            Accessible.name: qsTr("Select ") + root.name
             onClicked: root.selectionToggled(root.pool, root.proxyIndex, checked)
         }
         Column {
@@ -46,7 +46,7 @@ Rectangle {
             Text { width: parent.width; textFormat: Text.PlainText; text: root.pool; color: Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
         }
         Text { Layout.fillWidth: true; Layout.minimumWidth: 130; textFormat: Text.PlainText; text: root.address; color: Theme.text; font.pixelSize: 13; elide: Text.ElideMiddle }
-        Text { visible: root.wide; Layout.preferredWidth: 160; textFormat: Text.PlainText; text: root.location || "Unknown"; color: root.location ? Theme.text : Theme.dim; font.pixelSize: 13; elide: Text.ElideRight }
+        Text { visible: root.wide; Layout.preferredWidth: 160; textFormat: Text.PlainText; text: root.location || qsTr("Unknown"); color: root.location ? Theme.text : Theme.dim; font.pixelSize: 13; elide: Text.ElideRight }
         Text { Layout.preferredWidth: 60; textFormat: Text.PlainText; text: root.latency === "?" ? "" : root.latency; color: Theme.muted; font.pixelSize: 13; horizontalAlignment: Text.AlignRight }
         RowLayout {
             Layout.preferredWidth: root.wide ? 210 : 150; Layout.maximumWidth: root.wide ? 210 : 150; spacing: 8
@@ -55,20 +55,20 @@ Rectangle {
                 id: statusLabel
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
-                text: root.status === "Failed" && root.error ? root.error : root.status
+                text: language.shown(root.status === "Failed" && root.error ? root.error : root.status, language.current)
                 color: root.status === "Failed" ? Theme.danger : root.status === "Active" ? Theme.success : Theme.muted
                 font.pixelSize: 13; elide: Text.ElideRight
                 HoverHandler { id: statusHover }
                 ToolTip.visible: statusHover.hovered && (truncated || root.status === "Reachable")
-                ToolTip.text: root.status === "Reachable" ? "The port answers, but internet access through it was not confirmed." : text
+                ToolTip.text: root.status === "Reachable" ? qsTr("The port answers, but internet access through it was not confirmed.") : text
                 ToolTip.delay: 400
             }
         }
         RowLayout {
             Layout.preferredWidth: 152; Layout.maximumWidth: 152; spacing: 6
-            PrimaryButton { Layout.fillWidth: true; Layout.preferredHeight: 34; text: "Check"; secondary: true; enabled: root.canRun && root.status !== "Checking"; onClicked: root.checkClicked(root.pool, root.proxyIndex) }
-            PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; icon: "settings"; text: ""; tooltip: "Edit proxy"; secondary: true; enabled: root.canManage; onClicked: root.settingsClicked(root.pool, root.proxyIndex) }
-            PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; icon: "trash"; text: ""; tooltip: "Delete proxy"; secondary: true; enabled: root.canAdmin; onClicked: root.deleteClicked(root.pool, root.proxyIndex) }
+            PrimaryButton { Layout.fillWidth: true; Layout.preferredHeight: 34; text: qsTr("Check"); secondary: true; enabled: root.canRun && root.status !== "Checking"; onClicked: root.checkClicked(root.pool, root.proxyIndex) }
+            PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; icon: "settings"; text: ""; tooltip: qsTr("Edit proxy"); secondary: true; enabled: root.canManage; onClicked: root.settingsClicked(root.pool, root.proxyIndex) }
+            PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; icon: "trash"; text: ""; tooltip: qsTr("Delete proxy"); secondary: true; enabled: root.canAdmin; onClicked: root.deleteClicked(root.pool, root.proxyIndex) }
         }
     }
 }

@@ -4,7 +4,7 @@ import "."
 
 GlassCard {
     id: root
-    property string title: "Section"
+    property string title: qsTr("Section")
     property string subtitle: ""
     property string icon: "settings"
     property color accent: Theme.primary

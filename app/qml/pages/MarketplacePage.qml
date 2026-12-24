@@ -17,19 +17,19 @@ Item {
             RowLayout {
                 width: parent.width
                 height: 72
-                PageHeader { height: 72; title: "Scenario market"; subtitle: "Read what a scenario does before installing it. Destination: " + (appState.cloudEnabled ? (appState.cloudTeamName || "current team") : "this computer"); Layout.fillWidth: true }
-                PrimaryButton { Layout.preferredWidth: 108; text: scenariosBridge.marketLoading ? "Loading..." : "Refresh"; enabled: !scenariosBridge.marketLoading; icon: "refresh"; secondary: true; onClicked: scenariosBridge.refreshMarket() }
-                PrimaryButton { Layout.preferredWidth: 132; text: "My scenarios"; secondary: true; onClicked: appState.setPage("Scenarios") }
+                PageHeader { height: 72; title: qsTr("Scenario market"); subtitle: qsTr("Read what a scenario does before installing it. Destination: ") + (appState.cloudEnabled ? (appState.cloudTeamName || qsTr("current team")) : qsTr("this computer")); Layout.fillWidth: true }
+                PrimaryButton { Layout.preferredWidth: 108; text: scenariosBridge.marketLoading ? qsTr("Loading...") : qsTr("Refresh"); enabled: !scenariosBridge.marketLoading; icon: "refresh"; secondary: true; onClicked: scenariosBridge.refreshMarket() }
+                PrimaryButton { Layout.preferredWidth: 132; text: qsTr("My scenarios"); secondary: true; onClicked: appState.setPage("Scenarios") }
             }
 
             RowLayout {
                 width: parent.width
                 height: 44
                 spacing: 12
-                SearchBox { id: marketSearch; Layout.fillWidth: true; text: scenariosBridge.marketQuery; placeholder: "Search scenarios, tags, category..."; Keys.onReturnPressed: scenariosBridge.searchMarket(text) }
-                PrimaryButton { Layout.preferredWidth: 96; text: "Search"; icon: "search"; onClicked: scenariosBridge.searchMarket(marketSearch.text) }
-                PrimaryButton { Layout.preferredWidth: 96; text: "Popular"; secondary: scenariosBridge.marketSort !== "popular"; onClicked: scenariosBridge.setMarketSort("popular") }
-                PrimaryButton { Layout.preferredWidth: 76; text: "New"; secondary: scenariosBridge.marketSort !== "new"; onClicked: scenariosBridge.setMarketSort("new") }
+                SearchBox { id: marketSearch; Layout.fillWidth: true; text: scenariosBridge.marketQuery; placeholder: qsTr("Search scenarios, tags, category..."); Keys.onReturnPressed: scenariosBridge.searchMarket(text) }
+                PrimaryButton { Layout.preferredWidth: 96; text: qsTr("Search"); icon: "search"; onClicked: scenariosBridge.searchMarket(marketSearch.text) }
+                PrimaryButton { Layout.preferredWidth: 96; text: qsTr("Popular"); secondary: scenariosBridge.marketSort !== "popular"; onClicked: scenariosBridge.setMarketSort("popular") }
+                PrimaryButton { Layout.preferredWidth: 76; text: qsTr("New"); secondary: scenariosBridge.marketSort !== "new"; onClicked: scenariosBridge.setMarketSort("new") }
             }
 
             ListView {
@@ -41,7 +41,7 @@ Item {
                 model: scenariosBridge.marketCategoriesModel
                 delegate: PrimaryButton {
                     width: Math.max(74, model.name.length * 9 + 28)
-                    text: model.name
+                    text: language.shown(model.name, language.current)
                     secondary: !model.selected
                     onClicked: scenariosBridge.setMarketCategory(model.name)
                 }
@@ -59,7 +59,7 @@ Item {
                     model: scenariosBridge.marketModel
                     BusyIndicator { anchors.centerIn: parent; running: scenariosBridge.marketLoading; visible: running }
                     ScrollBar.vertical: ScrollBar {}
-                    EmptyState { anchors.centerIn: parent; width: parent.width - 40; visible: marketList.count === 0 && !scenariosBridge.marketLoading; icon: "workflow"; title: "No scenarios to show"; description: "Try another search or refresh the catalog." }
+                    EmptyState { anchors.centerIn: parent; width: parent.width - 40; visible: marketList.count === 0 && !scenariosBridge.marketLoading; icon: "workflow"; title: qsTr("No scenarios to show"); description: qsTr("Try another search or refresh the catalog.") }
                     spacing: 10
                     clip: true
                     delegate: Rectangle {
@@ -84,13 +84,13 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 6
                             Text { textFormat: Text.PlainText; text: model.title; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                            Text { textFormat: Text.PlainText; text: model.description || "No description"; color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width }
+                            Text { textFormat: Text.PlainText; text: model.description || qsTr("No description"); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width }
                             Flow {
                                 width: parent.width
                                 spacing: 8
-                                Text { textFormat: Text.PlainText; text: model.category; color: Theme.primaryLight; font.pixelSize: 11; font.weight: Font.DemiBold }
-                                Text { textFormat: Text.PlainText; text: model.steps + " steps"; color: Theme.dim; font.pixelSize: 11 }
-                                Text { textFormat: Text.PlainText; text: model.downloads + " downloads"; color: Theme.dim; font.pixelSize: 11 }
+                                Text { textFormat: Text.PlainText; text: language.shown(model.category, language.current); color: Theme.primaryLight; font.pixelSize: 11; font.weight: Font.DemiBold }
+                                Text { textFormat: Text.PlainText; text: language.counted(model.steps, "step", language.current); color: Theme.dim; font.pixelSize: 11 }
+                                Text { textFormat: Text.PlainText; text: language.counted(model.downloads, "download", language.current); color: Theme.dim; font.pixelSize: 11 }
                             }
                             Text { textFormat: Text.PlainText; text: model.tags; visible: model.tags !== ""; color: Theme.dim; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width }
                         }
@@ -102,9 +102,9 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 86
                             enabled: !scenariosBridge.marketLoading
-                            text: "View"
+                            text: qsTr("View")
                             secondary: true
-                            tooltip: "See the steps before installing"
+                            tooltip: qsTr("See the steps before installing")
                             onClicked: scenariosBridge.selectMarketScenario(model.id)
                         }
                     }
@@ -121,22 +121,22 @@ Item {
                         anchors.fill: parent
                         anchors.margins: 16
                         spacing: 12
-                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedMarketTitle || "Nothing selected"; color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                        Text { visible: scenariosBridge.selectedMarketTitle !== ""; textFormat: Text.PlainText; text: scenariosBridge.selectedMarketMeta; color: Theme.primaryLight; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedMarketDescription || "Choose a scenario on the left to see what it does."; color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; width: parent.width }
+                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedMarketTitle || qsTr("Nothing selected"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+                        Text { visible: scenariosBridge.selectedMarketTitle !== ""; textFormat: Text.PlainText; text: language.shown(scenariosBridge.selectedMarketMeta, language.current); color: Theme.primaryLight; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedMarketDescription || qsTr("Choose a scenario on the left to see what it does."); color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; width: parent.width }
                         Column {
                             width: parent.width; spacing: 4
                             visible: scenariosBridge.selectedMarketWarnings.length > 0
                             Repeater {
                                 model: scenariosBridge.selectedMarketWarnings
-                                delegate: Text { required property string modelData; text: "\u2022 " + modelData; color: Theme.warning; font.pixelSize: 12; font.weight: Font.DemiBold }
+                                delegate: Text { required property string modelData; text: "\u2022 " + language.shown(modelData, language.current); color: Theme.warning; font.pixelSize: 12; font.weight: Font.DemiBold }
                             }
                         }
                         RowLayout {
                             width: parent.width
                             visible: scenariosBridge.selectedMarketTitle !== ""
-                            Text { Layout.fillWidth: true; text: "What it does"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
-                            PrimaryButton { Layout.preferredHeight: 30; text: root.showJson ? "Show steps" : "Show JSON"; secondary: true; onClicked: root.showJson = !root.showJson }
+                            Text { Layout.fillWidth: true; text: qsTr("What it does"); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            PrimaryButton { Layout.preferredHeight: 30; text: root.showJson ? qsTr("Show steps") : qsTr("Show JSON"); secondary: true; onClicked: root.showJson = !root.showJson }
                         }
                         ListView {
                             objectName: "marketSteps"
@@ -156,7 +156,7 @@ Item {
                                     Column {
                                         id: stepText
                                         width: parent.width - 30; spacing: 3
-                                        Text { textFormat: Text.PlainText; text: marketStep.modelData.title; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                                        Text { textFormat: Text.PlainText; text: language.shown(marketStep.modelData.title, language.current); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
                                         Text { width: parent.width; visible: text !== ""; textFormat: Text.PlainText; text: marketStep.modelData.detail; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; maximumLineCount: 8; elide: Text.ElideRight }
                                     }
                                 }
@@ -185,7 +185,7 @@ Item {
                         }
                         PrimaryButton {
                             width: 150
-                            text: "Install"
+                            text: qsTr("Install")
                             enabled: !scenariosBridge.marketLoading && scenariosBridge.selectedMarketTitle !== ""
                             icon: "plus"
                             onClicked: scenariosBridge.installMarketScenario("")

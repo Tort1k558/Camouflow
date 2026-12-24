@@ -17,7 +17,7 @@ Rectangle {
     ])
     Brand { x: 23; y: 28; ink: Theme.sidebarText }
     Text {
-        x: 26; y: 96; text: "YOUR WORKSPACE"; color: Theme.sidebarMuted
+        x: 26; y: 96; text: qsTr("YOUR WORKSPACE"); color: Theme.sidebarMuted
         font.family: Theme.monoFamily; font.pixelSize: 10; font.letterSpacing: 1.4
     }
     Column {
@@ -31,7 +31,7 @@ Rectangle {
                 readonly property bool selected: appState && (appState.currentPage === modelData[0] || (modelData[0] === "Scenarios" && (appState.currentPage === "ScenarioRuns" || appState.currentPage === "ScenarioRecord")))
                 // The whole menu stays above the account card in the smallest window.
                 width: parent.width; height: Math.min(44, Math.floor((root.height - 128 - 90) / root.pages.length) - 4)
-                text: modelData[2]
+                text: language.shown(modelData[2], language.current)
                 Accessible.name: text
                 background: Rectangle {
                     radius: Theme.radiusSm
@@ -113,14 +113,14 @@ Rectangle {
                 width: parent.width - 38 - 11 - 20
                 Text {
                     width: parent.width
-                    text: accountPod.displayName !== "" ? accountPod.displayName.split("@")[0] : "Local workspace"
+                    text: accountPod.displayName !== "" ? accountPod.displayName.split("@")[0] : qsTr("Local workspace")
                     textFormat: Text.PlainText
                     color: Theme.sidebarText; font.pixelSize: 12; font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
                 Text {
                     width: parent.width
-                    text: appState && appState.cloudEnabled ? "CONNECTED · " + (appState.cloudTeamName || "team") : "LOCAL WORKSPACE"
+                    text: appState && appState.cloudEnabled ? qsTr("CONNECTED · ") + (appState.cloudTeamName || "team") : qsTr("LOCAL WORKSPACE")
                     textFormat: Text.PlainText
                     color: Theme.sidebarMuted; font.family: Theme.monoFamily; font.pixelSize: 9; font.letterSpacing: 0.4
                     elide: Text.ElideRight

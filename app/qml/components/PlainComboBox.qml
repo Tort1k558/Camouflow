@@ -31,7 +31,7 @@ ComboBox {
         }
     }
     contentItem: Text {
-        text: root.displayText
+        text: language.shown(root.displayText, language.current)
         textFormat: Text.PlainText
         font: root.font
         color: Theme.text
@@ -43,7 +43,7 @@ ComboBox {
         id: entry
         required property int index
         width: ListView.view.width
-        text: root.textAt(index)
+        text: language.shown(root.textAt(index), language.current)
         palette.text: Theme.text
         palette.highlightedText: Theme.primaryText
         font.pixelSize: 13

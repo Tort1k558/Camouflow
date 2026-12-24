@@ -4,7 +4,7 @@ import theme 1.0
 
 Column {
     id: mf
-    property string label: "Label"
+    property string label: qsTr("Label")
     property alias text: input.text
     property string placeholder: ""
     property int fieldHeight: 92

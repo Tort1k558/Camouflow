@@ -1,0 +1,151 @@
+"""The language of the interface. English is the source; other languages are catalogs in app/qml/i18n.
+
+QML texts are marked with qsTr() (scripts/mark_texts.py). Messages made in Python are translated
+where they are shown, by the same catalog: "Deleted {} profiles" there matches any number.
+Logs, scenario files and the API stay in English.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from PyQt6.QtCore import QCoreApplication, QLocale, QObject, QTranslator, pyqtProperty, pyqtSignal, pyqtSlot
+
+LOGGER = logging.getLogger(__name__)
+LANGUAGES = {"en": "English", "ru": "Русский"}
+SETTING = "interface_language"
+# Forms for 1, 2 and 5 things.
+COUNTED = {
+    "ru": {"profile": ("профиль", "профиля", "профилей"), "row": ("строка", "строки", "строк"), "column": ("столбец", "столбца", "столбцов"),
+           "step": ("шаг", "шага", "шагов"), "download": ("скачивание", "скачивания", "скачиваний")},
+}
+
+
+def counted(number: int, word: str, language: str) -> str:
+    """5 profiles, 5 профилей."""
+    forms = COUNTED.get(language, {}).get(word)
+    if forms is None:
+        return f"{number} {word}" + ("" if number == 1 else "s")
+    last, tens = abs(number) % 10, abs(number) % 100
+    return f"{number} " + (forms[0] if last == 1 and tens != 11 else forms[1] if 2 <= last <= 4 and not 12 <= tens <= 14 else forms[2])
+
+
+class Catalog:
+    def __init__(self, texts: dict[str, str]) -> None:
+        self.exact = {source: text for source, text in texts.items() if text and text != source}
+        patterns = []
+        for source, text in self.exact.items():
+            parts = source.split("{}")
+            # A pattern without enough fixed words would catch unrelated messages.
+            if len(parts) > 1 and sum(len(part.strip()) for part in parts) >= 6 and text.count("{}") == len(parts) - 1:
+                patterns.append((sum(map(len, parts)), re.compile("(.*?)".join(map(re.escape, parts)) + r"\Z", re.DOTALL), text))
+        self._patterns = [(pattern, text) for _, pattern, text in sorted(patterns, key=lambda row: -row[0])]
+        self.message = lru_cache(maxsize=2000)(self._message)
+
+    def _message(self, text: str) -> str:
+        found = self.exact.get(text)
+        if found is not None:
+            return found
+        for pattern, target in self._patterns:
+            match = pattern.match(text)
+            if match:
+                # The end of a message is often another message, such as a reason.
+                values = [self.exact.get(value, value) for value in match.groups()]
+                for value in values:
+                    target = target.replace("{}", value.replace("{}", "\0"), 1)
+                return target.replace("\0", "{}")
+        return text
+
+
+def load_catalog(language: str, directory: Path) -> Catalog | None:
+    if language not in LANGUAGES or language == "en":
+        return None
+    try:
+        texts = json.loads((directory / f"{language}.json").read_text(encoding="utf-8"))
+        return Catalog({str(source): str(text) for source, text in texts.items()})
+    except (OSError, ValueError, AttributeError) as error:
+        LOGGER.error("The %s interface could not be loaded: %s", language, type(error).__name__)
+        return None
+
+
+class _Translator(QTranslator):
+    def __init__(self, catalog: Catalog, parent=None) -> None:
+        super().__init__(parent)
+        self._texts = catalog.exact
+
+    def translate(self, context, source, disambiguation=None, n=-1):  # noqa: ARG002
+        return self._texts.get(source)  # None lets Qt use the source text; "" would show nothing
+
+    def isEmpty(self) -> bool:  # noqa: N802
+        return False
+
+
+def system_language() -> str:
+    """The language of Windows, unless CAMOUFLOW_LANGUAGE names one (checks and screenshots use it)."""
+    asked = os.environ.get("CAMOUFLOW_LANGUAGE", "")
+    if asked in LANGUAGES:
+        return asked
+    return "ru" if QLocale.system().language() in (QLocale.Language.Russian, QLocale.Language.Belarusian, QLocale.Language.Kazakh) else "en"
+
+
+class LanguageBridge(QObject):
+    changed = pyqtSignal()
+
+    def __init__(self, engine, directory: Path, parent=None) -> None:
+        super().__init__(parent)
+        from app.storage.db import db_get_setting
+
+        self._engine, self._directory = engine, directory
+        self._translator: _Translator | None = None
+        self._catalog: Catalog | None = None
+        saved = str(db_get_setting(SETTING) or "")
+        self._language = "en"
+        self._use(saved if saved in LANGUAGES else system_language())
+
+    def _use(self, language: str) -> None:
+        if self._translator is not None:
+            QCoreApplication.removeTranslator(self._translator)
+            self._translator = None
+        self._catalog = load_catalog(language, self._directory)
+        self._language = language if self._catalog is not None else "en"
+        if self._catalog is not None:
+            self._translator = _Translator(self._catalog, self)
+            QCoreApplication.installTranslator(self._translator)
+
+    @pyqtProperty(str, notify=changed)
+    def current(self) -> str:
+        return self._language
+
+    @pyqtProperty("QVariantList", constant=True)
+    def choices(self) -> list:
+        return [{"code": code, "name": name} for code, name in LANGUAGES.items()]
+
+    @pyqtSlot(str)
+    def choose(self, language: str) -> None:
+        if language not in LANGUAGES or language == self._language:
+            return
+        from app.storage.db import db_set_setting
+
+        db_set_setting(SETTING, language)
+        self._use(language)
+        self._engine.retranslate()
+        self.changed.emit()
+
+    @pyqtSlot(str, result=str)
+    def message(self, text: str) -> str:
+        return self._catalog.message(text) if self._catalog is not None and text else text
+
+    @pyqtSlot(int, str, str, result=str)
+    def counted(self, number: int, word: str, language: str) -> str:
+        """`language` is passed by QML so that the text is made again when the language changes."""
+        return counted(number, word, language)
+
+    @pyqtSlot("QVariant", str, result=str)
+    def shown(self, text, language: str) -> str:  # noqa: ARG002
+        """A label or message made in Python; never used for names and notes of people."""
+        return self.message("" if text is None else str(text))

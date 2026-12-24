@@ -11,9 +11,9 @@ Item {
     Row {
         id: navigation
         x: 28; y: 16; spacing: 8
-        PrimaryButton { text: "Editor"; icon: "workflow"; secondary: root.showingRuns || root.showingRecorder; onClicked: appState.setPage("Scenarios") }
-        PrimaryButton { text: recorderBridge.active ? "Recording..." : "Record"; icon: "plus"; secondary: !root.showingRecorder; onClicked: appState.setPage("ScenarioRecord") }
-        PrimaryButton { text: "Runs"; icon: "play"; secondary: !root.showingRuns; onClicked: appState.setPage("ScenarioRuns") }
+        PrimaryButton { text: qsTr("Editor"); icon: "workflow"; secondary: root.showingRuns || root.showingRecorder; onClicked: appState.setPage("Scenarios") }
+        PrimaryButton { text: recorderBridge.active ? qsTr("Recording...") : qsTr("Record"); icon: "plus"; secondary: !root.showingRecorder; onClicked: appState.setPage("ScenarioRecord") }
+        PrimaryButton { text: qsTr("Runs"); icon: "play"; secondary: !root.showingRuns; onClicked: appState.setPage("ScenarioRuns") }
     }
     Item {
         anchors.fill: parent

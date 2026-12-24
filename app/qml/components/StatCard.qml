@@ -3,7 +3,7 @@ import theme 1.0
 
 Item {
     id: root
-    property string label: "Metric"
+    property string label: qsTr("Metric")
     property string value: "0"
     property string change: ""
     property string icon: "dashboard"

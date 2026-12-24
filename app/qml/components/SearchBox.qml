@@ -5,7 +5,7 @@ import theme 1.0
 Item {
     id: root
     property alias text: input.text
-    property string placeholder: "Search..."
+    property string placeholder: qsTr("Search...")
     height: 44
 
     Rectangle { anchors.fill: parent; color: Theme.card; radius: Theme.radiusSm; border.color: input.activeFocus ? Theme.primaryInk : Theme.border }
