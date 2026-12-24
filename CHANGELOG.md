@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+## 0.4.21 - 2026-12-24
+
+Start scenarios on your computer from anywhere, and open team profiles already signed in.
+
 - **Start scenarios on your computer from anywhere.** Turn on Remote runs in Settings, then start a scenario
   from the team console on a phone, on a schedule, or from your own script with an API key. The result comes
   back to the console. The computer asks for work itself, so nothing has to be opened in the firewall. Only
