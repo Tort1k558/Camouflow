@@ -13,10 +13,10 @@ from PyQt6.QtGui import QGuiApplication
 
 from app.core.extensions import ENGINE_NAMES
 from app.services.local_api import ApiError, LocalApi
-from app.services.mcp_server import McpServer
+from app.services.mcp_server import LEVELS, McpServer
 from app.services.server_client import get_server_session
 from app.services.profile_trash import make_room
-from app.storage.db import db_add_account, db_get_accounts, db_get_setting, db_set_settings
+from app.storage.db import db_add_account, db_get_accounts, db_get_setting, db_set_settings, db_update_account
 from app.version import APP_VERSION
 
 LOGGER = logging.getLogger(__name__)
@@ -48,8 +48,10 @@ class ApiBridge(QObject):
         self._call.connect(self._execute)
         profiles.message.connect(self._remember_failure)
         self._mcp = McpServer({"profiles": lambda arguments: self._on_main(self._list_profiles), "open": self._open_profile, "close": self._close_profile,
-                               "scenarios": lambda arguments: self._on_main(self._list_scenarios), "runs": self._list_runs, "run": lambda arguments: self._on_main(lambda: self._run(arguments))},
-                              lambda name: self._on_main(lambda: self._ready_browser(name)))
+                               "scenarios": lambda arguments: self._on_main(self._list_scenarios), "runs": self._list_runs, "run": lambda arguments: self._on_main(lambda: self._run(arguments)),
+                               "create": lambda arguments: self._on_main(lambda: self._create_profile(arguments)), "change": lambda arguments: self._on_main(lambda: self._change_profile(arguments)),
+                               "delete": self._delete_profile},
+                              lambda name: self._on_main(lambda: self._ready_browser(name)), lambda: self.agentLevel)
         self._api = LocalApi({
             ("POST", "/mcp"): self._mcp.answer,
             ("GET", "/v1/status"): lambda arguments: {"application": "CamouFlow", "version": APP_VERSION},
@@ -60,7 +62,7 @@ class ApiBridge(QObject):
             ("GET", "/v1/scenarios"): lambda arguments: self._on_main(self._list_scenarios),
             ("GET", "/v1/runs"): self._list_runs,
             ("POST", "/v1/runs"): lambda arguments: self._on_main(lambda: self._run(arguments)),
-        }, lambda: str(db_get_setting("local_api_key") or ""))
+        }, lambda: str(db_get_setting("local_api_key") or ""), lambda: str(db_get_setting("local_agent_key") or ""))
         if self.enabled:
             self._start()
 
@@ -85,6 +87,18 @@ class ApiBridge(QObject):
     @pyqtProperty(str, notify=changed)
     def error(self) -> str:
         return self._error
+
+    @pyqtProperty(str, notify=changed)
+    def agentLevel(self) -> str:  # noqa: N802
+        level = str(db_get_setting("local_agent_level") or "act")
+        return level if level in LEVELS else "read"
+
+    @pyqtSlot(str)
+    def setAgentLevel(self, level: str) -> None:  # noqa: N802
+        """Works at once, also for agents that are already connected."""
+        if level in LEVELS:
+            db_set_settings({"local_agent_level": level})
+            self.changed.emit()
 
     def _start(self) -> None:
         self._error = ""
@@ -122,7 +136,7 @@ class ApiBridge(QObject):
     @pyqtSlot()
     def newKey(self) -> None:  # noqa: N802
         """The previous key stops working at once."""
-        db_set_settings({"local_api_key": secrets.token_urlsafe(32)})
+        db_set_settings({"local_api_key": secrets.token_urlsafe(32), "local_agent_key": ""})
         self.copyKey()
 
     @pyqtSlot()
@@ -136,7 +150,9 @@ class ApiBridge(QObject):
         """The settings most agents accept: Claude Code, Cursor, Windsurf, VS Code."""
         import json
 
-        setup = {"mcpServers": {"camouflow": {"type": "http", "url": f"http://127.0.0.1:{self.port}/mcp", "headers": {"Authorization": "Bearer " + str(db_get_setting("local_api_key") or "")}}}}
+        if not db_get_setting("local_agent_key"):
+            db_set_settings({"local_agent_key": "agent-" + secrets.token_urlsafe(32)})
+        setup = {"mcpServers": {"camouflow": {"type": "http", "url": f"http://127.0.0.1:{self.port}/mcp", "headers": {"Authorization": "Bearer " + str(db_get_setting("local_agent_key") or "")}}}}
         QGuiApplication.clipboard().setText(json.dumps(setup, indent=2))
         if self._app_state is not None:
             self._app_state.notify("Agent settings are copied. They contain your key")
@@ -204,6 +220,36 @@ class ApiBridge(QObject):
             raise ApiError(400, str(error)) from error
         self._profiles.refresh()
         return {"name": name, "browser": engine}
+
+    def _change_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        name = str(self._account(_text(arguments, "name"))["name"])
+        updates = {key: str(arguments[field]).strip() for field, key in (("tag", "stage"), ("note", "_notes")) if field in arguments}
+        if not updates:
+            raise ApiError(400, "Give a tag or a note")
+        if len(updates.get("stage", "")) > 80 or len(updates.get("_notes", "")) > 5000:
+            raise ApiError(400, "The text is too long")
+        db_update_account(name, updates)
+        self._profiles.refresh()
+        return {"name": name, "changed": sorted(field for field in ("tag", "note") if field in arguments)}
+
+    def _delete_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        name = _text(arguments, "name")
+
+        def begin() -> None:
+            self._account(name)
+            if name in self._profiles._live_browsers or name in self._profiles._pending_starts or self._operations.isReserved(name):
+                raise ApiError(409, "The profile is in use. Close it first")
+            if self._profiles.busy:
+                raise ApiError(409, "The application is busy, try again")
+            self._profiles.deleteProfile(name)
+
+        self._on_main(begin)
+        deadline = time.monotonic() + CLOSE_SECONDS
+        while self._on_main(lambda: any(row["name"] == name for row in db_get_accounts())):
+            if time.monotonic() > deadline:
+                raise ApiError(504, "The profile was not deleted")
+            time.sleep(0.1)
+        return {"name": name, "deleted": True, "note": "A person can restore it for 30 days in Deleted profiles"}
 
     def _open_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
         name = _text(arguments, "name")

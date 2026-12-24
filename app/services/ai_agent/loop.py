@@ -40,6 +40,8 @@ SYSTEM_PROMPT = (
     "- Never include credentials in thoughts or results.\n"
     "- When the task asks for information, save every requested fact with extract before done, even if you can already read it: "
     "the finished task is replayed later without you and returns only what was extracted.\n"
+    "- Open addresses you see on a page or in the task; do not guess addresses. If the obvious places do not show the answer, "
+    "stop early: done with status failed, and say in the result what you checked and what is missing. That is a useful answer.\n"
     "- When finished, use done with status success, partial or failed; do not claim success without observing the requested result. "
     "and put the user-facing result in its result field.\n"
 ) + action_protocol_prompt()
@@ -174,6 +176,7 @@ class AgentSession:
         step_index = 0
         repeated = 0
         reminded = False
+        wandered = 0  # pages opened by address in a row without saving anything
         self._last_action = None
         self._pending_note = ""
 
@@ -246,6 +249,11 @@ class AgentSession:
                 self._last_action = action
                 if repeated >= 2:
                     self._pending_note = "NOTE: you repeated the same action and the page did not change. Re-read TEXT above, then use done with the answer or change approach."
+
+                wandered = wandered + 1 if action["name"] == "goto" else wandered if action["name"] in ("scroll", "wait") else 0
+                if wandered and wandered % 3 == 0 and not self._pending_note:
+                    self._pending_note = ("NOTE: you opened several addresses in a row and saved nothing. Unless one of the links in TEXT clearly leads to the answer, "
+                                          "use done with status failed now and say what you checked.")
 
                 if action["name"] == "done" and action.get("status") == "success" and action.get("result") and not self.outputs and not reminded and step_index + 2 <= self.max_steps:
                     reminded = True

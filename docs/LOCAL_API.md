@@ -27,13 +27,22 @@ An agent with MCP support can work in your profiles, in all three browsers inclu
    or `mcp.json` of Cursor). In Claude Code one command does the same:
 
 ```
-claude mcp add --transport http camouflow http://127.0.0.1:36120/mcp --header "Authorization: Bearer KEY"
+claude mcp add --transport http camouflow http://127.0.0.1:36120/mcp --header "Authorization: Bearer AGENT_KEY"
 ```
 
 3. Ask, for example: "Open the profile Shop 01 and tell me what is new in the orders".
 
-The agent can list, open and close profiles, read pages and tables, click, type, choose, scroll, switch tabs, take
-screenshots and run saved scenarios. It cannot open local files, run its own code or create profiles.
+Choose **What AI agents may do** in the same place. A change works at once.
+
+| Level | The agent can |
+| --- | --- |
+| Only read | open and close profiles, open addresses, read pages and tables, take screenshots, see scenarios and runs |
+| Work on pages (default) | also click, type, choose and run saved scenarios |
+| Also manage profiles | also create profiles, change tags and notes, and move profiles to Deleted profiles |
+
+At no level can it open local files or run its own code. The agent has its own key, which works only at `/mcp`, so the
+level cannot be bypassed through the rest of the API. If you connected an agent before version 0.6.1, press
+**Connect an AI agent** again to give it this key.
 
 - It acts with the sign-ins of the profile. Give it only the profiles and tasks you would give to a person.
 - What it reads, including page text and screenshots, goes to the provider of that agent.

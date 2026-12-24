@@ -64,9 +64,23 @@ TOOLS = [
     _tool("list_scenarios", "Saved scenarios: repeatable tasks that run without an AI model.", {}, read_only=True),
     _tool("run_scenario", "Run a saved scenario on one or more profiles and return run ids. Close those profiles first.",
           {"scenario": {"type": "string"}, "profiles": {"type": "array", "items": {"type": "string"}, "minItems": 1}}),
+    _tool("create_profile", "Create a browser profile. The proxy is host:port:user:password or an address such as socks5://user:password@host:port.", {"name": {"type": "string"}},
+          {"browser": {"type": "string", "enum": ["camoufox", "cloakbrowser", "native"], "description": "native is Glint"}, "tag": {"type": "string"}, "proxy": {"type": "string"}}),
+    _tool("change_profile", "Change the tag or the note of a profile. An empty text clears it.", PROFILE, {"tag": {"type": "string"}, "note": {"type": "string"}}),
+    _tool("delete_profile", "Move a closed profile to Deleted profiles; a person can restore it for 30 days. Ask the person first.", PROFILE),
     _tool("get_runs", "Status and error of a run, or of all runs without an id.", {}, {"id": {"type": "string"}}, read_only=True),
 ]
 SCHEMAS = {tool["name"]: tool["inputSchema"] for tool in TOOLS}
+LEVELS = ("read", "act", "manage")
+_ACTING = {"click", "type_text", "choose_option", "set_checkbox", "press_key", "run_scenario"}
+_MANAGING = {"create_profile", "change_profile", "delete_profile"}
+
+
+def allowed(tool: str, level: str) -> bool:
+    """`read` looks at pages, `act` also changes them, `manage` also changes the list of profiles."""
+    return level == "manage" if tool in _MANAGING else level in ("act", "manage") if tool in _ACTING else True
+
+
 KINDS = {"string": str, "boolean": bool, "integer": int, "array": list}
 ACTIONS = {"go_to": "goto", "click": "click", "type_text": "type", "choose_option": "select_option", "set_checkbox": "set_checked", "press_key": "press", "scroll": "scroll", "find_text": "find"}
 
@@ -85,6 +99,9 @@ def check_arguments(name: str, given: Any) -> Dict[str, Any]:
         kind = KINDS[schema["properties"][key]["type"]]
         if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
             raise ApiError(400, f'"{key}" must be {schema["properties"][key]["type"]}')
+        choices = schema["properties"][key].get("enum")
+        if choices and value not in choices:
+            raise ApiError(400, f'"{key}" must be one of: {", ".join(choices)}')
     return given
 
 
@@ -195,8 +212,8 @@ class PageDriver:
 class McpServer:
     """`calls` are the local API functions; `browser` returns the open, ready browser of a profile or None."""
 
-    def __init__(self, calls: Dict[str, Callable[[dict], Any]], browser: Callable[[str], Any]) -> None:
-        self._calls, self._browser = calls, browser
+    def __init__(self, calls: Dict[str, Callable[[dict], Any]], browser: Callable[[str], Any], level: Callable[[], str] = lambda: "act") -> None:
+        self._calls, self._browser, self._level = calls, browser, level
         self._drivers: Dict[str, PageDriver] = {}
         self._guard = threading.Lock()
 
@@ -218,13 +235,15 @@ class McpServer:
         if method == "ping":
             return Reply(200, self._result(key, {}))
         if method == "tools/list":
-            return Reply(200, self._result(key, {"tools": TOOLS}))
+            return Reply(200, self._result(key, {"tools": [tool for tool in TOOLS if allowed(tool["name"], self._level())]}))
         if method != "tools/call":
             return Reply(200, self._error(key, -32601, f"Unknown method {method}"))
         name = params.get("name")
         if name not in SCHEMAS:
             return Reply(200, self._error(key, -32602, f"There is no tool {name}"))
         try:
+            if not allowed(name, self._level()):
+                raise ApiError(403, "The person has not allowed this. They can change what agents may do in CamouFlow: Settings, AI agents and local API")
             content, failed = self._use(name, check_arguments(name, params.get("arguments"))), False
         except (ApiError, ActionError) as error:
             content, failed = str(error), True
@@ -253,6 +272,10 @@ class McpServer:
             return self._calls["scenarios"]({})
         if name == "run_scenario":
             return self._calls["run"](arguments)
+        if name == "create_profile":
+            return self._calls["create"](arguments)
+        if name in ("change_profile", "delete_profile"):
+            return self._calls["change" if name == "change_profile" else "delete"]({**arguments, "name": arguments["profile"].strip()})
         if name == "get_runs":
             return self._calls["runs"](arguments)
         profile = arguments["profile"].strip()

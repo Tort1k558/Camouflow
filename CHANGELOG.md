@@ -6,6 +6,16 @@ build attached.
 
 ## Unreleased
 
+## 0.6.1 - 2026-12-24
+
+You decide what a connected AI agent may do.
+
+- **You decide what AI agents may do.** Settings, AI agents: only read, work on pages, or also manage profiles. An
+  agent has its own key that opens nothing else. If you connected one earlier, press Connect an AI agent again.
+- **The AI assistant gives up in time.** When a page does not have the answer, it stops after a few pages and says
+  where it looked, instead of using up all its steps.
+- Clearer words for how an AI task ended and for the conditions of a scenario in Russian.
+
 ## 0.6.0 - 2026-12-24
 
 The program in Russian and a clearer first start.

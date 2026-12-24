@@ -148,6 +148,30 @@ Flickable {
                     PrimaryButton { Layout.alignment: Qt.AlignBottom; text: qsTr("How to use"); secondary: true; onClicked: Qt.openUrlExternally("https://github.com/Tort1k558/Camouflow/blob/main/docs/LOCAL_API.md") }
                     Item { Layout.fillWidth: true }
                 }
+                RowLayout {
+                    visible: apiBridge.enabled
+                    width: parent.width; spacing: 10
+                    Column {
+                        Layout.fillWidth: true; spacing: 4
+                        Text { width: parent.width; text: qsTr("What AI agents may do"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                        Text {
+                            objectName: "agentLevelNote"
+                            width: parent.width; color: Theme.muted; font.pixelSize: 11; wrapMode: Text.WordWrap
+                            text: apiBridge.agentLevel === "read" ? qsTr("Open profiles and pages and read them. Nothing is clicked, typed or started.")
+                                  : apiBridge.agentLevel === "manage" ? qsTr("Everything: also create profiles, change tags and notes, and delete profiles. Deleted ones can be restored for 30 days.")
+                                  : qsTr("Read pages, click, type and run your scenarios. Profiles are not created or deleted.")
+                        }
+                    }
+                    PlainComboBox {
+                        objectName: "agentLevel"
+                        Layout.preferredWidth: 210
+                        readonly property var levels: ["read", "act", "manage"]
+                        model: ["Only read", "Work on pages", "Also manage profiles"]
+                        currentIndex: levels.indexOf(apiBridge.agentLevel)
+                        onActivated: function(index) { apiBridge.setAgentLevel(levels[index]) }
+                        Accessible.name: qsTr("What AI agents may do")
+                    }
+                }
                 Text {
                     objectName: "apiStatus"
                     width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 11

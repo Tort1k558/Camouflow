@@ -77,7 +77,7 @@ def test_handshake_and_unknown_things(kit):
 
 def test_every_tool_is_described(kit):
     tools = ask(kit.server, "tools/list").body["result"]["tools"]
-    assert tools == TOOLS and len({tool["name"] for tool in tools}) == len(tools)
+    assert tools == [tool for tool in TOOLS if mcp_server.allowed(tool["name"], "act")] and len({tool["name"] for tool in tools}) == len(tools)
     assert all(tool["description"] and tool["inputSchema"]["additionalProperties"] is False for tool in tools)
 
 
@@ -128,6 +128,51 @@ def test_opening_again_closing_and_pictures(kit):
     assert kit.use("open_profile", profile="Shop")[1].startswith("The profile is open.")
     assert kit.use("screenshot", profile="Shop")[1] == {"type": "image", "data": "anBlZw==", "mimeType": "image/jpeg"}
     assert json.loads(kit.use("close_profile", profile="Shop")[1]) == {"closed": True} and "not open" in kit.use("read_page", profile="Shop")[1]
+
+
+@pytest.mark.parametrize("level, offered, refused", [("read", {"read_page", "go_to", "open_profile"}, {"click", "type_text", "run_scenario", "delete_profile"}),
+                                                    ("act", {"click", "run_scenario"}, {"create_profile", "change_profile", "delete_profile"}), ("manage", {"click", "delete_profile", "create_profile"}, set())])
+def test_a_level_hides_and_refuses_the_rest(level, offered, refused):
+    done = []
+    calls = {name: lambda a, name=name: done.append((name, a)) or {"ok": True} for name in ("create", "change", "delete", "run")}
+    server = McpServer(calls, lambda name: None, lambda: level)
+    names = {tool["name"] for tool in ask(server, "tools/list").body["result"]["tools"]}
+    assert offered <= names and not refused & names
+    given = {"click": {"profile": "Shop", "index": 0}, "type_text": {"profile": "Shop", "index": 0, "text": "x"}, "run_scenario": {"scenario": "S", "profiles": ["Shop"]},
+             "create_profile": {"name": "New"}, "change_profile": {"profile": "Shop", "tag": "t"}, "delete_profile": {"profile": "Shop"}}
+    for name in refused:
+        result = ask(server, "tools/call", name=name, arguments=given[name]).body["result"]
+        assert result["isError"] and "has not allowed" in result["content"][0]["text"]
+    assert done == []
+    if level == "manage":
+        ask(server, "tools/call", name="delete_profile", arguments=given["delete_profile"])
+        ask(server, "tools/call", name="change_profile", arguments=given["change_profile"])
+        assert [name for name, _ in done] == ["delete", "change"] and done[0][1]["name"] == "Shop"
+
+
+def test_every_level_change_counts_at_once():
+    level = ["act"]
+    server = McpServer({"run": lambda a: {"runs": []}}, lambda name: None, lambda: level[0])
+    call = {"name": "run_scenario", "arguments": {"scenario": "S", "profiles": ["Shop"]}}
+    assert not ask(server, "tools/call", **call).body["result"]["isError"]
+    level[0] = "read"
+    assert ask(server, "tools/call", **call).body["result"]["isError"]
+
+
+def test_the_key_of_an_agent_opens_nothing_else():
+    api = LocalApi({("POST", "/mcp"): lambda a: {"ok": True}, ("POST", "/v1/runs"): lambda a: {"ok": True}, ("GET", "/v1/profiles"): lambda a: {}}, lambda: "secret", lambda: "agent-key")
+    api.start(0)
+
+    def status(method, path, key):
+        connection = http.client.HTTPConnection("127.0.0.1", api.port, timeout=10)
+        connection.request(method, path, b"{}", {"Authorization": f"Bearer {key}"})
+        return connection.getresponse().status
+    try:
+        assert status("POST", "/mcp", "agent-key") == 200 == status("POST", "/mcp", "secret") == status("POST", "/v1/runs", "secret")
+        assert {status("POST", "/v1/runs", "agent-key"), status("GET", "/v1/profiles", "agent-key"), status("POST", "/mcp/../v1/runs", "agent-key")} == {403}
+        assert status("POST", "/mcp", "agent") == 401 == status("POST", "/mcp", "")
+    finally:
+        api.stop()
 
 
 def test_over_http_with_the_same_key_and_no_web_pages(kit):

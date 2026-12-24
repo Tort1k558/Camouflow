@@ -39,9 +39,9 @@ class _Server(ThreadingHTTPServer):
 
 
 class LocalApi:
-    def __init__(self, routes: Dict[Tuple[str, str], Handler], key: Callable[[], str]) -> None:
+    def __init__(self, routes: Dict[Tuple[str, str], Handler], key: Callable[[], str], agent_key: Callable[[], str] = lambda: "") -> None:
         self._routes = routes
-        self._key = key
+        self._key, self._agent_key = key, agent_key
         self._server: Optional[_Server] = None
 
     @property
@@ -80,9 +80,16 @@ class LocalApi:
         # A page can point its own domain at this address or post here directly; scripts do neither.
         if host not in ("127.0.0.1", "localhost") or request.headers.get("Origin") is not None or request.headers.get("Sec-Fetch-Site") is not None:
             raise ApiError(403, "Requests from web pages are not accepted")
+        agent_key = self._agent_key()
         scheme, _, given = (request.headers.get("Authorization") or "").partition(" ")
         key = self._key()
-        if not key or scheme.lower() != "bearer" or not hmac.compare_digest(given.strip().encode("utf-8", "replace"), key.encode()):
+        sent = given.strip().encode("utf-8", "replace") if scheme.lower() == "bearer" else b""
+        if agent_key and hmac.compare_digest(sent, agent_key.encode()):
+            # An agent often has a command line too. Its key must not open what its access level closes.
+            if urlsplit(request.path).path.rstrip("/") != "/mcp":
+                raise ApiError(403, "This key is for AI agents and works only at /mcp")
+            return
+        if not key or not hmac.compare_digest(sent, key.encode()):
             raise ApiError(401, "Send the key from Settings in the header: Authorization: Bearer KEY")
 
     def _arguments(self, request: BaseHTTPRequestHandler, method: str, query: str) -> Dict[str, Any]:

@@ -291,7 +291,7 @@ Item {
                     }
                     RowLayout {
                         width: parent.width; spacing: 6
-                        Text { Layout.fillWidth: true; text: qsTr("Step settings"); color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
+                        Text { Layout.fillWidth: true; text: qsTr("Step"); elide: Text.ElideRight; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
                         PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Copy"); secondary: true; enabled: scenariosBridge.canManage && scenariosBridge.selectedStepIndex > 0; onClicked: scenariosBridge.duplicateStep() }
                         PrimaryButton { Layout.preferredHeight: 32; Layout.preferredWidth: 34; icon: "trash"; text: ""; tooltip: qsTr("Delete step"); secondary: true; enabled: scenariosBridge.canManage && scenariosBridge.selectedStepIndex > 0; onClicked: root.confirmDeleteStep() }
                     }

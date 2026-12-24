@@ -20,7 +20,7 @@ from app.core.browser_interface import BrowserInterface
 from app.services.ai_agent.llm import LLMClient, LLMConfig, configured_llm_config
 from app.services.ai_agent.loop import DOM_JS_PATH, AgentSession, check_navigation_url, save_transcript
 from app.services.run_history import RunHistory
-from app.services.ai_agent.to_steps import compile_workflow, scenario_description, session_to_scenario_steps, steps_summary
+from app.services.ai_agent.to_steps import compile_workflow, scenario_description, session_to_scenario_steps
 from app.services.proxy_policy import account_proxy
 from app.services.server_client import ServerClient, get_server_session
 from app.services.profile_trash import make_room
@@ -795,7 +795,7 @@ class AIBridge(QObject):
         elif was_validation:
             pass
         elif self._draft_steps:
-            self._status = f"{self._outcome or 'Session finished'} / {steps_summary(self._draft_steps)}"
+            self._status = _outcome_text(self._outcome, len(self._draft_steps) - 1)
         else:
             self._status = "Session finished"
         self.changed.emit()
@@ -913,6 +913,13 @@ class AIBridge(QObject):
             loop.call_soon_threadsafe(task.cancel)
         if self._thread is not None:
             self._thread.join(timeout=10)
+
+
+def _outcome_text(outcome: str, steps: int) -> str:
+    """How the task ended, in words."""
+    words = {"success": "Done", "partial": "Done in part", "failed": "The answer was not found", "max_steps": "Stopped: too many steps",
+             "timeout": "Stopped: it took too long", "stopped": "Stopped by you", "error": "Stopped by an error"}
+    return f"{words.get(outcome, 'Finished')}. Steps in the draft: {max(0, steps)}"
 
 
 def _event_status(event, rows):
