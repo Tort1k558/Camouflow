@@ -5,7 +5,7 @@ import pytest
 
 from app.core import glint_device, glint_launch
 from app.core.glint_device import gpu_argument, gpu_choices, host_gpu, scale_choices, scaled_screen
-from app.core.glint_install import supports_whole_device
+from app.core.glint_install import supports_chrome_name, supports_whole_device
 from app.core.glint_launch import DEVICE_FILE, GlintDevice, profile_device, whole_device_arguments
 
 HOST = ("1002", "73df")
@@ -64,7 +64,7 @@ def test_new_profiles_differ_and_stay_the_same(tmp_path, computer):
     assert (device.gpu, device.scale) == ("", 0)
 
 
-@pytest.mark.parametrize("change", [{"gpu": 5}, {"gpu": "x" * 81}, {"scale": 110}, {"scale": True}, {"scale": 50}])
+@pytest.mark.parametrize("change", [{"gpu": 5}, {"gpu": "x" * 81}, {"scale": 110}, {"scale": True}, {"scale": 50}, {"chrome": 1}])
 def test_a_damaged_choice_is_made_again(tmp_path, computer, change):
     (tmp_path / DEVICE_FILE).write_text(json.dumps({"text_gamma": 180, "text_contrast": 5, "threads": 4, "memory": 8, **change}), encoding="utf-8")
     assert profile_device(tmp_path, whole=True).valid
@@ -74,6 +74,15 @@ def test_arguments(computer):
     device = GlintDevice(180, 5, 4, 8, gpu="73ef:AMD Radeon RX 6650 XT", scale=125)
     assert whole_device_arguments(device, False) == ("--camouflow-gpu=000073DF>000073EF>AMD Radeon RX 6650 XT", "--force-device-scale-factor=1.25")
     assert whole_device_arguments(device, True) == ("--camouflow-gpu=000073DF>000073EF>AMD Radeon RX 6650 XT",)
+    assert whole_device_arguments(GlintDevice(180, 5, 4, 8, chrome=True), False) == ("--camouflow-chrome-brand",)
+
+
+def test_the_name_is_given_at_creation_and_never_changes(tmp_path, computer):
+    new, old = tmp_path / "new", tmp_path / "old"
+    new.mkdir()
+    old.mkdir()
+    assert not profile_device(old, whole=True).chrome and not profile_device(old, whole=True, chrome=True).chrome
+    assert profile_device(new, whole=True, chrome=True).chrome and profile_device(new).chrome
 
 
 @pytest.mark.parametrize("content, expected", [('{"native_version": "1.1.0"}', True), ('{"native_version": "1.10.0"}', True), ('{"native_version": "2.0.0"}', True),
@@ -82,6 +91,7 @@ def test_only_a_browser_with_support_gets_them(tmp_path, content, expected):
     if content is not None:
         (tmp_path / "native-release.json").write_text(content, encoding="utf-8")
     assert supports_whole_device(tmp_path / "chrome.exe") is expected
+    assert supports_chrome_name(tmp_path / "chrome.exe") is (expected and "1.1.0" not in content)
 
 
 def test_the_card_of_this_computer_is_read():

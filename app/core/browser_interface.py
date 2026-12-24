@@ -581,7 +581,7 @@ class BrowserInterface:
         from .glint_launch import for_launch, host_screen, profile_device, whole_device_arguments
         from .native.configuration import NativeConfiguration
         from .extensions import enabled_paths
-        from .glint_install import resolve_executable, supports_whole_device
+        from .glint_install import resolve_executable, supports_chrome_name, supports_whole_device
         from .native.runtime import NativeRuntime
 
         if self._native_runtime is not None and self._native_runtime.has_resources:
@@ -610,7 +610,7 @@ class BrowserInterface:
             locale = await asyncio.to_thread(self._detect_proxy_locale) or ""
             timezone = await asyncio.to_thread(self._detect_browser_timezone) or ""
         whole = await asyncio.to_thread(supports_whole_device, executable)
-        device = await asyncio.to_thread(profile_device, self.profile_root, None, whole)
+        device = await asyncio.to_thread(profile_device, self.profile_root, None, whole, supports_chrome_name(executable))
         configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
                                    device=device,
                                    screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,

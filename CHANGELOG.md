@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.5.5 - 2026-12-24
+
+Glint behaves like ordinary Chrome: it asks for permissions and uses the same name.
+
+- **Glint asks for permissions like any browser.** It refused the camera, microphone, location, notifications and
+  clipboard to every site before asking. You could not allow them, and sites could notice it.
+- **Glint 1.2 introduces itself as ordinary Chrome.** New profiles send the same browser names as Google Chrome and
+  list the same voices. Profiles you already have keep their name.
+
 ## 0.5.4 - 2026-12-24
 
 Glint profiles on one computer no longer share a graphics card and screen.

@@ -38,33 +38,36 @@ class GlintDevice:
     # Profiles made before Glint 1.1 have neither and keep the card and scale of the computer.
     gpu: str = ""
     scale: int = 0
+    # Whether the browser introduces itself as Google Chrome (since Glint 1.2) or only as Chromium.
+    chrome: bool = False
 
     @property
     def valid(self) -> bool:
-        return (type(self.gpu) is str and len(self.gpu) <= 80 and type(self.scale) is int and (self.scale == 0 or self.scale in range(100, 501, 25))
+        return (type(self.chrome) is bool and type(self.gpu) is str and len(self.gpu) <= 80 and type(self.scale) is int and (self.scale == 0 or self.scale in range(100, 501, 25))
                 and all(type(value) is int for value in (self.text_gamma, self.text_contrast, self.threads, self.memory))
                 and self.text_gamma in _GAMMA and self.text_contrast in _CONTRAST and (self.threads, self.memory) in _HARDWARE)
 
 
-def profile_device(profile_root: Path, host_threads: int | None = None, whole: bool = False) -> GlintDevice:
+def profile_device(profile_root: Path, host_threads: int | None = None, whole: bool = False, chrome: bool = False) -> GlintDevice:
     """The device of one profile, chosen once.
 
     Canvas text differs between profiles because it is drawn differently. Changing pixels after
     drawing would be visible to a page that reads back an image it has just written. Hardware is
     never above this computer's: a page can measure that a claimed core does not exist.
-    `whole` also chooses a graphics card and a display scale; the browser must support them.
+    `whole` also chooses a graphics card and a display scale, `chrome` the name of ordinary Chrome;
+    the browser must support them. A name that sites have already seen does not change.
     """
     path = Path(profile_root) / DEVICE_FILE
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        device = GlintDevice(**{field.name: data[field.name] for field in fields(GlintDevice) if field.name in data or field.name not in ("gpu", "scale")})
+        device = GlintDevice(**{field.name: data[field.name] for field in fields(GlintDevice) if field.name in data or field.name not in ("gpu", "scale", "chrome")})
         if device.valid:
             return device
     except (OSError, ValueError, KeyError, TypeError):
         pass
     available = host_threads or os.cpu_count() or 4
     threads, memory = random.choice([pair for pair in _HARDWARE if pair[0] <= available] or [_HARDWARE[0]])
-    device = GlintDevice(random.choice(_GAMMA), random.choice(_CONTRAST), threads, memory)
+    device = GlintDevice(random.choice(_GAMMA), random.choice(_CONTRAST), threads, memory, chrome=chrome)
     if whole:
         cards = [f"{identifier}:{name}" for identifier, name in gpu_choices(host_gpu())]
         device = replace(device, gpu=random.choice(cards or [""]), scale=random.choice(scale_choices(host_screen())))
@@ -99,7 +102,8 @@ def whole_device_arguments(device: GlintDevice, hidden: bool) -> tuple[str, ...]
     card = gpu_argument(host_gpu(), device.gpu) if device.gpu else ""
     # A hidden browser gets its scale together with its screen.
     scale = f"--force-device-scale-factor={device.scale / 100:g}" if device.scale and not hidden else ""
-    return tuple(argument for argument in (card, scale) if argument)
+    name = "--camouflow-chrome-brand" if device.chrome else ""
+    return tuple(argument for argument in (card, scale, name) if argument)
 
 
 def accept_languages(locale: str) -> str:
@@ -123,6 +127,10 @@ class GlintLaunch(NativeConfiguration):
         # Playwright would override the language in documents but not in workers, which sites can
         # compare. The command line sets it for the whole browser instead.
         del options["locale"]
+        if not options["permissions"]:
+            # An empty list means "deny everything" to the driver: sites saw a browser that refuses the
+            # camera, location and notifications before asking, and a person could not allow them.
+            del options["permissions"]
         if self.real_window:
             # An emulated screen smaller than the browser window is impossible on a real computer.
             for key in _EMULATED_GEOMETRY:

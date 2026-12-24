@@ -1,0 +1,83 @@
+diff --git a/chrome/browser/extensions/component_loader.cc b/chrome/browser/extensions/component_loader.cc
+index e88059b8615c6012df056e22c393baf6209b9d17..d87398c5088f37f1c5635e3fd5227205531f08a3 100644
+--- a/chrome/browser/extensions/component_loader.cc
++++ b/chrome/browser/extensions/component_loader.cc
+@@ -780,6 +780,14 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
+   }
+ #endif  // BUILDFLAG(ENABLE_HANGOUT_SERVICES_EXTENSION)
+ 
++#if !BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
++  // Pages can list voices. Ordinary Chrome has those of this extension, also
++  // when a driver turns the other background extensions off.
++  if (command_line->HasSwitch("camouflow-chrome-brand")) {
++    AddNetworkSpeechSynthesisExtension();
++  }
++#endif
++
+   if (should_disable_background_extensions) {
+     return;
+   }
+diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
+index a3e4776f01b3a1a01370954908982d2af294c9a1..57951d219978b3bb8e103381a5df4f741894b70a 100644
+--- a/components/embedder_support/user_agent_utils.cc
++++ b/components/embedder_support/user_agent_utils.cc
+@@ -161,6 +161,13 @@ const blink::UserAgentBrandList GetUserAgentBrandList(
+   std::optional<std::string> brand;
+ #if !BUILDFLAG(CHROMIUM_BRANDING)
+   brand = version_info::GetProductName();
++#else
++  // The list ordinary Chrome sends. Few people use a browser that calls itself
++  // only "Chromium", and every request carries this name.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "camouflow-chrome-brand")) {
++    brand = "Google Chrome";
++  }
+ #endif
+ 
+   std::string brand_version =
+diff --git a/content/browser/speech/tts_controller_impl.cc b/content/browser/speech/tts_controller_impl.cc
+index c82e2c880b3afd908c059b7a3bab10f4b0077bb6..b32e8e6396de27fb49b2921b9a63942051a3a106 100644
+--- a/content/browser/speech/tts_controller_impl.cc
++++ b/content/browser/speech/tts_controller_impl.cc
+@@ -12,6 +12,7 @@
+ #include <string_view>
+ #include <vector>
+ 
++#include "base/command_line.h"
+ #include "base/containers/queue.h"
+ #include "base/functional/bind.h"
+ #include "base/i18n/language_tag.h"
+@@ -645,6 +646,33 @@ void TtsControllerImpl::SpeakNow(std::unique_ptr<TtsUtterance> utterance) {
+     voice.lang = utterance->GetLang();
+   }
+ 
++  // The voices of Google are listed as in ordinary Chrome but need its private
++  // key: without one the page waits forever and blocks later speech. A voice
++  // of this computer speaks instead, and the text does not leave it.
++  if (!voice.native && voice.remote && voice.name.starts_with("Google") &&
++      base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "camouflow-chrome-brand")) {
++    const std::string language = voice.lang.substr(0, 2);
++    VoiceData local;
++    local.native = true;
++    local.lang = voice.lang;
++    bool found = false;
++    for (const VoiceData& candidate : voices) {
++      if (!candidate.native) {
++        continue;
++      }
++      const bool same_language = candidate.lang.starts_with(language);
++      if (!found || same_language) {
++        local = candidate;
++        found = true;
++      }
++      if (same_language) {
++        break;
++      }
++    }
++    voice = local;
++  }
++
+   UpdateUtteranceDefaults(utterance.get());
+ 
+   GetTtsPlatform()->WillSpeakUtteranceWithVoice(utterance.get(), voice);

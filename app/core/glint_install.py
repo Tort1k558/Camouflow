@@ -40,9 +40,9 @@ class GlintRelease:
 # Set together with the published package. None means this build of the app offers no download.
 RELEASE: Optional[GlintRelease] = GlintRelease(
     "159.0.8154.113",
-    "https://github.com/Tort1k558/Camouflow/releases/download/glint-159.0.8154.113-r2/glint-159.0.8154.113-r2-windows-x64.tar.gz",
-    "a9600ebc3ecc9f4c52d5ab8d2a65dcb9b73cbde835024ce5c8d48d85632d0157",
-    209982777,
+    "https://github.com/Tort1k558/Camouflow/releases/download/glint-159.0.8154.113-r3/glint-159.0.8154.113-r3-windows-x64.tar.gz",
+    "37a982775b48777395112c11ab2fc2b24330a7f86968fda285eaf39efcdb96bd",
+    209980279,
 )
 
 
@@ -73,11 +73,20 @@ def installed() -> Optional[dict]:
 
 def supports_whole_device(executable: Path) -> bool:
     """Glint 1.1 and later can report another graphics card and keeps the screen right at any scale."""
+    return _build(executable) >= (1, 1)
+
+
+def supports_chrome_name(executable: Path) -> bool:
+    """Glint 1.2 and later can introduce itself as ordinary Chrome does."""
+    return _build(executable) >= (1, 2)
+
+
+def _build(executable: Path) -> tuple[int, ...]:
     try:
         metadata = json.loads((Path(executable).parent / "native-release.json").read_text(encoding="utf-8"))
-        return tuple(int(part) for part in str(metadata["native_version"]).split(".")[:2]) >= (1, 1)
+        return tuple(int(part) for part in str(metadata["native_version"]).split(".")[:2])
     except (OSError, ValueError, KeyError, TypeError):
-        return False
+        return ()
 
 
 def update_available() -> bool:

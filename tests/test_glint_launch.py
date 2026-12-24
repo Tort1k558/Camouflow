@@ -66,6 +66,11 @@ def test_every_engine_setting_is_carried_into_the_launch():
     assert result.privacy_policy is configuration.privacy_policy
 
 
+def test_sites_may_ask_for_permissions_like_in_any_browser():
+    assert "permissions" not in launch().context_options()
+    assert launch(NativeConfiguration(permissions=("camera",))).context_options()["permissions"] == ["camera"]
+
+
 def test_language_is_set_for_the_whole_browser_not_only_for_documents():
     for headless in (False, True):
         result = launch(headless=headless)
