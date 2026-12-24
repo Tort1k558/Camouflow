@@ -573,8 +573,7 @@ class UserBridge(QObject):
         self.syncCloudWorkspace()
 
     @pyqtSlot()
-    @pyqtSlot(bool)
-    def syncCloudWorkspace(self, upload_cookies: bool = False) -> None:  # noqa: N802
+    def syncCloudWorkspace(self) -> None:  # noqa: N802
         client = ServerClient()
         if not client.configured:
             self._notify("Select a cloud team first")
@@ -586,7 +585,7 @@ class UserBridge(QObject):
 
         def worker() -> None:
             try:
-                result = CloudWorkspaceSync(client).sync(upload_cookies=bool(upload_cookies))
+                result = CloudWorkspaceSync(client).sync()
                 self.cloudSyncFinished.emit({"uploaded": result.uploaded, "downloaded": result.downloaded, "conflicts": result.conflicts, "conflict_items": result.conflict_items}, "")
             except Exception as exc:
                 self.cloudSyncFinished.emit({}, str(exc))

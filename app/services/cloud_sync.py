@@ -73,9 +73,8 @@ class CloudWorkspaceSync:
         self.state = self._load_state()
 
     @_sync_operation
-    def sync(self, upload_cookies: bool = False) -> CloudSyncResult:
+    def sync(self) -> CloudSyncResult:
         result = CloudSyncResult(conflict_items=self.pending_conflicts())
-        self._upload_cookies = bool(upload_cookies)
         self._sync_proxies(result)
         self._sync_profiles(result)
         self._sync_scenarios(result)
@@ -219,17 +218,6 @@ class CloudWorkspaceSync:
         records = self._resource_state(resource)
         records[key] = {"remote_id": remote_id, "local_hash": self._fingerprint(payload), "remote_hash": self._fingerprint(self._remote_payload(resource, row)), "normalized": True}
         self._save_state()
-
-    def _cookie_snapshot(self, profile_name: str) -> str:
-        """Read the profile cookie jar as JSON (opt-in upload)."""
-        try:
-            from app.ui.bridge.profiles import (
-                ProfilesBridge,  # local import avoids a cycle
-            )
-            rows = ProfilesBridge._read_cookie_rows(profile_name)
-            return json.dumps(rows, ensure_ascii=False) if rows else ""
-        except Exception:
-            return ""
 
     def _load_state(self) -> dict[str, Any]:
         try:
@@ -442,10 +430,6 @@ class CloudWorkspaceSync:
                 continue
             local_names.add(name)
             payload = self._profile_payload(account, proxy_ids.get(self._proxy_value(account)) or None)
-            if getattr(self, "_upload_cookies", False):
-                snapshot = self._cookie_snapshot(name)
-                if snapshot:
-                    payload.setdefault("settings", {})["cookies_snapshot"] = snapshot
             self._merge("profiles", name, payload, remote, self.client.create_profile, self.client.update_profile, result)
         records = self._resource_state("profiles")
         proxy_values = {str(row.get("id") or ""): str(row.get("value") or "") for row in self.client.proxies()}

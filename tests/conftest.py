@@ -1101,12 +1101,13 @@ def surface_sources_before_retained(tmp_path, worker_sources_before_integration,
 
 
 @pytest.fixture
-def historical_source_newlines(host_sources_before_worker_r17, host_sources_before_diagnostic_coverage, host_sources_before_native_live_provider, host_sources_before_environment_media, host_sources_before_desktop_build_paths):
+def historical_source_newlines(host_sources_after_evidence, host_sources_before_worker_r17, host_sources_before_diagnostic_coverage, host_sources_before_native_live_provider, host_sources_before_environment_media, host_sources_before_desktop_build_paths):
     root = Path(__file__).resolve().parents[1]
     manifest = json.loads((root / 'native/drafts/environment/historical-source-newlines.json').read_bytes())
     assert manifest['schema'] == 1
     result = {}
-    reconstructed = {**host_sources_before_worker_r17['sources'], **host_sources_before_diagnostic_coverage,
+    # Product changes made after the measurement come first; older, more exact records override them.
+    reconstructed = {**host_sources_after_evidence['sources'], **host_sources_before_worker_r17['sources'], **host_sources_before_diagnostic_coverage,
                      **host_sources_before_native_live_provider, **host_sources_before_environment_media, **host_sources_before_desktop_build_paths}
     for record in manifest['sources']:
         name = record['source']

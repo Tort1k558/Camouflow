@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+- **"Sync + cookies" is gone.** It sent the cookies of your profiles to the team server, where nothing
+  used them and every member could read them. The server no longer accepts them from older versions
+  either. Ordinary sync never included cookies.
+
 ## 0.4.20 - 2026-12-24
 
 Teams work in the app for every role, and many profiles can be changed at once.

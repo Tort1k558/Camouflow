@@ -124,13 +124,6 @@ Flickable {
                 onClicked: syncConfirm.ask("Synchronize all local profiles, proxies and scenarios with team " + root.bridge.selectedTeamId + " at " + root.bridge.serverUrl + "? This links local data to this team.", function() { root.bridge.syncCloudWorkspace() })
             }
             PrimaryButton {
-                text: "Sync + cookies"
-                icon: "cookie"
-                secondary: true
-                enabled: root.bridge ? root.bridge.canManageCloud : false
-                onClicked: syncConfirm.ask("Upload local data AND browser cookies to team " + root.bridge.selectedTeamId + " at " + root.bridge.serverUrl + "? Cookies can grant access to signed-in accounts.", function() { root.bridge.syncCloudWorkspace(true) })
-            }
-            PrimaryButton {
                 text: root.bridge && root.bridge.conflictCount > 0 ? "Conflicts (" + root.bridge.conflictCount + ")" : "Conflicts"
                 icon: "link"
                 secondary: true
