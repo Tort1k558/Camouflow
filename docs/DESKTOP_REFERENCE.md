@@ -113,6 +113,32 @@ The desktop lives in `app/` and its CI runs from this repository. The optional b
 
 `build.bat` writes a separate timestamped release under `dist/` and never deletes previous builds or stops running browsers. Portable data lives beside the executable; upgrading the executable does not migrate it automatically. Stop the application and back up `settings/`, `profiles/`, `scenaries/` and `outputs/` before transferring a portable workspace.
 
+### Remote runs
+
+**Settings → Remote runs** lets this computer accept runs you start in the team console
+(`/console/remote`), on a schedule or through the API. It is off by default and is remembered separately
+for every account and team.
+
+- The application asks the server for work every 15 seconds and must stay open. No port is opened.
+- A computer receives only the runs of the person signed in on it.
+- A scenario with Python code runs only after it was approved in the application on that computer.
+- If the queue is paused while other runs wait in it, remote runs wait too.
+- A run nobody took in 24 hours expires. After a closed application a started run is marked interrupted
+  and is not repeated by itself. A missed schedule runs once when the application opens.
+
+Scripts use a key from the console (**API keys**):
+
+```
+POST /api/v1/teams/<team id>/remote/jobs
+Authorization: Bearer cfk_...
+{"scenario": "Watch prices", "tag": "shops", "inputs": {"url": "https://shop.example"}}
+```
+
+Send `profiles` with a list of names instead of `tag` to choose them one by one. The answer contains
+`batch_id`; `GET` the same address with `?batch_id=` returns the results, and
+`POST .../remote/jobs/cancel?batch_id=` stops the runs. A key can start, stop and read your runs and
+nothing else.
+
 ### Shared sign-ins
 
 **Account → Shared sign-ins** lets a teammate open a team profile already signed in to its sites.

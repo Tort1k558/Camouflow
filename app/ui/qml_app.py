@@ -23,6 +23,7 @@ from app.version import APP_VERSION
 from app.ui.bridge.logs import LogsBridge
 from app.ui.bridge.operations import OperationsBridge
 from app.ui.bridge.recorder import RecorderBridge
+from app.ui.bridge.remote import RemoteBridge
 from app.ui.bridge.api import ApiBridge
 from app.ui.bridge.downloads import DownloadBridge
 from app.ui.bridge.extensions import ExtensionsBridge
@@ -89,12 +90,14 @@ class QmlApplication:
         self.user = UserBridge(self.state)
         self.dashboard = DashboardBridge(self.profiles, self.state)
         self.api = ApiBridge(self.profiles, self.scenarios, self.operations, self.state)
+        self.remote = RemoteBridge(self.operations, self.scenarios, self.state)
         self.updates = UpdateBridge(self._work_in_progress, self.state)
         self._connect_messages()
         self._install_context()
         self._install_icon()
         QTimer.singleShot(4000, self.user.maybeAutoSync)
         self.app.aboutToQuit.connect(self.api.shutdown)
+        self.app.aboutToQuit.connect(self.remote.shutdown)
         self.app.aboutToQuit.connect(self.updates.shutdown)
         self.app.aboutToQuit.connect(self.glint.shutdown)
         self.app.aboutToQuit.connect(self.profiles.shutdown)
@@ -155,6 +158,7 @@ class QmlApplication:
         context.setContextProperty("glintBridge", self.glint)
         context.setContextProperty("extensionsBridge", self.extensions)
         context.setContextProperty("apiBridge", self.api)
+        context.setContextProperty("remoteBridge", self.remote)
         context.setContextProperty("updateBridge", self.updates)
         context.setContextProperty("downloadBridge", self.downloads)
         context.setContextProperty("trashBridge", self.trash)

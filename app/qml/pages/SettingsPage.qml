@@ -73,6 +73,36 @@ Flickable {
         }
 
         SettingsSection {
+            objectName: "remoteSection"
+            width: parent.width
+            height: remoteBody.implicitHeight + 96
+            title: "Remote runs"
+            subtitle: "Start scenarios on this computer from the team console, on a schedule or from your scripts"
+            icon: "play"
+            accent: Theme.primary
+            Column {
+                id: remoteBody
+                width: parent.width
+                spacing: 12
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    Text { text: "Accept my runs on this computer"; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    PlainCheckBox { objectName: "remoteEnabled"; Accessible.name: "Remote runs"; enabled: remoteBridge.available; checked: remoteBridge.enabled; onToggled: remoteBridge.setEnabled(checked) }
+                }
+                Text {
+                    objectName: "remoteStatus"
+                    width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 11
+                    color: remoteBridge.error !== "" ? Theme.danger : Theme.muted
+                    text: !remoteBridge.available ? "Sign in on the Account page first: runs come from your team."
+                          : remoteBridge.error !== "" ? remoteBridge.error
+                          : remoteBridge.enabled ? "Working as " + remoteBridge.computer + ". Keep the application open. Only runs you start yourself come here, not those of your teammates."
+                          : "Only runs you start yourself will come here, not those of your teammates. The application must be open."
+                }
+                PrimaryButton { visible: remoteBridge.enabled; text: "Open the console"; secondary: true; onClicked: Qt.openUrlExternally("https://camouflow.site/console/remote") }
+            }
+        }
+
+        SettingsSection {
             width: parent.width
             height: apiBody.implicitHeight + 96
             title: "Local API"

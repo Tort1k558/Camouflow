@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+- **Start scenarios on your computer from anywhere.** Turn on Remote runs in Settings, then start a scenario
+  from the team console on a phone, on a schedule, or from your own script with an API key. The result comes
+  back to the console. The computer asks for work itself, so nothing has to be opened in the firewall. Only
+  your own runs arrive, never those of your teammates.
 - **A teammate opens a profile already signed in.** Turn on Shared sign-ins on the Account page and send
   the team key to your teammates. When a profile closes, its cookies are encrypted on your computer and
   saved for the team; the next person gets them when they open it. The server never has the key and cannot
