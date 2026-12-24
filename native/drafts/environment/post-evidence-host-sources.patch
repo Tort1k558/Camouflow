@@ -594,7 +594,16 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
 diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
 --- a/app/services/ai_agent/actions.py
 +++ b/app/services/ai_agent/actions.py
-@@ -108,7 +108,10 @@ def validate_action(payload: Any, element_count: int = 250) -> Dict[str, Any]:
+@@ -13,6 +13,8 @@ import json
+ import re
+ from typing import Any, Dict, List, Optional, Tuple
+ 
++from app.core.page_actions import set_checked
++
+ TEXT_IS_RE = re.compile(r"^([a-zA-Z][\w-]*):text-is\((.*)\)$", re.DOTALL)
+ 
+ ALLOWED_KEYS = {
+@@ -108,7 +110,10 @@ def validate_action(payload: Any, element_count: int = 250) -> Dict[str, Any]:
          action["seconds"] = float(seconds)
          unknown -= {"seconds"}
      elif name == "extract":
@@ -606,7 +615,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
          action["variable"] = _require_str(payload, "variable", 50)
          if action["variable"] in {"name", "timestamp", "cookies"}:
              raise ActionError("Output variable is reserved by the scenario engine")
-@@ -117,7 +120,9 @@ def validate_action(payload: Any, element_count: int = 250) -> Dict[str, Any]:
+@@ -117,7 +122,9 @@ def validate_action(payload: Any, element_count: int = 250) -> Dict[str, Any]:
          action["format"] = payload.get("format", "text")
          if action["format"] not in {"text", "table"}:
              raise ActionError("Extraction format must be text or table")
@@ -617,7 +626,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
      elif name == "ask_user":
          action["question"] = _require_str(payload, "question", 500)
          unknown -= {"question"}
-@@ -152,6 +157,7 @@ def action_protocol_prompt() -> str:
+@@ -152,6 +159,7 @@ def action_protocol_prompt() -> str:
          '- {"name":"scroll","direction":"down","amount":600} — scroll the page\n'
          '- {"name":"wait","seconds":2} — wait for content to load\n'
          '- {"name":"extract","index":<int>,"variable":"result","format":"text"} ? extract visible text; format=table for a HTML table with unique headers\n'
@@ -625,7 +634,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
          '- {"name":"find","text":"phrase"} ? scroll to matching page text\n'
          '- {"name":"ask_user","question":"..."} ? pause for help or missing information\n'
          '- {"name":"done","status":"success|partial|failed","result":"<final answer for the user>"} — task complete; ALWAYS use this to finish\n'
-@@ -213,8 +219,10 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
+@@ -213,8 +221,10 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
      elif name == "click":
          element = elements[action["index"]]
          url_before = page.url
@@ -638,7 +647,16 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
          await _settle(page)
          if _normalized_url(page.url) != _normalized_url(url_before):
              steps.append({"action": "wait_for_load_state", "state": "domcontentloaded"})
-@@ -252,7 +260,15 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
+@@ -240,7 +250,7 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
+         steps.append({"action": "select_option", "selector": element["selector"], "value": action["value"]})
+     elif name == "set_checked":
+         element = elements[action["index"]]
+-        await page.locator(element["selector"]).set_checked(action["checked"], timeout=10000)
++        await set_checked(page.locator(element["selector"]), action["checked"], timeout=10000)
+         steps.append({"action": "set_checked", "selector": element["selector"], "value": "true" if action["checked"] else "false"})
+     elif name == "press":
+         await page.keyboard.press(action["key"])
+@@ -252,7 +262,15 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
          await asyncio.sleep(action["seconds"])
          steps.append({"action": "sleep", "seconds": action["seconds"]})
      elif name == "extract":
@@ -1032,6 +1050,26 @@ diff --git a/app/services/steps/data.py b/app/services/steps/data.py
          if step.get("require_nonempty") and not str(content or "").strip():
              return StepResult.stop("Required extraction result is empty")
          if content is None:
+diff --git a/app/services/steps/interaction.py b/app/services/steps/interaction.py
+--- a/app/services/steps/interaction.py
++++ b/app/services/steps/interaction.py
+@@ -1,5 +1,7 @@
+ from typing import Dict
+ 
++from app.core.page_actions import set_checked
++
+ from .base import StepResult
+ 
+ 
+@@ -46,7 +48,7 @@ class InteractionSteps:
+         element = await self._locate_element(step, wait=True)
+         if element is None:
+             return StepResult.stop("Checkbox not found")
+-        await element.set_checked(value == "true")
++        await set_checked(element, value == "true")
+         return StepResult.next()
+ 
+     async def _action_press(self, step: Dict) -> StepResult:
 diff --git a/app/storage/db.py b/app/storage/db.py
 --- a/app/storage/db.py
 +++ b/app/storage/db.py

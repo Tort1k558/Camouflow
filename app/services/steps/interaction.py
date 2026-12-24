@@ -1,5 +1,7 @@
 from typing import Dict
 
+from app.core.page_actions import set_checked
+
 from .base import StepResult
 
 
@@ -46,7 +48,7 @@ class InteractionSteps:
         element = await self._locate_element(step, wait=True)
         if element is None:
             return StepResult.stop("Checkbox not found")
-        await element.set_checked(value == "true")
+        await set_checked(element, value == "true")
         return StepResult.next()
 
     async def _action_press(self, step: Dict) -> StepResult:

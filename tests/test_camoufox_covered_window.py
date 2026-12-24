@@ -6,10 +6,14 @@ from app.core.camoufox_options import KEEP_DRAWING, finalize
 NAME = "widget.windows.window_occlusion_tracking.enabled"
 
 
-def test_every_launch_keeps_drawing_when_covered():
+def test_every_launch_keeps_drawing_when_covered(monkeypatch):
+    import camoufox.utils
+
+    # The wrapper itself needs an installed browser, which a build server does not have.
+    monkeypatch.setattr(camoufox.utils, "launch_options", lambda **given: {"env": {"CAMOU_CONFIG_1": "{}"}, "firefox_user_prefs": {**given["firefox_user_prefs"], "other": 1}})
     assert KEEP_DRAWING == {NAME: False}
-    options = finalize({"headless": True, "os": "windows", "i_know_what_im_doing": True})["from_options"]
-    assert options["firefox_user_prefs"][NAME] is False and len(options["firefox_user_prefs"]) > 1
+    options = finalize({"headless": True, "os": "windows"})["from_options"]
+    assert options["firefox_user_prefs"] == {NAME: False, "other": 1}
 
 
 @pytest.mark.parametrize("more", [{"fonts": ["Arial"]}, {"headless": "virtual"}])

@@ -14,6 +14,8 @@ Several visible profiles work reliably at the same time.
   the first click in the lower one never ended. Hidden profiles were not affected.
 - **A Glint profile no longer stays broken after a slow first start.** If the very first start took too long, for
   example on a busy hard disk, the profile refused to open ever again. Such profiles open now.
+- **A checkbox step makes sure the checkbox is set.** In CloakBrowser the humanized mouse sometimes missed it, and the
+  step still counted as done. Now it tries again and reports an error if nothing helps.
 
 ## 0.6.1 - 2026-12-24
 

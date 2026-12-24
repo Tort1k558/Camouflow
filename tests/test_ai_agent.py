@@ -133,7 +133,11 @@ class FakeLocator:
     async def select_option(self, value, timeout=None):
         self.page.performed.append(("select", self.selector, value))
 
+    async def is_checked(self):
+        return self.now_checked
+
     async def set_checked(self, checked, timeout=None):
+        self.now_checked = checked
         self.page.performed.append(("check", self.selector, checked))
 
 
