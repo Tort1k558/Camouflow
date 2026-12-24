@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+## 0.5.1 - 2026-12-24
+
+Work from your team arrives in the app and starts with one button.
+
 - **Assignments in the app.** Work your team gave you has its own page with a number in the menu. Choose
   profiles and press Start: the scenario runs on this computer, results are linked by themselves, and after
   success the assignment goes to review. Managers accept or send work back in the same place.

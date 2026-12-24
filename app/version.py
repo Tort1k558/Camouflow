@@ -7,4 +7,4 @@ shows it in the window title.
 
 from __future__ import annotations
 
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.5.1"
