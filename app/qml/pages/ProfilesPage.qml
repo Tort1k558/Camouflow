@@ -12,6 +12,8 @@ Item {
     property var contextActions: ({})
     property string editingProfile: ""
     property string contextProfile: ""
+    property bool teamNotes: false
+    readonly property var labelValues: ["", "new", "warming", "ready", "check", "blocked"]
     property string profileSettingsTab: "profile"
     property var loadedTabs: ({})
     property bool cookiesLoading: false
@@ -42,6 +44,8 @@ Item {
         editName.text = data.name || profileName
         editStage.text = data.stage || ""
         editNote.text = data.note || ""
+        teamNotes = data.team_notes === true
+        editLabel.currentIndex = Math.max(0, labelValues.indexOf(data.label || ""))
         loadedTabs = ({})
         cookiesLoading = false
         proxyChoices = profilesBridge.proxyOptions()
@@ -126,7 +130,7 @@ Item {
         if (profileSettingsTab === "cookies") return saveCookieDraft()
         var choice = proxyChoices[editProxyChoice.currentIndex] || {}
         var form = JSON.stringify({
-            name: editName.text, stage: editStage.text, note: editNote.text, engine: editingEngine,
+            name: editName.text, stage: editStage.text, note: editNote.text, label: labelValues[editLabel.currentIndex], engine: editingEngine,
             pool: choice.pool || "", proxy: editProxyChoice.currentIndex > 0 ? choice.value : editProxy.text,
             locale: editLocale.text, timezone: editTimezone.text, user_agent: editUserAgent.text,
             webgl_vendor: editWebgl.text, hardware_concurrency: editCpu.text,
@@ -319,6 +323,8 @@ Item {
                     onSelectionToggled: function(selected) { operationsBridge.selectProfile(model.name, selected) }
                     name: model.name
                     note: model.note
+                    label: model.label
+                    labelTone: model.labelTone
                     ident: model.id
                     browser: model.browser
                     proxy: model.proxy
@@ -617,13 +623,15 @@ Item {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 7
-                                visible: !appState.cloudEnabled
-                                Text { text: "Note"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                                visible: !appState.cloudEnabled || root.teamNotes
+                                Text { visible: root.teamNotes; text: "State"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                                PlainComboBox { id: editLabel; objectName: "profileState"; visible: root.teamNotes; Layout.fillWidth: true; model: ["No state", "New", "Warming up", "Ready", "Needs a check", "Blocked"]; Accessible.name: "State" }
+                                Text { text: root.teamNotes ? "Note for the team" : "Note"; color: Theme.dim; font.pixelSize: 11; font.bold: true }
                                 CodeEditor {
                                     Layout.fillWidth: true; Layout.preferredHeight: 74
                                     ScrollView {
                                         anchors.fill: parent; anchors.margins: 4; clip: true
-                                        TextArea { id: editNote; objectName: "profileNote"; color: Theme.text; placeholderText: "Anything to remember. Shown in the list, stays on this computer."; placeholderTextColor: Theme.dim; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.pixelSize: 13; background: Item {} Accessible.name: "Note" }
+                                        TextArea { id: editNote; objectName: "profileNote"; color: Theme.text; placeholderText: root.teamNotes ? "Everyone with access to the profile sees it. No passwords here." : "Anything to remember. Shown in the list, stays on this computer."; placeholderTextColor: Theme.dim; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.pixelSize: 13; background: Item {} Accessible.name: "Note" }
                                     }
                                 }
                             }

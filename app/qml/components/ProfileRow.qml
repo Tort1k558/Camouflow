@@ -8,6 +8,8 @@ Rectangle {
     id: root
     property string name: "Profile"
     property string note: ""
+    property string label: ""
+    property string labelTone: ""
     property string ident: "#0000"
     property string browser: "Camoufox"
     property string proxy: "None"
@@ -65,8 +67,13 @@ Rectangle {
             spacing: 2
             Text { textFormat: Text.PlainText; text: root.name; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
             RowLayout {
-                visible: tagText.text !== "" || root.note !== ""
+                visible: tagText.text !== "" || root.note !== "" || root.label !== ""
                 width: parent.width; spacing: 8
+                Row {
+                    visible: root.label !== ""; spacing: 5
+                    Rectangle { width: 7; height: 7; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: root.labelTone === "good" ? Theme.success : root.labelTone === "bad" ? Theme.danger : root.labelTone === "warn" ? Theme.warning : root.labelTone === "busy" ? Theme.primaryLight : Theme.border }
+                    Text { textFormat: Text.PlainText; text: root.label; color: root.labelTone === "bad" ? Theme.danger : Theme.muted; font.pixelSize: 11; font.weight: Font.DemiBold }
+                }
                 Text { id: tagText; visible: text !== ""; textFormat: Text.PlainText; text: root.tags === "#profile" ? "" : root.tags; color: Theme.primaryLight; font.pixelSize: 11 }
                 Text {
                     Layout.fillWidth: true

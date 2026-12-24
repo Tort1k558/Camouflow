@@ -60,3 +60,18 @@ def test_archive_contains_the_note_only_with_secrets(workspace):
         with zipfile.ZipFile(target) as archive:
             text = "".join(archive.read(name).decode("utf-8", "ignore") for name in archive.namelist())
         assert ("my password hint" in text) is secrets
+
+
+@pytest.mark.parametrize("supported", [True, False])
+def test_team_notes_are_kept_by_the_server_only_when_it_can(monkeypatch, supported):
+    from app.ui.bridge import profiles as module
+    row = {"id": "8f14e45f-ceea-467f-a0e6-1b2c3d4e5f60", "name": "Shop", "group_name": "Default", "browser_engine": "camoufox", "settings": {}, "proxy_id": None, **({"note": "old", "label": "check"} if supported else {})}
+    sent = []
+    client = SimpleNamespace(session=SimpleNamespace(url="https://s.test", team_id="0b2c9a52-5f0e-4a53-9a51-7f2f0d5f6a11"), proxies=lambda: [], profiles=lambda: [row], update_profile=lambda key, body: sent.append(body))
+    bridge = SimpleNamespace(_parse_proxy_value=module.ProfilesBridge._parse_proxy_value, _server_client=lambda: client)
+    account = module.ProfilesBridge._server_accounts(bridge, client)[0]
+    assert account["_notes"] == ("old" if supported else "") and account["_label"] == ("check" if supported else "")
+    form = {"note": " call Anna ", "label": "ready"}
+    written = {field: str(form[field]).strip() for field in ("note", "label")} if "note" in account["_server_profile"] else {}
+    assert written == ({"note": "call Anna", "label": "ready"} if supported else {})
+    assert module.LABELS["blocked"] == ("Blocked", "bad")

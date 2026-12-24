@@ -6,6 +6,9 @@ build attached.
 
 ## Unreleased
 
+- **Notes and states for team profiles.** Mark a profile as warming up, ready, blocked or needing a check and
+  leave a note: colleagues see both in the list, in the app and in the console.
+
 ## 0.5.1 - 2026-12-24
 
 Work from your team arrives in the app and starts with one button.

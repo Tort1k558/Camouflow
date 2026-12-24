@@ -53,6 +53,10 @@ LOCK_TTL_MINUTES = 3
 LOCK_HEARTBEAT_MS = 45_000
 
 
+# States of team profiles: text and the colour of its dot. The same list is in the console.
+LABELS = {"new": ("New", "calm"), "warming": ("Warming up", "busy"), "ready": ("Ready", "good"), "check": ("Needs a check", "warn"), "blocked": ("Blocked", "bad")}
+
+
 class ProfilesBridge(QObject):
     busyChanged = pyqtSignal()
     profileSaved = pyqtSignal(str)
@@ -69,7 +73,7 @@ class ProfilesBridge(QObject):
     def __init__(self, app_state=None, parent=None) -> None:
         super().__init__(parent)
         self._model = DictListModel([
-            "name", "note", "id", "browser", "proxy", "health", "healthTooltip", "lastActive", "status", "stage", "tags", "running", "lockedBy", "lockExpires", "startAllowed", "stopAllowed", "editAllowed", "deleteAllowed", "unlockAllowed"
+            "name", "note", "label", "labelTone", "id", "browser", "proxy", "health", "healthTooltip", "lastActive", "status", "stage", "tags", "running", "lockedBy", "lockExpires", "startAllowed", "stopAllowed", "editAllowed", "deleteAllowed", "unlockAllowed"
         ], parent=self)
         self._selection_model = DictListModel(["name"], parent=self)
         self._stages_model = DictListModel(["name", "count", "selected"], parent=self)
@@ -201,6 +205,8 @@ class ProfilesBridge(QObject):
                 "name": str(profile.get("name") or ""),
                 "stage": str(profile.get("group_name") or ""),
                 "_browser_engine": str(profile.get("browser_engine") or "camoufox"),
+                "_notes": str(profile.get("note") or ""),
+                "_label": str(profile.get("label") or ""),
                 "status": str(profile.get("status") or "idle"),
                 "lock_user_id": str(profile.get("lock_user_id") or ""),
                 "lock_user_email": str(profile.get("lock_user_email") or ""),
@@ -472,6 +478,8 @@ class ProfilesBridge(QObject):
             rows.append({
                 "name": name,
                 "note": str(acc.get("_notes") or ""),
+                "label": LABELS.get(str(acc.get("_label") or ""), ("", ""))[0],
+                "labelTone": LABELS.get(str(acc.get("_label") or ""), ("", ""))[1],
                 "id": str(acc.get("id") or f"#{index:04d}"),
                 "browser": browser_label,
                 "proxy": self._proxy_label(acc),
@@ -497,7 +505,7 @@ class ProfilesBridge(QObject):
         query = self._search_query
         self._model.set_rows(
             row for row in self._profile_rows
-            if not query or query in " ".join(str(row.get(key) or "") for key in ("name", "tags", "proxy", "note")).casefold()
+            if not query or query in " ".join(str(row.get(key) or "") for key in ("name", "tags", "proxy", "note", "label")).casefold()
         )
 
     @pyqtSlot(str)
@@ -737,6 +745,9 @@ class ProfilesBridge(QObject):
             "name": str(acc.get("name") or ""),
             "stage": str(acc.get("stage") or ""),
             "note": str(acc.get("_notes") or ""),
+            "label": str(acc.get("_label") or ""),
+            # A team server without notes would drop them silently, so the field is not offered there.
+            "team_notes": "note" in (acc.get("_server_profile") or {}),
             "proxy_host": str(acc.get("proxy_host") or ""),
             "proxy_port": "" if acc.get("proxy_port") in (None, "") else str(acc.get("proxy_port")),
             "proxy_user": str(acc.get("proxy_user") or ""),
@@ -1166,8 +1177,11 @@ class ProfilesBridge(QObject):
                     url = account_proxy(parsed)
                     match = next((p for p in client.proxies() if p.get("value") == url), None)
                     proxy_id = (match or client.create_proxy({"value": url, "group_name": "Default"}))["id"]
+                written = {}
+                if "note" in (account.get("_server_profile") or {}):
+                    written = {field: str(form[field] or "").strip() for field in ("note", "label") if field in form}
                 client.update_profile(account["id"], {"name": name, "group_name": form.get("stage") or "Default",
-                                      "browser_engine": engine, "settings": settings, "proxy_id": proxy_id})
+                                      "browser_engine": engine, "settings": settings, "proxy_id": proxy_id, **written})
             else:
                 with db._STORAGE_LOCK:
                     pools = json.loads(db_get_setting("proxy_pools") or "{}")
@@ -1175,7 +1189,7 @@ class ProfilesBridge(QObject):
                     updates = {"name": name, "stage": form.get("stage") or "", "_browser_engine": engine,
                                key: settings, "proxy_host": "", "proxy_port": None, "proxy_user": "",
                                "proxy_password": "", "proxy_scheme": "socks5", "proxy_pool": pool, **parsed}
-                    if "note" in form:  # kept on this computer; cloud profiles have no such field
+                    if "note" in form:  # kept on this computer; team profiles keep theirs on the server
                         updates["_notes"] = str(form["note"] or "").strip()
                     db_update_account(original, updates)
                     for details in pools.values():
