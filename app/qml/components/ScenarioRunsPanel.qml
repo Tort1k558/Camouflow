@@ -88,7 +88,7 @@ Flickable {
             StatusChip { status: runRow.status }
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 2
-                Text { Layout.fillWidth: true; text: runRow.scenarioName; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                Text { Layout.fillWidth: true; text: language.scenario(runRow.scenarioName, language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 Text { Layout.fillWidth: true; text: runRow.error ? language.shown(runRow.error, language.current) : runRow.profileName; textFormat: Text.PlainText; color: runRow.error ? Theme.danger : Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
             }
             Text { text: runRow.moment; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }

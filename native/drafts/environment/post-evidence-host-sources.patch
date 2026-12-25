@@ -1153,7 +1153,20 @@ diff --git a/app/services/run_queue.py b/app/services/run_queue.py
 diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
 --- a/app/services/scenario_engine.py
 +++ b/app/services/scenario_engine.py
-@@ -93,6 +93,8 @@ class ScenarioExecutor(
+@@ -30,10 +30,12 @@ from app.services.steps.helpers import LocatorSteps, TemplateSteps
+ from app.services.steps.interaction import InteractionSteps
+ from app.services.steps.navigation import NavigationSteps
+ from app.services.steps.shared import SharedSteps
++from app.services.steps.visits import VisitSteps
+ 
+ 
+ class ScenarioExecutor(
+     NavigationSteps,
++    VisitSteps,
+     InteractionSteps,
+     DataSteps,
+     SharedSteps,
+@@ -93,6 +95,8 @@ class ScenarioExecutor(
          payload = dict(account_payload or {})
          self.account_payload = payload
          for key, val in payload.items():
@@ -1162,6 +1175,15 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if key == "extra_fields" and isinstance(val, dict):
                  for ek, ev in val.items():
                      self.variables[str(ek)] = "" if ev is None else str(ev)
+@@ -653,6 +657,8 @@ class ScenarioExecutor(
+                 return await execute_script(self, step)
+             if action == "goto":
+                 return await self._action_goto(step)
++            if action == "visit_sites":
++                return await self._action_visit_sites(step)
+             if action == "wait_for_load_state":
+                 return await self._action_wait_for_load_state(step)
+             if action == "wait_element":
 diff --git a/app/services/server_client.py b/app/services/server_client.py
 --- a/app/services/server_client.py
 +++ b/app/services/server_client.py
@@ -1967,7 +1989,15 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  import asyncio
  import copy
  import json
-@@ -27,6 +28,11 @@ from app.storage import db
+@@ -14,6 +15,7 @@ from pathlib import Path
+ from PyQt6.QtCore import QThread, QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+ from PyQt6.QtGui import QDesktopServices
+ 
++from app.services import site_visits
+ from app.services.cloud_sync import CloudWorkspaceSync
+ from app.services.profile_backup import export_profile, restore_profile
+ from app.services.proxy_policy import account_proxy, choose_proxy
+@@ -27,6 +29,11 @@ from app.storage import db
  from app.ui.bridge.models import DictListModel
  
  
@@ -1979,7 +2009,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  class OperationsBridge(QObject):
      pythonApprovalRequested = pyqtSignal(str)
      selectorRepairApprovalRequested = pyqtSignal(str)
-@@ -66,6 +72,7 @@ class OperationsBridge(QObject):
+@@ -66,6 +73,7 @@ class OperationsBridge(QObject):
              self._run_job,
              lambda: self.uiCall.emit(self.refresh),
              lambda job: self.history.record(job),
@@ -1987,7 +2017,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          )
          self.timer = QTimer(self)
          self.timer.setInterval(1000)
-@@ -214,6 +221,15 @@ class OperationsBridge(QObject):
+@@ -214,6 +222,15 @@ class OperationsBridge(QObject):
              self._selection.remove(name)
          self.changed.emit()
  
@@ -2003,7 +2033,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @pyqtSlot()
      def clearSelection(self):
          self._selection = []
-@@ -234,11 +250,13 @@ class OperationsBridge(QObject):
+@@ -234,11 +251,13 @@ class OperationsBridge(QObject):
                           "duration": f"{max(0, (job.get('finished') or time.time()) - job['started']):.1f}s" if job["started"] else "—"})
          if rows != self._model.rows():
              self._model.set_rows(rows)
@@ -2019,7 +2049,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          self.changed.emit()
  
      @staticmethod
-@@ -270,10 +288,41 @@ class OperationsBridge(QObject):
+@@ -270,14 +289,74 @@ class OperationsBridge(QObject):
              return self.profiles._accounts_cache if self.profiles._accounts_session == get_server_session() else []
          return self.profiles._server_accounts() if get_server_session().enabled else db.db_get_accounts()
  
@@ -2061,7 +2091,40 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @pyqtSlot(str, str, "QVariantMap", result=bool)
      def enqueueTask(self, profile, scenario_name, inputs):  # noqa: N802
          return self._enqueue(profile, scenario_name, "", "unchanged", "", inputs)
-@@ -334,7 +383,7 @@ class OperationsBridge(QObject):
+ 
++    @pyqtSlot("QVariantList", str, str, result=str)
++    def visitSites(self, names, text, pace):  # noqa: N802
++        """Queue a walk over the sites for every profile and let the queue run. Returns what is wrong, or nothing."""
++        try:
++            if not self.scenarios._ensure_allowed("operator"):
++                return "Your role cannot run scenarios"
++            sites = site_visits.addresses(text)
++            if pace not in site_visits.PACES:
++                raise ValueError("Choose how long to stay on a site")
++            accounts = {a["name"]: a for a in self._accounts()}
++            selected = list(dict.fromkeys(str(name) for name in names))
++            if not selected or any(name not in accounts for name in selected):
++                raise ValueError("Select existing profiles")
++            specs = [{"profile": name, "scenario": site_visits.NAME, "workspace": self._workspace(), "profile_id": str(accounts[name].get("id") or ""),
++                      "steps": site_visits.steps(sites, pace), "description": "", "policy": "unchanged", "pool": "", "library": {}, "debug": False} for name in selected]
++            self.queue.enqueue(specs, time.time())
++            self.queue.configure(self.queue.parallelism, False)
++        except Exception as problem:
++            return str(problem)
++        self._notify(f"Started {len(specs)} run(s). Keep the application open.")
++        return ""
++
++    @pyqtSlot(str, str, result=int)
++    def visitMinutes(self, text, pace):  # noqa: N802
++        try:
++            return site_visits.minutes(len(site_visits.addresses(text)), pace)
++        except (KeyError, ValueError):
++            return 0
++
+     def enqueue_batch(self, profile, scenario_name, rows):
+         return self._enqueue(profile, scenario_name, "", "unchanged", "", batch_rows=rows)
+ 
+@@ -334,7 +413,7 @@ class OperationsBridge(QObject):
                  self.pythonApprovalRequested.emit(preview)
                  return True
              self.queue.enqueue(specs, due)
@@ -2070,7 +2133,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              return True
          except Exception as exc:
              self._notify(str(exc))
-@@ -360,7 +409,11 @@ class OperationsBridge(QObject):
+@@ -360,7 +439,11 @@ class OperationsBridge(QObject):
                  approvals[workspace] = list(dict.fromkeys([*approvals.get(workspace, []), digest]))[-500:]
                  db.db_set_setting("python_script_approvals", json.dumps(approvals))
              self.queue.enqueue(specs, due)
@@ -2083,7 +2146,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          except Exception as exc:
              self._notify(str(exc))
  
-@@ -405,10 +458,17 @@ class OperationsBridge(QObject):
+@@ -405,10 +488,17 @@ class OperationsBridge(QObject):
          self.refresh()
  
      def isReserved(self, name):
@@ -2102,7 +2165,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  
      def reservationLabel(self, name):
          with self._reservation_lock:
-@@ -446,6 +506,7 @@ class OperationsBridge(QObject):
+@@ -446,6 +536,7 @@ class OperationsBridge(QObject):
          self._reserve([name], reason="Scenario running")
          client = ServerClient() if get_server_session().enabled else None
          locked = False
@@ -2110,7 +2173,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          heartbeat_stop = threading.Event()
          heartbeat_errors = []
          run_id = ""
-@@ -477,6 +538,8 @@ class OperationsBridge(QObject):
+@@ -477,6 +568,8 @@ class OperationsBridge(QObject):
                              cancel.set()
                              return
                  threading.Thread(target=renew, daemon=True, name="queue-lock-heartbeat").start()
@@ -2119,7 +2182,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              else:
                  account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
                  if account is None:
-@@ -583,6 +646,8 @@ class OperationsBridge(QObject):
+@@ -583,6 +676,8 @@ class OperationsBridge(QObject):
          finally:
              heartbeat_stop.set()
              if client and locked and not cleanup_failed:
@@ -2128,7 +2191,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  try:
                      client.unlock_profile(job["profile_id"])
                  except Exception as exc:
-@@ -592,16 +657,31 @@ class OperationsBridge(QObject):
+@@ -592,16 +687,31 @@ class OperationsBridge(QObject):
  
      @pyqtSlot(str)
      def selectJob(self, job_id):
@@ -3815,4 +3878,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.8.0"
++APP_VERSION = "0.8.1"

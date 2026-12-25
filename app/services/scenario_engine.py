@@ -30,10 +30,12 @@ from app.services.steps.helpers import LocatorSteps, TemplateSteps
 from app.services.steps.interaction import InteractionSteps
 from app.services.steps.navigation import NavigationSteps
 from app.services.steps.shared import SharedSteps
+from app.services.steps.visits import VisitSteps
 
 
 class ScenarioExecutor(
     NavigationSteps,
+    VisitSteps,
     InteractionSteps,
     DataSteps,
     SharedSteps,
@@ -655,6 +657,8 @@ class ScenarioExecutor(
                 return await execute_script(self, step)
             if action == "goto":
                 return await self._action_goto(step)
+            if action == "visit_sites":
+                return await self._action_visit_sites(step)
             if action == "wait_for_load_state":
                 return await self._action_wait_for_load_state(step)
             if action == "wait_element":

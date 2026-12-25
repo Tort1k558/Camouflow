@@ -166,6 +166,7 @@ Item {
     Menu {
         id: selectedActionsMenu
         parent: selectedActionsButton; y: selectedActionsButton.height
+        MenuItem { objectName: "visitItem"; text: qsTr("Visit sites"); enabled: scenariosBridge.canRun; onTriggered: visitDialog.openFor(root.chosen) }
         MenuItem { text: qsTr("Schedule scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
         MenuItem { text: appState.cloudEnabled ? qsTr("Bulk edit / export (local only)") : qsTr("Bulk edit / export"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "bulk"; profileActionsDialog.open() } }
         MenuItem { text: appState.cloudEnabled ? qsTr("Profile archive (local only)") : qsTr("Full profile archive"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "backup"; profileActionsDialog.open() } }
@@ -203,6 +204,7 @@ Item {
     BulkEditDialog { id: bulkEditDialog }
     SyncDialog { id: syncDialog }
     MoveInDialog { id: moveInDialog }
+    VisitSitesDialog { id: visitDialog }
     QtObject { id: importButtonState; readonly property bool allowed: profilesBridge.canManage && !profilesBridge.busy }
 
     ColumnLayout {

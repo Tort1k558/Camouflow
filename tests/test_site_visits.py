@@ -1,0 +1,76 @@
+"""Walking over sites: addresses, order, failures and cancelling."""
+import asyncio
+import logging
+from types import SimpleNamespace
+
+import pytest
+
+from app.services import site_visits
+from app.services.steps import visits
+
+
+def test_addresses():
+    assert site_visits.addresses("example.com\n\n http://a.example/x?y=1 \nexample.com\n127.0.0.1:8000") == ["https://example.com", "http://a.example/x?y=1", "https://127.0.0.1:8000"]
+
+
+@pytest.mark.parametrize("text, words", [("", "at least one"), ("a.example\nfile:///c:/x", "Line 2"), ("two words.example", "Line 1"), ("https://user:pw@a.example", "Line 1"), ("word", "Line 1"), ("\n".join(f"s{n}.example" for n in range(101)), "Up to 100")])
+def test_wrong_addresses(text, words):
+    with pytest.raises(ValueError, match=words):
+        site_visits.addresses(text)
+
+
+def test_time_estimate():
+    assert site_visits.minutes(1, "quick") == 1 and site_visits.minutes(20, "normal") == 10
+
+
+@pytest.fixture
+def run(monkeypatch):
+    log = []
+
+    class Page:
+        closed = False
+        mouse = SimpleNamespace(wheel=None)
+
+        async def goto(self, site, **_):
+            log.append(site)
+            if "bad" in site:
+                raise RuntimeError("net::ERR_NAME\nCall log")
+
+        def is_closed(self):
+            return self.closed
+
+    async def wheel(x, y):
+        log.append("scroll")
+
+    async def sleep(_):
+        pass
+    page = Page()
+    page.mouse = SimpleNamespace(wheel=wheel)
+    kept = []
+    monkeypatch.setattr(visits.asyncio, "sleep", sleep)
+    monkeypatch.setattr(visits, "keep_run_result", lambda run, name, line: kept.append(line))
+    canceled = SimpleNamespace(is_set=lambda: run.canceled)
+    fake = SimpleNamespace(page=page, _cancel_event=canceled, logger=logging.getLogger("test"))
+
+    def go(*sites):
+        step = site_visits.steps(list(sites), "quick")[1]
+        return asyncio.run(visits.VisitSteps._action_visit_sites(fake, step))
+    run = SimpleNamespace(go=go, log=log, kept=kept, page=page, canceled=False)
+    return run
+
+
+def test_a_site_that_does_not_open_is_skipped_and_named(run):
+    assert run.go("https://a.example", "https://bad.example", "https://b.example").status == "next"
+    assert {line for line in run.log if line != "scroll"} == {"https://a.example", "https://bad.example", "https://b.example"} and "scroll" in run.log
+    assert sorted(run.kept)[1] == "https://b.example\tOK" and "https://bad.example\tskipped: net::ERR_NAME" in run.kept
+
+
+def test_failure_only_when_nothing_opened(run):
+    assert "None of the sites" in run.go("https://bad.example").stop_reason
+    run.page.closed = True
+    assert "closed" in run.go("https://bad.example", "https://a.example").stop_reason
+
+
+def test_cancelling_stops_the_walk(run):
+    run.canceled = True
+    assert run.go("https://a.example").status == "next" and run.log == []

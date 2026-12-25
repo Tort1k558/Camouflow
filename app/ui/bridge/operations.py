@@ -15,6 +15,7 @@ from pathlib import Path
 from PyQt6.QtCore import QThread, QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QDesktopServices
 
+from app.services import site_visits
 from app.services.cloud_sync import CloudWorkspaceSync
 from app.services.profile_backup import export_profile, restore_profile
 from app.services.proxy_policy import account_proxy, choose_proxy
@@ -326,6 +327,35 @@ class OperationsBridge(QObject):
     @pyqtSlot(str, str, "QVariantMap", result=bool)
     def enqueueTask(self, profile, scenario_name, inputs):  # noqa: N802
         return self._enqueue(profile, scenario_name, "", "unchanged", "", inputs)
+
+    @pyqtSlot("QVariantList", str, str, result=str)
+    def visitSites(self, names, text, pace):  # noqa: N802
+        """Queue a walk over the sites for every profile and let the queue run. Returns what is wrong, or nothing."""
+        try:
+            if not self.scenarios._ensure_allowed("operator"):
+                return "Your role cannot run scenarios"
+            sites = site_visits.addresses(text)
+            if pace not in site_visits.PACES:
+                raise ValueError("Choose how long to stay on a site")
+            accounts = {a["name"]: a for a in self._accounts()}
+            selected = list(dict.fromkeys(str(name) for name in names))
+            if not selected or any(name not in accounts for name in selected):
+                raise ValueError("Select existing profiles")
+            specs = [{"profile": name, "scenario": site_visits.NAME, "workspace": self._workspace(), "profile_id": str(accounts[name].get("id") or ""),
+                      "steps": site_visits.steps(sites, pace), "description": "", "policy": "unchanged", "pool": "", "library": {}, "debug": False} for name in selected]
+            self.queue.enqueue(specs, time.time())
+            self.queue.configure(self.queue.parallelism, False)
+        except Exception as problem:
+            return str(problem)
+        self._notify(f"Started {len(specs)} run(s). Keep the application open.")
+        return ""
+
+    @pyqtSlot(str, str, result=int)
+    def visitMinutes(self, text, pace):  # noqa: N802
+        try:
+            return site_visits.minutes(len(site_visits.addresses(text)), pace)
+        except (KeyError, ValueError):
+            return 0
 
     def enqueue_batch(self, profile, scenario_name, rows):
         return self._enqueue(profile, scenario_name, "", "unchanged", "", batch_rows=rows)

@@ -2040,5 +2040,21 @@
  "Line {} gives a second proxy to the same profile": "Строка {} даёт второй прокси тому же профилю",
  "Either name a profile in every line or in none": "Имя профиля нужно либо в каждой строке, либо ни в одной",
  "{} proxies for {} profiles. Give one to each, or write the name first: name;proxy": "Прокси: {}, профилей: {}. Дайте каждому свой или пишите имя впереди: имя;прокси",
- "Moved {} profiles. Their cookies will be there at the first opening": "Перенесено профилей: {}. Cookies появятся при первом открытии"
+ "Moved {} profiles. Their cookies will be there at the first opening": "Перенесено профилей: {}. Cookies появятся при первом открытии",
+ "Visit sites": "Пройтись по сайтам",
+ "A new profile has no cookies and no history. Every selected profile opens these sites in its own order, scrolls and reads for a while. Nothing is clicked or written.": "У нового профиля нет ни cookies, ни истории. Каждый выбранный профиль откроет эти сайты в своём порядке, прокрутит и немного почитает. Ничего не нажимает и не пишет.",
+ "Stay on a site": "Время на сайте",
+ "5-12 seconds": "5–12 секунд",
+ "15-40 seconds": "15–40 секунд",
+ "40-90 seconds": "40–90 секунд",
+ "Minutes for one profile, about: ": "Минут на профиль, примерно: ",
+ "How many browsers work at once is set on the Runs page. Sites that did not open are listed in the files of the run. Images and videos use the traffic of your proxy.": "Сколько браузеров работает сразу, задаётся на странице «Запуски». Сайты, которые не открылись, перечислены в файлах запуска. Картинки и видео тратят трафик вашего прокси.",
+ "Line {} is not an address of a site": "Строка {}: это не адрес сайта",
+ "Enter at least one site": "Введите хотя бы один сайт",
+ "Up to {} sites at a time": "Не больше {} сайтов за раз",
+ "Choose how long to stay on a site": "Выберите время на сайте",
+ "Your role cannot run scenarios": "Ваша роль не позволяет запускать сценарии",
+ "None of the sites opened. Check the proxy of the profile": "Ни один сайт не открылся. Проверьте прокси профиля",
+ "The browser was closed": "Браузер закрыли",
+ "scenario:Visit sites": "Пройтись по сайтам"
 }

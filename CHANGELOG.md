@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.8.1 - 2026-12-25
+
+New profiles get a history of their own.
+
+- **Visit sites.** Select profiles, press More, Visit sites and paste a list: every profile opens the sites in its own order,
+  scrolls and reads for a while, so that it has cookies and history of its own. Sites that did not open are listed.
+
 ## 0.8.0 - 2026-12-25
 
 Move all your accounts from another browser at once.
