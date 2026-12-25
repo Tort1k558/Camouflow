@@ -52,3 +52,12 @@ def test_numbers_get_the_right_form():
     assert [counted(n, "profile", "ru") for n in (0, 1, 3, 5, 11, 12, 21, 22, 111)] == [
         "0 профилей", "1 профиль", "3 профиля", "5 профилей", "11 профилей", "12 профилей", "21 профиль", "22 профиля", "111 профилей"]
     assert [counted(n, "row", "en") for n in (0, 1, 2)] == ["0 rows", "1 row", "2 rows"]
+
+
+def test_ready_scenarios_are_translated_and_own_names_are_not():
+    from types import SimpleNamespace
+
+    from app.ui.language import LanguageBridge
+    fake = SimpleNamespace(_catalog=load_catalog("ru", ROOT / "app/qml/i18n"))
+    assert LanguageBridge.scenario(fake, "Watch a price", "ru") == "Следить за ценой"
+    assert LanguageBridge.scenario(fake, "Profiles", "ru") == "Profiles" and LanguageBridge.scenario(fake, None, "ru") == ""

@@ -107,3 +107,23 @@ def test_empty_text_and_failures():
     assert field.filled == 1
     with pytest.raises(RuntimeError, match="did not arrive"):
         asyncio.run(page_actions.fill(Field("", "", ""), "text"))
+
+
+@pytest.mark.parametrize("focused, expected", [(True, ["Enter"]), (False, ["focus", "Enter"])])
+def test_a_key_goes_to_the_element(focused, expected):
+    log = []
+
+    class Input:
+        page = type("Page", (), {})()
+
+        async def evaluate(self, *_, **__):
+            return focused
+
+        async def focus(self, **_):
+            log.append("focus")
+
+    async def keyboard(key):
+        log.append(key)
+    Input.page._original = type("Original", (), {"keyboard_press": staticmethod(keyboard)})()
+    asyncio.run(page_actions.press(Input(), "Enter", timeout=5))
+    assert log == expected

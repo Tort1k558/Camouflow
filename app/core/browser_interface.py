@@ -31,6 +31,7 @@ from .browser_lifecycle import BrowserLifecycleManager
 from .browser_proxy_service import BrowserProxyService
 from .locale_mapping import country_to_locale
 from .proxy_utils import LocalHttpProxyServer, LocalSocksProxyServer, parse_proxy
+from .typing_text import type_text
 
 
 AsyncCamoufox = Any
@@ -364,6 +365,10 @@ class BrowserInterface:
         """Type text into an element character by character with small random delays."""
         if element is None:
             return
+        if self.browser_engine == BROWSER_ENGINE_NATIVE and clear and hasattr(element, "page"):
+            # Glint has no humanized mode to turn on. Text without a single key press is noticeable; a long one looks pasted.
+            await type_text(element, text, (0.03, 0.11), 400)
+            return
         humanize_raw = self._browser_settings.get("humanize", True)
         humanize_enabled = (
             humanize_raw
@@ -379,10 +384,11 @@ class BrowserInterface:
         if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER and humanize_enabled:
             if not self.page.viewport_size:
                 raise RuntimeError("CloakBrowser humanization requires a fixed viewport. Set both window width and height in the profile/browser settings, or explicitly disable humanization.")
-            if clear:
-                await element.fill(text)
-            else:
-                await element.type(text)
+        if clear and hasattr(element, "page"):
+            await type_text(element, text)
+            return
+        if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER:
+            await (element.fill(text) if clear else element.type(text))
             return
         if clear:
             try:

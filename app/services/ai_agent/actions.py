@@ -13,7 +13,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.core.page_actions import click, set_checked
+from app.core.page_actions import click, press, set_checked
 
 TEXT_IS_RE = re.compile(r"^([a-zA-Z][\w-]*):text-is\((.*)\)$", re.DOTALL)
 
@@ -242,7 +242,7 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str, 
             await page.locator(selector).fill(text, timeout=10000)
             steps.append({"action": "type", "selector": selector, "value": text, "clear": True})
         if action.get("submit"):
-            await page.locator(selector).press("Enter", timeout=10000)
+            await press(page.locator(selector), "Enter", timeout=10000)
             steps.append({"action": "press", "selector": selector, "value": "Enter"})
     elif name == "select_option":
         element = elements[action["index"]]

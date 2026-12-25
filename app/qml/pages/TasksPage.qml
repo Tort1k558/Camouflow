@@ -64,7 +64,7 @@ Item {
                         ColumnLayout {
                             id: cardContent
                             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 16; spacing: 8
-                            Text { Layout.fillWidth: true; text: model.name; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+                            Text { Layout.fillWidth: true; text: language.scenario(model.name, language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
                             Text { Layout.fillWidth: true; text: language.counted(model.steps, "step", language.current) + " · " + language.shown(model.status, language.current) + (model.profile ? " · " + model.profile : ""); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 11; wrapMode: Text.WordWrap }
                             PrimaryButton { text: tasksBridge.selectedName === model.name ? qsTr("Selected") : qsTr("Open task"); secondary: true; onClicked: tasksBridge.select(model.name) }
                         }
@@ -98,7 +98,7 @@ Item {
                                 objectName: "taskInput_" + model.name
                                 visible: !batch.expanded
                                 Layout.fillWidth: true
-                                label: model.label
+                                label: language.scenario(model.label, language.current)
                                 text: model.value
                                 placeholder: qsTr("Required")
                                 onTextChanged: fields.setProperty(index, "value", text)

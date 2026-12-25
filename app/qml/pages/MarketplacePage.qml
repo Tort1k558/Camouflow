@@ -83,8 +83,8 @@ Item {
                             anchors.rightMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 6
-                            Text { textFormat: Text.PlainText; text: model.title; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                            Text { textFormat: Text.PlainText; text: model.description || qsTr("No description"); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width }
+                            Text { textFormat: Text.PlainText; text: language.scenario(model.title, language.current); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+                            Text { textFormat: Text.PlainText; text: language.scenario(model.description, language.current) || qsTr("No description"); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width }
                             Flow {
                                 width: parent.width
                                 spacing: 8
@@ -121,9 +121,9 @@ Item {
                         anchors.fill: parent
                         anchors.margins: 16
                         spacing: 12
-                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedMarketTitle || qsTr("Nothing selected"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+                        Text { textFormat: Text.PlainText; text: language.scenario(scenariosBridge.selectedMarketTitle, language.current) || qsTr("Nothing selected"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
                         Text { visible: scenariosBridge.selectedMarketTitle !== ""; textFormat: Text.PlainText; text: language.shown(scenariosBridge.selectedMarketMeta, language.current); color: Theme.primaryLight; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedMarketDescription || qsTr("Choose a scenario on the left to see what it does."); color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; width: parent.width }
+                        Text { textFormat: Text.PlainText; text: language.scenario(scenariosBridge.selectedMarketDescription, language.current) || qsTr("Choose a scenario on the left to see what it does."); color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; width: parent.width }
                         Column {
                             width: parent.width; spacing: 4
                             visible: scenariosBridge.selectedMarketWarnings.length > 0

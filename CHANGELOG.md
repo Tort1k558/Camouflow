@@ -6,6 +6,20 @@ build attached.
 
 ## Unreleased
 
+## 0.7.1 - 2026-12-25
+
+Typing that looks like typing.
+
+- **Synchronized windows keep up with typing.** Text reached the other windows ten seconds later; now they type along,
+  letter by letter, only what was added.
+- **Russian text is typed with keys.** In CloakBrowser and Glint every Russian letter is a press of its key, as on a real
+  keyboard. Before, letters appeared without any key, and a site could notice it. Scenarios use this too. In Camoufox
+  Russian letters still appear without a key press.
+- **Typing in CloakBrowser takes the same pauses as in the other browsers.** Its own were longer.
+- **Glint types in scenarios instead of inserting text at once.** Texts over 400 characters are still inserted whole.
+- **A key goes to the right field.** In CloakBrowser Enter was sometimes pressed next to the field, and the form was not sent.
+- **Ready scenarios in Russian**, with their descriptions and fields.
+
 ## 0.7.0 - 2026-12-25
 
 Work in one window, and the others repeat it.

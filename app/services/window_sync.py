@@ -15,14 +15,17 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import urlsplit
 
-from app.core.page_actions import click, fill, set_checked
+from app.core.page_actions import click, fill, press, set_checked
+from app.core.typing_text import type_text
 
 LOGGER = logging.getLogger(__name__)
 FIND_MS = 10_000
 CAUSED_SECONDS = 4.0  # a page that opens this soon after an action was opened by it
 REDIRECT_SECONDS = 1.0  # further addresses this soon belong to the same opening
 CLOSE_SECONDS = 0.4  # long enough to tell a closed tab from a closed browser
-PAUSE_SECONDS, LONGEST_PAUSE = 0.6, 6.0  # typing is repeated when the person stops for a moment
+PAUSE_SECONDS = 0.15  # letters typed meanwhile are added together
+PACE = (0.03, 0.11)
+PASTE = 60  # a person who adds more at once has pasted it
 MAX_WAITING = 200
 
 LISTEN = r"""() => {
@@ -165,12 +168,11 @@ class Follower:
                 self._report(self.name, self._words(action))
 
     async def _latest_text(self, action: Dict[str, Any]) -> Dict[str, Any]:
-        """While a person types, only the last text of the field matters: wait for a pause or another action."""
+        """Only the last text of a field matters; the rest of the typing follows while the person goes on."""
         if action["kind"] not in ("type", "edit"):
             return action
         until = time.monotonic() + PAUSE_SECONDS
-        latest = time.monotonic() + LONGEST_PAUSE
-        while time.monotonic() < min(until, latest):
+        while time.monotonic() < until:
             if self._queue.empty():
                 await asyncio.sleep(0.03)
                 continue
@@ -178,7 +180,6 @@ class Follower:
             if any(following.get(key) != action.get(key) for key in ("kind", "targets", "tab", "frame")):
                 break
             action = self._queue.get_nowait()
-            until = time.monotonic() + PAUSE_SECONDS
         return action
 
     @staticmethod
@@ -233,14 +234,16 @@ class Follower:
         element = await self._find(page, action)
         if kind == "click":
             await click(element, timeout=FIND_MS)
-        elif kind in ("type", "edit"):
+        elif kind == "type":
+            await type_text(element, action["value"], PACE, PASTE, timeout=FIND_MS)
+        elif kind == "edit":
             await fill(element, action["value"], timeout=FIND_MS)
         elif kind == "choose":
             await element.select_option(value=action["value"], timeout=FIND_MS)
         elif kind == "check":
             await set_checked(element, action["value"], timeout=FIND_MS)
         elif kind == "key":
-            await element.press(action["value"], timeout=FIND_MS)
+            await press(element, action["value"], timeout=FIND_MS)
 
     async def _find(self, page: Any, action: Dict[str, Any]) -> Any:
         """The first description that matches exactly one element; pages may load more slowly here."""

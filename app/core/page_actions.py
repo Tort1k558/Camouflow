@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import random
 from typing import Any
 
 ATTEMPTS = 3
+FOCUSED = "element => { const active = element.getRootNode().activeElement; return active === element || element.contains(active); }"
 # Where the button went down, compared with the place of the element at that moment. The answer lives in a
 # handle of the program; nothing is added to the page.
 AIM = """element => {
@@ -71,6 +73,21 @@ async def fill(locator: Any, value: str, **options: Any) -> None:
         except Exception:
             return  # not an ordinary field, or the page has moved on
     raise RuntimeError("The text did not arrive in the field")
+
+
+async def press(locator: Any, key: str, **options: Any) -> None:
+    """Press a key in an element and make sure that the element has it.
+
+    CloakBrowser clicks the element first. After a miss, Enter would go to the page and nothing would happen.
+    """
+    if not _humanized(locator):
+        await locator.press(key, **options)
+        return
+    timeout = options.get("timeout", 30_000)
+    if not await locator.evaluate(FOCUSED, timeout=timeout):
+        await locator.focus(timeout=timeout)
+        await asyncio.sleep(random.uniform(0.05, 0.15))
+    await locator.page._original.keyboard_press(key)
 
 
 async def set_checked(locator: Any, checked: bool, **options: Any) -> None:

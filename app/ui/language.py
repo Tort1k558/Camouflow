@@ -149,3 +149,9 @@ class LanguageBridge(QObject):
     def shown(self, text, language: str) -> str:  # noqa: ARG002
         """A label or message made in Python; never used for names and notes of people."""
         return self.message("" if text is None else str(text))
+
+    @pyqtSlot("QVariant", str, result=str)
+    def scenario(self, text, language: str) -> str:  # noqa: ARG002
+        """Texts of the ready scenarios. They have their own keys: a scenario that a person called Profiles keeps its name."""
+        text = "" if text is None else str(text)
+        return self._catalog.exact.get("scenario:" + text, text) if self._catalog is not None else text
