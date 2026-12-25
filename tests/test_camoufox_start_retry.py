@@ -13,11 +13,12 @@ class TimeoutError(Exception):  # noqa: A001 - the name is what the driver's err
 
 
 def start(monkeypatch, outcomes):
-    limits, cleaned = [], []
+    limits, cleaned, prefs = [], [], []
 
     class Fox:
         def __init__(self, **options):
             limits.append(options["timeout"])
+            prefs.append(options.get("firefox_user_prefs"))
 
         async def __aenter__(self):
             outcome = outcomes.pop(0)
@@ -34,13 +35,14 @@ def start(monkeypatch, outcomes):
         pass
     fake = SimpleNamespace(_prepare_engine=ready, _build_launch_kwargs=lambda: {"persistent_context": True}, logger=logging.getLogger("test"), profile_name="P")
     asyncio.run(module.BrowserInterface._start_camoufox(fake))
+    assert prefs[0] is None and prefs[1:] == [module.WITHOUT_GRAPHICS_PROCESS] * (len(prefs) - 1)
     return fake.context, limits, len(cleaned)
 
 
 def test_the_second_start_gets_the_full_time(monkeypatch):
     context = SimpleNamespace(browser=None)
-    assert start(monkeypatch, [context]) == (context, [60_000], 0)
-    assert start(monkeypatch, [TimeoutError(), context]) == (context, [60_000, 180_000], 1)
+    assert start(monkeypatch, [context]) == (context, [40_000], 0)
+    assert start(monkeypatch, [TimeoutError(), context]) == (context, [40_000, 180_000], 1)
 
 
 @pytest.mark.parametrize("outcomes, error", [([TimeoutError(), TimeoutError()], TimeoutError), ([ValueError()], ValueError)])

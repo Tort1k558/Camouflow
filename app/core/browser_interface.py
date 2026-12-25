@@ -66,7 +66,9 @@ def cloakbrowser_profile_dir(profile_dir: Path) -> Path:
     return Path(profile_dir) / BROWSER_ENGINE_CLOAKBROWSER
 
 
-CAMOUFOX_START_MS = (60_000, 180_000)
+CAMOUFOX_START_MS = (40_000, 180_000)
+# The graphics process is what fails, mostly when several browsers start together. Pages see the same without it.
+WITHOUT_GRAPHICS_PROCESS = {"layers.gpu-process.enabled": False}
 
 
 class BrowserInterface:
@@ -528,7 +530,10 @@ class BrowserInterface:
         use_persistent = launch_kwargs.get("persistent_context", False)
         # Rarely Firefox starts without a window and never recovers (its GPU process fails). A new start helps.
         for limit in CAMOUFOX_START_MS:
-            self._camoufox_ctx = Camoufox(**await asyncio.to_thread(finalize, {**launch_kwargs, "timeout": limit}))
+            attempt = {**launch_kwargs, "timeout": limit}
+            if limit != CAMOUFOX_START_MS[0]:
+                attempt["firefox_user_prefs"] = {**WITHOUT_GRAPHICS_PROCESS, **(launch_kwargs.get("firefox_user_prefs") or {})}
+            self._camoufox_ctx = Camoufox(**await asyncio.to_thread(finalize, attempt))
             try:
                 camoufox_result = await self._camoufox_ctx.__aenter__()
                 break

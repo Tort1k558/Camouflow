@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlparse
 
 from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
+from app.core.free_memory import room_for_browser
 from app.core import engine_download, extensions
 from app.services import profile_bulk, profile_trash
 from app.core.browser_interface import BrowserInterface
@@ -94,6 +95,11 @@ class ProfilesBridge(QObject):
         # Profiles being opened by the local API, with whether to hide the window.
         self.automation_requests: Dict[str, bool] = {}
         self._pending_starts = {}
+        self._start_waiting: List[str] = []  # selected together; opened a few at a time
+        self._start_total = 0
+        self._start_timer = QTimer(self)
+        self._start_timer.setInterval(400)
+        self._start_timer.timeout.connect(self._start_next)
         self._browser_stops = {}
         self._browser_threads = {}
         self._cookie_request_id = 0
@@ -411,14 +417,15 @@ class ProfilesBridge(QObject):
         recorder = getattr(self, "recorder", None)
         recording = bool(recorder and recorder.active and recorder.profileName == name)
         locked = bool(account.get("lock_user_id") or account.get("lock_user_email"))
-        occupied = running or starting or reserved or locked
+        waiting = name in getattr(self, "_start_waiting", ())
+        occupied = running or starting or waiting or reserved or locked
         download = engine_download.state(str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox")) if starting else {}
         status = ("Stopping" if stopping else f"Loading {download['percent']}%" if download.get("stage") == "Downloading"
-                  else str(download["stage"]) if download.get("stage") else "Starting" if starting else "Recording" if recording
+                  else str(download["stage"]) if download.get("stage") else "Starting" if starting else "Waiting to open" if waiting else "Recording" if recording
                   else "Browser open" if running else operations.reservationLabel(name) if reserved else "Locked" if locked else "Available")
         return {"status": status,
                 "startAllowed": can_run and not occupied and not self._busy,
-                "stopAllowed": can_run and (running or starting) and not stopping,
+                "stopAllowed": can_run and (running or starting or waiting) and not stopping,
                 "editAllowed": can_manage and not occupied and not self._busy,
                 "deleteAllowed": can_admin and not occupied and not self._busy,
                 "unlockAllowed": can_run and locked and not (running or starting or reserved or self._busy)}
@@ -1467,10 +1474,37 @@ class ProfilesBridge(QObject):
 
     @pyqtSlot("QVariantList")
     def startProfiles(self, names) -> None:  # noqa: N802
-        """Open every selected profile that can be started; running and locked ones are left alone."""
-        for name in map(str, names):
+        """Open every selected profile that can be started; running and locked ones are left alone.
+
+        A few at a time: a hundred browsers starting together would stop the whole computer.
+        """
+        wanted = [name for name in dict.fromkeys(map(str, names)) if self.actionState(name).get("startAllowed")]
+        if not wanted:
+            return
+        self._start_total = len(wanted) + (self._start_total if self._start_waiting else 0)
+        self._start_waiting.extend(wanted)
+        self._start_timer.start()
+        self._start_next()
+        self._render_accounts()
+
+    STARTS_AT_ONCE = 3
+
+    def _start_next(self) -> None:
+        while self._start_waiting:
+            starting = len(self._pending_starts) + sum(browser.page is None for browser in self._live_browsers.values())
+            if starting >= self.STARTS_AT_ONCE:
+                return
+            if (starting or self._live_browsers) and not room_for_browser():
+                opened = self._start_total - len(self._start_waiting)
+                self._start_waiting.clear()
+                self._start_timer.stop()
+                self._render_accounts()
+                self._emit_message(f"Little free memory is left. Opened {opened} of {self._start_total}. Close something and open the rest")
+                return
+            name = self._start_waiting.pop(0)
             if self.actionState(name).get("startAllowed"):
                 self.startProfile(name)
+        self._start_timer.stop()
 
     @pyqtSlot("QVariantList")
     def stopProfiles(self, names) -> None:  # noqa: N802
@@ -1606,6 +1640,8 @@ class ProfilesBridge(QObject):
 
     def shutdown(self) -> None:
         """Close open profiles on application exit so their tabs and cookies are saved."""
+        self._start_waiting.clear()
+        self._start_timer.stop()
         for stopped in list(self._browser_stops.values()):
             stopped.set()
         deadline = time.monotonic() + self.SHUTDOWN_SECONDS
@@ -1905,6 +1941,11 @@ class ProfilesBridge(QObject):
     @pyqtSlot(str)
     def stopProfile(self, name: str) -> None:  # noqa: N802
         name = str(name or "").strip()
+        if name in self._start_waiting:
+            self._start_waiting.remove(name)
+            self._start_total -= 1
+            self._render_accounts()
+            return
         if name in self._pending_starts:
             self._pending_starts[name].set()
             return

@@ -2012,5 +2012,7 @@
  "Running": "Выполняется",
  "Success": "Готово",
  "Canceled": "Отменён",
- "Interrupted": "Прерван"
+ "Interrupted": "Прерван",
+ "Waiting to open": "Ждёт очереди",
+ "Little free memory is left. Opened {} of {}. Close something and open the rest": "Мало свободной памяти. Открыто {} из {}. Закройте что-нибудь и откройте остальные"
 }

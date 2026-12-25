@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "44e95c8fa176063344aaf1162823f1c489a2cb01d94d56bcce8d9316fa949932",
+  "patch_sha256": "dd0709bd9832805254ac2cedfc2c1c3e21db2c04adeddd37e5accb65f62ce7ad",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -40,6 +40,7 @@
     "app/core/camoufox_options.py",
     "app/core/engine_download.py",
     "app/core/extensions.py",
+    "app/core/free_memory.py",
     "app/core/glint_device.py",
     "app/core/glint_install.py",
     "app/core/glint_launch.py",

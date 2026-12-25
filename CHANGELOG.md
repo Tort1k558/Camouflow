@@ -6,6 +6,17 @@ build attached.
 
 ## Unreleased
 
+## 0.7.5 - 2026-12-25
+
+Many browsers at once.
+
+- **Lists keep their place.** While a browser was open, the list of profiles jumped back to the top every few seconds, and
+  a long one could not be scrolled. The same is fixed for proxies, runs and tasks.
+- **Opening many profiles does not stop the computer.** Three browsers start at a time and the others wait their turn. When
+  little memory is left, opening stops and the program says how many are open. A waiting profile can be taken out.
+- **Camoufox profiles open reliably together.** The part of Firefox that draws pages sometimes fails when several browsers
+  start at once, and the window never appeared. The second attempt now does without it and starts sooner.
+
 ## 0.7.4 - 2026-12-25
 
 Quick with hundreds of runs.

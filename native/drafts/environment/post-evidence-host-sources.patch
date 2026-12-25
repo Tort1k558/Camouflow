@@ -23,17 +23,19 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  BROWSER_ENGINE_CAMOUFOX = "camoufox"
  BROWSER_ENGINE_CLOAKBROWSER = "cloakbrowser"
  BROWSER_ENGINE_NATIVE = "native"
-@@ -58,6 +66,9 @@ def cloakbrowser_profile_dir(profile_dir: Path) -> Path:
+@@ -58,6 +66,11 @@ def cloakbrowser_profile_dir(profile_dir: Path) -> Path:
      return Path(profile_dir) / BROWSER_ENGINE_CLOAKBROWSER
  
  
-+CAMOUFOX_START_MS = (60_000, 180_000)
++CAMOUFOX_START_MS = (40_000, 180_000)
++# The graphics process is what fails, mostly when several browsers start together. Pages see the same without it.
++WITHOUT_GRAPHICS_PROCESS = {"layers.gpu-process.enabled": False}
 +
 +
  class BrowserInterface:
      """Browser/proxy interface that starts Camoufox or CloakBrowser and exposes a Playwright page."""
  
-@@ -74,8 +85,12 @@ class BrowserInterface:
+@@ -74,8 +87,12 @@ class BrowserInterface:
          browser_engine: Optional[str] = None,
          browser_settings: Optional[Dict[str, object]] = None,
          storage_scope: Optional[Dict[str, str]] = None,
@@ -46,7 +48,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.proxy = proxy
          self.keep_browser_open = keep_browser_open
          self.profile_root = (checked_profile_storage(self.profile_name, storage_scope)
-@@ -285,6 +300,13 @@ class BrowserInterface:
+@@ -285,6 +302,13 @@ class BrowserInterface:
          if not self.context or not self._storage_state_payload or self._storage_state_native:
              return
          payload = self._storage_state_payload
@@ -60,7 +62,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          cookies = payload.get("cookies")
          if isinstance(cookies, list) and cookies:
              try:
-@@ -312,6 +334,23 @@ class BrowserInterface:
+@@ -312,6 +336,23 @@ class BrowserInterface:
              finally:
                  if restore_page is not None:
                      await restore_page.close()
@@ -84,7 +86,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
      def _probe_proxy_endpoint(self) -> bool:
          return self._proxy_service.probe_endpoint()
-@@ -326,6 +365,10 @@ class BrowserInterface:
+@@ -326,6 +367,10 @@ class BrowserInterface:
          """Type text into an element character by character with small random delays."""
          if element is None:
              return
@@ -95,7 +97,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          humanize_raw = self._browser_settings.get("humanize", True)
          humanize_enabled = (
              humanize_raw
-@@ -341,10 +384,11 @@ class BrowserInterface:
+@@ -341,10 +386,11 @@ class BrowserInterface:
          if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER and humanize_enabled:
              if not self.page.viewport_size:
                  raise RuntimeError("CloakBrowser humanization requires a fixed viewport. Set both window width and height in the profile/browser settings, or explicitly disable humanization.")
@@ -111,7 +113,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
              return
          if clear:
              try:
-@@ -389,7 +433,31 @@ class BrowserInterface:
+@@ -389,7 +435,31 @@ class BrowserInterface:
      def _detect_browser_timezone(self) -> Optional[str]:
          return self._proxy_service.detect_timezone()
  
@@ -143,7 +145,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self._last_native_close_report = None
          self._lifecycle.reset_for_start()
          self._storage_state_payload = self._load_storage_state_payload()
-@@ -417,6 +485,7 @@ class BrowserInterface:
+@@ -417,6 +487,7 @@ class BrowserInterface:
              else:
                  await self._start_camoufox()
              await self._restore_storage_state()
@@ -151,7 +153,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -431,16 +500,47 @@ class BrowserInterface:
+@@ -431,16 +502,50 @@ class BrowserInterface:
          self.logger.info("%s context started for %s", self.browser_engine, self.profile_name)
          self.page.set_default_navigation_timeout(60000)
          self.page.set_default_timeout(60000)
@@ -185,7 +187,10 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 -        camoufox_result = await self._camoufox_ctx.__aenter__()
 +        # Rarely Firefox starts without a window and never recovers (its GPU process fails). A new start helps.
 +        for limit in CAMOUFOX_START_MS:
-+            self._camoufox_ctx = Camoufox(**await asyncio.to_thread(finalize, {**launch_kwargs, "timeout": limit}))
++            attempt = {**launch_kwargs, "timeout": limit}
++            if limit != CAMOUFOX_START_MS[0]:
++                attempt["firefox_user_prefs"] = {**WITHOUT_GRAPHICS_PROCESS, **(launch_kwargs.get("firefox_user_prefs") or {})}
++            self._camoufox_ctx = Camoufox(**await asyncio.to_thread(finalize, attempt))
 +            try:
 +                camoufox_result = await self._camoufox_ctx.__aenter__()
 +                break
@@ -201,7 +206,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -460,6 +560,9 @@ class BrowserInterface:
+@@ -460,6 +565,9 @@ class BrowserInterface:
              from cloakbrowser import launch_context_async, launch_persistent_context_async
          except Exception as exc:
              raise RuntimeError("CloakBrowser is not installed. Run: pip install -r requirements.txt") from exc
@@ -211,7 +216,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,6 +581,7 @@ class BrowserInterface:
+@@ -478,6 +586,7 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -219,7 +224,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  persistent_kwargs.update(context_kwargs)
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
-@@ -494,15 +598,18 @@ class BrowserInterface:
+@@ -494,15 +603,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -240,7 +245,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +625,30 @@ class BrowserInterface:
+@@ -518,8 +630,30 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -273,7 +278,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +659,20 @@ class BrowserInterface:
+@@ -530,6 +664,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -294,7 +299,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +730,10 @@ class BrowserInterface:
+@@ -587,6 +735,10 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -1848,12 +1853,18 @@ diff --git a/app/ui/bridge/logs.py b/app/ui/bridge/logs.py
 diff --git a/app/ui/bridge/models.py b/app/ui/bridge/models.py
 --- a/app/ui/bridge/models.py
 +++ b/app/ui/bridge/models.py
-@@ -4,12 +4,14 @@ from __future__ import annotations
+@@ -4,12 +4,20 @@ from __future__ import annotations
  
  from typing import Any, Dict, Iterable, List, Sequence
  
 -from PyQt6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, pyqtSlot
 +from PyQt6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, pyqtProperty, pyqtSignal, pyqtSlot
++
++
++def _same(one: Dict[str, Any], other: Dict[str, Any]) -> bool:
++    """Do two rows show the same thing, maybe in another state?"""
++    keys = ("name", "pool", "address") if "name" in one else ("id",) if "id" in one else tuple(one)
++    return all(one.get(key) == other.get(key) for key in keys)
  
  
  class DictListModel(QAbstractListModel):
@@ -1864,7 +1875,7 @@ diff --git a/app/ui/bridge/models.py b/app/ui/bridge/models.py
      def __init__(self, roles: Sequence[str], rows: Iterable[Dict[str, Any]] | None = None, parent=None) -> None:
          super().__init__(parent)
          self._roles = list(dict.fromkeys(str(role) for role in roles))
-@@ -21,6 +23,11 @@ class DictListModel(QAbstractListModel):
+@@ -21,6 +29,11 @@ class DictListModel(QAbstractListModel):
              return 0
          return len(self._rows)
  
@@ -1876,11 +1887,49 @@ diff --git a/app/ui/bridge/models.py b/app/ui/bridge/models.py
      def data(self, index: QModelIndex, role: int = int(Qt.ItemDataRole.DisplayRole)) -> Any:
          if not index.isValid() or index.row() < 0 or index.row() >= len(self._rows):
              return None
-@@ -38,6 +45,16 @@ class DictListModel(QAbstractListModel):
-         self.beginResetModel()
-         self._rows = [dict(row) for row in rows]
-         self.endResetModel()
-+        self.countChanged.emit()
+@@ -35,9 +48,51 @@ class DictListModel(QAbstractListModel):
+         return {role: QByteArray(name.encode("utf-8")) for role, name in self._role_ids.items()}
+ 
+     def set_rows(self, rows: Iterable[Dict[str, Any]]) -> None:
+-        self.beginResetModel()
+-        self._rows = [dict(row) for row in rows]
+-        self.endResetModel()
++        """Show these rows. Only what differs is changed: a complete reset throws a scrolled list back to its beginning,
++        and the lists are refreshed all the time while browsers are open."""
++        new, old = [dict(row) for row in rows], self._rows
++        limit, first = min(len(old), len(new)), 0
++        while first < limit and _same(old[first], new[first]):
++            first += 1
++        last = 0
++        while last < limit - first and _same(old[-1 - last], new[-1 - last]):
++            last += 1
++        if not first and not last:
++            if old or new:
++                self.beginResetModel()
++                self._rows = new
++                self.endResetModel()
++                self.countChanged.emit()
++            return
++        nowhere = QModelIndex()
++        if len(old) > first + last:
++            self.beginRemoveRows(nowhere, first, len(old) - last - 1)
++            self._rows = old[:first] + old[len(old) - last:]
++            self.endRemoveRows()
++        if len(new) > first + last:
++            self.beginInsertRows(nowhere, first, len(new) - last - 1)
++            self._rows = self._rows[:first] + new[first:len(new) - last] + self._rows[first:]
++            self.endInsertRows()
++        before, self._rows = self._rows, new
++        start = None
++        for number in range(len(new) + 1):
++            differs = number < len(new) and before[number] != new[number]
++            if differs and start is None:
++                start = number
++            elif not differs and start is not None:
++                self.dataChanged.emit(self.index(start), self.index(number - 1))
++                start = None
++        if len(old) != len(new):
++            self.countChanged.emit()
 +
 +    def change(self, field: str, value: Any, wanted) -> None:
 +        """Change one field in the rows for which `wanted(row)` is true; the list keeps its place."""
@@ -2102,7 +2151,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 --- a/app/ui/bridge/profiles.py
 +++ b/app/ui/bridge/profiles.py
-@@ -9,12 +9,15 @@ import json
+@@ -9,12 +9,16 @@ import json
  import logging
  import math
  import threading
@@ -2113,12 +2162,13 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
  
  from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
  
++from app.core.free_memory import room_for_browser
 +from app.core import engine_download, extensions
 +from app.services import profile_bulk, profile_trash
  from app.core.browser_interface import BrowserInterface
  from app.services.proxy_policy import account_proxy, is_proxy_quarantined
  from app.services.server_client import (
-@@ -41,6 +44,7 @@ from app.storage.db import (
+@@ -41,6 +45,7 @@ from app.storage.db import (
  from app.ui.bridge.background import BackgroundRead
  from app.ui.bridge.cloud_permissions import allows, deny_message
  from app.ui.bridge.models import DictListModel
@@ -2126,7 +2176,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
  from app.ui.profile_resources import resource_presentation
  from app.utils.parsing import DEFAULT_ACCOUNT_TEMPLATE, parse_account_line
  
-@@ -49,11 +53,17 @@ LOCK_TTL_MINUTES = 3
+@@ -49,11 +54,17 @@ LOCK_TTL_MINUTES = 3
  LOCK_HEARTBEAT_MS = 45_000
  
  
@@ -2144,7 +2194,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      modelChanged = pyqtSignal()
      countsChanged = pyqtSignal()
      message = pyqtSignal(str)
-@@ -63,7 +73,7 @@ class ProfilesBridge(QObject):
+@@ -63,7 +74,7 @@ class ProfilesBridge(QObject):
      def __init__(self, app_state=None, parent=None) -> None:
          super().__init__(parent)
          self._model = DictListModel([
@@ -2153,7 +2203,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          ], parent=self)
          self._selection_model = DictListModel(["name"], parent=self)
          self._stages_model = DictListModel(["name", "count", "selected"], parent=self)
-@@ -80,8 +90,12 @@ class ProfilesBridge(QObject):
+@@ -80,8 +91,17 @@ class ProfilesBridge(QObject):
          self._browser_resources: Dict[str, Dict[str, Any]] = {}
          self._live_server_profile_ids: Dict[str, str] = {}
          self._live_server_clients = {}
@@ -2161,12 +2211,17 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +        # Profiles being opened by the local API, with whether to hide the window.
 +        self.automation_requests: Dict[str, bool] = {}
          self._pending_starts = {}
++        self._start_waiting: List[str] = []  # selected together; opened a few at a time
++        self._start_total = 0
++        self._start_timer = QTimer(self)
++        self._start_timer.setInterval(400)
++        self._start_timer.timeout.connect(self._start_next)
          self._browser_stops = {}
 +        self._browser_threads = {}
          self._cookie_request_id = 0
          self._heartbeat_in_flight = False
          self._app_state = app_state
-@@ -191,6 +205,8 @@ class ProfilesBridge(QObject):
+@@ -191,6 +211,8 @@ class ProfilesBridge(QObject):
                  "name": str(profile.get("name") or ""),
                  "stage": str(profile.get("group_name") or ""),
                  "_browser_engine": str(profile.get("browser_engine") or "camoufox"),
@@ -2175,18 +2230,26 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  "status": str(profile.get("status") or "idle"),
                  "lock_user_id": str(profile.get("lock_user_id") or ""),
                  "lock_user_email": str(profile.get("lock_user_email") or ""),
-@@ -396,7 +412,9 @@ class ProfilesBridge(QObject):
+@@ -395,12 +417,15 @@ class ProfilesBridge(QObject):
+         recorder = getattr(self, "recorder", None)
          recording = bool(recorder and recorder.active and recorder.profileName == name)
          locked = bool(account.get("lock_user_id") or account.get("lock_user_email"))
-         occupied = running or starting or reserved or locked
+-        occupied = running or starting or reserved or locked
 -        status = ("Stopping" if stopping else "Starting" if starting else "Recording" if recording
++        waiting = name in getattr(self, "_start_waiting", ())
++        occupied = running or starting or waiting or reserved or locked
 +        download = engine_download.state(str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox")) if starting else {}
 +        status = ("Stopping" if stopping else f"Loading {download['percent']}%" if download.get("stage") == "Downloading"
-+                  else str(download["stage"]) if download.get("stage") else "Starting" if starting else "Recording" if recording
++                  else str(download["stage"]) if download.get("stage") else "Starting" if starting else "Waiting to open" if waiting else "Recording" if recording
                    else "Browser open" if running else operations.reservationLabel(name) if reserved else "Locked" if locked else "Available")
          return {"status": status,
                  "startAllowed": can_run and not occupied and not self._busy,
-@@ -421,6 +439,8 @@ class ProfilesBridge(QObject):
+-                "stopAllowed": can_run and (running or starting) and not stopping,
++                "stopAllowed": can_run and (running or starting or waiting) and not stopping,
+                 "editAllowed": can_manage and not occupied and not self._busy,
+                 "deleteAllowed": can_admin and not occupied and not self._busy,
+                 "unlockAllowed": can_run and locked and not (running or starting or reserved or self._busy)}
+@@ -421,6 +446,8 @@ class ProfilesBridge(QObject):
              clean_stage = str(stage or "").strip()
              if clean_stage:
                  stage_counts.setdefault(clean_stage, 0)
@@ -2195,7 +2258,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          self._stages_model.set_rows(
              [{"name": "All tags", "count": len(accounts), "selected": not self._selected_stage}]
              + [
-@@ -459,6 +479,9 @@ class ProfilesBridge(QObject):
+@@ -459,6 +486,9 @@ class ProfilesBridge(QObject):
                  browser_label = "Camoufox"
              rows.append({
                  "name": name,
@@ -2205,7 +2268,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  "id": str(acc.get("id") or f"#{index:04d}"),
                  "browser": browser_label,
                  "proxy": self._proxy_label(acc),
-@@ -484,7 +507,7 @@ class ProfilesBridge(QObject):
+@@ -484,7 +514,7 @@ class ProfilesBridge(QObject):
          query = self._search_query
          self._model.set_rows(
              row for row in self._profile_rows
@@ -2214,7 +2277,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          )
  
      @pyqtSlot(str)
-@@ -559,10 +582,55 @@ class ProfilesBridge(QObject):
+@@ -559,10 +589,55 @@ class ProfilesBridge(QObject):
              if client:
                  client.create_profile({"name": name, "group_name": "Default", "browser_engine": engine})
              else:
@@ -2270,7 +2333,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      def _take_server_proxy_from_pool(self, client, pool_name: str) -> str:
          """Resolve an available pool connection or fail without a direct fallback."""
          rows = client.proxies()
-@@ -631,6 +699,7 @@ class ProfilesBridge(QObject):
+@@ -631,6 +706,7 @@ class ProfilesBridge(QObject):
                          previous_pools = db_get_setting("proxy_pools") if proxy_pool else None
                          account.update(self._take_proxy_from_pool(proxy_pool, name))
                          try:
@@ -2278,7 +2341,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                              db_add_account(account)
                          except Exception:
                              if proxy_pool:
-@@ -675,6 +744,10 @@ class ProfilesBridge(QObject):
+@@ -675,6 +751,10 @@ class ProfilesBridge(QObject):
              "proxy_url": account_proxy(acc),
              "name": str(acc.get("name") or ""),
              "stage": str(acc.get("stage") or ""),
@@ -2289,7 +2352,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              "proxy_host": str(acc.get("proxy_host") or ""),
              "proxy_port": "" if acc.get("proxy_port") in (None, "") else str(acc.get("proxy_port")),
              "proxy_user": str(acc.get("proxy_user") or ""),
-@@ -684,6 +757,9 @@ class ProfilesBridge(QObject):
+@@ -684,6 +764,9 @@ class ProfilesBridge(QObject):
              "user_agent": str(settings.get("user_agent") or ""),
              "webgl_vendor": str(settings.get("webgl_vendor") or settings.get("gpu_vendor") or ""),
              "hardware_concurrency": "" if settings.get("hardware_concurrency") in (None, "", 0) else str(settings.get("hardware_concurrency")),
@@ -2299,7 +2362,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          }
  
      @pyqtSlot(str, result=str)
-@@ -970,6 +1046,70 @@ class ProfilesBridge(QObject):
+@@ -970,6 +1053,70 @@ class ProfilesBridge(QObject):
                      options.append({"label": pool + " / " + self._proxy_label(parsed), "pool": pool, "value": value})
          return options
  
@@ -2370,7 +2433,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str, str)
      def saveProfileForm(self, original, payload):
          if not self._ensure_allowed("manager"):
-@@ -977,8 +1117,9 @@ class ProfilesBridge(QObject):
+@@ -977,8 +1124,9 @@ class ProfilesBridge(QObject):
          try:
              form = json.loads(payload)
              name = str(form["name"]).strip()
@@ -2382,7 +2445,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          except (ValueError, KeyError, TypeError) as exc:
              self._emit_message(str(exc))
              return
-@@ -992,11 +1133,17 @@ class ProfilesBridge(QObject):
+@@ -992,11 +1140,17 @@ class ProfilesBridge(QObject):
              engine = str(form.get("engine") or "camoufox")
              key = browser_settings_key(engine)
              settings = dict(self._settings_dict(account.get(key)) or {})
@@ -2401,7 +2464,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              if settings.get("hardware_concurrency", 1) < 1:
                  raise ValueError("CPU cores must be positive")
              settings.pop("gpu_vendor", None)
-@@ -1030,8 +1177,11 @@ class ProfilesBridge(QObject):
+@@ -1030,8 +1184,11 @@ class ProfilesBridge(QObject):
                      url = account_proxy(parsed)
                      match = next((p for p in client.proxies() if p.get("value") == url), None)
                      proxy_id = (match or client.create_proxy({"value": url, "group_name": "Default"}))["id"]
@@ -2414,7 +2477,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              else:
                  with db._STORAGE_LOCK:
                      pools = json.loads(db_get_setting("proxy_pools") or "{}")
-@@ -1039,6 +1189,8 @@ class ProfilesBridge(QObject):
+@@ -1039,6 +1196,8 @@ class ProfilesBridge(QObject):
                      updates = {"name": name, "stage": form.get("stage") or "", "_browser_engine": engine,
                                 key: settings, "proxy_host": "", "proxy_port": None, "proxy_user": "",
                                 "proxy_password": "", "proxy_scheme": "socks5", "proxy_pool": pool, **parsed}
@@ -2423,7 +2486,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      db_update_account(original, updates)
                      for details in pools.values():
                          for entry in details.get("proxies", []):
-@@ -1064,12 +1216,9 @@ class ProfilesBridge(QObject):
+@@ -1064,12 +1223,9 @@ class ProfilesBridge(QObject):
      def _cookie_draft(raw: str) -> List[Dict[str, Any]]:
          if not str(raw or "").strip():
              raise ValueError("Cookies JSON is empty; use [] only to explicitly clear cookies")
@@ -2439,7 +2502,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          clean = []
          for index, cookie in enumerate(cookies, start=1):
              if not isinstance(cookie, dict) or any(not isinstance(cookie.get(key), str) for key in ("name", "domain", "value")):
-@@ -1276,16 +1425,59 @@ class ProfilesBridge(QObject):
+@@ -1276,16 +1432,86 @@ class ProfilesBridge(QObject):
              else:
                  from app.storage import db
                  with db._STORAGE_LOCK:
@@ -2487,10 +2550,37 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +
 +    @pyqtSlot("QVariantList")
 +    def startProfiles(self, names) -> None:  # noqa: N802
-+        """Open every selected profile that can be started; running and locked ones are left alone."""
-+        for name in map(str, names):
++        """Open every selected profile that can be started; running and locked ones are left alone.
++
++        A few at a time: a hundred browsers starting together would stop the whole computer.
++        """
++        wanted = [name for name in dict.fromkeys(map(str, names)) if self.actionState(name).get("startAllowed")]
++        if not wanted:
++            return
++        self._start_total = len(wanted) + (self._start_total if self._start_waiting else 0)
++        self._start_waiting.extend(wanted)
++        self._start_timer.start()
++        self._start_next()
++        self._render_accounts()
++
++    STARTS_AT_ONCE = 3
++
++    def _start_next(self) -> None:
++        while self._start_waiting:
++            starting = len(self._pending_starts) + sum(browser.page is None for browser in self._live_browsers.values())
++            if starting >= self.STARTS_AT_ONCE:
++                return
++            if (starting or self._live_browsers) and not room_for_browser():
++                opened = self._start_total - len(self._start_waiting)
++                self._start_waiting.clear()
++                self._start_timer.stop()
++                self._render_accounts()
++                self._emit_message(f"Little free memory is left. Opened {opened} of {self._start_total}. Close something and open the rest")
++                return
++            name = self._start_waiting.pop(0)
 +            if self.actionState(name).get("startAllowed"):
 +                self.startProfile(name)
++        self._start_timer.stop()
 +
 +    @pyqtSlot("QVariantList")
 +    def stopProfiles(self, names) -> None:  # noqa: N802
@@ -2501,7 +2591,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str)
      def startProfile(self, name: str) -> None:  # noqa: N802
          if getattr(self, "operations", None) and self.operations.isReserved(name):
-@@ -1313,6 +1505,7 @@ class ProfilesBridge(QObject):
+@@ -1313,6 +1539,7 @@ class ProfilesBridge(QObject):
          def worker():
              client = ServerClient(session) if session.enabled else None
              profile_id = ""
@@ -2509,7 +2599,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              try:
                  accounts = self._server_accounts(client) if client else db_get_accounts()
                  acc = next((a for a in accounts if a.get("name") == name), None)
-@@ -1325,6 +1518,8 @@ class ProfilesBridge(QObject):
+@@ -1325,6 +1552,8 @@ class ProfilesBridge(QObject):
                  if client:
                      client.lock_profile(acc["id"], ttl_minutes=LOCK_TTL_MINUTES)
                      profile_id = acc["id"]
@@ -2518,7 +2608,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      client.start_profile(profile_id)
                  error = ""
              except Exception as exc:
-@@ -1334,6 +1529,7 @@ class ProfilesBridge(QObject):
+@@ -1334,6 +1563,7 @@ class ProfilesBridge(QObject):
                  if operations:
                      operations._release([name])
                  if error or canceled.is_set() or session != get_server_session():
@@ -2526,7 +2616,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      if profile_id:
                          threading.Thread(target=lambda: self._release_server_lock(client, profile_id), daemon=True).start()
                      if error:
-@@ -1342,6 +1538,7 @@ class ProfilesBridge(QObject):
+@@ -1342,6 +1572,7 @@ class ProfilesBridge(QObject):
                  if client:
                      self._live_server_profile_ids[name] = profile_id
                      self._live_server_clients[name] = client
@@ -2534,7 +2624,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      self._ensure_heartbeat_timer()
                  self._start_prepared(name, acc)
              self.uiCall.emit(finish)
-@@ -1349,8 +1546,11 @@ class ProfilesBridge(QObject):
+@@ -1349,8 +1580,11 @@ class ProfilesBridge(QObject):
  
      def _start_prepared(self, name, acc):
          proxy = self._proxy_for(acc)
@@ -2546,7 +2636,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              browser = BrowserInterface(
                  profile_name=name,
-@@ -1359,10 +1559,12 @@ class ProfilesBridge(QObject):
+@@ -1359,10 +1593,12 @@ class ProfilesBridge(QObject):
                  browser_engine=engine,
                  browser_settings=settings,
                  storage_scope=acc.get("_storage_scope"),
@@ -2559,7 +2649,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          stopped = threading.Event()
          self._browser_stops[name] = stopped
          browser.add_ready_callback(lambda: self.uiCall.emit(self._render_accounts))
-@@ -1376,8 +1578,13 @@ class ProfilesBridge(QObject):
+@@ -1376,8 +1612,13 @@ class ProfilesBridge(QObject):
          def worker() -> None:
              async def run():
                  try:
@@ -2575,7 +2665,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      while not stopped.is_set():
                          await asyncio.sleep(0.1)
                  finally:
-@@ -1390,13 +1597,38 @@ class ProfilesBridge(QObject):
+@@ -1390,13 +1631,40 @@ class ProfilesBridge(QObject):
              else:
                  self.uiCall.emit(lambda: self._on_browser_closed(name, browser))
  
@@ -2589,6 +2679,8 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +
 +    def shutdown(self) -> None:
 +        """Close open profiles on application exit so their tabs and cookies are saved."""
++        self._start_waiting.clear()
++        self._start_timer.stop()
 +        for stopped in list(self._browser_stops.values()):
 +            stopped.set()
 +        deadline = time.monotonic() + self.SHUTDOWN_SECONDS
@@ -2615,7 +2707,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1406,6 +1638,7 @@ class ProfilesBridge(QObject):
+@@ -1406,6 +1674,7 @@ class ProfilesBridge(QObject):
  
      def _on_browser_closed(self, name: str, browser: BrowserInterface) -> None:
          self._browser_stops.pop(name, None)
@@ -2623,7 +2715,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1448,12 +1681,15 @@ class ProfilesBridge(QObject):
+@@ -1448,12 +1717,15 @@ class ProfilesBridge(QObject):
          profile_id = self._live_server_profile_ids.pop(str(name or ""), "")
          self._ensure_heartbeat_timer()
          client = self._live_server_clients.pop(name, None)
@@ -2641,7 +2733,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              try:
                  client.stop_profile(profile_id)
-@@ -1473,16 +1709,13 @@ class ProfilesBridge(QObject):
+@@ -1473,16 +1745,13 @@ class ProfilesBridge(QObject):
          if self._heartbeat_in_flight or not self._live_server_profile_ids:
              self._ensure_heartbeat_timer()
              return
@@ -2661,7 +2753,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  try:
                      client.heartbeat_profile_lock(profile_id, ttl_minutes=LOCK_TTL_MINUTES)
                  except Exception:
-@@ -1530,11 +1763,11 @@ class ProfilesBridge(QObject):
+@@ -1530,11 +1799,11 @@ class ProfilesBridge(QObject):
                              webgl: (() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); return gl ? { vendor: gl.getParameter(gl.VENDOR), renderer: gl.getParameter(gl.RENDERER) } : null; })()
                          })""")
                          if engine == "native":
@@ -2676,6 +2768,18 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                              signals["native"]["native_patch_capabilities"] = browser._native_runtime.native_policy_capabilities
                          webrtc_candidates = await browser.page.evaluate("""async () => {
                              if (!window.RTCPeerConnection) return [];
+@@ -1672,6 +1941,11 @@ class ProfilesBridge(QObject):
+     @pyqtSlot(str)
+     def stopProfile(self, name: str) -> None:  # noqa: N802
+         name = str(name or "").strip()
++        if name in self._start_waiting:
++            self._start_waiting.remove(name)
++            self._start_total -= 1
++            self._render_accounts()
++            return
+         if name in self._pending_starts:
+             self._pending_starts[name].set()
+             return
 diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
 --- a/app/ui/bridge/proxies.py
 +++ b/app/ui/bridge/proxies.py
@@ -3673,4 +3777,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.7.4"
++APP_VERSION = "0.7.5"

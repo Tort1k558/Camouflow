@@ -7,6 +7,12 @@ from typing import Any, Dict, Iterable, List, Sequence
 from PyQt6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, pyqtProperty, pyqtSignal, pyqtSlot
 
 
+def _same(one: Dict[str, Any], other: Dict[str, Any]) -> bool:
+    """Do two rows show the same thing, maybe in another state?"""
+    keys = ("name", "pool", "address") if "name" in one else ("id",) if "id" in one else tuple(one)
+    return all(one.get(key) == other.get(key) for key in keys)
+
+
 class DictListModel(QAbstractListModel):
     """A small role-based list model backed by dictionaries."""
 
@@ -42,10 +48,42 @@ class DictListModel(QAbstractListModel):
         return {role: QByteArray(name.encode("utf-8")) for role, name in self._role_ids.items()}
 
     def set_rows(self, rows: Iterable[Dict[str, Any]]) -> None:
-        self.beginResetModel()
-        self._rows = [dict(row) for row in rows]
-        self.endResetModel()
-        self.countChanged.emit()
+        """Show these rows. Only what differs is changed: a complete reset throws a scrolled list back to its beginning,
+        and the lists are refreshed all the time while browsers are open."""
+        new, old = [dict(row) for row in rows], self._rows
+        limit, first = min(len(old), len(new)), 0
+        while first < limit and _same(old[first], new[first]):
+            first += 1
+        last = 0
+        while last < limit - first and _same(old[-1 - last], new[-1 - last]):
+            last += 1
+        if not first and not last:
+            if old or new:
+                self.beginResetModel()
+                self._rows = new
+                self.endResetModel()
+                self.countChanged.emit()
+            return
+        nowhere = QModelIndex()
+        if len(old) > first + last:
+            self.beginRemoveRows(nowhere, first, len(old) - last - 1)
+            self._rows = old[:first] + old[len(old) - last:]
+            self.endRemoveRows()
+        if len(new) > first + last:
+            self.beginInsertRows(nowhere, first, len(new) - last - 1)
+            self._rows = self._rows[:first] + new[first:len(new) - last] + self._rows[first:]
+            self.endInsertRows()
+        before, self._rows = self._rows, new
+        start = None
+        for number in range(len(new) + 1):
+            differs = number < len(new) and before[number] != new[number]
+            if differs and start is None:
+                start = number
+            elif not differs and start is not None:
+                self.dataChanged.emit(self.index(start), self.index(number - 1))
+                start = None
+        if len(old) != len(new):
+            self.countChanged.emit()
 
     def change(self, field: str, value: Any, wanted) -> None:
         """Change one field in the rows for which `wanted(row)` is true; the list keeps its place."""
