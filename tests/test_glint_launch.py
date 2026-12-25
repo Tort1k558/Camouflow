@@ -10,7 +10,7 @@ WEBRTC = "--webrtc-ip-handling-policy=disable_non_proxied_udp"
 
 
 def launch(configuration=NativeConfiguration(), **values):
-    return for_launch(configuration, **{"proxied": True, "headless": False, "proxy_locale": "pl-PL", "proxy_timezone": "Europe/Warsaw", **values})
+    return for_launch(configuration, **{"proxied": True, "headless": False, "proxy_locale": "pl-PL", "local_timezone": "Europe/Warsaw", **values})
 
 
 def test_proxy_launch_matches_the_exit_country_and_blocks_direct_webrtc():
@@ -20,9 +20,9 @@ def test_proxy_launch_matches_the_exit_country_and_blocks_direct_webrtc():
     assert "--accept-lang=pl-PL,pl,en-US,en" in result.launch_arguments()
 
 
-def test_direct_launch_keeps_webrtc_and_configured_environment():
+def test_direct_launch_keeps_webrtc_and_language_but_not_the_clock_of_london():
     result = launch(proxied=False)
-    assert (result.locale, result.timezone) == ("en-US", "UTC") and WEBRTC not in result.launch_arguments()
+    assert (result.locale, result.timezone) == ("en-US", "Europe/Warsaw") and launch(proxied=False, local_timezone="").timezone == "UTC" and WEBRTC not in result.launch_arguments()
 
 
 def test_explicit_profile_values_win_over_the_proxy():

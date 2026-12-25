@@ -20,11 +20,19 @@ def computer(monkeypatch):
 def test_a_card_is_replaced_only_within_its_generation():
     names = [name for _, name in gpu_choices(HOST)]
     assert "AMD Radeon RX 6700 XT" in names and len(names) >= 5 and all("RX 6" in name for name in names)
-    assert gpu_choices(("10de", "ffff")) == [] == gpu_choices(("8086", "4680")) == gpu_choices(("", ""))
+    assert gpu_choices(("10de", "ffff")) == [] == gpu_choices(("8086", "ffff")) == gpu_choices(("", ""))
     assert gpu_argument(HOST, "73ff:AMD Radeon RX 6600 XT") == "--camouflow-gpu=000073DF>000073FF>AMD Radeon RX 6600 XT"
     # The profile was copied to a computer with a card of another generation or maker.
     assert gpu_argument(("1002", "747e"), "73ff:AMD Radeon RX 6600 XT") == "" == gpu_argument(("10de", "2503"), "73ff:AMD Radeon RX 6600 XT")
     assert gpu_argument(HOST, "73ff:AMD Radeon RX 9999") == ""
+
+
+def test_intel_cards_stay_within_one_architecture():
+    # From third_party/dawn/src/dawn/gpu_info.json of Chromium 159: the high byte tells the architecture.
+    architecture = {**dict.fromkeys((0x19, 0x31, 0x3E, 0x5A, 0x59, 0x87, 0x9B), "gen-9"), **dict.fromkeys((0x46, 0x4C, 0x49, 0x9A, 0xA7), "gen-12lp")}
+    for group in glint_device._GENERATIONS["8086"]:
+        assert len({architecture[int(device, 16) >> 8] for device in group}) == 1 and len(group) >= 4
+    assert gpu_argument(("8086", "3e92"), "9bc5:Intel(R) UHD Graphics 630") == "--camouflow-gpu=00003E92>00009BC5>Intel(R) UHD Graphics 630"
 
 
 def test_the_table_has_one_generation_per_card():

@@ -127,6 +127,12 @@ def whole_device_arguments(device: GlintDevice, hidden: bool) -> tuple[str, ...]
     return tuple(argument for argument in (card, scale, name) if argument)
 
 
+def computer_timezone() -> str:
+    from PyQt6.QtCore import QTimeZone
+
+    return bytes(QTimeZone.systemTimeZoneId()).decode("ascii", "ignore")
+
+
 def accept_languages(locale: str) -> str:
     """The language list desktop Chrome sends for a UI locale, e.g. pl-PL,pl,en-US,en."""
     values = [locale, locale.split("-")[0], "en-US", "en"]
@@ -198,15 +204,16 @@ class GlintLaunch(NativeConfiguration):
 
 
 def for_launch(configuration: NativeConfiguration, *, proxied: bool, headless: bool,
-               proxy_locale: str = "", proxy_timezone: str = "", device: GlintDevice | None = None,
+               proxy_locale: str = "", local_timezone: str = "", device: GlintDevice | None = None,
                screen: tuple[int, int, int, float] | None = None, extensions: tuple[str, ...] = (),
                extra_arguments: tuple[str, ...] = ()) -> GlintLaunch:
     """Match an unchanged default environment to the proxy exit and use the real window."""
     values = {field.name: getattr(configuration, field.name) for field in fields(NativeConfiguration)}
     if proxied and proxy_locale and configuration.locale == "en-US":
         values["locale"] = proxy_locale
-    if proxied and proxy_timezone and configuration.timezone == "UTC":
-        values["timezone"] = proxy_timezone
+    # Also without a proxy: the address of the person and the clock of London do not fit together.
+    if local_timezone and configuration.timezone == "UTC":
+        values["timezone"] = local_timezone
     real_window = (configuration.environment == "desktop" and configuration.device_scale_factor == 1
                    and (configuration.width, configuration.height) == (1366, 768))
     result = GlintLaunch(**values, proxied=proxied, real_window=real_window, hidden=headless, device=device, screen=screen, extensions=tuple(extensions),

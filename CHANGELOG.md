@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.8.2 - 2026-12-25
+
+Glint fits the place where you are.
+
+- **Glint without a proxy tells the right time.** It always reported the time zone of London, which did not fit the address of
+  the person. Now the zone is learned from the address, as in the other browsers.
+- **Glint profiles differ more on computers with Intel graphics.** All of them used to report the same card.
 - **Visiting sites saves traffic.** Pictures and videos are not loaded unless you want them, and the browsers can work
   without windows.
 

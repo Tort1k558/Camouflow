@@ -618,7 +618,7 @@ class BrowserInterface:
 
     async def _start_native(self) -> None:
         from .glint_device import scaled_screen
-        from .glint_launch import for_launch, host_screen, profile_device, set_aside_unfinished, whole_device_arguments
+        from .glint_launch import computer_timezone, for_launch, host_screen, profile_device, set_aside_unfinished, whole_device_arguments
         from .native.configuration import NativeConfiguration
         from .extensions import enabled_paths
         from .glint_install import resolve_executable, supports_chrome_name, supports_whole_device
@@ -649,9 +649,16 @@ class BrowserInterface:
         if proxied:
             locale = await asyncio.to_thread(self._detect_proxy_locale) or ""
             timezone = await asyncio.to_thread(self._detect_browser_timezone) or ""
+        elif configuration.timezone == "UTC":
+            # By the address, not by the clock of the computer: a VPN of the whole system changes the address only.
+            try:
+                timezone = await asyncio.wait_for(asyncio.to_thread(self._detect_browser_timezone), 6) or ""
+            except asyncio.TimeoutError:
+                self.logger.warning("The time zone of %s was not learned in time; the one of the computer is used", self.profile_name)
+            timezone = timezone or computer_timezone()
         whole = await asyncio.to_thread(supports_whole_device, executable)
         device = await asyncio.to_thread(profile_device, self.profile_root, None, whole, supports_chrome_name(executable))
-        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
+        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, local_timezone=timezone,
                                    device=device,
                                    screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,
                                    extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),

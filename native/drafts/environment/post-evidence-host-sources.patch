@@ -243,7 +243,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
      async def _start_native(self) -> None:
 +        from .glint_device import scaled_screen
-+        from .glint_launch import for_launch, host_screen, profile_device, set_aside_unfinished, whole_device_arguments
++        from .glint_launch import computer_timezone, for_launch, host_screen, profile_device, set_aside_unfinished, whole_device_arguments
          from .native.configuration import NativeConfiguration
 -        from .native.distribution import resolve_native_executable
 +        from .extensions import enabled_paths
@@ -259,7 +259,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +644,30 @@ class BrowserInterface:
+@@ -518,8 +644,37 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -270,9 +270,16 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        if proxied:
 +            locale = await asyncio.to_thread(self._detect_proxy_locale) or ""
 +            timezone = await asyncio.to_thread(self._detect_browser_timezone) or ""
++        elif configuration.timezone == "UTC":
++            # By the address, not by the clock of the computer: a VPN of the whole system changes the address only.
++            try:
++                timezone = await asyncio.wait_for(asyncio.to_thread(self._detect_browser_timezone), 6) or ""
++            except asyncio.TimeoutError:
++                self.logger.warning("The time zone of %s was not learned in time; the one of the computer is used", self.profile_name)
++            timezone = timezone or computer_timezone()
 +        whole = await asyncio.to_thread(supports_whole_device, executable)
 +        device = await asyncio.to_thread(profile_device, self.profile_root, None, whole, supports_chrome_name(executable))
-+        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, proxy_timezone=timezone,
++        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, local_timezone=timezone,
 +                                   device=device,
 +                                   screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,
 +                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
@@ -292,7 +299,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +678,20 @@ class BrowserInterface:
+@@ -530,6 +685,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -313,7 +320,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +749,10 @@ class BrowserInterface:
+@@ -587,6 +756,10 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -3896,4 +3903,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.8.1"
++APP_VERSION = "0.8.2"

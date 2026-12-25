@@ -11,13 +11,24 @@ from __future__ import annotations
 import os
 import re
 
-# Desktop cards by PCI device id, one group per generation (names as Windows drivers report them).
+# Cards by PCI device id, one group per generation (names as Windows drivers report them).
 _GENERATIONS: dict[str, tuple[dict[str, tuple[str, ...]], ...]] = {
     "1002": (
         {"73ff": ("AMD Radeon RX 6600", "AMD Radeon RX 6600 XT"), "73ef": ("AMD Radeon RX 6650 XT",),
          "73df": ("AMD Radeon RX 6700 XT", "AMD Radeon RX 6750 XT"), "73bf": ("AMD Radeon RX 6800", "AMD Radeon RX 6800 XT")},
         {"7480": ("AMD Radeon RX 7600", "AMD Radeon RX 7600 XT"), "747e": ("AMD Radeon RX 7700 XT", "AMD Radeon RX 7800 XT"),
          "744c": ("AMD Radeon RX 7900 XT", "AMD Radeon RX 7900 XTX")},
+        {"67df": ("Radeon RX 570 Series", "Radeon RX 580 Series")},
+    ),
+    # Laptops and desktops apart. Every group is one architecture of WebGPU (gpu_info.json of Chromium).
+    "8086": (
+        {"1916": ("Intel(R) HD Graphics 520",), "5916": ("Intel(R) HD Graphics 620",), "5917": ("Intel(R) UHD Graphics 620",), "3ea0": ("Intel(R) UHD Graphics 620",)},
+        {"191b": ("Intel(R) HD Graphics 530",), "591b": ("Intel(R) HD Graphics 630",), "3e9b": ("Intel(R) UHD Graphics 630",), "9bc4": ("Intel(R) UHD Graphics 630",)},
+        {"1912": ("Intel(R) HD Graphics 530",), "5912": ("Intel(R) HD Graphics 630",), "3e92": ("Intel(R) UHD Graphics 630",), "3e98": ("Intel(R) UHD Graphics 630",),
+         "9bc5": ("Intel(R) UHD Graphics 630",), "9bc8": ("Intel(R) UHD Graphics 630",)},
+        {"9a49": ("Intel(R) Iris(R) Xe Graphics",), "46a6": ("Intel(R) Iris(R) Xe Graphics",), "46a8": ("Intel(R) Iris(R) Xe Graphics",),
+         "a7a0": ("Intel(R) Iris(R) Xe Graphics",), "a7a1": ("Intel(R) Iris(R) Xe Graphics",)},
+        {"4692": ("Intel(R) UHD Graphics 730",), "a782": ("Intel(R) UHD Graphics 730",), "4680": ("Intel(R) UHD Graphics 770",), "a780": ("Intel(R) UHD Graphics 770",)},
     ),
     "10de": (
         {"1b06": ("NVIDIA GeForce GTX 1080 Ti",), "1b80": ("NVIDIA GeForce GTX 1080",), "1b81": ("NVIDIA GeForce GTX 1070",),
