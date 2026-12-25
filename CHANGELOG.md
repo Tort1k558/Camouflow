@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+- **You are told why a proxy does not work:** wrong password, no answer, wrong address. Before, the program sent you to a log
+  file. The profile still never opens without its proxy.
+- **Profiles with a proxy open faster.** The country of the proxy was asked three times in a row; now once.
+
 ## 0.8.3 - 2026-12-25
 
 Teams move in together.

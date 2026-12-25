@@ -1066,7 +1066,6 @@
  "Invalid storage state origin for {}": "В файле состояния профиля «{}» неверно указаны данные сайта",
  "Invalid storage state origin URL for {}": "В файле состояния профиля «{}» неверно указан адрес сайта",
  "CloakBrowser humanization requires a fixed viewport. Set both window width and height in the profile/browser settings, or explicitly disable humanization.": "Чтобы CloakBrowser имитировал действия человека, нужен постоянный размер окна. Укажите ширину и высоту окна в настройках профиля или браузера либо отключите «Курсор как у человека».",
- "Proxy verification failed; see logs/proxy.log for details.": "Прокси не прошёл проверку. Подробности в файле logs/proxy.log.",
  "Proxy locale detection failed; see logs/proxy.log for details.": "Не удалось определить язык и регион по прокси. Подробности в файле logs/proxy.log.",
  "CloakBrowser is not installed. Run: pip install -r requirements.txt": "CloakBrowser не установлен. Выполните команду: pip install -r requirements.txt",
  "CloakBrowser start failed: {}": "Не удалось запустить CloakBrowser: {}",
@@ -1358,7 +1357,6 @@
  "The API key is copied": "Ключ API скопирован",
  "Agent settings are copied. They contain your key": "Настройки для агента скопированы. В них есть ваш ключ",
  "Another person has this profile open now": "Этот профиль сейчас открыт у другого человека",
- "The proxy did not answer, so the browser was not opened": "Прокси не ответил, поэтому браузер не открылся",
  "Someone changed this assignment. Look at it again": "Кто-то изменил это задание. Посмотрите его ещё раз",
  "No local release operation performed": "Действий с выпусками на этом компьютере ещё не было",
  "Experimental controls; reviewed local runtime required: {}": "Включены экспериментальные настройки, для них нужна проверенная сборка на этом компьютере: {}",
@@ -1770,7 +1768,7 @@
  "Proxy saved": "Прокси сохранён",
  "Proxy deleted": "Прокси удалён",
  "Wrong login or password": "Неверный логин или пароль",
- "No answer in time": "Прокси не ответил вовремя",
+ "No answer in time": "Не ответил вовремя",
  "Connection refused": "В соединении отказано",
  "Address not found": "Адрес не найден",
  "Connection was closed": "Соединение прервано",
@@ -2088,5 +2086,8 @@
  "The shared session does not open with this team key": "Общий вход не открывается этим ключом команды",
  "The shared session is too large": "Общий вход слишком большой",
  "Invalid recorded input": "Неверное записанное поле",
- "Installation cancelled": "Установка отменена"
+ "Installation cancelled": "Установка отменена",
+ "Proxy verification failed: {}": "Прокси не работает: {}",
+ "The services that tell its country did not answer": "сайты, которые определяют его страну, не ответили",
+ "Access refused: check login and payment": "Доступ закрыт: проверьте логин и оплату"
 }

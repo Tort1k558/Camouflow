@@ -2,6 +2,7 @@ import base64
 import http.client
 import json
 import socket
+import time
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
@@ -10,6 +11,7 @@ from typing import Dict, Optional
 
 import socks
 
+from .proxy_failure import reason
 from .locale_mapping import country_to_locale
 from .proxy_utils import LocalSocksProxyServer, ProxyDetails
 
@@ -83,6 +85,8 @@ class BrowserProxyService:
         self.proxy_logger = proxy_logger
         self.logger = logger
         self.local_proxy: Optional[LocalSocksProxyServer] = None
+        self.failure = ""  # why the last verification failed, for the person
+        self._place: Optional[tuple] = None
 
     def set_local_proxy(self, local_proxy: Optional[LocalSocksProxyServer]) -> None:
         self.local_proxy = local_proxy
@@ -106,6 +110,7 @@ class BrowserProxyService:
             with socket.create_connection((self.proxy_details.host, int(self.proxy_details.port)), timeout=8):
                 return True
         except Exception as exc:
+            self.failure = reason(str(exc))
             self.proxy_logger.error(
                 "Proxy TCP probe failed for %s: %s:%s - %s",
                 self.profile_name,
@@ -138,6 +143,7 @@ class BrowserProxyService:
             )
             return True
 
+        self.failure = reason(str((geo_response or {}).get("error") or "")) or "The services that tell its country did not answer"
         self.proxy_logger.error(
             "Proxy verification failed for %s (%s). Details: %s",
             self.profile_name,
@@ -202,7 +208,19 @@ class BrowserProxyService:
                 return tz_candidate
         return None
 
+    PLACE_SECONDS = 60
+
     def fetch_country(self, timeout: int = 10) -> dict:
+        """The country of the address. One launch asks three times, for the check, the language and the time zone:
+        one answer is quicker, and a rotating proxy cannot give three different countries."""
+        if self._place and time.monotonic() - self._place[0] < self.PLACE_SECONDS:
+            return dict(self._place[1])
+        found = self._ask_country(timeout)
+        if found.get("country_code"):
+            self._place = (time.monotonic(), dict(found))
+        return found
+
+    def _ask_country(self, timeout: int = 10) -> dict:
         """Try multiple public geo APIs (over the current proxy) to get country code."""
 
         def _open_with_proxy(opener, url: str):

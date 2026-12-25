@@ -10,6 +10,7 @@ from typing import Any, Dict, List
 
 from PyQt6.QtCore import QObject, QThread, pyqtProperty, pyqtSignal, pyqtSlot
 
+from app.core import proxy_failure
 from app.core.proxy_utils import proxy_display_address
 from app.services.proxy_policy import is_proxy_quarantined
 from app.services.server_client import (
@@ -194,18 +195,7 @@ class ProxiesBridge(QObject):
     def _failure_reason(check: Any) -> str:
         """A short reason a person can act on; the original text stays in the record."""
         text = str(check.get("error") or "") if isinstance(check, dict) else ""
-        lowered = text.lower()
-        for words, reason in (
-            (("407", "auth", "credential", "username"), "Wrong login or password"),
-            (("ruleset", "not allowed"), "Access refused: check login and payment"),
-            (("timed out", "timeout"), "No answer in time"),
-            (("refused", "10061"), "Connection refused"),
-            (("getaddrinfo", "name or service", "resolve"), "Address not found"),
-            (("reset", "10054", "closed"), "Connection was closed"),
-        ):
-            if any(word in lowered for word in words):
-                return reason
-        return text[:120]
+        return proxy_failure.reason(text)
 
     @pyqtProperty(bool, notify=modelChanged)
     def hasProxies(self) -> bool:  # noqa: N802

@@ -59,6 +59,8 @@ class Catalog:
             if match:
                 # The end of a message is often another message, such as a reason.
                 values = [self.exact.get(value, value) for value in match.groups()]
+                if values and match[match.lastindex] != text:
+                    values[-1] = self.message(match[match.lastindex])
                 for value in values:
                     target = target.replace("{}", value.replace("{}", "\0"), 1)
                 return target.replace("\0", "{}")

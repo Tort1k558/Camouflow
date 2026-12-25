@@ -123,7 +123,7 @@ class AssignmentsBridge(QObject):
         if "already locked" in text:
             return "Another person has this profile open now"
         if "Proxy verification failed" in text:
-            return "The proxy did not answer, so the browser was not opened"
+            return text[text.index("Proxy verification failed"):]
         return text
 
     def _name(self, user_id: Any) -> str:

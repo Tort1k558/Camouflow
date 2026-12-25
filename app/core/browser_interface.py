@@ -485,7 +485,7 @@ class BrowserInterface:
 
         if self._proxy_config:
             if not self._verify_proxy_connection():
-                raise RuntimeError("Proxy verification failed; see logs/proxy.log for details.")
+                raise RuntimeError(f"Proxy verification failed: {self._proxy_service.failure}")
             if not self._detect_proxy_locale():
                 msg = f"Proxy locale detection failed for {self.profile_name}; browser launch aborted."
                 self.logger.error(msg)
