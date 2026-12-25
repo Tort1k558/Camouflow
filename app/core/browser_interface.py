@@ -512,6 +512,7 @@ class BrowserInterface:
         await self._apply_context_runtime_settings()
         self._attach_close_listeners()
         self._keep_downloads()
+        self._leave_dialogs_to_person()
         if self._lifecycle.has_process_exit_callbacks():
             self._start_process_watchdog()
         self.logger.info("%s context started for %s", self.browser_engine, self.profile_name)
@@ -522,6 +523,14 @@ class BrowserInterface:
         self.automation_url = self._read_automation_url()
         self.ready = True
         self._notify_browser_ready()
+
+    # Set before start when a person works in the window and nothing else answers for them.
+    person_present = False
+
+    def _leave_dialogs_to_person(self) -> None:
+        """Without a listener the driver cancels every question of a site ("Delete?") at once, before anybody sees it."""
+        if self.person_present:
+            self.context.on("dialog", lambda _dialog: None)
 
     # Told about files that were downloaded: a path, or the reason why a file was not kept.
     on_file_saved: Optional[Callable[[Path], None]] = None

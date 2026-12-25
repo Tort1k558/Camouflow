@@ -1630,6 +1630,7 @@ class ProfilesBridge(QObject):
             self._on_browser_failed(name, None, exc)
             return
         browser.allow_automation = requested is not None
+        browser.person_present = requested is None  # an agent would wait forever for an answer
         stopped = threading.Event()
         self._browser_stops[name] = stopped
         browser.add_ready_callback(lambda: self.uiCall.emit(self._render_accounts))

@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.8.7 - 2026-12-26
+
+Questions of sites wait for you.
+
+- **You can answer the questions of sites again.** When a site asked "Delete?" or "Are you sure?", the window was cancelled before
+  you could see it. Now it waits for you in profiles that you open. Scenarios and AI agents still cancel such questions.
+
 ## 0.8.6 - 2026-12-26
 
 Downloaded files stay, and the cache can go.
