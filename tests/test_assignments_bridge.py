@@ -3,7 +3,8 @@ import copy
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QCoreApplication, QObject, pyqtSignal
+from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtWidgets import QApplication
 
 from app.services.server_client import ServerClientError, ServerSession
 from app.ui.bridge import assignments as module
@@ -31,7 +32,7 @@ def notice(key, kind="assigned"):
 
 @pytest.fixture
 def kit(monkeypatch):
-    app = QCoreApplication.instance() or QCoreApplication([])
+    app = QApplication.instance() or QApplication([])
     server = SimpleNamespace(role="operator", rows=[assignment()], notices=[notice("n1")], calls=[], fail={}, session=ServerSession(True, "https://s.test", "t", "r", "team", "me@test.local"), wait=[], hold=False)
 
     class Client:

@@ -220,6 +220,15 @@ class OperationsBridge(QObject):
             self._selection.remove(name)
         self.changed.emit()
 
+    @pyqtSlot("QVariantList", bool)
+    def selectProfiles(self, names, selected):
+        """Many at once: the pages are told only when the whole selection is ready."""
+        names = list(dict.fromkeys(str(name) for name in names))
+        chosen = set(names)
+        kept = [name for name in self._selection if name not in chosen]
+        self._selection = kept + names if selected else kept
+        self.changed.emit()
+
     @pyqtSlot()
     def clearSelection(self):
         self._selection = []

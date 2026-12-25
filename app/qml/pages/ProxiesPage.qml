@@ -124,7 +124,20 @@ Item {
                 component Heading: Text { color: Theme.dim; font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 12; spacing: 14
-                    Item { Layout.preferredWidth: 30 }
+                    PlainCheckBox {
+                        objectName: "selectAllProxies"
+                        readonly property int marked: root.bridge ? root.bridge.shownSelected : 0
+                        readonly property int wanted: marked === 0 ? Qt.Unchecked : marked >= proxyList.count ? Qt.Checked : Qt.PartiallyChecked
+                        Layout.preferredWidth: 30
+                        tristate: true
+                        checkState: wanted
+                        nextCheckState: function() { return checkState === Qt.Checked ? Qt.Unchecked : Qt.Checked }
+                        Accessible.name: qsTr("Select all shown proxies")
+                        onClicked: {
+                            root.bridge.selectShown(checkState === Qt.Checked)
+                            checkState = Qt.binding(function() { return wanted })
+                        }
+                    }
                     Heading { Layout.preferredWidth: 190; text: qsTr("Name") }
                     Heading { Layout.fillWidth: true; Layout.minimumWidth: 130; text: qsTr("Address") }
                     Heading { visible: header.wide; Layout.preferredWidth: 160; text: qsTr("Location") }

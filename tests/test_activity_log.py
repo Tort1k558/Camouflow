@@ -4,7 +4,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QCoreApplication
+from PyQt6.QtWidgets import QApplication
 
 from app.ui.bridge import logs
 from app.ui.bridge.scenarios import ScenariosBridge
@@ -12,7 +12,7 @@ from app.ui.bridge.scenarios import ScenariosBridge
 
 @pytest.fixture
 def bridge(tmp_path, monkeypatch):
-    application = QCoreApplication.instance() or QCoreApplication([])
+    application = QApplication.instance() or QApplication([])
     monkeypatch.setattr(logs, "DATA_ROOT", tmp_path)
     monkeypatch.setattr(logs.LogsBridge, "_install_handler", lambda self: None)
     created = logs.LogsBridge()

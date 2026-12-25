@@ -4,7 +4,8 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QCoreApplication, QObject, pyqtSignal
+from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtWidgets import QApplication
 
 from app.services.server_client import ServerClientError, ServerSession
 from app.ui.bridge import remote as module
@@ -47,7 +48,7 @@ class State(QObject):
 
 @pytest.fixture
 def kit(monkeypatch):
-    app = QCoreApplication.instance() or QCoreApplication([])
+    app = QApplication.instance() or QApplication([])
     settings, calls = {}, []
     server = SimpleNamespace(jobs=[], cancel=[], fail="", calls=calls, session=ServerSession(True, "https://s.test", "t", "r", "team", "a@test.local"),
                              scenarios=[{"id": "s1", "name": "Watch", "definition": {"steps": [{"action": "start", "tag": "Start", "_required_inputs": ["url"]}, {"action": "end", "tag": "End"}]}}],

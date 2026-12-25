@@ -185,8 +185,7 @@ Item {
 
     readonly property var chosen: operationsBridge.selectedProfiles === "" ? [] : operationsBridge.selectedProfiles.split("\n")
     function toggleAll(selected) {
-        var names = profilesBridge.visibleNames()
-        for (var i = 0; i < names.length; ++i) operationsBridge.selectProfile(names[i], selected)
+        operationsBridge.selectProfiles(profilesBridge.visibleNames(), selected)
     }
     Menu {
         id: moreMenu

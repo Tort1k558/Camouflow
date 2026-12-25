@@ -1788,11 +1788,20 @@ diff --git a/app/ui/bridge/models.py b/app/ui/bridge/models.py
      def data(self, index: QModelIndex, role: int = int(Qt.ItemDataRole.DisplayRole)) -> Any:
          if not index.isValid() or index.row() < 0 or index.row() >= len(self._rows):
              return None
-@@ -38,6 +45,7 @@ class DictListModel(QAbstractListModel):
+@@ -38,6 +45,16 @@ class DictListModel(QAbstractListModel):
          self.beginResetModel()
          self._rows = [dict(row) for row in rows]
          self.endResetModel()
 +        self.countChanged.emit()
++
++    def change(self, field: str, value: Any, wanted) -> None:
++        """Change one field in the rows for which `wanted(row)` is true; the list keeps its place."""
++        changed = [number for number, row in enumerate(self._rows) if row.get(field) != value and wanted(row)]
++        for number in changed:
++            self._rows[number][field] = value
++        if changed:
++            roles = [role for role, name in self._role_ids.items() if name == field]
++            self.dataChanged.emit(self.index(changed[0]), self.index(changed[-1]), roles)
  
      def rows(self) -> List[Dict[str, Any]]:
          return [dict(row) for row in self._rows]
@@ -1819,7 +1828,23 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  class OperationsBridge(QObject):
      pythonApprovalRequested = pyqtSignal(str)
      selectorRepairApprovalRequested = pyqtSignal(str)
-@@ -234,7 +240,9 @@ class OperationsBridge(QObject):
+@@ -214,6 +220,15 @@ class OperationsBridge(QObject):
+             self._selection.remove(name)
+         self.changed.emit()
+ 
++    @pyqtSlot("QVariantList", bool)
++    def selectProfiles(self, names, selected):
++        """Many at once: the pages are told only when the whole selection is ready."""
++        names = list(dict.fromkeys(str(name) for name in names))
++        chosen = set(names)
++        kept = [name for name in self._selection if name not in chosen]
++        self._selection = kept + names if selected else kept
++        self.changed.emit()
++
+     @pyqtSlot()
+     def clearSelection(self):
+         self._selection = []
+@@ -234,7 +249,9 @@ class OperationsBridge(QObject):
                           "duration": f"{max(0, (job.get('finished') or time.time()) - job['started']):.1f}s" if job["started"] else "—"})
          if rows != self._model.rows():
              self._model.set_rows(rows)
@@ -1830,7 +1855,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          if history_rows != self._history_model.rows():
              self._history_model.set_rows(history_rows)
          if self._selected:
-@@ -270,10 +278,41 @@ class OperationsBridge(QObject):
+@@ -270,10 +287,41 @@ class OperationsBridge(QObject):
              return self.profiles._accounts_cache if self.profiles._accounts_session == get_server_session() else []
          return self.profiles._server_accounts() if get_server_session().enabled else db.db_get_accounts()
  
@@ -1872,7 +1897,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @pyqtSlot(str, str, "QVariantMap", result=bool)
      def enqueueTask(self, profile, scenario_name, inputs):  # noqa: N802
          return self._enqueue(profile, scenario_name, "", "unchanged", "", inputs)
-@@ -334,7 +373,7 @@ class OperationsBridge(QObject):
+@@ -334,7 +382,7 @@ class OperationsBridge(QObject):
                  self.pythonApprovalRequested.emit(preview)
                  return True
              self.queue.enqueue(specs, due)
@@ -1881,7 +1906,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              return True
          except Exception as exc:
              self._notify(str(exc))
-@@ -360,7 +399,11 @@ class OperationsBridge(QObject):
+@@ -360,7 +408,11 @@ class OperationsBridge(QObject):
                  approvals[workspace] = list(dict.fromkeys([*approvals.get(workspace, []), digest]))[-500:]
                  db.db_set_setting("python_script_approvals", json.dumps(approvals))
              self.queue.enqueue(specs, due)
@@ -1894,7 +1919,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          except Exception as exc:
              self._notify(str(exc))
  
-@@ -405,10 +448,17 @@ class OperationsBridge(QObject):
+@@ -405,10 +457,17 @@ class OperationsBridge(QObject):
          self.refresh()
  
      def isReserved(self, name):
@@ -1913,7 +1938,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  
      def reservationLabel(self, name):
          with self._reservation_lock:
-@@ -446,6 +496,7 @@ class OperationsBridge(QObject):
+@@ -446,6 +505,7 @@ class OperationsBridge(QObject):
          self._reserve([name], reason="Scenario running")
          client = ServerClient() if get_server_session().enabled else None
          locked = False
@@ -1921,7 +1946,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          heartbeat_stop = threading.Event()
          heartbeat_errors = []
          run_id = ""
-@@ -477,6 +528,8 @@ class OperationsBridge(QObject):
+@@ -477,6 +537,8 @@ class OperationsBridge(QObject):
                              cancel.set()
                              return
                  threading.Thread(target=renew, daemon=True, name="queue-lock-heartbeat").start()
@@ -1930,7 +1955,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              else:
                  account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
                  if account is None:
-@@ -583,6 +636,8 @@ class OperationsBridge(QObject):
+@@ -583,6 +645,8 @@ class OperationsBridge(QObject):
          finally:
              heartbeat_stop.set()
              if client and locked and not cleanup_failed:
@@ -1939,7 +1964,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  try:
                      client.unlock_profile(job["profile_id"])
                  except Exception as exc:
-@@ -595,7 +650,7 @@ class OperationsBridge(QObject):
+@@ -595,7 +659,7 @@ class OperationsBridge(QObject):
          job = self._find_run(job_id)
          self._selector_repair = self._read_selector_repair(job)
          self._selected = job_id if job else ""
@@ -1948,7 +1973,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          if job and job.get("artifacts"):
              for name, label in (("python.jsonl", "Python output"), ("error.json", "Failure details"), ("selector-repair.json", "Selector repair")):
                  preview = self._artifact_preview(Path(job["artifacts"]) / name)
-@@ -603,6 +658,18 @@ class OperationsBridge(QObject):
+@@ -603,6 +667,18 @@ class OperationsBridge(QObject):
                      self._details += f"\n\n{label}:\n{preview}"
          self.changed.emit()
  
@@ -2626,7 +2651,31 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
                      "accent": "#3f714a" if status == "Active" else "#94671c" if status in {"Checking", "Quarantined"} else "#b33d47" if status == "Failed" else "#737e6b",
                      "index": pool_index,
                      "selected": (pool_name, pool_index) in self._selected,
-@@ -970,37 +1010,63 @@ class ProxiesBridge(QObject):
+@@ -781,7 +821,22 @@ class ProxiesBridge(QObject):
+             self._selected.add(key)
+         else:
+             self._selected.discard(key)
+-        self._render_pools()
++        self._model.change("selected", bool(selected), lambda row: (row["pool"], row["index"]) == key)
++        self.modelChanged.emit()
++        self.statsChanged.emit()
++
++    @pyqtProperty(int, notify=modelChanged)
++    def shownSelected(self) -> int:  # noqa: N802
++        return sum(bool(row["selected"]) for row in self._model.rows())
++
++    @pyqtSlot(bool)
++    def selectShown(self, selected: bool) -> None:  # noqa: N802
++        """All proxies that pass the search and the status filter."""
++        keys = {(row["pool"], row["index"]) for row in self._model.rows()}
++        self._selected = self._selected | keys if selected else self._selected - keys
++        self._model.change("selected", bool(selected), lambda row: True)
++        self.modelChanged.emit()
++        self.statsChanged.emit()
+ 
+     @pyqtSlot()
+     def clearSelection(self) -> None:  # noqa: N802
+@@ -970,37 +1025,63 @@ class ProxiesBridge(QObject):
  
              threading.Thread(target=worker, daemon=True).start()
              return
@@ -2675,7 +2724,7 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
 -        self._save(pools)
          self.refresh()
 -        self._emit_message(f"Proxy check started{f'; {skipped} quarantined' if skipped else ''}")
-+        self._emit_message(f"Checking {len(targets)} proxies{f'; {skipped} quarantined' if skipped else ''}")
++        self._emit_message(f"Checking {len(targets)} proxies; {skipped} quarantined" if skipped else f"Checking {len(targets)} proxies")
 +
 +        def check(target) -> bool:
 +            from app.services.proxy_health import probe_proxy_endpoint

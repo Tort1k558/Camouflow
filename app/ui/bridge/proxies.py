@@ -821,7 +821,22 @@ class ProxiesBridge(QObject):
             self._selected.add(key)
         else:
             self._selected.discard(key)
-        self._render_pools()
+        self._model.change("selected", bool(selected), lambda row: (row["pool"], row["index"]) == key)
+        self.modelChanged.emit()
+        self.statsChanged.emit()
+
+    @pyqtProperty(int, notify=modelChanged)
+    def shownSelected(self) -> int:  # noqa: N802
+        return sum(bool(row["selected"]) for row in self._model.rows())
+
+    @pyqtSlot(bool)
+    def selectShown(self, selected: bool) -> None:  # noqa: N802
+        """All proxies that pass the search and the status filter."""
+        keys = {(row["pool"], row["index"]) for row in self._model.rows()}
+        self._selected = self._selected | keys if selected else self._selected - keys
+        self._model.change("selected", bool(selected), lambda row: True)
+        self.modelChanged.emit()
+        self.statsChanged.emit()
 
     @pyqtSlot()
     def clearSelection(self) -> None:  # noqa: N802
@@ -1042,7 +1057,7 @@ class ProxiesBridge(QObject):
                 self._emit_message("No available proxies to check")
             return
         self.refresh()
-        self._emit_message(f"Checking {len(targets)} proxies{f'; {skipped} quarantined' if skipped else ''}")
+        self._emit_message(f"Checking {len(targets)} proxies; {skipped} quarantined" if skipped else f"Checking {len(targets)} proxies")
 
         def check(target) -> bool:
             from app.services.proxy_health import probe_proxy_endpoint

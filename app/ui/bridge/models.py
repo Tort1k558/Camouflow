@@ -47,6 +47,15 @@ class DictListModel(QAbstractListModel):
         self.endResetModel()
         self.countChanged.emit()
 
+    def change(self, field: str, value: Any, wanted) -> None:
+        """Change one field in the rows for which `wanted(row)` is true; the list keeps its place."""
+        changed = [number for number, row in enumerate(self._rows) if row.get(field) != value and wanted(row)]
+        for number in changed:
+            self._rows[number][field] = value
+        if changed:
+            roles = [role for role, name in self._role_ids.items() if name == field]
+            self.dataChanged.emit(self.index(changed[0]), self.index(changed[-1]), roles)
+
     def rows(self) -> List[Dict[str, Any]]:
         return [dict(row) for row in self._rows]
 

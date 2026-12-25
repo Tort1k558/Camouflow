@@ -1305,3 +1305,17 @@ def worker_sources_before_integration(tmp_path, sources_before_retained_gpu, dia
             result['sha256'][row['source']] = value
             result['sources'][row['source']] = target.read_text(encoding='utf-8')
     return result
+
+
+_QT_APPLICATIONS = []
+
+
+@pytest.fixture(autouse=True)
+def _keep_qt_application():
+    """A Qt application that a test has dropped is destroyed whenever garbage is collected, and takes the Qt objects of
+    another, unlucky test with it. Tests create a QApplication, never a QCoreApplication: the kept one must suit them all."""
+    yield
+    core = sys.modules.get("PyQt6.QtCore")
+    application = core.QCoreApplication.instance() if core is not None else None
+    if application is not None and not any(kept is application for kept in _QT_APPLICATIONS):
+        _QT_APPLICATIONS.append(application)

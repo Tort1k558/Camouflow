@@ -15,6 +15,9 @@ Quick with hundreds of profiles.
 - **Many profiles are created at once much faster.**
 - **The list does not stay empty when a tag disappears.** Before, it said that you have no profiles yet.
 - **Search ready scenarios in Russian.** Before, only English words found anything.
+- **Select all proxies.** Filter the failed ones, tick the box in the header and delete them together.
+- **Selecting hundreds of profiles or proxies is instant.** It took seconds before.
+- **About ninety messages that were still in English are translated into Russian.**
 
 ## 0.7.2 - 2026-12-25
 
