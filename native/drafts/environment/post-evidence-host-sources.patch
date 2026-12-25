@@ -2092,8 +2092,8 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      def enqueueTask(self, profile, scenario_name, inputs):  # noqa: N802
          return self._enqueue(profile, scenario_name, "", "unchanged", "", inputs)
  
-+    @pyqtSlot("QVariantList", str, str, result=str)
-+    def visitSites(self, names, text, pace):  # noqa: N802
++    @pyqtSlot("QVariantList", str, str, bool, bool, result=str)
++    def visitSites(self, names, text, pace, light=False, hidden=False):  # noqa: N802
 +        """Queue a walk over the sites for every profile and let the queue run. Returns what is wrong, or nothing."""
 +        try:
 +            if not self.scenarios._ensure_allowed("operator"):
@@ -2106,7 +2106,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 +            if not selected or any(name not in accounts for name in selected):
 +                raise ValueError("Select existing profiles")
 +            specs = [{"profile": name, "scenario": site_visits.NAME, "workspace": self._workspace(), "profile_id": str(accounts[name].get("id") or ""),
-+                      "steps": site_visits.steps(sites, pace), "description": "", "policy": "unchanged", "pool": "", "library": {}, "debug": False} for name in selected]
++                      "steps": site_visits.steps(sites, pace, light), "hidden": bool(hidden), "description": "", "policy": "unchanged", "pool": "", "library": {}, "debug": False} for name in selected]
 +            self.queue.enqueue(specs, time.time())
 +            self.queue.configure(self.queue.parallelism, False)
 +        except Exception as problem:
@@ -2182,7 +2182,16 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              else:
                  account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
                  if account is None:
-@@ -583,6 +676,8 @@ class OperationsBridge(QObject):
+@@ -530,6 +623,8 @@ class OperationsBridge(QObject):
+                 engine = account.get("_browser_engine") or account.get("browser_engine") or "camoufox"
+                 account["_browser_engine"] = engine
+                 account["_browser_settings"] = account.get(db.browser_settings_key(engine), {})
++                if job.get("hidden"):
++                    account["_browser_settings"] = {**(account["_browser_settings"] or {}), "headless": True}
+                 runner = ScenarioExecutor(account, account_proxy(account), scenario, keep_browser_open=False, cancel_event=cancel, debug_session=debug_session)
+                 from app.services.task_inputs import configure_task_run
+                 configure_task_run(runner, job, db.OUTPUTS_DIR)
+@@ -583,6 +678,8 @@ class OperationsBridge(QObject):
          finally:
              heartbeat_stop.set()
              if client and locked and not cleanup_failed:
@@ -2191,7 +2200,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  try:
                      client.unlock_profile(job["profile_id"])
                  except Exception as exc:
-@@ -592,16 +687,31 @@ class OperationsBridge(QObject):
+@@ -592,16 +689,31 @@ class OperationsBridge(QObject):
  
      @pyqtSlot(str)
      def selectJob(self, job_id):
@@ -2225,6 +2234,15 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  
      def _read_selector_repair(self, job):
          if not job or job.get("status") != "failed":
+@@ -760,7 +872,7 @@ class OperationsBridge(QObject):
+             self._notify("Switch to the original workspace before retrying")
+             return
+         try:
+-            self.queue.enqueue([{k: job[k] for k in ("profile", "profile_id", "scenario", "workspace", "steps", "description", "policy", "pool", "library", "inputs", "debug", "batch_id", "batch_row", "batch_size") if k in job}], time.time())
++            self.queue.enqueue([{k: job[k] for k in ("profile", "profile_id", "scenario", "workspace", "steps", "description", "policy", "pool", "library", "inputs", "debug", "hidden", "batch_id", "batch_row", "batch_size") if k in job}], time.time())
+         except Exception as exc:
+             self._notify(str(exc))
+ 
 diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 --- a/app/ui/bridge/profiles.py
 +++ b/app/ui/bridge/profiles.py

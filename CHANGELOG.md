@@ -6,6 +6,9 @@ build attached.
 
 ## Unreleased
 
+- **Visiting sites saves traffic.** Pictures and videos are not loaded unless you want them, and the browsers can work
+  without windows.
+
 ## 0.8.1 - 2026-12-25
 
 New profiles get a history of their own.

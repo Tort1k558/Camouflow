@@ -52,8 +52,17 @@ def run(monkeypatch):
     canceled = SimpleNamespace(is_set=lambda: run.canceled)
     fake = SimpleNamespace(page=page, _cancel_event=canceled, logger=logging.getLogger("test"))
 
-    def go(*sites):
-        step = site_visits.steps(list(sites), "quick")[1]
+    fake._walk = lambda *a: visits.VisitSteps._walk(fake, *a)
+
+    async def route(pattern, handler):
+        log.append("light")
+
+    async def unroute(pattern, handler):
+        log.append("all")
+    page.route, page.unroute = route, unroute
+
+    def go(*sites, light=False):
+        step = site_visits.steps(list(sites), "quick", light)[1]
         return asyncio.run(visits.VisitSteps._action_visit_sites(fake, step))
     run = SimpleNamespace(go=go, log=log, kept=kept, page=page, canceled=False)
     return run
@@ -74,3 +83,22 @@ def test_failure_only_when_nothing_opened(run):
 def test_cancelling_stops_the_walk(run):
     run.canceled = True
     assert run.go("https://a.example").status == "next" and run.log == []
+
+
+def test_pictures_are_blocked_only_during_the_walk(run):
+    run.go("https://a.example", light=True)
+    assert run.log[0] == "light" and run.log[-1] == "all"
+    run.log.clear()
+    run.go("https://a.example")
+    assert not {"light", "all"} & set(run.log)
+
+
+@pytest.mark.parametrize("kind, answer", [("image", "abort"), ("media", "abort"), ("document", "fallback"), ("script", "fallback")])
+def test_what_is_not_loaded(kind, answer):
+    done = []
+
+    async def note(name):
+        done.append(name)
+    route = SimpleNamespace(request=SimpleNamespace(resource_type=kind), abort=lambda: note("abort"), fallback=lambda: note("fallback"))
+    asyncio.run(site_visits.without_pictures(route))
+    assert done == [answer]

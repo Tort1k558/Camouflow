@@ -2048,7 +2048,6 @@
  "15-40 seconds": "15–40 секунд",
  "40-90 seconds": "40–90 секунд",
  "Minutes for one profile, about: ": "Минут на профиль, примерно: ",
- "How many browsers work at once is set on the Runs page. Sites that did not open are listed in the files of the run. Images and videos use the traffic of your proxy.": "Сколько браузеров работает сразу, задаётся на странице «Запуски». Сайты, которые не открылись, перечислены в файлах запуска. Картинки и видео тратят трафик вашего прокси.",
  "Line {} is not an address of a site": "Строка {}: это не адрес сайта",
  "Enter at least one site": "Введите хотя бы один сайт",
  "Up to {} sites at a time": "Не больше {} сайтов за раз",
@@ -2056,5 +2055,8 @@
  "Your role cannot run scenarios": "Ваша роль не позволяет запускать сценарии",
  "None of the sites opened. Check the proxy of the profile": "Ни один сайт не открылся. Проверьте прокси профиля",
  "The browser was closed": "Браузер закрыли",
- "scenario:Visit sites": "Пройтись по сайтам"
+ "scenario:Visit sites": "Пройтись по сайтам",
+ "How many browsers work at once is set on the Runs page. Sites that did not open are listed in the files of the run.": "Сколько браузеров работает сразу, задаётся на странице «Запуски». Сайты, которые не открылись, перечислены в файлах запуска.",
+ "Do not load pictures and videos: saves the traffic of your proxy": "Не загружать картинки и видео: экономит трафик прокси",
+ "Work without windows. Some sites can notice it": "Работать без окон. Некоторые сайты могут это заметить"
 }

@@ -35,8 +35,10 @@ WorkspaceDialog {
             Item { Layout.fillWidth: true }
             Text { visible: root.minutes > 0; text: qsTr("Minutes for one profile, about: ") + root.minutes; color: Theme.dim; font.pixelSize: 12 }
         }
+        PlainCheckBox { id: light; objectName: "visitLight"; text: qsTr("Do not load pictures and videos: saves the traffic of your proxy"); checked: true }
+        PlainCheckBox { id: hidden; objectName: "visitHidden"; text: qsTr("Work without windows. Some sites can notice it"); checked: false }
         Text { objectName: "visitError"; visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: language.shown(root.error, language.current); color: Theme.danger; font.pixelSize: 12 }
-        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 11; text: qsTr("How many browsers work at once is set on the Runs page. Sites that did not open are listed in the files of the run. Images and videos use the traffic of your proxy.") }
+        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 11; text: qsTr("How many browsers work at once is set on the Runs page. Sites that did not open are listed in the files of the run.") }
         RowLayout {
             Layout.fillWidth: true; spacing: 8
             Text { text: qsTr("Selected profiles: ") + root.names.length; color: Theme.muted; font.pixelSize: 12 }
@@ -44,7 +46,7 @@ WorkspaceDialog {
             PrimaryButton { text: qsTr("Cancel"); secondary: true; onClicked: root.close() }
             PrimaryButton {
                 objectName: "visitStart"; text: qsTr("Start"); icon: "play"; enabled: root.names.length > 0 && sites.text.trim() !== ""
-                onClicked: { root.error = operationsBridge.visitSites(root.names, sites.text, root.paces[pace.currentIndex]); if (root.error === "") { root.close(); operationsBridge.clearSelection(); appState.setPage("ScenarioRuns") } }
+                onClicked: { root.error = operationsBridge.visitSites(root.names, sites.text, root.paces[pace.currentIndex], light.checked, hidden.checked); if (root.error === "") { root.close(); operationsBridge.clearSelection(); appState.setPage("ScenarioRuns") } }
             }
         }
     }

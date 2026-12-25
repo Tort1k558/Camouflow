@@ -3,7 +3,7 @@ import random
 from pathlib import Path
 from typing import Dict
 
-from app.services.site_visits import visit
+from app.services.site_visits import visit, without_pictures
 
 from .base import StepResult
 from .data import keep_run_result
@@ -18,6 +18,15 @@ class VisitSteps:
         random.shuffle(sites)  # profiles do not walk one after another in the same order
         low, high = float(step.get("from_seconds") or 5), float(step.get("to_seconds") or 12)
         canceled = lambda: bool(self._cancel_event and self._cancel_event.is_set())  # noqa: E731
+        if step.get("light"):
+            await self.page.route("**/*", without_pictures)
+        try:
+            return await self._walk(sites, low, high, canceled)
+        finally:
+            if step.get("light") and not self.page.is_closed():
+                await self.page.unroute("**/*", without_pictures)
+
+    async def _walk(self, sites, low, high, canceled) -> StepResult:
         opened = 0
         for number, site in enumerate(sites, start=1):
             if canceled():

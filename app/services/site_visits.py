@@ -35,15 +35,23 @@ def addresses(text: str) -> List[str]:
     return found
 
 
-def steps(sites: List[str], pace: str) -> List[Dict[str, Any]]:
+def steps(sites: List[str], pace: str, light: bool = False) -> List[Dict[str, Any]]:
     low, high = PACES[pace]
-    return [{"action": "start"}, {"action": "visit_sites", "sites": sites, "from_seconds": low, "to_seconds": high}]
+    return [{"action": "start"}, {"action": "visit_sites", "sites": sites, "from_seconds": low, "to_seconds": high, "light": bool(light)}]
 
 
 def minutes(count: int, pace: str) -> int:
     """About how long one profile needs, with a few seconds to open every page."""
     low, high = PACES[pace]
     return max(1, round(count * ((low + high) / 2 + 4) / 60))
+
+
+async def without_pictures(route: Any) -> None:
+    """Pictures and videos are most of the traffic, and cookies do not need them."""
+    if route.request.resource_type in ("image", "media"):
+        await route.abort()
+    else:
+        await route.fallback()
 
 
 async def visit(page: Any, site: str, seconds: float, canceled, sleep) -> None:
