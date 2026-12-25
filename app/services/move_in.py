@@ -1,0 +1,95 @@
+"""Moving from another browser: one file with cookies for every account, the name of the file is the name of the profile."""
+
+from __future__ import annotations
+
+import re
+import time
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterable, List
+
+MAX_FILES = 500
+MAX_BYTES = 8 * 1024 * 1024
+KINDS = {".json", ".txt"}
+
+
+def profile_name(path: Path) -> str:
+    """The file name without what a profile name cannot contain."""
+    name = re.sub(r'[\x00-\x1f<>:"/\\|?*]+', " ", path.stem)
+    name = re.sub(r"(?i)[ _.-]*cookies?$|^cookies?[ _.-]+(?=\S)", "", name)
+    return re.sub(r"\s+", " ", name).strip(" .")[:80]
+
+
+def files_of(paths: Iterable[Path]) -> List[Path]:
+    """Files themselves and the files directly in chosen folders, in the order a person sees them."""
+    found = []
+    for path in paths:
+        found += [entry for entry in path.iterdir() if entry.is_file()] if path.is_dir() else [path]
+    found = [path for path in dict.fromkeys(found) if path.suffix.lower() in KINDS]
+    if not found:
+        raise ValueError("There are no .json or .txt files here")
+    if len(found) > MAX_FILES:
+        raise ValueError(f"Choose up to {MAX_FILES} files at a time")
+    natural = lambda path: [int(part) if part.isdigit() else part.casefold() for part in re.split(r"(\d+)", path.stem)]  # noqa: E731
+    return sorted(found, key=lambda path: [(isinstance(part, str), part) for part in natural(path)])
+
+
+def read(paths: Iterable[Path], clean: Callable[[str], List[Dict[str, Any]]], existing: Iterable[str]) -> List[Dict[str, Any]]:
+    """What every file will become. A file that cannot be used stays in the list with the reason."""
+    known = {name.casefold(): name for name in existing}
+    rows, seen = [], set()
+    for path in files_of(paths):
+        row: Dict[str, Any] = {"file": path.name, "name": profile_name(path) or path.stem, "cookies": [], "sites": "", "problem": "", "exists": False}
+        rows.append(row)
+        try:
+            if path.stat().st_size > MAX_BYTES:
+                raise ValueError("The file is too large for cookies")
+            cookies = clean(path.read_text(encoding="utf-8-sig"))
+        except UnicodeDecodeError:
+            row["problem"] = "The file is not a text"
+            continue
+        except (OSError, ValueError) as error:
+            row["problem"] = str(error)
+            continue
+        now = time.time()
+        row["cookies"] = [cookie for cookie in cookies if not 0 <= cookie.get("expires", -1) <= now]
+        if not row["cookies"]:
+            row["problem"] = "All cookies in the file have expired" if cookies else "No cookies found in the text"
+            continue
+        key = row["name"].casefold()
+        if key in seen:
+            row["problem"], row["cookies"] = "Another file has the same name", []
+            continue
+        seen.add(key)
+        if key in known:
+            row["name"], row["exists"] = known[key], True
+        counts: Dict[str, int] = {}
+        for cookie in row["cookies"]:
+            site = cookie["domain"].lstrip(".").removeprefix("www.")
+            counts[site] = counts.get(site, 0) + 1
+        row["sites"] = ", ".join(sorted(counts, key=lambda site: -counts[site])[:3])
+    return rows
+
+
+def with_proxies(rows: List[Dict[str, Any]], text: str, parse: Callable[[str], Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Proxies by profile name. A line is a proxy, in the order of the list, or a name and its proxy."""
+    names = [row["name"] for row in rows if not row["problem"]]
+    known = {name.casefold(): name for name in names}
+    lines = [(number, line.strip()) for number, line in enumerate(text.splitlines(), start=1) if line.strip()]
+    named, plain = {}, []
+    for number, line in lines:
+        # The name first: "Shop 1;203.0.113.1:1080" could also be read as an address with a strange host.
+        name, value = next(((name, value) for mark in ("\t", ";", ",") for name, _, value in [line.partition(mark)] if value and name.strip().casefold() in known), ("", line))
+        proxy = parse(value.strip())
+        if not proxy or (not name and re.search(r"[\s;,]", line)):
+            raise ValueError(f"Line {number} has no proxy or an unknown profile name")
+        if not name:
+            plain.append(proxy)
+            continue
+        if known[name.strip().casefold()] in named:
+            raise ValueError(f"Line {number} gives a second proxy to the same profile")
+        named[known[name.strip().casefold()]] = proxy
+    if named and plain:
+        raise ValueError("Either name a profile in every line or in none")
+    if plain and len(plain) != len(names):
+        raise ValueError(f"{len(plain)} proxies for {len(names)} profiles. Give one to each, or write the name first: name;proxy")
+    return named or dict(zip(names, plain))

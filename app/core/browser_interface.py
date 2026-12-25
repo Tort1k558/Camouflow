@@ -338,6 +338,19 @@ class BrowserInterface:
                     await restore_page.close()
         mark_imported(Path(self.user_data_dir), digest)
 
+    async def _take_waiting_cookies(self) -> None:
+        """Cookies brought from another browser, once. A bad file must not block the launch."""
+        if not self.context:
+            return
+        from .waiting_cookies import apply
+
+        try:
+            added = await apply(self.profile_root, self.context, self.logger)
+            if added:
+                self.logger.info("Imported %s cookies into %s", added, self.profile_name)
+        except Exception:
+            self.logger.warning("Cannot import the waiting cookies of %s", self.profile_name, exc_info=True)
+
     async def _restore_session_cookies(self) -> None:
         """Bring back cookies the browser dropped on exit; a failure must not block the launch."""
         self._session_keeper = None
@@ -488,6 +501,7 @@ class BrowserInterface:
                 await self._start_camoufox()
             await self._restore_storage_state()
             await self._restore_session_cookies()
+            await self._take_waiting_cookies()
         except BaseException:
             await self.close(force=True)
             raise

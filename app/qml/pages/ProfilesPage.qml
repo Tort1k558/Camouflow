@@ -190,6 +190,7 @@ Item {
     Menu {
         id: moreMenu
         parent: moreButton; y: moreButton.height
+        MenuItem { objectName: "moveInItem"; text: qsTr("Move from another browser"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: moveInDialog.openNew() }
         MenuItem { text: qsTr("Create several profiles"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: batchDialog.openNew() }
         MenuItem { text: qsTr("Import account list"); enabled: importButtonState.allowed; onTriggered: importDialog.open() }
         MenuItem { text: appState.cloudEnabled ? qsTr("Restore archive (local workspace only)") : qsTr("Restore archive"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
@@ -201,6 +202,7 @@ Item {
     TrashDialog { id: trashDialog }
     BulkEditDialog { id: bulkEditDialog }
     SyncDialog { id: syncDialog }
+    MoveInDialog { id: moveInDialog }
     QtObject { id: importButtonState; readonly property bool allowed: profilesBridge.canManage && !profilesBridge.busy }
 
     ColumnLayout {

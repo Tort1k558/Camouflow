@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlparse
 
 from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
+from app.core import waiting_cookies
 from app.core.free_memory import room_for_browser
 from app.core import engine_download, extensions
 from app.services import profile_bulk, profile_trash
@@ -927,8 +928,9 @@ class ProfilesBridge(QObject):
         profile_dir = root / engine if engine in {"cloakbrowser", "native"} else root
         if profile_dir.is_symlink() or profile_dir.is_junction() or not profile_dir.resolve().is_relative_to(root.resolve()):
             raise ValueError("Cookie storage must remain inside its dedicated profile directory")
+        waiting = waiting_cookies.read(root)  # brought from another browser, not opened since
         if not profile_dir.exists():
-            return []
+            return waiting
 
         def read_rows(db_path: Path, query: str):
             tmp_path: Optional[str] = None
@@ -1014,7 +1016,7 @@ class ProfilesBridge(QObject):
             except Exception as exc:
                 detail = f": {exc}" if isinstance(exc, ValueError) else "; close the browser and review a verified backup"
                 raise RuntimeError("Cannot read cookie storage" + detail) from exc
-        return [row for row in rows_out if row.get("domain") and row.get("name")]
+        return [row for row in [*rows_out, *waiting] if row.get("domain") and row.get("name")]
 
     @pyqtSlot(str)
     def loadCookies(self, name):

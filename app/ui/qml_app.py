@@ -16,6 +16,7 @@ from PyQt6.QtGui import QFont, QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 
 from app.ui.language import LanguageBridge
+from app.ui.bridge.move_in import MoveBridge
 from app.ui.bridge.app_state import AppState
 from app.ui.bridge.ai import AIBridge
 from app.ui.bridge.browser_settings import BrowserSettingsBridge
@@ -69,6 +70,7 @@ class QmlApplication:
         self.extensions = ExtensionsBridge(self.state)
         self.downloads = DownloadBridge()
         self.trash = TrashBridge(self.profiles)
+        self.move_in = MoveBridge(self.profiles)
         self.downloads.changed.connect(self.profiles._render_accounts)
         self.scenarios = ScenariosBridge(self.profiles, self.state)
         self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
@@ -173,6 +175,7 @@ class QmlApplication:
         context.setContextProperty("downloadBridge", self.downloads)
         context.setContextProperty("syncBridge", self.sync)
         context.setContextProperty("trashBridge", self.trash)
+        context.setContextProperty("moveBridge", self.move_in)
         context.setContextProperty("SettingsBridge", self.settings)
         context.setContextProperty("settingsBridge", self.settings)
         context.setContextProperty("UserBridge", self.user)

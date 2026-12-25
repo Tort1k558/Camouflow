@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-25
+
+Move all your accounts from another browser at once.
+
+- **Move from another browser.** Choose a folder with cookie files, one for every account: each file becomes a profile with
+  its name. Paste proxies in the same order or as name;proxy. Up to 500 accounts are moved at once, and their
+  sign-ins are there at the first opening. Files that cannot be read are listed with the reason.
+
 ## 0.7.5 - 2026-12-25
 
 Many browsers at once.

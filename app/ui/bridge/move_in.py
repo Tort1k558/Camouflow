@@ -1,0 +1,115 @@
+"""The window "Move from another browser"."""
+
+from __future__ import annotations
+
+import threading
+from pathlib import Path
+from typing import Any, Dict, List
+
+from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+
+from app.core import waiting_cookies
+from app.services import move_in, profile_trash
+from app.storage import db
+from app.ui.bridge.models import DictListModel
+
+
+class MoveBridge(QObject):
+    changed = pyqtSignal()
+    done = pyqtSignal()
+    _read = pyqtSignal(int, object, str)
+
+    def __init__(self, profiles, parent=None) -> None:
+        super().__init__(parent)
+        self._profiles = profiles
+        self._rows: List[Dict[str, Any]] = []
+        self._model = DictListModel(["name", "file", "count", "sites", "problem", "exists"], parent=self)
+        self._error = ""
+        self._reading = 0
+        self._request = 0
+        self._read.connect(self._finish_read)
+
+    @pyqtProperty(QObject, constant=True)
+    def model(self) -> QObject:
+        return self._model
+
+    @pyqtProperty(str, notify=changed)
+    def error(self) -> str:
+        return self._error
+
+    @pyqtProperty(bool, notify=changed)
+    def reading(self) -> bool:
+        return bool(self._reading)
+
+    @pyqtProperty(int, notify=changed)
+    def ready(self) -> int:
+        return sum(not row["problem"] for row in self._rows)
+
+    @pyqtSlot()
+    def clear(self) -> None:
+        self._request += 1
+        self._reading = 0
+        self._show([], "")
+
+    @pyqtSlot()
+    def forgetError(self) -> None:  # noqa: N802
+        if self._error:
+            self._error = ""
+            self.changed.emit()
+
+    def _show(self, rows: List[Dict[str, Any]], error: str) -> None:
+        self._rows, self._error = rows, error
+        self._model.set_rows({**row, "count": len(row["cookies"])} for row in rows)
+        self.changed.emit()
+
+    @pyqtSlot("QVariantList")
+    def open(self, addresses) -> None:
+        paths = [Path(url.toLocalFile() if isinstance(url, QUrl) else QUrl(str(url)).toLocalFile() or str(url)) for url in addresses]
+        self._request += 1
+        request, self._reading = self._request, 1
+        self.changed.emit()
+
+        def work() -> None:
+            rows, error = [], ""
+            try:
+                rows = move_in.read(paths, self._profiles._cookie_draft, [str(row.get("name") or "") for row in db.db_get_accounts()])
+            except (OSError, ValueError) as problem:
+                error = str(problem)
+            self._read.emit(request, rows, error)
+        threading.Thread(target=work, daemon=True, name="move-in-read").start()
+
+    def _finish_read(self, request: int, rows: List[Dict[str, Any]], error: str) -> None:
+        if request == self._request:
+            self._reading = 0
+            self._show(rows, error)
+
+    @pyqtSlot(str, str)
+    def start(self, engine: str, proxies: str) -> None:
+        """Create the profiles and leave their cookies; nothing is created when something is wrong."""
+        rows = [row for row in self._rows if not row["problem"]]
+        if not rows or not self._profiles._ensure_allowed("manager"):
+            return
+        try:
+            given = move_in.with_proxies(self._rows, proxies, self._profiles._parse_proxy_value)
+        except ValueError as problem:
+            self._error = str(problem)
+            self.changed.emit()
+            return
+
+        def work(client):
+            if client:
+                raise ValueError("This works for profiles on this computer")
+            with db._STORAGE_LOCK:
+                present = {str(row.get("name") or "").casefold() for row in db.db_get_accounts()}
+                new = [row for row in rows if row["name"].casefold() not in present]
+                for row in new:
+                    profile_trash.make_room(row["name"])
+                db.db_add_accounts([{"name": row["name"], "stage": "", "_browser_engine": engine, **given.get(row["name"], {})} for row in new])
+                known = {row["name"]: given[row["name"]] for row in rows if row not in new and row["name"] in given}
+                if known:
+                    db.db_change_accounts(known)
+                for row in rows:
+                    waiting_cookies.leave(db.checked_profile_dir_for_email(row["name"]), row["cookies"])
+            self.done.emit()
+            return f"Moved {len(rows)} profiles. Their cookies will be there at the first opening"
+        self._profiles._mutate(work)
