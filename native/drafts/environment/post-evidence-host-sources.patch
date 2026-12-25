@@ -1290,6 +1290,24 @@ diff --git a/app/storage/db.py b/app/storage/db.py
  
  
  def profile_dir_for_email(email: str) -> Path:
+@@ -256,7 +290,7 @@ def _unsafe_windows_name(name: str) -> bool:
+             or any(ord(c) < 32 or c in '<>"|?*' for c in name))
+ 
+ 
+-def checked_profile_dir_for_email(name: str, *, renamed_from: Optional[str] = None) -> Path:
++def checked_profile_dir_for_email(name: str, *, renamed_from: Optional[str] = None, accounts: Optional[List[Dict]] = None) -> Path:
+     """Validate dedicated browser storage before creating, moving or removing it."""
+     storage_name = _safe_profile_name(name)
+     if _unsafe_windows_name(storage_name) or storage_name.casefold() == ".cloud":
+@@ -271,7 +305,7 @@ def checked_profile_dir_for_email(name: str, *, renamed_from: Optional[str] = No
+     if renamed_from is not None:
+         allowed_names.add(renamed_from.casefold())
+     matches = 0
+-    for account in _load_accounts_raw(strict=True):
++    for account in _load_accounts_raw(strict=True) if accounts is None else accounts:
+         other = str(account.get("name") or "").strip()
+         if other and _safe_profile_name(other).casefold() == storage_name.casefold():
+             matches += 1
 @@ -385,6 +419,7 @@ def init_db() -> None:
      Initialize JSON storage.
      """
@@ -1298,6 +1316,80 @@ diff --git a/app/storage/db.py b/app/storage/db.py
  
      # Seed sample scenario in filesystem storage if none exist
      if not any(SCENARIOS_DIR.glob("*.json")):
+@@ -416,8 +451,13 @@ def _load_accounts_raw(*, strict: bool = False) -> List[Dict]:
+             return []
+ 
+ 
++_ACCOUNT_LINE = json.JSONEncoder(ensure_ascii=False)
++
++
+ def _save_accounts_raw(accounts: List[Dict]) -> None:
+-    payload = json.dumps(accounts, ensure_ascii=False, indent=2)
++    # One profile per line: indentation would switch Python to its slow encoder, and this file is
++    # written whole at every change.
++    payload = "[\n" + ",\n".join(map(_ACCOUNT_LINE.encode, accounts)) + "\n]"
+     _atomic_write_text(ACCOUNTS_FILE, payload, encoding="utf-8")
+ 
+ 
+@@ -442,16 +482,26 @@ def _normalize_account(payload: Dict[str, Any]) -> Dict[str, Any]:
+ 
+ @_serialized_write
+ def db_add_account(account: Dict[str, Any]) -> Dict[str, Any]:
++    return db_add_accounts([account])[0]
++
++
++@_serialized_write
++def db_add_accounts(added: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
++    """Add accounts in one write: either all of them or none."""
+     accounts = _load_accounts_raw(strict=True)
+-    normalized = _normalize_account(account)
+     ids_lower = {str(acc.get("name") or "").lower() for acc in accounts}
+-    acc_id = str(normalized.get("name") or "")
+-    if acc_id and acc_id.lower() in ids_lower:
+-        raise ValueError("Duplicate account identifier")
+-    checked_profile_dir_for_email(acc_id)
+-    accounts.append(normalized)
++    result = []
++    for account in added:
++        normalized = _normalize_account(account)
++        acc_id = str(normalized.get("name") or "")
++        if acc_id and acc_id.lower() in ids_lower:
++            raise ValueError("Duplicate account identifier")
++        checked_profile_dir_for_email(acc_id, accounts=accounts)
++        ids_lower.add(acc_id.lower())
++        accounts.append(normalized)
++        result.append(normalized)
+     _save_accounts_raw(accounts)
+-    return normalized
++    return result
+ 
+ 
+ def db_get_accounts() -> List[Dict[str, Any]]:
+@@ -532,6 +582,24 @@ def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
+         raise
+ 
+ 
++@_serialized_write
++def db_change_accounts(changes: Dict[str, Dict[str, Any]]) -> None:
++    """Change fields of many accounts in one write: either all of them change or none. Names stay."""
++    if any("name" in updates for updates in changes.values()):
++        raise ValueError("Profiles are renamed one at a time")
++    accounts = _load_accounts_raw(strict=True)
++    wanted = {str(name).lower(): updates for name, updates in changes.items()}
++    found = 0
++    for index, account in enumerate(accounts):
++        updates = wanted.get(str(account.get("name") or "").lower())
++        if updates is not None:
++            accounts[index] = _normalize_account({**account, **updates})
++            found += 1
++    if found != len(wanted):
++        raise ValueError("Account not found")
++    _save_accounts_raw(accounts)
++
++
+ def _load_settings(*, strict: bool = False) -> Dict[str, str]:
+     with _STORAGE_LOCK:
+         try:
 diff --git a/app/ui/bridge/ai.py b/app/ui/bridge/ai.py
 --- a/app/ui/bridge/ai.py
 +++ b/app/ui/bridge/ai.py
@@ -1707,7 +1799,27 @@ diff --git a/app/ui/bridge/models.py b/app/ui/bridge/models.py
 diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 --- a/app/ui/bridge/operations.py
 +++ b/app/ui/bridge/operations.py
-@@ -234,7 +234,9 @@ class OperationsBridge(QObject):
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import os
+ import asyncio
+ import copy
+ import json
+@@ -27,6 +28,11 @@ from app.storage import db
+ from app.ui.bridge.models import DictListModel
+ 
+ 
++def _folder(name) -> str:
++    """The profile folder as text; different names can share one."""
++    return os.path.normcase(os.path.abspath(db.profile_dir_for_email(name)))
++
++
+ class OperationsBridge(QObject):
+     pythonApprovalRequested = pyqtSignal(str)
+     selectorRepairApprovalRequested = pyqtSignal(str)
+@@ -234,7 +240,9 @@ class OperationsBridge(QObject):
                           "duration": f"{max(0, (job.get('finished') or time.time()) - job['started']):.1f}s" if job["started"] else "—"})
          if rows != self._model.rows():
              self._model.set_rows(rows)
@@ -1718,7 +1830,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          if history_rows != self._history_model.rows():
              self._history_model.set_rows(history_rows)
          if self._selected:
-@@ -270,10 +272,41 @@ class OperationsBridge(QObject):
+@@ -270,10 +278,41 @@ class OperationsBridge(QObject):
              return self.profiles._accounts_cache if self.profiles._accounts_session == get_server_session() else []
          return self.profiles._server_accounts() if get_server_session().enabled else db.db_get_accounts()
  
@@ -1760,7 +1872,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @pyqtSlot(str, str, "QVariantMap", result=bool)
      def enqueueTask(self, profile, scenario_name, inputs):  # noqa: N802
          return self._enqueue(profile, scenario_name, "", "unchanged", "", inputs)
-@@ -334,7 +367,7 @@ class OperationsBridge(QObject):
+@@ -334,7 +373,7 @@ class OperationsBridge(QObject):
                  self.pythonApprovalRequested.emit(preview)
                  return True
              self.queue.enqueue(specs, due)
@@ -1769,7 +1881,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              return True
          except Exception as exc:
              self._notify(str(exc))
-@@ -360,7 +393,11 @@ class OperationsBridge(QObject):
+@@ -360,7 +399,11 @@ class OperationsBridge(QObject):
                  approvals[workspace] = list(dict.fromkeys([*approvals.get(workspace, []), digest]))[-500:]
                  db.db_set_setting("python_script_approvals", json.dumps(approvals))
              self.queue.enqueue(specs, due)
@@ -1782,7 +1894,26 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          except Exception as exc:
              self._notify(str(exc))
  
-@@ -446,6 +483,7 @@ class OperationsBridge(QObject):
+@@ -405,10 +448,17 @@ class OperationsBridge(QObject):
+         self.refresh()
+ 
+     def isReserved(self, name):
++        """Asked for every row of the list, so it must not touch the disk; `_reserve` checks real folders."""
+         with self._reservation_lock:
+             if not self._reserved:
+                 return False
+-            return db.profile_dir_for_email(name).resolve() in {db.profile_dir_for_email(n).resolve() for n in self._reserved}
++            if name in self._reserved:
++                return True
++            names, folders = getattr(self, "_reserved_folders", (None, None))
++            if names != self._reserved:
++                folders = {_folder(n) for n in self._reserved}
++                self._reserved_folders = (set(self._reserved), folders)
++            return _folder(name) in folders
+ 
+     def reservationLabel(self, name):
+         with self._reservation_lock:
+@@ -446,6 +496,7 @@ class OperationsBridge(QObject):
          self._reserve([name], reason="Scenario running")
          client = ServerClient() if get_server_session().enabled else None
          locked = False
@@ -1790,7 +1921,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          heartbeat_stop = threading.Event()
          heartbeat_errors = []
          run_id = ""
-@@ -477,6 +515,8 @@ class OperationsBridge(QObject):
+@@ -477,6 +528,8 @@ class OperationsBridge(QObject):
                              cancel.set()
                              return
                  threading.Thread(target=renew, daemon=True, name="queue-lock-heartbeat").start()
@@ -1799,7 +1930,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              else:
                  account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
                  if account is None:
-@@ -583,6 +623,8 @@ class OperationsBridge(QObject):
+@@ -583,6 +636,8 @@ class OperationsBridge(QObject):
          finally:
              heartbeat_stop.set()
              if client and locked and not cleanup_failed:
@@ -1808,7 +1939,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  try:
                      client.unlock_profile(job["profile_id"])
                  except Exception as exc:
-@@ -595,7 +637,7 @@ class OperationsBridge(QObject):
+@@ -595,7 +650,7 @@ class OperationsBridge(QObject):
          job = self._find_run(job_id)
          self._selector_repair = self._read_selector_repair(job)
          self._selected = job_id if job else ""
@@ -1817,7 +1948,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          if job and job.get("artifacts"):
              for name, label in (("python.jsonl", "Python output"), ("error.json", "Failure details"), ("selector-repair.json", "Selector repair")):
                  preview = self._artifact_preview(Path(job["artifacts"]) / name)
-@@ -603,6 +645,18 @@ class OperationsBridge(QObject):
+@@ -603,6 +658,18 @@ class OperationsBridge(QObject):
                      self._details += f"\n\n{label}:\n{preview}"
          self.changed.emit()
  
@@ -1923,7 +2054,16 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                    else "Browser open" if running else operations.reservationLabel(name) if reserved else "Locked" if locked else "Available")
          return {"status": status,
                  "startAllowed": can_run and not occupied and not self._busy,
-@@ -459,6 +477,9 @@ class ProfilesBridge(QObject):
+@@ -421,6 +439,8 @@ class ProfilesBridge(QObject):
+             clean_stage = str(stage or "").strip()
+             if clean_stage:
+                 stage_counts.setdefault(clean_stage, 0)
++        if accounts and self._selected_stage and self._selected_stage not in stage_counts:
++            self._selected_stage = ""  # the last profile with this tag has lost it
+         self._stages_model.set_rows(
+             [{"name": "All tags", "count": len(accounts), "selected": not self._selected_stage}]
+             + [
+@@ -459,6 +479,9 @@ class ProfilesBridge(QObject):
                  browser_label = "Camoufox"
              rows.append({
                  "name": name,
@@ -1933,7 +2073,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  "id": str(acc.get("id") or f"#{index:04d}"),
                  "browser": browser_label,
                  "proxy": self._proxy_label(acc),
-@@ -484,7 +505,7 @@ class ProfilesBridge(QObject):
+@@ -484,7 +507,7 @@ class ProfilesBridge(QObject):
          query = self._search_query
          self._model.set_rows(
              row for row in self._profile_rows
@@ -1942,7 +2082,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          )
  
      @pyqtSlot(str)
-@@ -559,10 +580,57 @@ class ProfilesBridge(QObject):
+@@ -559,10 +582,55 @@ class ProfilesBridge(QObject):
              if client:
                  client.create_profile({"name": name, "group_name": "Default", "browser_engine": engine})
              else:
@@ -1983,14 +2123,12 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +                        if pool:
 +                            account.update(self._take_proxy_from_pool(pool, account["name"]))
 +                        profile_trash.make_room(account["name"])
-+                        db_add_account(account)
 +                        created.append(account["name"])
++                    db.db_add_accounts(accounts)
 +                except Exception as exc:
-+                    for name in created:
-+                        db.db_delete_account(name)
 +                    if pool:
 +                        db_set_setting("proxy_pools", previous or "{}")
-+                    text = f"The group has only {len(created)} free proxies" if pool else str(exc)
++                    text = f"The group has only {len(created)} free proxies" if pool and len(created) < len(accounts) else str(exc)
 +                    self.profilesCreated.emit(text)
 +                    return "No profiles were created"
 +            self.profilesCreated.emit("")
@@ -3379,4 +3517,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.7.2"
++APP_VERSION = "0.7.3"

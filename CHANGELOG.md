@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.7.3 - 2026-12-25
+
+Quick with hundreds of profiles.
+
+- **Changes to many profiles no longer freeze the window.** With 500 profiles, giving a tag to a hundred of them stopped the
+  program for half a minute. Now it takes a moment, and the changes are saved together, completely or not at all.
+- **Many profiles are created at once much faster.**
+- **The list does not stay empty when a tag disappears.** Before, it said that you have no profiles yet.
 - **Search ready scenarios in Russian.** Before, only English words found anything.
 
 ## 0.7.2 - 2026-12-25

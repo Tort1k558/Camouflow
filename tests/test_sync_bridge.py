@@ -9,10 +9,12 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from app.ui.bridge import window_sync as module  # noqa: E402
 
+KEPT = []  # an application that is collected takes the Qt objects of later tests with it
+
 
 @pytest.fixture
 def kit(monkeypatch):
-    app = QApplication.instance() or QApplication([])
+    KEPT.append(QApplication.instance() or QApplication([]))
     made, said = [], []
 
     class Work:
@@ -34,7 +36,7 @@ def kit(monkeypatch):
     live = {name: SimpleNamespace(ready=name != "Slow") for name in ("A", "B", "C", "Slow")}
     profiles = SimpleNamespace(_live_browsers=live, canRun=True)
     bridge = module.SyncBridge(profiles, SimpleNamespace(notify=said.append))
-    kit = SimpleNamespace(app=app, bridge=bridge, live=live, made=made, said=said, profiles=profiles, fail=False)
+    kit = SimpleNamespace(bridge=bridge, live=live, made=made, said=said, profiles=profiles, fail=False)
     yield kit
     bridge.shutdown()
 

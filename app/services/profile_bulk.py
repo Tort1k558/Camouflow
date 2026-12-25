@@ -53,8 +53,7 @@ def set_tag(names: List[str], tag: str) -> int:
         raise ValueError("The tag is too long")
     with db._STORAGE_LOCK:
         names = _existing(names)
-        for name in names:
-            db.db_update_account(name, {"stage": tag})
+        db.db_change_accounts({name: {"stage": tag} for name in names})
     return len(names)
 
 
@@ -74,15 +73,11 @@ def set_proxies(names: List[str], pool: str, parse: Callable[[str], Dict[str, An
             for name, entry in zip(names, free):
                 entry["assigned_to"] = name
                 changes[name].update(parse(str(entry["value"])), proxy_pool=pool)
-        done = []
+        db.db_change_accounts(changes)
         try:
-            for name in names:
-                db.db_update_account(name, changes[name])
-                done.append(name)
             db.db_set_setting("proxy_pools", json.dumps(pools, ensure_ascii=False))
         except BaseException:
-            for name in done:
-                db.db_update_account(name, {key: accounts[name].get(key, value) for key, value in NO_PROXY.items()})
+            db.db_change_accounts({name: {key: accounts[name].get(key, value) for key, value in NO_PROXY.items()} for name in names})
             db.db_set_setting("proxy_pools", before)
             raise
     return len(names)

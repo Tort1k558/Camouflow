@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import asyncio
 import copy
 import json
@@ -25,6 +26,11 @@ from app.ui.scenario_debugger_window import ScenarioDebuggerWindow
 from app.services.server_client import ServerClient, get_server_session, role_allows
 from app.storage import db
 from app.ui.bridge.models import DictListModel
+
+
+def _folder(name) -> str:
+    """The profile folder as text; different names can share one."""
+    return os.path.normcase(os.path.abspath(db.profile_dir_for_email(name)))
 
 
 class OperationsBridge(QObject):
@@ -442,10 +448,17 @@ class OperationsBridge(QObject):
         self.refresh()
 
     def isReserved(self, name):
+        """Asked for every row of the list, so it must not touch the disk; `_reserve` checks real folders."""
         with self._reservation_lock:
             if not self._reserved:
                 return False
-            return db.profile_dir_for_email(name).resolve() in {db.profile_dir_for_email(n).resolve() for n in self._reserved}
+            if name in self._reserved:
+                return True
+            names, folders = getattr(self, "_reserved_folders", (None, None))
+            if names != self._reserved:
+                folders = {_folder(n) for n in self._reserved}
+                self._reserved_folders = (set(self._reserved), folders)
+            return _folder(name) in folders
 
     def reservationLabel(self, name):
         with self._reservation_lock:

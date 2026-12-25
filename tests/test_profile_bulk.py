@@ -59,14 +59,14 @@ def test_too_few_proxies_change_nothing(workspace):
 
 
 def test_failure_in_the_middle_is_undone(workspace, monkeypatch):
-    before, accounts, original, calls = workspace["proxy_pools"], rows(), db.db_update_account, []
+    before, accounts, original, calls = workspace["proxy_pools"], rows(), db.db_set_setting, []
 
-    def fail(name, updates):
-        calls.append(name)
-        if len(calls) == 2:
+    def fail(key, value):
+        calls.append(key)
+        if len(calls) == 1:  # the profiles are already written, their proxy groups are not
             raise OSError("disk full")
-        return original(name, updates)
-    monkeypatch.setattr(db, "db_update_account", fail)
+        return original(key, value)
+    monkeypatch.setattr(db, "db_set_setting", fail)
     with pytest.raises(OSError):
         bulk.set_proxies(["a", "b"], "", parse)
     assert workspace["proxy_pools"] == before and rows()["a"]["proxy_host"] == accounts["a"]["proxy_host"] and rows()["a"]["proxy_pool"] == "home"

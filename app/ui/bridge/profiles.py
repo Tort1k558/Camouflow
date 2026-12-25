@@ -439,6 +439,8 @@ class ProfilesBridge(QObject):
             clean_stage = str(stage or "").strip()
             if clean_stage:
                 stage_counts.setdefault(clean_stage, 0)
+        if accounts and self._selected_stage and self._selected_stage not in stage_counts:
+            self._selected_stage = ""  # the last profile with this tag has lost it
         self._stages_model.set_rows(
             [{"name": "All tags", "count": len(accounts), "selected": not self._selected_stage}]
             + [
@@ -617,14 +619,12 @@ class ProfilesBridge(QObject):
                         if pool:
                             account.update(self._take_proxy_from_pool(pool, account["name"]))
                         profile_trash.make_room(account["name"])
-                        db_add_account(account)
                         created.append(account["name"])
+                    db.db_add_accounts(accounts)
                 except Exception as exc:
-                    for name in created:
-                        db.db_delete_account(name)
                     if pool:
                         db_set_setting("proxy_pools", previous or "{}")
-                    text = f"The group has only {len(created)} free proxies" if pool else str(exc)
+                    text = f"The group has only {len(created)} free proxies" if pool and len(created) < len(accounts) else str(exc)
                     self.profilesCreated.emit(text)
                     return "No profiles were created"
             self.profilesCreated.emit("")

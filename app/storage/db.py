@@ -290,7 +290,7 @@ def _unsafe_windows_name(name: str) -> bool:
             or any(ord(c) < 32 or c in '<>"|?*' for c in name))
 
 
-def checked_profile_dir_for_email(name: str, *, renamed_from: Optional[str] = None) -> Path:
+def checked_profile_dir_for_email(name: str, *, renamed_from: Optional[str] = None, accounts: Optional[List[Dict]] = None) -> Path:
     """Validate dedicated browser storage before creating, moving or removing it."""
     storage_name = _safe_profile_name(name)
     if _unsafe_windows_name(storage_name) or storage_name.casefold() == ".cloud":
@@ -305,7 +305,7 @@ def checked_profile_dir_for_email(name: str, *, renamed_from: Optional[str] = No
     if renamed_from is not None:
         allowed_names.add(renamed_from.casefold())
     matches = 0
-    for account in _load_accounts_raw(strict=True):
+    for account in _load_accounts_raw(strict=True) if accounts is None else accounts:
         other = str(account.get("name") or "").strip()
         if other and _safe_profile_name(other).casefold() == storage_name.casefold():
             matches += 1
@@ -451,8 +451,13 @@ def _load_accounts_raw(*, strict: bool = False) -> List[Dict]:
             return []
 
 
+_ACCOUNT_LINE = json.JSONEncoder(ensure_ascii=False)
+
+
 def _save_accounts_raw(accounts: List[Dict]) -> None:
-    payload = json.dumps(accounts, ensure_ascii=False, indent=2)
+    # One profile per line: indentation would switch Python to its slow encoder, and this file is
+    # written whole at every change.
+    payload = "[\n" + ",\n".join(map(_ACCOUNT_LINE.encode, accounts)) + "\n]"
     _atomic_write_text(ACCOUNTS_FILE, payload, encoding="utf-8")
 
 
@@ -477,16 +482,26 @@ def _normalize_account(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 @_serialized_write
 def db_add_account(account: Dict[str, Any]) -> Dict[str, Any]:
+    return db_add_accounts([account])[0]
+
+
+@_serialized_write
+def db_add_accounts(added: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Add accounts in one write: either all of them or none."""
     accounts = _load_accounts_raw(strict=True)
-    normalized = _normalize_account(account)
     ids_lower = {str(acc.get("name") or "").lower() for acc in accounts}
-    acc_id = str(normalized.get("name") or "")
-    if acc_id and acc_id.lower() in ids_lower:
-        raise ValueError("Duplicate account identifier")
-    checked_profile_dir_for_email(acc_id)
-    accounts.append(normalized)
+    result = []
+    for account in added:
+        normalized = _normalize_account(account)
+        acc_id = str(normalized.get("name") or "")
+        if acc_id and acc_id.lower() in ids_lower:
+            raise ValueError("Duplicate account identifier")
+        checked_profile_dir_for_email(acc_id, accounts=accounts)
+        ids_lower.add(acc_id.lower())
+        accounts.append(normalized)
+        result.append(normalized)
     _save_accounts_raw(accounts)
-    return normalized
+    return result
 
 
 def db_get_accounts() -> List[Dict[str, Any]]:
@@ -565,6 +580,24 @@ def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
         if renamed:
             new_profile.rename(old_profile)
         raise
+
+
+@_serialized_write
+def db_change_accounts(changes: Dict[str, Dict[str, Any]]) -> None:
+    """Change fields of many accounts in one write: either all of them change or none. Names stay."""
+    if any("name" in updates for updates in changes.values()):
+        raise ValueError("Profiles are renamed one at a time")
+    accounts = _load_accounts_raw(strict=True)
+    wanted = {str(name).lower(): updates for name, updates in changes.items()}
+    found = 0
+    for index, account in enumerate(accounts):
+        updates = wanted.get(str(account.get("name") or "").lower())
+        if updates is not None:
+            accounts[index] = _normalize_account({**account, **updates})
+            found += 1
+    if found != len(wanted):
+        raise ValueError("Account not found")
+    _save_accounts_raw(accounts)
 
 
 def _load_settings(*, strict: bool = False) -> Dict[str, str]:
