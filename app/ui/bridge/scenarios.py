@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from PyQt6.QtCore import QThread, QObject, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtQuick import QQuickTextDocument
 
+from app.services.market_search import matching, translated_query
 from app.services.server_client import ServerClient, ServerClientError, server_enabled
 from app.storage.db import (
     Scenario,
@@ -891,7 +892,11 @@ class ScenariosBridge(QObject):
         def load() -> None:
             rows, error = [], ""
             try:
-                rows = client.market_scenarios(*key[1:])
+                _, query, category, sort = key
+                if translated_query(query):
+                    rows = matching(client.market_scenarios("", category, sort), query)
+                else:
+                    rows = client.market_scenarios(query, category, sort)
             except Exception as exc:
                 error = str(exc)
             self.marketLoaded.emit(key, rows, error)

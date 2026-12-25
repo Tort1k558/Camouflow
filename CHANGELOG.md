@@ -6,6 +6,8 @@ build attached.
 
 ## Unreleased
 
+- **Search ready scenarios in Russian.** Before, only English words found anything.
+
 ## 0.7.2 - 2026-12-25
 
 The AI assistant works with more providers.
