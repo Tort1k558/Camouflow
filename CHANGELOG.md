@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.7.4 - 2026-12-25
+
+Quick with hundreds of runs.
+
+- **A long queue of runs no longer slows the window down.** With 500 runs waiting, the program froze for up to two seconds
+  every time one of them ended, and for five when all were canceled.
+- The page of runs is completely in Russian: states, details and errors.
+
 ## 0.7.3 - 2026-12-25
 
 Quick with hundreds of profiles.

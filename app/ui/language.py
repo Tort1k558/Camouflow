@@ -85,6 +85,23 @@ class _Translator(QTranslator):
         return False
 
 
+def translated_details(text: str, catalog) -> str:
+    words = catalog.exact
+    facts, *outputs = text.split("\n\n")
+    rows = [line.partition(":") for line in facts.split("\n")]
+    labels = [words.get(label, label) for label, _, _ in rows]
+    width = max(map(len, labels)) + 2
+    lines = []
+    for (label, colon, value), shown in zip(rows, labels):
+        value = value.strip()
+        lines.append(f"{shown + ':':<{width}}{catalog.message(value) if label in ('Result', 'Error') else value}" if colon else label)
+    parts = ["\n".join(lines)]
+    for output in outputs:
+        title, line_end, rest = output.partition(":\n")
+        parts.append(words.get(title, title) + line_end + rest)
+    return "\n\n".join(parts)
+
+
 def system_language() -> str:
     """The language of Windows, unless CAMOUFLOW_LANGUAGE names one (checks and screenshots use it)."""
     asked = os.environ.get("CAMOUFLOW_LANGUAGE", "")
@@ -155,3 +172,8 @@ class LanguageBridge(QObject):
         """Texts of the ready scenarios. They have their own keys: a scenario that a person called Profiles keeps its name."""
         text = "" if text is None else str(text)
         return self._catalog.exact.get("scenario:" + text, text) if self._catalog is not None else text
+
+    @pyqtSlot(str, str, result=str)
+    def details(self, text: str, language: str) -> str:  # noqa: ARG002
+        """The facts about a run: labels are translated, names and program output are not."""
+        return translated_details(text, self._catalog) if self._catalog is not None else text

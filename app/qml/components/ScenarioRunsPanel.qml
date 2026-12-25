@@ -70,6 +70,7 @@ Flickable {
     }
     component RunRow: Rectangle {
         id: runRow
+        property bool inQueue: false  // dates stay in one column with and without the Cancel button
         property string jobId: ""
         property string scenarioName: ""
         property string profileName: ""
@@ -93,7 +94,7 @@ Flickable {
             Text { text: runRow.moment; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
             Text { Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight; text: runRow.duration; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
             PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Details"); secondary: true; onClicked: operationsBridge.selectJob(runRow.jobId) }
-            PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Cancel"); secondary: true; visible: runRow.status === "queued" || runRow.status === "running"; onClicked: operationsBridge.cancel(runRow.jobId) }
+            PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Cancel"); secondary: true; readonly property bool possible: runRow.status === "queued" || runRow.status === "running"; visible: possible || runRow.inQueue; opacity: possible ? 1 : 0; enabled: possible; onClicked: operationsBridge.cancel(runRow.jobId) }
         }
     }
     Menu {
@@ -236,7 +237,7 @@ Flickable {
                 delegate: RunRow {
                     width: ListView.view.width; first: index === 0
                     jobId: model.id; scenarioName: model.scenario; profileName: model.profile; status: model.status
-                    moment: model.due; duration: model.duration; error: model.error || ""
+                    inQueue: true; moment: model.due; duration: model.duration; error: model.error || ""
                 }
             }
         }
@@ -266,7 +267,7 @@ Flickable {
                 ScrollView {
                     visible: operationsBridge.details !== ""
                     Layout.fillWidth: true; Layout.preferredHeight: Math.min(320, detailText.implicitHeight)
-                    TextArea { id: detailText; text: operationsBridge.details; textFormat: TextEdit.PlainText; readOnly: true; selectByMouse: true; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; wrapMode: TextEdit.Wrap; background: Rectangle { color: Theme.input; radius: Theme.radiusSm } }
+                    TextArea { id: detailText; text: language.details(operationsBridge.details, language.current); textFormat: TextEdit.PlainText; readOnly: true; selectByMouse: true; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; wrapMode: TextEdit.Wrap; background: Rectangle { color: Theme.input; radius: Theme.radiusSm } }
                 }
                 Text { Layout.fillWidth: true; text: qsTr("Screenshots and traces can show signed-in pages. Do not share them with people you do not trust."); color: Theme.dim; font.pixelSize: 11; wrapMode: Text.WordWrap }
             }

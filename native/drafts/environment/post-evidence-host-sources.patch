@@ -1053,6 +1053,84 @@ diff --git a/app/services/cloud_sync.py b/app/services/cloud_sync.py
              self._merge("profiles", name, payload, remote, self.client.create_profile, self.client.update_profile, result)
          records = self._resource_state("profiles")
          proxy_values = {str(row.get("id") or ""): str(row.get("value") or "") for row in self.client.proxies()}
+diff --git a/app/services/run_history.py b/app/services/run_history.py
+--- a/app/services/run_history.py
++++ b/app/services/run_history.py
+@@ -64,13 +64,17 @@ class RunHistory:
+         return row
+ 
+     def record(self, job: dict[str, Any]) -> None:
+-        row = self._public_row(job)
+-        if not row.get("id"):
++        self.record_many([job])
++
++    def record_many(self, jobs) -> None:
++        """Several finished runs in one write."""
++        rows = {row["id"]: row for row in map(self._public_row, jobs) if row.get("id")}
++        if not rows:
+             return
+         with self._lock:
+             original_rows = self.rows
+-            self.rows = [existing for existing in self.rows if existing.get("id") != row["id"]]
+-            self.rows.append(row)
++            self.rows = [existing for existing in self.rows if existing.get("id") not in rows]
++            self.rows.extend(rows.values())
+             self.rows = self.rows[-self.limit :]
+             try:
+                 self._save()
+diff --git a/app/services/run_queue.py b/app/services/run_queue.py
+--- a/app/services/run_queue.py
++++ b/app/services/run_queue.py
+@@ -15,14 +15,17 @@ from app.storage.db import _atomic_write_text
+ 
+ TERMINAL = {"success", "failed", "canceled", "interrupted"}
+ LOGGER = logging.getLogger(__name__)
++_JOB_LINE = json.JSONEncoder(ensure_ascii=False)
+ 
+ 
+ class RunQueue:
+-    def __init__(self, path: Path, runner: Callable, changed: Callable = lambda: None, finished: Callable = lambda job: None):
++    def __init__(self, path: Path, runner: Callable, changed: Callable = lambda: None, finished: Callable = lambda job: None,
++                 finished_many: Callable | None = None):
+         self.path = path
+         self.runner = runner
+         self.changed = changed
+         self.finished = finished
++        self.finished_many = finished_many or (lambda jobs: [finished(job) for job in jobs])
+         self._lock = threading.RLock()
+         self._active: dict[str, threading.Event] = {}
+         self._workers: dict[str, threading.Thread] = {}
+@@ -43,11 +46,14 @@ class RunQueue:
+ 
+     def _save(self):
+         self.path.parent.mkdir(parents=True, exist_ok=True)
+-        _atomic_write_text(self.path, json.dumps({"version": 1, "parallelism": self.parallelism, "jobs": self.jobs}, ensure_ascii=False, indent=2))
++        # One run per line: indentation would switch Python to its slow encoder, and this file is written at every event.
++        jobs = ",\n".join(map(_JOB_LINE.encode, self.jobs))
++        _atomic_write_text(self.path, f'{{"version": 1, "parallelism": {json.dumps(self.parallelism)}, "jobs": [\n{jobs}\n]}}')
+ 
+     def snapshot(self):
++        """The runs as they are now. Steps and inputs are shared, not copied: nobody may change them in place."""
+         with self._lock:
+-            return copy.deepcopy(self.jobs)
++            return [dict(job) for job in self.jobs]
+ 
+     def enqueue(self, specs: list[dict], due: float):
+         if not specs or not isinstance(due, (int, float)) or not 0 <= due < 32503680000:
+@@ -114,8 +120,11 @@ class RunQueue:
+                 for job, finished in original_finished:
+                     job.update(status="queued", finished=finished)
+                 raise
+-        for job in canceled:
+-            self._record_finished(job)
++        if canceled:
++            try:
++                self.finished_many(canceled)
++            except Exception as exc:
++                LOGGER.error("Run history could not be saved (%s). Preserve the queue until storage is repaired.", type(exc).__name__)
+         self.changed()
+ 
+     def tick(self, workspace=None):
 diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
 --- a/app/services/scenario_engine.py
 +++ b/app/services/scenario_engine.py
@@ -1525,7 +1603,17 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          self._running = DictListModel(["name", "browser", "proxy", "uptime", "color"], parent=self)
          self._operator = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
          self._issues = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
-@@ -203,7 +203,7 @@ class DashboardBridge(QObject):
+@@ -145,7 +145,8 @@ class DashboardBridge(QObject):
+         self._last_snapshot = result
+         accounts, scenarios, proxy_pools, scenario_runs, audit_rows = result
+         operations = getattr(self._profiles_bridge, "operations", None)
+-        jobs = [j for j in operations.queue.snapshot() if j.get("workspace") == operations._workspace()] if operations else []
++        workspace = operations._workspace() if operations else ""
++        jobs = [j for j in operations.queue.snapshot() if j.get("workspace") == workspace] if operations else []
+         if not server_enabled():
+             scenario_runs = [{**job, "scenario_name": job["scenario"], "profile_name": job["profile"],
+                               "duration_ms": int(max(0, (job.get("finished") or job.get("started") or 0) - (job.get("started") or 0)) * 1000)}
+@@ -203,7 +204,7 @@ class DashboardBridge(QObject):
              rows.append({
                  "type": "run",
                  "title": str(run.get("scenario_name") or "Scenario"),
@@ -1534,7 +1622,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
                  "meta": self._duration(run),
                  "accent": "#3f714a" if status == "success" else "#b33d47" if status == "failed" else "#94671c",
              })
-@@ -235,8 +235,6 @@ class DashboardBridge(QObject):
+@@ -235,8 +236,6 @@ class DashboardBridge(QObject):
                          "meta": str(pool_name),
                          "accent": "#b33d47",
                      })
@@ -1543,7 +1631,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          return rows[:12]
  
      def _activity_rows(self, audit_rows, scenario_runs) -> list[dict]:
-@@ -246,15 +244,9 @@ class DashboardBridge(QObject):
+@@ -246,15 +245,9 @@ class DashboardBridge(QObject):
                  "type": "info",
                  "title": str(row.get("action") or "Activity"),
                  "desc": " ".join(part for part in [str(row.get("entity_type") or ""), str(row.get("entity_id") or "")[:8]] if part),
@@ -1561,7 +1649,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          return rows
  
      @staticmethod
-@@ -264,4 +256,4 @@ class DashboardBridge(QObject):
+@@ -264,4 +257,4 @@ class DashboardBridge(QObject):
              return f"{ms / 1000:.1f}s"
          if ms > 0:
              return f"{ms}ms"
@@ -1828,7 +1916,15 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  class OperationsBridge(QObject):
      pythonApprovalRequested = pyqtSignal(str)
      selectorRepairApprovalRequested = pyqtSignal(str)
-@@ -214,6 +220,15 @@ class OperationsBridge(QObject):
+@@ -66,6 +72,7 @@ class OperationsBridge(QObject):
+             self._run_job,
+             lambda: self.uiCall.emit(self.refresh),
+             lambda job: self.history.record(job),
++            lambda jobs: self.history.record_many(jobs),
+         )
+         self.timer = QTimer(self)
+         self.timer.setInterval(1000)
+@@ -214,6 +221,15 @@ class OperationsBridge(QObject):
              self._selection.remove(name)
          self.changed.emit()
  
@@ -1844,7 +1940,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @pyqtSlot()
      def clearSelection(self):
          self._selection = []
-@@ -234,7 +249,9 @@ class OperationsBridge(QObject):
+@@ -234,11 +250,13 @@ class OperationsBridge(QObject):
                           "duration": f"{max(0, (job.get('finished') or time.time()) - job['started']):.1f}s" if job["started"] else "—"})
          if rows != self._model.rows():
              self._model.set_rows(rows)
@@ -1855,7 +1951,12 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          if history_rows != self._history_model.rows():
              self._history_model.set_rows(history_rows)
          if self._selected:
-@@ -270,10 +287,41 @@ class OperationsBridge(QObject):
+-            self.selectJob(self._selected)
++            self._read_selected(self._selected)
+         self.changed.emit()
+ 
+     @staticmethod
+@@ -270,10 +288,41 @@ class OperationsBridge(QObject):
              return self.profiles._accounts_cache if self.profiles._accounts_session == get_server_session() else []
          return self.profiles._server_accounts() if get_server_session().enabled else db.db_get_accounts()
  
@@ -1897,7 +1998,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @pyqtSlot(str, str, "QVariantMap", result=bool)
      def enqueueTask(self, profile, scenario_name, inputs):  # noqa: N802
          return self._enqueue(profile, scenario_name, "", "unchanged", "", inputs)
-@@ -334,7 +382,7 @@ class OperationsBridge(QObject):
+@@ -334,7 +383,7 @@ class OperationsBridge(QObject):
                  self.pythonApprovalRequested.emit(preview)
                  return True
              self.queue.enqueue(specs, due)
@@ -1906,7 +2007,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              return True
          except Exception as exc:
              self._notify(str(exc))
-@@ -360,7 +408,11 @@ class OperationsBridge(QObject):
+@@ -360,7 +409,11 @@ class OperationsBridge(QObject):
                  approvals[workspace] = list(dict.fromkeys([*approvals.get(workspace, []), digest]))[-500:]
                  db.db_set_setting("python_script_approvals", json.dumps(approvals))
              self.queue.enqueue(specs, due)
@@ -1919,7 +2020,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          except Exception as exc:
              self._notify(str(exc))
  
-@@ -405,10 +457,17 @@ class OperationsBridge(QObject):
+@@ -405,10 +458,17 @@ class OperationsBridge(QObject):
          self.refresh()
  
      def isReserved(self, name):
@@ -1938,7 +2039,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  
      def reservationLabel(self, name):
          with self._reservation_lock:
-@@ -446,6 +505,7 @@ class OperationsBridge(QObject):
+@@ -446,6 +506,7 @@ class OperationsBridge(QObject):
          self._reserve([name], reason="Scenario running")
          client = ServerClient() if get_server_session().enabled else None
          locked = False
@@ -1946,7 +2047,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          heartbeat_stop = threading.Event()
          heartbeat_errors = []
          run_id = ""
-@@ -477,6 +537,8 @@ class OperationsBridge(QObject):
+@@ -477,6 +538,8 @@ class OperationsBridge(QObject):
                              cancel.set()
                              return
                  threading.Thread(target=renew, daemon=True, name="queue-lock-heartbeat").start()
@@ -1955,7 +2056,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              else:
                  account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
                  if account is None:
-@@ -583,6 +645,8 @@ class OperationsBridge(QObject):
+@@ -583,6 +646,8 @@ class OperationsBridge(QObject):
          finally:
              heartbeat_stop.set()
              if client and locked and not cleanup_failed:
@@ -1964,7 +2065,14 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  try:
                      client.unlock_profile(job["profile_id"])
                  except Exception as exc:
-@@ -595,7 +659,7 @@ class OperationsBridge(QObject):
+@@ -592,16 +657,31 @@ class OperationsBridge(QObject):
+ 
+     @pyqtSlot(str)
+     def selectJob(self, job_id):
++        self._read_selected(job_id)
++        self.changed.emit()
++
++    def _read_selected(self, job_id):
          job = self._find_run(job_id)
          self._selector_repair = self._read_selector_repair(job)
          self._selected = job_id if job else ""
@@ -1973,10 +2081,10 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          if job and job.get("artifacts"):
              for name, label in (("python.jsonl", "Python output"), ("error.json", "Failure details"), ("selector-repair.json", "Selector repair")):
                  preview = self._artifact_preview(Path(job["artifacts"]) / name)
-@@ -603,6 +667,18 @@ class OperationsBridge(QObject):
+                 if preview:
                      self._details += f"\n\n{label}:\n{preview}"
-         self.changed.emit()
- 
+-        self.changed.emit()
++
 +    @classmethod
 +    def _describe_run(cls, job):
 +        """The facts a person needs first; the complete record stays in the run's files."""
@@ -1988,10 +2096,9 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 +                 ("CSV row", f"{job['batch_row']} of {job.get('batch_size')}" if job.get("batch_row") else ""),
 +                 ("Files", job.get("artifacts"))]
 +        return "\n".join(f"{label + ':':<11}{value}" for label, value in lines if value)
-+
+ 
      def _read_selector_repair(self, job):
          if not job or job.get("status") != "failed":
-             return None
 diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 --- a/app/ui/bridge/profiles.py
 +++ b/app/ui/bridge/profiles.py
@@ -3566,4 +3673,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.7.3"
++APP_VERSION = "0.7.4"

@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "c3084437ae2ecd1cc09930719994b281228a5862b888c3c37203f70719d34d1e",
+  "patch_sha256": "44e95c8fa176063344aaf1162823f1c489a2cb01d94d56bcce8d9316fa949932",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -14,6 +14,8 @@
     "app/services/ai_agent/loop.py": "7fc9d8271943e601cec82228d1476ec399157871ab38a3c57c51e10f9d80b185",
     "app/services/ai_agent/templates.py": "a9d4bd6913d2a28782c5c9b56a6493292f8a3975bf4f6335ed4dea3d68be5844",
     "app/services/cloud_sync.py": "873bd477d28d59ea7d45abb61579e0ec9b69cfdf9f4ff0a46ea754413689e5ee",
+    "app/services/run_history.py": "505a63993a5140597f90e4b459fb50c384d66143bed0745a5b849cb014cae6f8",
+    "app/services/run_queue.py": "3faa1dba9e843f06760fa4d7c8703a63313e6fb1ad62790a111206015c35afe8",
     "app/services/scenario_engine.py": "e87c81e246c3345ff4c2358a3379298cac90f8bde853e59d6b5badc42db89402",
     "app/services/server_client.py": "b5eb6bf1eec3d24b5c489506489a35276ad8bf58bbfd3b08e1a901ea53ba0aba",
     "app/services/steps/data.py": "0ed5cdbc643f7ee960d2d24fd3ace3e892f40f8499face067e6ca2e01d58159f",

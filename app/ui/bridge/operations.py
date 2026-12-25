@@ -72,6 +72,7 @@ class OperationsBridge(QObject):
             self._run_job,
             lambda: self.uiCall.emit(self.refresh),
             lambda job: self.history.record(job),
+            lambda jobs: self.history.record_many(jobs),
         )
         self.timer = QTimer(self)
         self.timer.setInterval(1000)
@@ -255,7 +256,7 @@ class OperationsBridge(QObject):
         if history_rows != self._history_model.rows():
             self._history_model.set_rows(history_rows)
         if self._selected:
-            self.selectJob(self._selected)
+            self._read_selected(self._selected)
         self.changed.emit()
 
     @staticmethod
@@ -656,6 +657,10 @@ class OperationsBridge(QObject):
 
     @pyqtSlot(str)
     def selectJob(self, job_id):
+        self._read_selected(job_id)
+        self.changed.emit()
+
+    def _read_selected(self, job_id):
         job = self._find_run(job_id)
         self._selector_repair = self._read_selector_repair(job)
         self._selected = job_id if job else ""
@@ -665,7 +670,6 @@ class OperationsBridge(QObject):
                 preview = self._artifact_preview(Path(job["artifacts"]) / name)
                 if preview:
                     self._details += f"\n\n{label}:\n{preview}"
-        self.changed.emit()
 
     @classmethod
     def _describe_run(cls, job):

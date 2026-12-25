@@ -64,13 +64,17 @@ class RunHistory:
         return row
 
     def record(self, job: dict[str, Any]) -> None:
-        row = self._public_row(job)
-        if not row.get("id"):
+        self.record_many([job])
+
+    def record_many(self, jobs) -> None:
+        """Several finished runs in one write."""
+        rows = {row["id"]: row for row in map(self._public_row, jobs) if row.get("id")}
+        if not rows:
             return
         with self._lock:
             original_rows = self.rows
-            self.rows = [existing for existing in self.rows if existing.get("id") != row["id"]]
-            self.rows.append(row)
+            self.rows = [existing for existing in self.rows if existing.get("id") not in rows]
+            self.rows.extend(rows.values())
             self.rows = self.rows[-self.limit :]
             try:
                 self._save()

@@ -145,7 +145,8 @@ class DashboardBridge(QObject):
         self._last_snapshot = result
         accounts, scenarios, proxy_pools, scenario_runs, audit_rows = result
         operations = getattr(self._profiles_bridge, "operations", None)
-        jobs = [j for j in operations.queue.snapshot() if j.get("workspace") == operations._workspace()] if operations else []
+        workspace = operations._workspace() if operations else ""
+        jobs = [j for j in operations.queue.snapshot() if j.get("workspace") == workspace] if operations else []
         if not server_enabled():
             scenario_runs = [{**job, "scenario_name": job["scenario"], "profile_name": job["profile"],
                               "duration_ms": int(max(0, (job.get("finished") or job.get("started") or 0) - (job.get("started") or 0)) * 1000)}

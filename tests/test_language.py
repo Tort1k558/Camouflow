@@ -61,3 +61,13 @@ def test_ready_scenarios_are_translated_and_own_names_are_not():
     fake = SimpleNamespace(_catalog=load_catalog("ru", ROOT / "app/qml/i18n"))
     assert LanguageBridge.scenario(fake, "Watch a price", "ru") == "Следить за ценой"
     assert LanguageBridge.scenario(fake, "Profiles", "ru") == "Profiles" and LanguageBridge.scenario(fake, None, "ru") == ""
+
+
+def test_run_details_keep_names_and_output():
+    from app.ui.language import translated_details
+    words = load_catalog("ru", ROOT / "app/qml/i18n")
+    text = "Scenario:  Profile\nProfile:   Queued\nResult:    Failed\nError:     a: b\nFiles:     C:\\x\n\nPython output:\nError: mine\n\nResult: mine"
+    lines = translated_details(text, words).split("\n")
+    assert [line.split() for line in lines[:3]] == [["Сценарий:", "Profile"], ["Профиль:", "Queued"], ["Результат:", "Ошибка"]]
+    assert lines[3].endswith("a: b") and lines[4].endswith("C:\\x") and lines[6:] == ["Вывод Python:", "Error: mine", "", "Result: mine"]
+    assert translated_details("Error:     Element not found for click", words) == "Ошибка: Не найден элемент, на который нужно нажать"

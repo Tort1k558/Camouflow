@@ -15,14 +15,17 @@ from app.storage.db import _atomic_write_text
 
 TERMINAL = {"success", "failed", "canceled", "interrupted"}
 LOGGER = logging.getLogger(__name__)
+_JOB_LINE = json.JSONEncoder(ensure_ascii=False)
 
 
 class RunQueue:
-    def __init__(self, path: Path, runner: Callable, changed: Callable = lambda: None, finished: Callable = lambda job: None):
+    def __init__(self, path: Path, runner: Callable, changed: Callable = lambda: None, finished: Callable = lambda job: None,
+                 finished_many: Callable | None = None):
         self.path = path
         self.runner = runner
         self.changed = changed
         self.finished = finished
+        self.finished_many = finished_many or (lambda jobs: [finished(job) for job in jobs])
         self._lock = threading.RLock()
         self._active: dict[str, threading.Event] = {}
         self._workers: dict[str, threading.Thread] = {}
@@ -43,11 +46,14 @@ class RunQueue:
 
     def _save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        _atomic_write_text(self.path, json.dumps({"version": 1, "parallelism": self.parallelism, "jobs": self.jobs}, ensure_ascii=False, indent=2))
+        # One run per line: indentation would switch Python to its slow encoder, and this file is written at every event.
+        jobs = ",\n".join(map(_JOB_LINE.encode, self.jobs))
+        _atomic_write_text(self.path, f'{{"version": 1, "parallelism": {json.dumps(self.parallelism)}, "jobs": [\n{jobs}\n]}}')
 
     def snapshot(self):
+        """The runs as they are now. Steps and inputs are shared, not copied: nobody may change them in place."""
         with self._lock:
-            return copy.deepcopy(self.jobs)
+            return [dict(job) for job in self.jobs]
 
     def enqueue(self, specs: list[dict], due: float):
         if not specs or not isinstance(due, (int, float)) or not 0 <= due < 32503680000:
@@ -114,8 +120,11 @@ class RunQueue:
                 for job, finished in original_finished:
                     job.update(status="queued", finished=finished)
                 raise
-        for job in canceled:
-            self._record_finished(job)
+        if canceled:
+            try:
+                self.finished_many(canceled)
+            except Exception as exc:
+                LOGGER.error("Run history could not be saved (%s). Preserve the queue until storage is repaired.", type(exc).__name__)
         self.changed()
 
     def tick(self, workspace=None):

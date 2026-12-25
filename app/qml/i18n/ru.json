@@ -2007,5 +2007,10 @@
  "Max steps must be a number": "Наибольшее число шагов должно быть числом",
  "Cannot save settings: {}": "Не удалось сохранить настройки: {}",
  "CamouFlow {} is available": "Доступен CamouFlow {}",
- "Select all shown proxies": "Выбрать все показанные прокси"
+ "Select all shown proxies": "Выбрать все показанные прокси",
+ "Queued": "В очереди",
+ "Running": "Выполняется",
+ "Success": "Готово",
+ "Canceled": "Отменён",
+ "Interrupted": "Прерван"
 }
