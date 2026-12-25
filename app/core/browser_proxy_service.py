@@ -230,28 +230,29 @@ class BrowserProxyService:
             with urllib.request.urlopen(url, timeout=timeout) as resp:
                 return json.load(resp)
 
-        last_error = None
+        # A service may answer politely that its limit has ended: only an answer with a country counts.
+        services = (
+            ("https://ipwho.is/", "country_code"),
+            ("http://ip-api.com/json/?fields=countryCode,status,message,timezone", "countryCode"),
+            ("https://ipinfo.io/json", "country"),
+        )
+        last_error, silent = "", 0
         with self.geo_proxy_context() as opener:
-            try:
-                return _open_with_proxy(opener, "https://ipwho.is/")
-            except Exception as exc:
-                last_error = str(exc)
-                if reason(last_error) == "No answer in time":
-                    timeout = min(timeout, 4)  # the second service will hardly be luckier through a silent proxy
-
-            try:
-                data = _open_with_proxy(
-                    opener,
-                    "http://ip-api.com/json/?fields=countryCode,status,message,timezone",
-                )
-                if data.get("status") == "success" and data.get("countryCode"):
-                    response = {"success": True, "country_code": data.get("countryCode")}
-                    if data.get("timezone"):
-                        response["timezone"] = data.get("timezone")
-                    return response
-                return {"success": False, "details": data}
-            except Exception as exc:
-                last_error = str(exc)
+            for url, field in services:
+                try:
+                    data = _open_with_proxy(opener, url)
+                    code = str(data.get(field) or "") if isinstance(data, dict) else ""
+                    if len(code) == 2 and code.isalpha():
+                        return {**data, "success": True, "country_code": code.upper()}
+                    last_error = last_error or str(data.get("message") or data.get("error") or "") if isinstance(data, dict) else last_error
+                except Exception as exc:
+                    last_error = str(exc)
+                    why = reason(last_error)
+                    if why == "No answer in time":
+                        silent += 1
+                        timeout = min(timeout, 4)  # the next service will hardly be luckier through a silent proxy
+                    if silent == 2 or why in ("Wrong login or password", "Access refused: check login and payment"):
+                        break
         return {"success": False, "error": last_error or "unknown"}
 
     @contextmanager

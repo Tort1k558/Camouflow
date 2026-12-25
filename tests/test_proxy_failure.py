@@ -52,7 +52,7 @@ def test_the_whole_message_in_russian():
     assert message("Cannot start Shop: Proxy verification failed: Wrong login or password") == "Не удалось открыть Shop: Прокси не работает: " + message("Wrong login or password")
 
 
-@pytest.mark.parametrize("error, expected", [("timed out", [10, 4]), ("certificate has expired", [10, 10])])
+@pytest.mark.parametrize("error, expected", [("timed out", [10, 4]), ("certificate has expired", [10, 10, 10]), ("SOCKS5 authentication failed", [10])])
 def test_a_silent_proxy_is_not_waited_for_twice(monkeypatch, error, expected):
     from contextlib import contextmanager
     waits = []
@@ -68,3 +68,47 @@ def test_a_silent_proxy_is_not_waited_for_twice(monkeypatch, error, expected):
     proxy = BrowserProxyService("P", {"server": "x"}, SimpleNamespace(host="h", port=1), LOG, LOG)
     monkeypatch.setattr(proxy, "geo_proxy_context", through)
     assert proxy.fetch_country()["error"] == error and waits == expected
+
+
+def answers(monkeypatch, *payloads):
+    import io
+    import json
+    from contextlib import contextmanager
+    asked, payloads = [], list(payloads)
+
+    class Opener:
+        def open(self, url, timeout):
+            asked.append(url)
+            return io.BytesIO(json.dumps(payloads.pop(0)).encode())
+
+    @contextmanager
+    def through():
+        yield Opener()
+    proxy = BrowserProxyService("P", {"server": "x"}, SimpleNamespace(host="h", port=1), LOG, LOG)
+    monkeypatch.setattr(proxy, "geo_proxy_context", through)
+    return proxy, asked
+
+
+LIMIT = {"success": False, "message": "You've hit the monthly limit"}
+
+
+def test_a_polite_refusal_is_not_an_answer(monkeypatch):
+    proxy, asked = answers(monkeypatch, LIMIT, {"status": "success", "countryCode": "PL", "timezone": "Europe/Warsaw"})
+    assert proxy.detect_locale() == "pl-PL" and proxy.detect_timezone() == "Europe/Warsaw" and len(asked) == 2
+    proxy, asked = answers(monkeypatch, LIMIT, {"status": "fail", "message": "quota"}, {"ip": "1.1.1.1", "country": "DE", "timezone": "Europe/Berlin"})
+    assert proxy.detect_locale() == "de-DE" and proxy.detect_timezone() == "Europe/Berlin" and len(asked) == 3
+    proxy, asked = answers(monkeypatch, LIMIT, {"status": "fail"}, {"error": {"title": "Rate limit"}})
+    assert proxy.fetch_country()["success"] is False and len(asked) == 3
+
+
+@pytest.mark.parametrize("results, asked, ok", [
+    ([(True, 5, "", {"http_status": 200, "ip": "a"})], 1, True),
+    ([(False, 5, "limit", {"http_status": 200}), (True, 7, "", {"http_status": 200, "ip": "b"})], 2, True),
+    ([(False, 5, "http status 429", {"http_status": 429}), (False, 5, "x", {"http_status": 403}), (False, 5, "y", {"http_status": 500})], 3, False),
+    ([(False, 5, "http status 407", {"http_status": 407})], 1, False), ([(False, 5, "timed out", {})], 1, False)])
+def test_a_working_proxy_is_not_blamed_for_the_limit_of_a_service(monkeypatch, results, asked, ok):
+    from app.services import proxy_health
+    urls, left = [], list(results)
+    monkeypatch.setattr(proxy_health, "_probe", lambda value, timeout, url: (urls.append(url), left.pop(0))[1])
+    found = proxy_health.probe_proxy_endpoint("socks5://h:1")
+    assert found[0] is ok and len(set(urls)) == asked and (ok or found[2] == results[0][2])

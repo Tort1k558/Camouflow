@@ -13,12 +13,32 @@ from urllib.parse import urlparse
 from app.core.proxy_utils import parse_proxy
 
 PROXY_INTERNET_CHECK_URL = "https://ipwho.is/"
+# Asked when the first one has answered but refused: many people share the address of a proxy, and its free limit ends.
+MORE_CHECK_URLS = ("http://ip-api.com/json/?fields=status,message,country,regionName,city,timezone,query", "https://ipinfo.io/json")
 
 
 def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool, Optional[int], str, Dict[str, object]]:
+    """Does the proxy reach the internet, and where does it come out?
+
+    A service that has answered with a refusal proves that the proxy works, so another one is asked.
+    When the proxy itself fails, there is nothing more to ask.
+
+    Returns: (ok, latency_ms, error_text, meta).
     """
-    Checks that the proxy can actually reach the internet by querying a geo-IP JSON endpoint
-    (default: https://ipwho.is/).
+    first = None
+    for check_url in (PROXY_INTERNET_CHECK_URL, *MORE_CHECK_URLS):
+        result = _probe(proxy_value, timeout_s, check_url)
+        first = first or result
+        if result[0]:
+            return result
+        if result[3].get("http_status") in (None, 407):
+            break
+    return first
+
+
+def _probe(proxy_value: str, timeout_s: float, check_url: str) -> Tuple[bool, Optional[int], str, Dict[str, object]]:
+    """
+    Checks that the proxy can actually reach the internet by querying one geo-IP JSON endpoint.
 
     Returns: (ok, latency_ms, error_text, meta).
     """
@@ -143,7 +163,8 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
         status = payload.get("status")
         if isinstance(status, str):
             return status.lower() == "success"
-        return False
+        # ipinfo.io -> no word about success, an error object instead
+        return "error" not in payload and bool(payload.get("ip")) and bool(payload.get("country"))
 
     def _open_tls(sock_obj: socket.socket, server_hostname: str) -> ssl.SSLSocket:
         ctx = ssl.create_default_context()
@@ -193,17 +214,16 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
 
     raw = str(proxy_value or "").strip()
     if not raw:
-        return False, None, "empty proxy value", {"mode": "internet", "target": PROXY_INTERNET_CHECK_URL}
+        return False, None, "empty proxy value", {"mode": "internet", "target": check_url}
 
     _, details = parse_proxy(raw)
     if details is None:
-        return False, None, "invalid proxy format", {"mode": "internet", "target": PROXY_INTERNET_CHECK_URL}
+        return False, None, "invalid proxy format", {"mode": "internet", "target": check_url}
     scheme, host, port = details.scheme, details.host, details.port
     user, password = details.username or "", details.password or ""
     if scheme == "https":
-        return False, None, "TLS-to-proxy health checks are not supported; no plaintext fallback", {"mode": "internet", "target": PROXY_INTERNET_CHECK_URL}
+        return False, None, "TLS-to-proxy health checks are not supported; no plaintext fallback", {"mode": "internet", "target": check_url}
 
-    check_url = PROXY_INTERNET_CHECK_URL
     parsed = urlparse(check_url)
     if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
         return False, None, f"unsupported check url: {check_url}", {"mode": "internet", "target": check_url}
@@ -309,7 +329,7 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
             False,
             ms,
             str(exc),
-            {"mode": "internet", "target": PROXY_INTERNET_CHECK_URL},
+            {"mode": "internet", "target": check_url},
         )
     finally:
         if sock_obj is not None:

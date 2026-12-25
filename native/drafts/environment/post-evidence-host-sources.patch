@@ -595,15 +595,55 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
          """Try multiple public geo APIs (over the current proxy) to get country code."""
  
          def _open_with_proxy(opener, url: str):
-@@ -218,6 +236,8 @@ class BrowserProxyService:
-                 return _open_with_proxy(opener, "https://ipwho.is/")
-             except Exception as exc:
-                 last_error = str(exc)
-+                if reason(last_error) == "No answer in time":
-+                    timeout = min(timeout, 4)  # the second service will hardly be luckier through a silent proxy
+@@ -212,26 +230,29 @@ class BrowserProxyService:
+             with urllib.request.urlopen(url, timeout=timeout) as resp:
+                 return json.load(resp)
  
-             try:
-                 data = _open_with_proxy(
+-        last_error = None
++        # A service may answer politely that its limit has ended: only an answer with a country counts.
++        services = (
++            ("https://ipwho.is/", "country_code"),
++            ("http://ip-api.com/json/?fields=countryCode,status,message,timezone", "countryCode"),
++            ("https://ipinfo.io/json", "country"),
++        )
++        last_error, silent = "", 0
+         with self.geo_proxy_context() as opener:
+-            try:
+-                return _open_with_proxy(opener, "https://ipwho.is/")
+-            except Exception as exc:
+-                last_error = str(exc)
+-
+-            try:
+-                data = _open_with_proxy(
+-                    opener,
+-                    "http://ip-api.com/json/?fields=countryCode,status,message,timezone",
+-                )
+-                if data.get("status") == "success" and data.get("countryCode"):
+-                    response = {"success": True, "country_code": data.get("countryCode")}
+-                    if data.get("timezone"):
+-                        response["timezone"] = data.get("timezone")
+-                    return response
+-                return {"success": False, "details": data}
+-            except Exception as exc:
+-                last_error = str(exc)
++            for url, field in services:
++                try:
++                    data = _open_with_proxy(opener, url)
++                    code = str(data.get(field) or "") if isinstance(data, dict) else ""
++                    if len(code) == 2 and code.isalpha():
++                        return {**data, "success": True, "country_code": code.upper()}
++                    last_error = last_error or str(data.get("message") or data.get("error") or "") if isinstance(data, dict) else last_error
++                except Exception as exc:
++                    last_error = str(exc)
++                    why = reason(last_error)
++                    if why == "No answer in time":
++                        silent += 1
++                        timeout = min(timeout, 4)  # the next service will hardly be luckier through a silent proxy
++                    if silent == 2 or why in ("Wrong login or password", "Access refused: check login and payment"):
++                        break
+         return {"success": False, "error": last_error or "unknown"}
+ 
+     @contextmanager
 diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profile_fingerprint.py
 --- a/app/core/camoufox_profile_fingerprint.py
 +++ b/app/core/camoufox_profile_fingerprint.py
@@ -1162,6 +1202,84 @@ diff --git a/app/services/cloud_sync.py b/app/services/cloud_sync.py
              self._merge("profiles", name, payload, remote, self.client.create_profile, self.client.update_profile, result)
          records = self._resource_state("profiles")
          proxy_values = {str(row.get("id") or ""): str(row.get("value") or "") for row in self.client.proxies()}
+diff --git a/app/services/proxy_health.py b/app/services/proxy_health.py
+--- a/app/services/proxy_health.py
++++ b/app/services/proxy_health.py
+@@ -13,12 +13,32 @@ from urllib.parse import urlparse
+ from app.core.proxy_utils import parse_proxy
+ 
+ PROXY_INTERNET_CHECK_URL = "https://ipwho.is/"
++# Asked when the first one has answered but refused: many people share the address of a proxy, and its free limit ends.
++MORE_CHECK_URLS = ("http://ip-api.com/json/?fields=status,message,country,regionName,city,timezone,query", "https://ipinfo.io/json")
+ 
+ 
+ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool, Optional[int], str, Dict[str, object]]:
++    """Does the proxy reach the internet, and where does it come out?
++
++    A service that has answered with a refusal proves that the proxy works, so another one is asked.
++    When the proxy itself fails, there is nothing more to ask.
++
++    Returns: (ok, latency_ms, error_text, meta).
++    """
++    first = None
++    for check_url in (PROXY_INTERNET_CHECK_URL, *MORE_CHECK_URLS):
++        result = _probe(proxy_value, timeout_s, check_url)
++        first = first or result
++        if result[0]:
++            return result
++        if result[3].get("http_status") in (None, 407):
++            break
++    return first
++
++
++def _probe(proxy_value: str, timeout_s: float, check_url: str) -> Tuple[bool, Optional[int], str, Dict[str, object]]:
+     """
+-    Checks that the proxy can actually reach the internet by querying a geo-IP JSON endpoint
+-    (default: https://ipwho.is/).
++    Checks that the proxy can actually reach the internet by querying one geo-IP JSON endpoint.
+ 
+     Returns: (ok, latency_ms, error_text, meta).
+     """
+@@ -143,7 +163,8 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
+         status = payload.get("status")
+         if isinstance(status, str):
+             return status.lower() == "success"
+-        return False
++        # ipinfo.io -> no word about success, an error object instead
++        return "error" not in payload and bool(payload.get("ip")) and bool(payload.get("country"))
+ 
+     def _open_tls(sock_obj: socket.socket, server_hostname: str) -> ssl.SSLSocket:
+         ctx = ssl.create_default_context()
+@@ -193,17 +214,16 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
+ 
+     raw = str(proxy_value or "").strip()
+     if not raw:
+-        return False, None, "empty proxy value", {"mode": "internet", "target": PROXY_INTERNET_CHECK_URL}
++        return False, None, "empty proxy value", {"mode": "internet", "target": check_url}
+ 
+     _, details = parse_proxy(raw)
+     if details is None:
+-        return False, None, "invalid proxy format", {"mode": "internet", "target": PROXY_INTERNET_CHECK_URL}
++        return False, None, "invalid proxy format", {"mode": "internet", "target": check_url}
+     scheme, host, port = details.scheme, details.host, details.port
+     user, password = details.username or "", details.password or ""
+     if scheme == "https":
+-        return False, None, "TLS-to-proxy health checks are not supported; no plaintext fallback", {"mode": "internet", "target": PROXY_INTERNET_CHECK_URL}
++        return False, None, "TLS-to-proxy health checks are not supported; no plaintext fallback", {"mode": "internet", "target": check_url}
+ 
+-    check_url = PROXY_INTERNET_CHECK_URL
+     parsed = urlparse(check_url)
+     if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+         return False, None, f"unsupported check url: {check_url}", {"mode": "internet", "target": check_url}
+@@ -309,7 +329,7 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
+             False,
+             ms,
+             str(exc),
+-            {"mode": "internet", "target": PROXY_INTERNET_CHECK_URL},
++            {"mode": "internet", "target": check_url},
+         )
+     finally:
+         if sock_obj is not None:
 diff --git a/app/services/run_history.py b/app/services/run_history.py
 --- a/app/services/run_history.py
 +++ b/app/services/run_history.py
@@ -3994,4 +4112,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.8.4"
++APP_VERSION = "0.8.5"

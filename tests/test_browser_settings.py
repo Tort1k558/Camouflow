@@ -724,6 +724,7 @@ def test_https_proxy_probe_does_not_send_credentials_over_plaintext(monkeypatch)
 ])
 def test_internet_probe_requires_successful_object_with_valid_exit_ip(monkeypatch, payload, status, expected):
     from app.services import proxy_health
+    monkeypatch.setattr(proxy_health, "MORE_CHECK_URLS", ())  # how one answer is judged
 
     body = json.dumps(payload).encode("utf-8")
     packet = f"HTTP/1.1 {status} Synthetic\r\nContent-Length: {len(body)}\r\n\r\n".encode("ascii") + body

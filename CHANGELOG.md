@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.8.5 - 2026-12-25
+
+Working proxies stay working.
+
+- **A working proxy is no longer called broken.** Its country was learned from one site; when that site had reached its free
+  limit, the profile did not open and the proxy was marked as failed. Now three independent sites are asked.
+
 ## 0.8.4 - 2026-12-25
 
 Clearer and quicker with proxies.
