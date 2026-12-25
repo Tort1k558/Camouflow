@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .glint_device import gpu_argument, gpu_choices, host_gpu, scale_choices
 from .native.configuration import NativeConfiguration
-from .ordinary_defaults import CHROMIUM_WITH, CHROMIUM_WITHOUT
+from .ordinary_defaults import CHROMIUM_WITHOUT, GLINT_WITH
 
 _EMULATED_GEOMETRY = ("viewport", "screen", "device_scale_factor", "is_mobile")
 _GEOMETRY_NOTES = ("Document width differs", "Document height differs", "Document dpr differs",
@@ -191,7 +191,7 @@ class GlintLaunch(NativeConfiguration):
                      for argument in super().launch_arguments(admission=admission)]
         arguments.append("--disable-blink-features=AutomationControlled")
         if self.privacy_policy.surface_policy_version != 1:
-            arguments.append(CHROMIUM_WITH)
+            arguments += GLINT_WITH
         if self.proxied:
             # Without this, WebRTC reaches STUN servers directly and reveals the real address.
             arguments.append("--webrtc-ip-handling-policy=disable_non_proxied_udp")

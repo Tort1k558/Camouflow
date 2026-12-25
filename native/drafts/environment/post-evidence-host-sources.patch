@@ -27,7 +27,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      return Path(profile_dir) / BROWSER_ENGINE_CLOAKBROWSER
  
  
-+CAMOUFOX_START_MS = (40_000, 180_000)
++CAMOUFOX_START_MS = (40_000, 45_000, 180_000)  # the second start can hang, too; the last one is for slow computers
 +# The graphics process is what fails, mostly when several browsers start together. Pages see the same without it.
 +WITHOUT_GRAPHICS_PROCESS = {"layers.gpu-process.enabled": False}
 +
@@ -176,8 +176,13 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -426,21 +511,79 @@ class BrowserInterface:
+@@ -424,23 +509,87 @@ class BrowserInterface:
+             self.page = self.context.pages[0]
+         else:
              self.page = await self.context.new_page()
++        if self.browser_engine == BROWSER_ENGINE_CAMOUFOX:
++            from .ordinary_defaults import CAMOUFOX_SCRIPT
++            await self.context.add_init_script(CAMOUFOX_SCRIPT)  # before any site is opened
          await self._apply_context_runtime_settings()
          self._attach_close_listeners()
 +        self._keep_downloads()
@@ -237,6 +242,9 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          use_persistent = launch_kwargs.get("persistent_context", False)
 -        camoufox_result = await self._camoufox_ctx.__aenter__()
++        # Firefox asks "Open in Troubleshoot Mode?" when Shift is down while it starts, and waits for an answer
++        # instead of opening: a capital letter typed at that moment stopped every profile that was being opened.
++        os.environ["MOZ_DISABLE_SAFE_MODE_KEY"] = "1"
 +        # Rarely Firefox starts without a window and never recovers (its GPU process fails). A new start helps.
 +        for limit in CAMOUFOX_START_MS:
 +            attempt = {**launch_kwargs, "timeout": limit}
@@ -258,7 +266,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -458,8 +601,13 @@ class BrowserInterface:
+@@ -458,8 +607,13 @@ class BrowserInterface:
      async def _start_cloakbrowser(self) -> None:
          try:
              from cloakbrowser import launch_context_async, launch_persistent_context_async
@@ -272,7 +280,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,6 +626,7 @@ class BrowserInterface:
+@@ -478,6 +632,7 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -280,7 +288,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  persistent_kwargs.update(context_kwargs)
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
-@@ -494,15 +643,18 @@ class BrowserInterface:
+@@ -494,15 +649,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -301,7 +309,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +670,38 @@ class BrowserInterface:
+@@ -518,8 +676,38 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -342,7 +350,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +712,20 @@ class BrowserInterface:
+@@ -530,6 +718,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -363,7 +371,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +783,13 @@ class BrowserInterface:
+@@ -587,6 +789,13 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -447,7 +455,18 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
  
      def _valid_webgl_pair(
          self,
-@@ -638,7 +639,7 @@ class CloakBrowserLaunchBuilder:
+@@ -627,7 +628,9 @@ class CloakBrowserLaunchBuilder:
+         if device_memory:
+             args.append(f"--fingerprint-device-memory={device_memory}")
+ 
+-        storage_quota = positive_int(merged.get("storage_quota"))
++        # By default CloakBrowser reports the small storage of a private window, and checkers say "Incognito mode".
++        # The profile is an ordinary one, and Chrome gives those 10 GB.
++        storage_quota = positive_int(merged.get("storage_quota")) or (10_240 if merged.get("persistent_context", True) else 0)
+         if storage_quota:
+             args.append(f"--fingerprint-storage-quota={storage_quota}")
+ 
+@@ -638,7 +641,7 @@ class CloakBrowserLaunchBuilder:
          if webrtc_ip:
              args.append(f"--fingerprint-webrtc-ip={webrtc_ip}")
  
@@ -456,7 +475,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          if extension_paths:
              extension_arg = ",".join(extension_paths)
              args.extend(
-@@ -697,7 +698,7 @@ class CloakBrowserLaunchBuilder:
+@@ -697,7 +700,7 @@ class CloakBrowserLaunchBuilder:
          kwargs: Dict[str, object] = {
              "headless": chromium_headless_value(merged.get("headless", False)),
              "proxy": proxy_config,
@@ -4231,4 +4250,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.8.9"
++APP_VERSION = "0.9.0"

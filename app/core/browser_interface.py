@@ -66,7 +66,7 @@ def cloakbrowser_profile_dir(profile_dir: Path) -> Path:
     return Path(profile_dir) / BROWSER_ENGINE_CLOAKBROWSER
 
 
-CAMOUFOX_START_MS = (40_000, 180_000)
+CAMOUFOX_START_MS = (40_000, 45_000, 180_000)  # the second start can hang, too; the last one is for slow computers
 # The graphics process is what fails, mostly when several browsers start together. Pages see the same without it.
 WITHOUT_GRAPHICS_PROCESS = {"layers.gpu-process.enabled": False}
 
@@ -509,6 +509,9 @@ class BrowserInterface:
             self.page = self.context.pages[0]
         else:
             self.page = await self.context.new_page()
+        if self.browser_engine == BROWSER_ENGINE_CAMOUFOX:
+            from .ordinary_defaults import CAMOUFOX_SCRIPT
+            await self.context.add_init_script(CAMOUFOX_SCRIPT)  # before any site is opened
         await self._apply_context_runtime_settings()
         self._attach_close_listeners()
         self._keep_downloads()
@@ -566,6 +569,9 @@ class BrowserInterface:
         from .camoufox_options import finalize
 
         use_persistent = launch_kwargs.get("persistent_context", False)
+        # Firefox asks "Open in Troubleshoot Mode?" when Shift is down while it starts, and waits for an answer
+        # instead of opening: a capital letter typed at that moment stopped every profile that was being opened.
+        os.environ["MOZ_DISABLE_SAFE_MODE_KEY"] = "1"
         # Rarely Firefox starts without a window and never recovers (its GPU process fails). A new start helps.
         for limit in CAMOUFOX_START_MS:
             attempt = {**launch_kwargs, "timeout": limit}

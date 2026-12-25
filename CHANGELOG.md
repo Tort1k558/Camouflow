@@ -6,17 +6,22 @@ build attached.
 
 ## Unreleased
 
-## 0.8.9 - 2026-12-26
+## 0.9.0 - 2026-12-26
 
-Two differences from ordinary browsers are gone.
+Closer to ordinary browsers, and scenarios can answer questions of sites.
 
+- **Camoufox no longer gives itself away.** It left 15 functions of its own on every page, such as setNavigatorUserAgent; ordinary
+  Firefox has none, and a site needed one line to recognize the browser. Pages that ask for protected video no longer wait forever.
+- **No more warning bar in Glint and CloakBrowser.** "You are using an unsupported command-line flag" stood above every page. A page
+  could also measure that it was lower than in Chrome.
+- **CloakBrowser runs with its sandbox,** which protects the computer from malicious pages. It used to be turned off.
+- **CloakBrowser no longer looks like a private window** (BrowserScan took 10% off for it).
+- **Camoufox opens even while you type.** If Shift was down at the moment of the start, it asked about Troubleshoot Mode and did not
+  open: a capital letter was enough to stop every profile that was being opened. If it hangs for another reason, the program tries
+  again sooner.
+- A Glint that works without a window has scroll bars, as Chrome does.
 - **Closer to ordinary browsers.** Pages could open windows without a click, and embedded sites shared their storage with the site
   itself. Ordinary Chrome and Firefox do neither, and a site could test it. Now all three browsers behave the same way.
-
-## 0.8.8 - 2026-12-26
-
-Scenarios can answer questions of sites.
-
 - **New step: Answer the site's question.** Scenarios can press OK in "Delete?" windows, type a text there and save the question.
   The step answers only the next question unless you choose otherwise.
 

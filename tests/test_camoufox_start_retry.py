@@ -39,13 +39,21 @@ def start(monkeypatch, outcomes):
     return fake.context, limits, len(cleaned)
 
 
-def test_the_second_start_gets_the_full_time(monkeypatch):
+def test_two_quick_starts_and_then_the_full_time(monkeypatch):
     context = SimpleNamespace(browser=None)
     assert start(monkeypatch, [context]) == (context, [40_000], 0)
-    assert start(monkeypatch, [TimeoutError(), context]) == (context, [40_000, 180_000], 1)
+    assert start(monkeypatch, [TimeoutError(), context]) == (context, [40_000, 45_000], 1)
+    assert start(monkeypatch, [TimeoutError(), TimeoutError(), context]) == (context, [40_000, 45_000, 180_000], 2)
 
 
-@pytest.mark.parametrize("outcomes, error", [([TimeoutError(), TimeoutError()], TimeoutError), ([ValueError()], ValueError)])
+@pytest.mark.parametrize("outcomes, error", [([TimeoutError(), TimeoutError(), TimeoutError()], TimeoutError), ([ValueError()], ValueError)])
 def test_other_errors_are_not_hidden(monkeypatch, outcomes, error):
     with pytest.raises(error):
         start(monkeypatch, outcomes)
+
+
+def test_a_pressed_shift_does_not_stop_the_start(monkeypatch):
+    """Firefox reads the variable from its environment, which it gets from this process."""
+    monkeypatch.delenv("MOZ_DISABLE_SAFE_MODE_KEY", raising=False)
+    start(monkeypatch, [SimpleNamespace(browser=None)])
+    assert module.os.environ["MOZ_DISABLE_SAFE_MODE_KEY"] == "1"

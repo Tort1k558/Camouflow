@@ -33,6 +33,7 @@ class UpdateBridge(QObject):
         self._error = ""
         self._checking = False
         self._cancel = threading.Event()
+        self._cleaning = None
         self._checked.connect(self._finish_check)
         self._prepared.connect(self._finish_prepare)
         self._timer = QTimer(self)
@@ -102,7 +103,8 @@ class UpdateBridge(QObject):
 
     def _clean_up(self) -> None:
         if not self.running:
-            threading.Thread(target=updater.clean_up, args=(self._folder,), daemon=True, name="update-cleanup").start()
+            self._cleaning = threading.Thread(target=updater.clean_up, args=(self._folder,), daemon=True, name="update-cleanup")
+            self._cleaning.start()
 
     @pyqtSlot()
     def check(self) -> None:
@@ -171,6 +173,8 @@ class UpdateBridge(QObject):
         def work() -> None:
             program, error = None, ""
             try:
+                if self._cleaning is not None:
+                    self._cleaning.join()  # it empties the folder that the new version is unpacked into
                 program = updater.prepare(release, self._folder, APP_VERSION, progress, stage, self._cancel.is_set)
             except ValueError as exc:
                 error = str(exc)

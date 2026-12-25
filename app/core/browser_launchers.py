@@ -628,7 +628,9 @@ class CloakBrowserLaunchBuilder:
         if device_memory:
             args.append(f"--fingerprint-device-memory={device_memory}")
 
-        storage_quota = positive_int(merged.get("storage_quota"))
+        # By default CloakBrowser reports the small storage of a private window, and checkers say "Incognito mode".
+        # The profile is an ordinary one, and Chrome gives those 10 GB.
+        storage_quota = positive_int(merged.get("storage_quota")) or (10_240 if merged.get("persistent_context", True) else 0)
         if storage_quota:
             args.append(f"--fingerprint-storage-quota={storage_quota}")
 
