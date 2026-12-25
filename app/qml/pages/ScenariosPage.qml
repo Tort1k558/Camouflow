@@ -332,7 +332,7 @@ Item {
                             visible: modelData.hiddenBy === "" || modelData.hiddenValues.indexOf(root.stepValues[modelData.hiddenBy]) < 0
                             FormField {
                                 visible: !fieldRow.chooses && fieldRow.modelData.kind !== "boolean" && fieldRow.modelData.kind !== "multiline"
-                                width: parent.width; label: language.shown(fieldRow.modelData.label, language.current); placeholder: fieldRow.modelData.hint
+                                width: parent.width; label: language.shown(fieldRow.modelData.label, language.current); placeholder: language.shown(fieldRow.modelData.hint, language.current)
                                 text: visible ? String(fieldRow.modelData.value) : ""
                                 onTextChanged: if (visible && text !== String(root.stepValues[fieldRow.modelData.key])) root.setStepValue(fieldRow.modelData.key, text)
                             }
@@ -360,7 +360,7 @@ Item {
                                     TextArea {
                                         text: fieldRow.modelData.kind === "multiline" ? String(fieldRow.modelData.value) : ""
                                         textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
-                                        placeholderText: fieldRow.modelData.hint; placeholderTextColor: Theme.dim
+                                        placeholderText: language.shown(fieldRow.modelData.hint, language.current); placeholderTextColor: Theme.dim
                                         color: Theme.text; font.pixelSize: 13; background: Item {}
                                         Accessible.name: fieldRow.modelData.label
                                         onTextChanged: if (fieldRow.modelData.kind === "multiline" && text !== root.stepValues[fieldRow.modelData.key]) root.setStepValue(fieldRow.modelData.key, text)

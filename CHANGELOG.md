@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.8.8 - 2026-12-26
+
+Scenarios can answer questions of sites.
+
+- **New step: Answer the site's question.** Scenarios can press OK in "Delete?" windows, type a text there and save the question.
+  The step answers only the next question unless you choose otherwise.
+
 ## 0.8.7 - 2026-12-26
 
 Questions of sites wait for you.

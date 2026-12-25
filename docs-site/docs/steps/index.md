@@ -12,6 +12,7 @@ Below are the steps supported by the scenario engine.
 - `sleep` - pause
 - `click` - click
 - `type` - type text
+- `answer_dialog` - answer the next "OK / Cancel" question of the site
 
 ### Variables
 

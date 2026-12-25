@@ -1393,7 +1393,13 @@ diff --git a/app/services/run_queue.py b/app/services/run_queue.py
 diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
 --- a/app/services/scenario_engine.py
 +++ b/app/services/scenario_engine.py
-@@ -30,10 +30,12 @@ from app.services.steps.helpers import LocatorSteps, TemplateSteps
+@@ -25,15 +25,19 @@ from app.storage.db import (
+ from app.services.scenario_debug import ScenarioDebugSession
+ from app.services.steps.base import StepResult
+ from app.services.steps.data import DataSteps
++from app.services.steps.dialogs import DialogSteps
+ from app.services.steps.flow import FlowSteps
+ from app.services.steps.helpers import LocatorSteps, TemplateSteps
  from app.services.steps.interaction import InteractionSteps
  from app.services.steps.navigation import NavigationSteps
  from app.services.steps.shared import SharedSteps
@@ -1403,10 +1409,11 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
  class ScenarioExecutor(
      NavigationSteps,
 +    VisitSteps,
++    DialogSteps,
      InteractionSteps,
      DataSteps,
      SharedSteps,
-@@ -93,6 +95,8 @@ class ScenarioExecutor(
+@@ -93,6 +97,8 @@ class ScenarioExecutor(
          payload = dict(account_payload or {})
          self.account_payload = payload
          for key, val in payload.items():
@@ -1415,12 +1422,14 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if key == "extra_fields" and isinstance(val, dict):
                  for ek, ev in val.items():
                      self.variables[str(ek)] = "" if ev is None else str(ev)
-@@ -653,6 +657,8 @@ class ScenarioExecutor(
+@@ -653,6 +659,10 @@ class ScenarioExecutor(
                  return await execute_script(self, step)
              if action == "goto":
                  return await self._action_goto(step)
 +            if action == "visit_sites":
 +                return await self._action_visit_sites(step)
++            if action == "answer_dialog":
++                return await self._action_answer_dialog(step)
              if action == "wait_for_load_state":
                  return await self._action_wait_for_load_state(step)
              if action == "wait_element":
@@ -3524,7 +3533,24 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  from app.ui.bridge.models import DictListModel
  from app.ui.bridge.background import BackgroundRead
  from app.services.server_client import get_server_session
-@@ -85,6 +87,8 @@ class ScenariosBridge(QObject):
+@@ -43,6 +45,7 @@ ACTION_OPTIONS: List[Tuple[str, str]] = [
+     ("Select option", "select_option"),
+     ("Set checkbox", "set_checked"),
+     ("Press key", "press"),
++    ("Answer the site's question", "answer_dialog"),
+     ("Set variable", "set_var"),
+     ("Parse variable", "parse_var"),
+     ("Pop from shared", "pop_shared"),
+@@ -60,7 +63,7 @@ ACTION_OPTIONS: List[Tuple[str, str]] = [
+ ACTION_LABELS = {value: label for label, value in ACTION_OPTIONS}
+ ACTION_CATEGORY_PRESETS: List[Tuple[str, List[str]]] = [
+     ("Scripting", ["python"]),
+-    ("Navigation & interaction", ["goto", "wait_for_load_state", "wait_element", "sleep", "click", "type", "select_option", "set_checked", "press"]),
++    ("Navigation & interaction", ["goto", "wait_for_load_state", "wait_element", "sleep", "click", "type", "select_option", "set_checked", "press", "answer_dialog"]),
+     ("Variables", ["set_var", "parse_var", "pop_shared", "extract_text", "write_file"]),
+     ("Network", ["http_request"]),
+     ("Browser tabs", ["new_tab", "switch_tab", "close_tab"]),
+@@ -85,6 +88,8 @@ class ScenariosBridge(QObject):
      selectedChanged = pyqtSignal()
      categoryChanged = pyqtSignal()
      selectedStepChanged = pyqtSignal()
@@ -3533,7 +3559,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
      runProfileChanged = pyqtSignal()
      runsChanged = pyqtSignal()
      marketChanged = pyqtSignal()
-@@ -95,6 +99,8 @@ class ScenariosBridge(QObject):
+@@ -95,6 +100,8 @@ class ScenariosBridge(QObject):
  
      def __init__(self, profiles_bridge=None, app_state=None, parent=None) -> None:
          super().__init__(parent)
@@ -3542,7 +3568,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          self.uiCall.connect(self._invoke_ui)
          self._profiles_bridge = profiles_bridge
          self._app_state = app_state
-@@ -119,7 +125,7 @@ class ScenariosBridge(QObject):
+@@ -119,7 +126,7 @@ class ScenariosBridge(QObject):
          self._read.busyChanged.connect(self.modelChanged.emit)
          self._selected_name = ""
          self._selected_description = ""
@@ -3551,7 +3577,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          self._selected_step_index = -1
          self._run_profile = ""
          self._market_loading = False
-@@ -246,6 +252,22 @@ class ScenariosBridge(QObject):
+@@ -246,6 +253,22 @@ class ScenariosBridge(QObject):
          base = f"{self.selectedMarketCategory} · {steps} steps · {downloads} downloads"
          return f"{base} · {tags}" if tags else base
  
@@ -3574,7 +3600,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
      @pyqtProperty(str, notify=marketChanged)
      def selectedMarketStepsJson(self) -> str:  # noqa: N802
          steps = self._market_steps(self._selected_market)
-@@ -575,6 +597,13 @@ class ScenariosBridge(QObject):
+@@ -575,6 +598,13 @@ class ScenariosBridge(QObject):
          return ACTION_LABELS.get(action, str(step.get("label") or step.get("description") or action.replace("_", " ").title() or f"Step {index + 1}"))
  
      def _subtitle_for_step(self, step: Dict[str, Any]) -> str:
@@ -3588,7 +3614,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          for key in ("url", "value", "selector", "text", "message", "name", "to_var", "scenario", "pattern"):
              value = step.get(key)
              if value not in (None, ""):
-@@ -863,7 +892,11 @@ class ScenariosBridge(QObject):
+@@ -863,7 +893,11 @@ class ScenariosBridge(QObject):
          def load() -> None:
              rows, error = [], ""
              try:
@@ -3601,7 +3627,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
              except Exception as exc:
                  error = str(exc)
              self.marketLoaded.emit(key, rows, error)
-@@ -997,91 +1030,103 @@ class ScenariosBridge(QObject):
+@@ -997,91 +1031,103 @@ class ScenariosBridge(QObject):
      def selectedStep(self) -> Dict[str, Any]:  # noqa: N802
          return dict(self._selected_step() or {})
  
@@ -3786,6 +3812,15 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtSlot(QQuickTextDocument)
      def highlightPython(self, document):
+@@ -1168,6 +1214,8 @@ class ScenariosBridge(QObject):
+             return {"action": action, "selector": "button", "selector_type": "css"}
+         if action == "type":
+             return {"action": action, "selector": "input", "selector_type": "css", "text": "text", "value": "text", "clear": True}
++        if action == "answer_dialog":
++            return {"action": action, "answer": "accept", "scope": "next"}
+         if action == "set_var":
+             return {"action": action, "name": "variable", "value": "value"}
+         if action == "parse_var":
 diff --git a/app/ui/bridge/settings.py b/app/ui/bridge/settings.py
 --- a/app/ui/bridge/settings.py
 +++ b/app/ui/bridge/settings.py
@@ -4182,4 +4217,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.8.7"
++APP_VERSION = "0.8.8"

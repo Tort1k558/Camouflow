@@ -45,6 +45,7 @@ ACTION_OPTIONS: List[Tuple[str, str]] = [
     ("Select option", "select_option"),
     ("Set checkbox", "set_checked"),
     ("Press key", "press"),
+    ("Answer the site's question", "answer_dialog"),
     ("Set variable", "set_var"),
     ("Parse variable", "parse_var"),
     ("Pop from shared", "pop_shared"),
@@ -62,7 +63,7 @@ ACTION_OPTIONS: List[Tuple[str, str]] = [
 ACTION_LABELS = {value: label for label, value in ACTION_OPTIONS}
 ACTION_CATEGORY_PRESETS: List[Tuple[str, List[str]]] = [
     ("Scripting", ["python"]),
-    ("Navigation & interaction", ["goto", "wait_for_load_state", "wait_element", "sleep", "click", "type", "select_option", "set_checked", "press"]),
+    ("Navigation & interaction", ["goto", "wait_for_load_state", "wait_element", "sleep", "click", "type", "select_option", "set_checked", "press", "answer_dialog"]),
     ("Variables", ["set_var", "parse_var", "pop_shared", "extract_text", "write_file"]),
     ("Network", ["http_request"]),
     ("Browser tabs", ["new_tab", "switch_tab", "close_tab"]),
@@ -1213,6 +1214,8 @@ class ScenariosBridge(QObject):
             return {"action": action, "selector": "button", "selector_type": "css"}
         if action == "type":
             return {"action": action, "selector": "input", "selector_type": "css", "text": "text", "value": "text", "clear": True}
+        if action == "answer_dialog":
+            return {"action": action, "answer": "accept", "scope": "next"}
         if action == "set_var":
             return {"action": action, "name": "variable", "value": "value"}
         if action == "parse_var":

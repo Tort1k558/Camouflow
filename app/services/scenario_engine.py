@@ -25,6 +25,7 @@ from app.storage.db import (
 from app.services.scenario_debug import ScenarioDebugSession
 from app.services.steps.base import StepResult
 from app.services.steps.data import DataSteps
+from app.services.steps.dialogs import DialogSteps
 from app.services.steps.flow import FlowSteps
 from app.services.steps.helpers import LocatorSteps, TemplateSteps
 from app.services.steps.interaction import InteractionSteps
@@ -36,6 +37,7 @@ from app.services.steps.visits import VisitSteps
 class ScenarioExecutor(
     NavigationSteps,
     VisitSteps,
+    DialogSteps,
     InteractionSteps,
     DataSteps,
     SharedSteps,
@@ -659,6 +661,8 @@ class ScenarioExecutor(
                 return await self._action_goto(step)
             if action == "visit_sites":
                 return await self._action_visit_sites(step)
+            if action == "answer_dialog":
+                return await self._action_answer_dialog(step)
             if action == "wait_for_load_state":
                 return await self._action_wait_for_load_state(step)
             if action == "wait_element":

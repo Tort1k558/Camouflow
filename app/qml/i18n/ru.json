@@ -2098,5 +2098,18 @@
  "File saved in Downloads, CamouFlow, {}: {}": "Файл сохранён в Загрузки, CamouFlow, {}: {}",
  "The file {} was not saved: {}": "Файл {} не сохранён: {}",
  "This profile has not downloaded anything yet": "Этот профиль ещё ничего не скачивал",
- "Cannot open the folder {}": "Не удалось открыть папку {}"
+ "Cannot open the folder {}": "Не удалось открыть папку {}",
+ "Answer the site's question": "Ответить на вопрос сайта",
+ "OK": "ОК",
+ "Answer to": "На что отвечать",
+ "The next question only": "Только на следующий вопрос",
+ "All questions until the end": "На все вопросы до конца",
+ "Text, if the site asks for it": "Текст, если сайт его просит",
+ "Save the question to variable": "Сохранить вопрос в переменную",
+ "Choose how to answer: OK or Cancel": "Выберите ответ: ОК или Отмена",
+ "Answer (put this step before the click)": "Ответ (поставьте этот шаг перед нажатием)",
+ "Text or {{variable}}": "Текст или {{variable}}",
+ "Empty = blank tab": "Пусто = чистая вкладка",
+ "For example: button.next": "Например: button.next",
+ "For example: href": "Например: href"
 }
