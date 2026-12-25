@@ -51,6 +51,9 @@ class Catalog:
         found = self.exact.get(text)
         if found is not None:
             return found
+        step = re.fullmatch(r"Step (\d+): (.*)", text, re.DOTALL)
+        if step and "Step {}: {}" in self.exact:  # too short for a pattern, but the number makes it certain
+            return self.exact["Step {}: {}"].format(step[1], self.message(step[2]))
         for pattern, target in self._patterns:
             match = pattern.match(text)
             if match:

@@ -98,6 +98,23 @@ def set_aside_unfinished(directory: Path) -> Path | None:
     return None
 
 
+# What the application itself may leave before the first start: a team profile brings the sign-ins of a colleague.
+OWN_FILES = {"native-runtime.lock", "camouflow-session.bin", "camouflow-shared.json"}
+
+
+def claim_folder(directory: Path) -> bool:
+    """Mark a folder with nothing but our own files as a Glint profile; the engine refuses folders that are neither empty nor marked."""
+    directory = Path(directory)
+    marker = directory / "camouflow-native.json"
+    if marker.exists() or not directory.is_dir():
+        return False
+    names = {path.name for path in directory.iterdir()}
+    if not names or not names <= OWN_FILES or any((directory / name).is_symlink() for name in names):
+        return False
+    marker.write_text(json.dumps({"engine": "camouflow-native", "schema": 1}), encoding="utf-8")
+    return True
+
+
 def host_screen() -> tuple[int, int, int, float]:
     """Width, height, taskbar height and scale of this computer's main screen, as a page sees them."""
     try:

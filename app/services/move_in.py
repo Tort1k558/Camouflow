@@ -93,3 +93,27 @@ def with_proxies(rows: List[Dict[str, Any]], text: str, parse: Callable[[str], D
     if plain and len(plain) != len(names):
         raise ValueError(f"{len(plain)} proxies for {len(names)} profiles. Give one to each, or write the name first: name;proxy")
     return named or dict(zip(names, plain))
+
+
+def to_team(client: Any, rows: List[Dict[str, Any]], addresses: Dict[str, str], engine: str, leave: Callable[[Dict[str, Any], List[Dict[str, Any]]], None]) -> int:
+    """Create the profiles in the team. After a failure the same files can be moved again: existing profiles only get their cookies."""
+    present = {str(row.get("name") or "").casefold(): row for row in client.profiles()}
+    proxies = {str(row.get("value") or ""): str(row.get("id") or "") for row in client.proxies()} if addresses else {}
+    for number, row in enumerate(rows):
+        try:
+            address, proxy = addresses.get(row["name"], ""), ""
+            if address:
+                proxy = proxies.get(address) or str(client.create_proxy({"value": address, "group_name": "Default"}).get("id") or "")
+                proxies[address] = proxy
+            profile = present.get(row["name"].casefold())
+            if profile is None:
+                profile = client.create_profile({"name": row["name"], "group_name": "Default", "browser_engine": engine, **({"proxy_id": proxy} if proxy else {})})
+                present[row["name"].casefold()] = profile
+            elif proxy:
+                client.update_profile(str(profile["id"]), {"proxy_id": proxy})
+            if proxy:
+                client.update_proxy(proxy, {"assigned_profile_id": str(profile["id"])})
+            leave(profile, row["cookies"])
+        except Exception as error:
+            raise ValueError(f"Moved {number} of {len(rows)} profiles, then stopped. Move the same files again to go on. {error}") from error
+    return len(rows)

@@ -618,7 +618,7 @@ class BrowserInterface:
 
     async def _start_native(self) -> None:
         from .glint_device import scaled_screen
-        from .glint_launch import computer_timezone, for_launch, host_screen, profile_device, set_aside_unfinished, whole_device_arguments
+        from .glint_launch import claim_folder, computer_timezone, for_launch, host_screen, profile_device, set_aside_unfinished, whole_device_arguments
         from .native.configuration import NativeConfiguration
         from .extensions import enabled_paths
         from .glint_install import resolve_executable, supports_chrome_name, supports_whole_device
@@ -666,6 +666,7 @@ class BrowserInterface:
         proxy = self._prepare_chromium_proxy()
         for attempt in (1, 2):
             await self._forget_unfinished_start(set_aside_unfinished)
+            await asyncio.to_thread(claim_folder, Path(self.user_data_dir))
             self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
             try:
                 self.context = await self._native_runtime.start(headless=headless, proxy=proxy)

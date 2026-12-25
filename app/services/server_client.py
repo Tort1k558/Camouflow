@@ -311,6 +311,13 @@ class ServerClient:
     def update_profile(self, profile_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
         return dict(self.request("PATCH", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}", payload) or {})
 
+    def change_profiles(self, ids: List[str], changes: Dict[str, Any]) -> Dict[str, Any]:
+        """All of them or none; the server refuses open profiles when their proxies change."""
+        return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/bulk", {"ids": ids, **changes}) or {})
+
+    def delete_profiles(self, ids: List[str]) -> Dict[str, Any]:
+        return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/bulk-delete", {"ids": ids}) or {})
+
     def delete_profile(self, profile_id: str) -> None:
         self.request("DELETE", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}")
 

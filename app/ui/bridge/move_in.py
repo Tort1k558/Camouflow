@@ -10,6 +10,8 @@ from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 
 from app.core import waiting_cookies
 from app.services import move_in, profile_trash
+from app.services.proxy_policy import account_proxy
+from app.services.server_client import server_enabled
 from app.storage import db
 from app.ui.bridge.models import DictListModel
 
@@ -67,12 +69,13 @@ class MoveBridge(QObject):
         paths = [Path(url.toLocalFile() if isinstance(url, QUrl) else QUrl(str(url)).toLocalFile() or str(url)) for url in addresses]
         self._request += 1
         request, self._reading = self._request, 1
+        in_team = [str(row.get("name") or "") for row in self._profiles._accounts_cache] if server_enabled() else None
         self.changed.emit()
 
         def work() -> None:
             rows, error = [], ""
             try:
-                rows = move_in.read(paths, self._profiles._cookie_draft, [str(row.get("name") or "") for row in db.db_get_accounts()])
+                rows = move_in.read(paths, self._profiles._cookie_draft, [str(row.get("name") or "") for row in db.db_get_accounts()] if in_team is None else in_team)
             except (OSError, ValueError) as problem:
                 error = str(problem)
             self._read.emit(request, rows, error)
@@ -98,7 +101,11 @@ class MoveBridge(QObject):
 
         def work(client):
             if client:
-                raise ValueError("This works for profiles on this computer")
+                place = lambda profile: db.cloud_profile_scope(client.session.url, client.session.team_id, profile["id"])  # noqa: E731
+                addresses = {name: account_proxy(proxy) for name, proxy in given.items()}
+                move_in.to_team(client, rows, addresses, engine, lambda profile, cookies: waiting_cookies.leave(db.checked_profile_storage(profile["name"], place(profile)), cookies))
+                self.done.emit()
+                return f"Moved {len(rows)} profiles to the team. Open and close each of them once to share its sign-in"
             with db._STORAGE_LOCK:
                 present = {str(row.get("name") or "").casefold() for row in db.db_get_accounts()}
                 new = [row for row in rows if row["name"].casefold() not in present]

@@ -110,3 +110,53 @@ def test_waiting_cookies_are_visible_in_the_profile(tmp_path, monkeypatch):
     db.db_add_account({"name": "Anna", "_browser_engine": "native"})
     waiting_cookies.leave(db.checked_profile_dir_for_email("Anna"), clean(json.dumps([cookie()])))
     assert [row["name"] for row in ProfilesBridge._read_cookie_rows("Anna")] == ["sid"]
+
+
+class Team:
+    """The part of the server client that moving needs."""
+
+    def __init__(self, fail_on=""):
+        self.rows, self.addresses, self.fail_on = [{"id": "1", "name": "Anna"}], [{"id": "p1", "value": "socks5://a:1"}], fail_on
+
+    def profiles(self):
+        return list(self.rows)
+
+    def proxies(self):
+        return list(self.addresses)
+
+    def create_proxy(self, payload):
+        self.addresses.append({"id": f"p{len(self.addresses) + 1}", **payload})
+        return self.addresses[-1]
+
+    def update_proxy(self, identifier, payload):
+        next(row for row in self.addresses if row["id"] == identifier).update(payload)
+
+    def create_profile(self, payload):
+        if payload["name"] == self.fail_on:
+            raise RuntimeError("503 away")
+        self.rows.append({"id": str(len(self.rows) + 1), **payload})
+        return self.rows[-1]
+
+    def update_profile(self, identifier, payload):
+        next(row for row in self.rows if row["id"] == identifier).update(payload)
+
+
+MOVED = [{"name": name, "cookies": [name]} for name in ("anna", "Boris", "Clara")]
+ADDRESSES = {"anna": "socks5://a:1", "Boris": "socks5://b:1", "Clara": "socks5://b:1"}
+
+
+def test_moving_to_a_team():
+    team, left = Team(), {}
+    assert move_in.to_team(team, MOVED, ADDRESSES, "native", lambda profile, cookies: left.__setitem__(profile["id"], cookies)) == 3
+    assert [(row["name"], row.get("proxy_id")) for row in team.rows] == [("Anna", "p1"), ("Boris", "p2"), ("Clara", "p2")] and len(team.addresses) == 2
+    assert left == {"1": ["anna"], "2": ["Boris"], "3": ["Clara"]} and team.rows[1]["browser_engine"] == "native"
+
+
+def test_after_a_failure_the_same_files_can_be_moved_again():
+    team, left = Team(fail_on="Clara"), []
+    keep = lambda profile, cookies: left.append(profile["name"])  # noqa: E731
+    with pytest.raises(ValueError, match="Moved 2 of 3 .*503"):
+        move_in.to_team(team, MOVED, {}, "camoufox", keep)
+    team.fail_on = ""
+    move_in.to_team(team, MOVED, {}, "camoufox", keep)
+    assert [row["name"] for row in team.rows] == ["Anna", "Boris", "Clara"] and left[-1] == "Clara"

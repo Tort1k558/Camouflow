@@ -12,6 +12,30 @@ from app.storage import db
 NO_PROXY = {"proxy_host": "", "proxy_port": None, "proxy_user": "", "proxy_password": "", "proxy_scheme": "socks5", "proxy_pool": ""}
 
 
+def in_team(client: Any, names: List[str], action: str, value: str = "") -> str:
+    """The same changes for team profiles. The server takes up to 500 at a time."""
+    known = {str(row.get("name") or ""): str(row.get("id") or "") for row in client.profiles()}
+    if not names or any(name not in known for name in names):
+        raise ValueError("The list of profiles has changed. Select them again")
+    ids, left = [known[name] for name in names], 0
+    if action == "tag" and len(value.strip()) > 80:
+        raise ValueError("The tag is too long")
+    for first in range(0, len(ids), 500):
+        part = ids[first:first + 500]
+        if action == "delete":
+            client.delete_profiles(part)
+        else:
+            changes = {"group_name": value.strip() or "Default"} if action == "tag" else {"proxies": "free" if value else "none"}
+            left += int(client.change_profiles(part, changes).get("left") or 0)
+    if action == "delete":
+        return f"{len(ids)} profiles deleted from the team"
+    if action == "tag":
+        return f"Tag changed for {len(ids)} profiles"
+    if not value:
+        return f"Proxy removed from {len(ids)} profiles"
+    return f"The team has no free proxies left: {left} profiles are still without one" if left else "Every selected profile has a proxy"
+
+
 def _existing(names: List[str]) -> List[str]:
     known = {str(row.get("name") or "") for row in db.db_get_accounts()}
     wanted = list(dict.fromkeys(str(name) for name in names))

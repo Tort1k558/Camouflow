@@ -1448,18 +1448,15 @@ class ProfilesBridge(QObject):
     def visibleNames(self) -> list:  # noqa: N802
         return [str(row.get("name") or "") for row in self._model.rows()]
 
-    def _change_many(self, names, role: str, work, text: str) -> None:
+    def _change_many(self, names, role: str, work, text: str, action: str, value: str = "") -> None:
         names = [str(name) for name in names]
         if not names or not self._ensure_allowed(role):
             return
-        if server_enabled():
-            self._emit_message("This works for profiles on this computer")
-            return
-        self._mutate(lambda client: text.format(work(names)), names)
+        self._mutate(lambda client: profile_bulk.in_team(client, names, action, value) if client else text.format(work(names)), names)
 
     @pyqtSlot("QVariantList", str)
     def tagProfiles(self, names, tag: str) -> None:  # noqa: N802
-        self._change_many(names, "manager", lambda rows: profile_bulk.set_tag(rows, tag), "Tag changed for {} profiles")
+        self._change_many(names, "manager", lambda rows: profile_bulk.set_tag(rows, tag), "Tag changed for {} profiles", "tag", tag)
 
     @pyqtSlot(result="QVariantList")
     def proxyGroups(self):  # noqa: N802
@@ -1468,11 +1465,11 @@ class ProfilesBridge(QObject):
     @pyqtSlot("QVariantList", str)
     def setProfileProxies(self, names, pool: str) -> None:  # noqa: N802
         self._change_many(names, "manager", lambda rows: profile_bulk.set_proxies(rows, pool, self._parse_proxy_value),
-                          "Each of {} profiles has its own proxy from " + pool.replace("{", "{{").replace("}", "}}") if pool else "Proxy removed from {} profiles")
+                          "Each of {} profiles has its own proxy from " + pool.replace("{", "{{").replace("}", "}}") if pool else "Proxy removed from {} profiles", "proxy", pool)
 
     @pyqtSlot("QVariantList")
     def deleteProfiles(self, names) -> None:  # noqa: N802
-        self._change_many(names, "admin", profile_bulk.delete, "{} profiles moved to Deleted profiles")
+        self._change_many(names, "admin", profile_bulk.delete, "{} profiles moved to Deleted profiles", "delete")
 
     @pyqtSlot("QVariantList")
     def startProfiles(self, names) -> None:  # noqa: N802

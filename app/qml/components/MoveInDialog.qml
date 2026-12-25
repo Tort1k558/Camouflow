@@ -74,6 +74,7 @@ WorkspaceDialog {
         }
         Text { objectName: "moveError"; visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: language.shown(moveBridge.error, language.current); color: Theme.danger; font.pixelSize: 12 }
         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 11; text: qsTr("The fingerprint is not moved: every profile gets a new one, and a site may ask to confirm the sign-in. Try one account first.") }
+        Text { visible: appState.cloudEnabled; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.warning; font.pixelSize: 12; text: qsTr("The profiles will appear in your team. Colleagues get a sign-in after you have opened and closed the profile once, if shared sign-ins are turned on (Account page).") }
         RowLayout {
             Layout.fillWidth: true; spacing: 8
             PlainComboBox { id: engine; objectName: "moveEngine"; Layout.preferredWidth: 170; Layout.preferredHeight: 38; model: ["Camoufox", "CloakBrowser", "Glint"]; plain: true; Accessible.name: qsTr("Browser") }

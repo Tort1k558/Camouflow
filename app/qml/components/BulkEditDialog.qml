@@ -55,7 +55,7 @@ WorkspaceDialog {
         Text { text: root.mode === "tag" ? qsTr("Tag") : qsTr("Proxy"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
         Text {
             Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13
-            text: (root.names.length === 1 ? qsTr("For 1 profile. ") : qsTr("For ") + root.names.length + qsTr(" profiles. ")) + (root.mode === "tag" ? qsTr("Leave empty to remove the tag.") : qsTr("Each profile gets its own free proxy from the group."))
+            text: (root.names.length === 1 ? qsTr("For 1 profile. ") : qsTr("For ") + root.names.length + qsTr(" profiles. ")) + (root.mode === "tag" ? qsTr("Leave empty to remove the tag.") : (appState.cloudEnabled ? qsTr("Profiles that already have a proxy keep it.") : qsTr("Each profile gets its own free proxy from the group.")))
         }
         FormField { id: tagField; objectName: "bulkTag"; visible: root.mode === "tag"; Layout.fillWidth: true; label: qsTr("Tag"); placeholder: qsTr("For example, shops") }
         Flow {
@@ -77,8 +77,9 @@ WorkspaceDialog {
                     onPicked: { root.group = modelData.name; root.chosen = true }
                 }
             }
+            Choice { objectName: "bulkTeamProxies"; visible: appState.cloudEnabled; title: qsTr("Give free proxies of the team"); note: qsTr("one to each"); selected: root.chosen && root.group === "free"; onPicked: { root.group = "free"; root.chosen = true } }
             Choice { objectName: "bulkNoProxy"; title: qsTr("Remove proxy"); note: qsTr("sites will see your own address"); selected: root.chosen && root.group === ""; onPicked: { root.group = ""; root.chosen = true } }
-            Text { visible: root.groups.length === 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("There are no proxy groups yet. Add them on the Proxies page."); color: Theme.dim; font.pixelSize: 12 }
+            Text { visible: root.groups.length === 0 && !appState.cloudEnabled; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("There are no proxy groups yet. Add them on the Proxies page."); color: Theme.dim; font.pixelSize: 12 }
         }
         RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 6; spacing: 8

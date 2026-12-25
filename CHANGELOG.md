@@ -6,6 +6,18 @@ build attached.
 
 ## Unreleased
 
+## 0.8.3 - 2026-12-25
+
+Teams move in together.
+
+- **Team profiles open in Glint on every computer.** With shared sign-ins turned on, a Glint profile opened only for the first
+  person; for colleagues it refused to start.
+- **Move accounts from another browser straight into a team.** The profiles and proxies appear in the team, and colleagues
+  get the sign-ins through shared sign-ins. If the connection breaks, move the same files again: nothing is doubled.
+- **Many team profiles at once.** Tag, proxies and deletion work for selected team profiles, as they did for your own. Free proxies
+  of the team go to profiles that have none; open profiles are protected.
+- Messages about shared sign-ins, bulk changes and AI steps are in Russian, too.
+
 ## 0.8.2 - 2026-12-25
 
 Glint fits the place where you are.
