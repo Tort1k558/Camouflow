@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 
+from .ordinary_defaults import CHROMIUM_WITH
 from .extensions import enabled_paths
 from .browser_proxy_service import BrowserProxyService
 from .proxy_utils import LocalSocksProxyServer, ProxyDetails
@@ -697,7 +698,7 @@ class CloakBrowserLaunchBuilder:
         kwargs: Dict[str, object] = {
             "headless": chromium_headless_value(merged.get("headless", False)),
             "proxy": proxy_config,
-            "args": args,
+            "args": [*args, CHROMIUM_WITH],
             "locale": locale_value,
             "timezone": timezone_value,
             "humanize": humanize_enabled,

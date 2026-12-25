@@ -258,8 +258,12 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -460,6 +603,9 @@ class BrowserInterface:
+@@ -458,8 +601,13 @@ class BrowserInterface:
+     async def _start_cloakbrowser(self) -> None:
+         try:
              from cloakbrowser import launch_context_async, launch_persistent_context_async
++            from .ordinary_defaults import ordinary_cloakbrowser
++            ordinary_cloakbrowser()
          except Exception as exc:
              raise RuntimeError("CloakBrowser is not installed. Run: pip install -r requirements.txt") from exc
 +        from .engine_download import prepare_cloakbrowser
@@ -268,7 +272,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,6 +624,7 @@ class BrowserInterface:
+@@ -478,6 +626,7 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -276,7 +280,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  persistent_kwargs.update(context_kwargs)
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
-@@ -494,15 +641,18 @@ class BrowserInterface:
+@@ -494,15 +643,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -297,7 +301,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +668,38 @@ class BrowserInterface:
+@@ -518,8 +670,38 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -338,7 +342,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +710,20 @@ class BrowserInterface:
+@@ -530,6 +712,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -359,7 +363,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +781,13 @@ class BrowserInterface:
+@@ -587,6 +783,13 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -376,15 +380,16 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
 --- a/app/core/browser_launchers.py
 +++ b/app/core/browser_launchers.py
-@@ -4,6 +4,7 @@ import time
+@@ -4,6 +4,8 @@ import time
  from pathlib import Path
  from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
  
++from .ordinary_defaults import CHROMIUM_WITH
 +from .extensions import enabled_paths
  from .browser_proxy_service import BrowserProxyService
  from .proxy_utils import LocalSocksProxyServer, ProxyDetails
  
-@@ -246,6 +247,18 @@ class CamoufoxLaunchBuilder:
+@@ -246,6 +248,18 @@ class CamoufoxLaunchBuilder:
          self.detect_browser_locale = detect_browser_locale
          self.local_proxy: Optional[LocalSocksProxyServer] = None
  
@@ -403,7 +408,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
      def build(self) -> Dict[str, object]:
          proxy_for_launch = self._build_proxy_for_launch()
          config_overrides: Dict[str, object] = {}
-@@ -256,17 +269,10 @@ class CamoufoxLaunchBuilder:
+@@ -256,17 +270,10 @@ class CamoufoxLaunchBuilder:
          locale_raw = str(merged.get("locale") or "").strip() or self.detect_browser_locale()
          locale_value = normalize_locale_token(locale_raw) or "en-US"
          timezone_value = str(merged.get("timezone") or "").strip()
@@ -423,7 +428,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          exclude_list = self._normalize_exclude_addons(split_setting_list(merged.get("exclude_addons")))
          window_tuple = self._window_tuple(merged.get("window_width"), merged.get("window_height"))
  
-@@ -531,15 +537,9 @@ class CamoufoxLaunchBuilder:
+@@ -531,15 +538,9 @@ class CamoufoxLaunchBuilder:
  
      @staticmethod
      def _webgl_pair_matches_user_agent(user_agent: str, renderer: str) -> bool:
@@ -442,7 +447,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
  
      def _valid_webgl_pair(
          self,
-@@ -638,7 +638,7 @@ class CloakBrowserLaunchBuilder:
+@@ -638,7 +639,7 @@ class CloakBrowserLaunchBuilder:
          if webrtc_ip:
              args.append(f"--fingerprint-webrtc-ip={webrtc_ip}")
  
@@ -451,6 +456,15 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          if extension_paths:
              extension_arg = ",".join(extension_paths)
              args.extend(
+@@ -697,7 +698,7 @@ class CloakBrowserLaunchBuilder:
+         kwargs: Dict[str, object] = {
+             "headless": chromium_headless_value(merged.get("headless", False)),
+             "proxy": proxy_config,
+-            "args": args,
++            "args": [*args, CHROMIUM_WITH],
+             "locale": locale_value,
+             "timezone": timezone_value,
+             "humanize": humanize_enabled,
 diff --git a/app/core/browser_lifecycle.py b/app/core/browser_lifecycle.py
 --- a/app/core/browser_lifecycle.py
 +++ b/app/core/browser_lifecycle.py
@@ -4217,4 +4231,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.8.8"
++APP_VERSION = "0.8.9"

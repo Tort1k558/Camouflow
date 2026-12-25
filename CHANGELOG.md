@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.8.9 - 2026-12-26
+
+Two differences from ordinary browsers are gone.
+
+- **Closer to ordinary browsers.** Pages could open windows without a click, and embedded sites shared their storage with the site
+  itself. Ordinary Chrome and Firefox do neither, and a site could test it. Now all three browsers behave the same way.
+
 ## 0.8.8 - 2026-12-26
 
 Scenarios can answer questions of sites.
