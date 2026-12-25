@@ -2089,5 +2089,9 @@
  "Installation cancelled": "Установка отменена",
  "Proxy verification failed: {}": "Прокси не работает: {}",
  "The services that tell its country did not answer": "сайты, которые определяют его страну, не ответили",
- "Access refused: check login and payment": "Доступ закрыт: проверьте логин и оплату"
+ "Access refused: check login and payment": "Доступ закрыт: проверьте логин и оплату",
+ "Clear cache": "Очистить кэш",
+ "Freed {}. Sign-ins and tabs are in place": "Освобождено {}. Входы и вкладки на месте",
+ "Freed {}. Some files are still in use, try again later": "Освобождено {}. Часть файлов ещё занята, попробуйте позже",
+ "The cache is already empty": "Кэш уже пуст"
 }

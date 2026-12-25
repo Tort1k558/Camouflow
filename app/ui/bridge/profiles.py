@@ -19,7 +19,7 @@ from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyq
 from app.core import waiting_cookies
 from app.core.free_memory import room_for_browser
 from app.core import engine_download, extensions
-from app.services import profile_bulk, profile_trash
+from app.services import profile_bulk, profile_cache, profile_trash
 from app.core.browser_interface import BrowserInterface
 from app.services.proxy_policy import account_proxy, is_proxy_quarantined
 from app.services.server_client import (
@@ -1470,6 +1470,25 @@ class ProfilesBridge(QObject):
     @pyqtSlot("QVariantList")
     def deleteProfiles(self, names) -> None:  # noqa: N802
         self._change_many(names, "admin", profile_bulk.delete, "{} profiles moved to Deleted profiles", "delete")
+
+    @pyqtSlot("QVariantList")
+    def clearCache(self, names) -> None:  # noqa: N802
+        """Pages and pictures that the browsers keep to load faster. Works for own and team profiles on this computer."""
+        names = [str(name) for name in names]
+        if not names or not self._ensure_allowed("operator"):
+            return
+        scopes = {str(acc.get("name") or ""): acc.get("_storage_scope") for acc in self._accounts_cache}
+
+        def work(_client):
+            from app.storage import db
+
+            if any(name not in scopes for name in names):
+                raise ValueError("The list of profiles has changed. Select them again")
+            freed, busy = profile_cache.clear(db.checked_profile_storage(name, scopes[name]) for name in names)
+            if busy:
+                return f"Freed {profile_cache.words(freed)}. Some files are still in use, try again later"
+            return f"Freed {profile_cache.words(freed)}. Sign-ins and tabs are in place" if freed else "The cache is already empty"
+        self._mutate(work, names)
 
     @pyqtSlot("QVariantList")
     def startProfiles(self, names) -> None:  # noqa: N802

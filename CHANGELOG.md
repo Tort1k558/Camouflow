@@ -6,6 +6,9 @@ build attached.
 
 ## Unreleased
 
+- **Clear cache.** Select profiles, press More, Clear cache: the program says how much disk space is free again. Sign-ins,
+  tabs, history and data of sites stay.
+
 ## 0.8.5 - 2026-12-25
 
 Working proxies stay working.

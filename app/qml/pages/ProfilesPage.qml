@@ -166,6 +166,7 @@ Item {
     Menu {
         id: selectedActionsMenu
         parent: selectedActionsButton; y: selectedActionsButton.height
+        MenuItem { objectName: "cacheItem"; text: qsTr("Clear cache"); enabled: profilesBridge.canRun && !profilesBridge.busy; onTriggered: profilesBridge.clearCache(root.chosen) }
         MenuItem { objectName: "visitItem"; text: qsTr("Visit sites"); enabled: scenariosBridge.canRun; onTriggered: visitDialog.openFor(root.chosen) }
         MenuItem { text: qsTr("Schedule scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
         MenuItem { text: appState.cloudEnabled ? qsTr("Bulk edit / export (local only)") : qsTr("Bulk edit / export"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "bulk"; profileActionsDialog.open() } }
