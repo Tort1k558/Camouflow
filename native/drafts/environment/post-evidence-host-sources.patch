@@ -176,7 +176,13 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -431,16 +516,50 @@ class BrowserInterface:
+@@ -426,21 +511,70 @@ class BrowserInterface:
+             self.page = await self.context.new_page()
+         await self._apply_context_runtime_settings()
+         self._attach_close_listeners()
++        self._keep_downloads()
+         if self._lifecycle.has_process_exit_callbacks():
+             self._start_process_watchdog()
          self.logger.info("%s context started for %s", self.browser_engine, self.profile_name)
          self.page.set_default_navigation_timeout(60000)
          self.page.set_default_timeout(60000)
@@ -186,6 +192,20 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        self.ready = True
          self._notify_browser_ready()
  
++    # Told about files that were downloaded: a path, or the reason why a file was not kept.
++    on_file_saved: Optional[Callable[[Path], None]] = None
++    on_file_lost: Optional[Callable[[str], None]] = None
++
++    def _keep_downloads(self) -> None:
++        from .downloads import DownloadKeeper
++
++        self._downloads = DownloadKeeper(self.profile_name, self.logger, lambda path: self.on_file_saved and self.on_file_saved(path),
++                                         lambda text: self.on_file_lost and self.on_file_lost(text))
++        try:
++            self._downloads.start(self.context)
++        except Exception:
++            self.logger.warning("Downloads of %s will not be kept", self.profile_name, exc_info=True)
++
 +    preparing_engine = False
 +
 +    async def _prepare_engine(self, work) -> None:
@@ -229,7 +249,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -460,6 +579,9 @@ class BrowserInterface:
+@@ -460,6 +594,9 @@ class BrowserInterface:
              from cloakbrowser import launch_context_async, launch_persistent_context_async
          except Exception as exc:
              raise RuntimeError("CloakBrowser is not installed. Run: pip install -r requirements.txt") from exc
@@ -239,7 +259,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,6 +600,7 @@ class BrowserInterface:
+@@ -478,6 +615,7 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -247,7 +267,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  persistent_kwargs.update(context_kwargs)
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
-@@ -494,15 +617,18 @@ class BrowserInterface:
+@@ -494,15 +632,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -268,7 +288,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +644,38 @@ class BrowserInterface:
+@@ -518,8 +659,38 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -309,7 +329,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +686,20 @@ class BrowserInterface:
+@@ -530,6 +701,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -330,10 +350,13 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +757,10 @@ class BrowserInterface:
+@@ -587,6 +772,13 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
++        downloads, self._downloads = getattr(self, "_downloads", None), None
++        if downloads is not None:
++            await downloads.finish()
 +        keeper = getattr(self, "_session_keeper", None)
 +        if keeper is not None:
 +            self._session_keeper = None
@@ -2840,7 +2863,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          clean = []
          for index, cookie in enumerate(cookies, start=1):
              if not isinstance(cookie, dict) or any(not isinstance(cookie.get(key), str) for key in ("name", "domain", "value")):
-@@ -1276,16 +1434,102 @@ class ProfilesBridge(QObject):
+@@ -1276,16 +1434,115 @@ class ProfilesBridge(QObject):
              else:
                  from app.storage import db
                  with db._STORAGE_LOCK:
@@ -2882,6 +2905,19 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +    @pyqtSlot("QVariantList")
 +    def deleteProfiles(self, names) -> None:  # noqa: N802
 +        self._change_many(names, "admin", profile_bulk.delete, "{} profiles moved to Deleted profiles", "delete")
++
++    @pyqtSlot(str)
++    def openDownloads(self, name: str) -> None:  # noqa: N802
++        from PyQt6.QtCore import QUrl
++        from PyQt6.QtGui import QDesktopServices
++
++        from app.core.downloads import folder_for
++
++        folder = folder_for(str(name))
++        if not folder.is_dir():
++            self._emit_message("This profile has not downloaded anything yet")
++        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
++            self._emit_message(f"Cannot open the folder {folder}")
 +
 +    @pyqtSlot("QVariantList")
 +    def clearCache(self, names) -> None:  # noqa: N802
@@ -2945,7 +2981,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str)
      def startProfile(self, name: str) -> None:  # noqa: N802
          if getattr(self, "operations", None) and self.operations.isReserved(name):
-@@ -1313,6 +1557,7 @@ class ProfilesBridge(QObject):
+@@ -1313,6 +1570,7 @@ class ProfilesBridge(QObject):
          def worker():
              client = ServerClient(session) if session.enabled else None
              profile_id = ""
@@ -2953,7 +2989,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              try:
                  accounts = self._server_accounts(client) if client else db_get_accounts()
                  acc = next((a for a in accounts if a.get("name") == name), None)
-@@ -1325,6 +1570,8 @@ class ProfilesBridge(QObject):
+@@ -1325,6 +1583,8 @@ class ProfilesBridge(QObject):
                  if client:
                      client.lock_profile(acc["id"], ttl_minutes=LOCK_TTL_MINUTES)
                      profile_id = acc["id"]
@@ -2962,7 +2998,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      client.start_profile(profile_id)
                  error = ""
              except Exception as exc:
-@@ -1334,6 +1581,7 @@ class ProfilesBridge(QObject):
+@@ -1334,6 +1594,7 @@ class ProfilesBridge(QObject):
                  if operations:
                      operations._release([name])
                  if error or canceled.is_set() or session != get_server_session():
@@ -2970,7 +3006,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      if profile_id:
                          threading.Thread(target=lambda: self._release_server_lock(client, profile_id), daemon=True).start()
                      if error:
-@@ -1342,6 +1590,7 @@ class ProfilesBridge(QObject):
+@@ -1342,6 +1603,7 @@ class ProfilesBridge(QObject):
                  if client:
                      self._live_server_profile_ids[name] = profile_id
                      self._live_server_clients[name] = client
@@ -2978,7 +3014,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      self._ensure_heartbeat_timer()
                  self._start_prepared(name, acc)
              self.uiCall.emit(finish)
-@@ -1349,8 +1598,11 @@ class ProfilesBridge(QObject):
+@@ -1349,8 +1611,11 @@ class ProfilesBridge(QObject):
  
      def _start_prepared(self, name, acc):
          proxy = self._proxy_for(acc)
@@ -2990,7 +3026,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              browser = BrowserInterface(
                  profile_name=name,
-@@ -1359,10 +1611,12 @@ class ProfilesBridge(QObject):
+@@ -1359,13 +1624,17 @@ class ProfilesBridge(QObject):
                  browser_engine=engine,
                  browser_settings=settings,
                  storage_scope=acc.get("_storage_scope"),
@@ -3003,7 +3039,12 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          stopped = threading.Event()
          self._browser_stops[name] = stopped
          browser.add_ready_callback(lambda: self.uiCall.emit(self._render_accounts))
-@@ -1376,8 +1630,13 @@ class ProfilesBridge(QObject):
++        browser.on_file_saved = lambda path: self.uiCall.emit(lambda: self._emit_message(f"File saved in Downloads, CamouFlow, {path.parent.name}: {path.name}"))
++        browser.on_file_lost = lambda text: self.uiCall.emit(lambda: self._emit_message(text))
+         browser.add_close_callback(stopped.set)
+         browser.add_process_exit_callback(stopped.set)
+         browser.add_resource_callback(lambda resource: self.browserResourceUpdated.emit(name, (browser, resource)))
+@@ -1376,8 +1645,13 @@ class ProfilesBridge(QObject):
          def worker() -> None:
              async def run():
                  try:
@@ -3019,7 +3060,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      while not stopped.is_set():
                          await asyncio.sleep(0.1)
                  finally:
-@@ -1390,13 +1649,40 @@ class ProfilesBridge(QObject):
+@@ -1390,13 +1664,40 @@ class ProfilesBridge(QObject):
              else:
                  self.uiCall.emit(lambda: self._on_browser_closed(name, browser))
  
@@ -3061,7 +3102,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1406,6 +1692,7 @@ class ProfilesBridge(QObject):
+@@ -1406,6 +1707,7 @@ class ProfilesBridge(QObject):
  
      def _on_browser_closed(self, name: str, browser: BrowserInterface) -> None:
          self._browser_stops.pop(name, None)
@@ -3069,7 +3110,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1448,12 +1735,15 @@ class ProfilesBridge(QObject):
+@@ -1448,12 +1750,15 @@ class ProfilesBridge(QObject):
          profile_id = self._live_server_profile_ids.pop(str(name or ""), "")
          self._ensure_heartbeat_timer()
          client = self._live_server_clients.pop(name, None)
@@ -3087,7 +3128,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              try:
                  client.stop_profile(profile_id)
-@@ -1473,16 +1763,13 @@ class ProfilesBridge(QObject):
+@@ -1473,16 +1778,13 @@ class ProfilesBridge(QObject):
          if self._heartbeat_in_flight or not self._live_server_profile_ids:
              self._ensure_heartbeat_timer()
              return
@@ -3107,7 +3148,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  try:
                      client.heartbeat_profile_lock(profile_id, ttl_minutes=LOCK_TTL_MINUTES)
                  except Exception:
-@@ -1530,11 +1817,11 @@ class ProfilesBridge(QObject):
+@@ -1530,11 +1832,11 @@ class ProfilesBridge(QObject):
                              webgl: (() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); return gl ? { vendor: gl.getParameter(gl.VENDOR), renderer: gl.getParameter(gl.RENDERER) } : null; })()
                          })""")
                          if engine == "native":
@@ -3122,7 +3163,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                              signals["native"]["native_patch_capabilities"] = browser._native_runtime.native_policy_capabilities
                          webrtc_candidates = await browser.page.evaluate("""async () => {
                              if (!window.RTCPeerConnection) return [];
-@@ -1672,6 +1959,11 @@ class ProfilesBridge(QObject):
+@@ -1672,6 +1974,11 @@ class ProfilesBridge(QObject):
      @pyqtSlot(str)
      def stopProfile(self, name: str) -> None:  # noqa: N802
          name = str(name or "").strip()
@@ -4131,4 +4172,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.8.5"
++APP_VERSION = "0.8.6"

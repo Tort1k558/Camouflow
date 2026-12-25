@@ -511,6 +511,7 @@ class BrowserInterface:
             self.page = await self.context.new_page()
         await self._apply_context_runtime_settings()
         self._attach_close_listeners()
+        self._keep_downloads()
         if self._lifecycle.has_process_exit_callbacks():
             self._start_process_watchdog()
         self.logger.info("%s context started for %s", self.browser_engine, self.profile_name)
@@ -521,6 +522,20 @@ class BrowserInterface:
         self.automation_url = self._read_automation_url()
         self.ready = True
         self._notify_browser_ready()
+
+    # Told about files that were downloaded: a path, or the reason why a file was not kept.
+    on_file_saved: Optional[Callable[[Path], None]] = None
+    on_file_lost: Optional[Callable[[str], None]] = None
+
+    def _keep_downloads(self) -> None:
+        from .downloads import DownloadKeeper
+
+        self._downloads = DownloadKeeper(self.profile_name, self.logger, lambda path: self.on_file_saved and self.on_file_saved(path),
+                                         lambda text: self.on_file_lost and self.on_file_lost(text))
+        try:
+            self._downloads.start(self.context)
+        except Exception:
+            self.logger.warning("Downloads of %s will not be kept", self.profile_name, exc_info=True)
 
     preparing_engine = False
 
@@ -757,6 +772,9 @@ class BrowserInterface:
             return
 
         self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
+        downloads, self._downloads = getattr(self, "_downloads", None), None
+        if downloads is not None:
+            await downloads.finish()
         keeper = getattr(self, "_session_keeper", None)
         if keeper is not None:
             self._session_keeper = None

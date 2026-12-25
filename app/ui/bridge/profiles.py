@@ -1471,6 +1471,19 @@ class ProfilesBridge(QObject):
     def deleteProfiles(self, names) -> None:  # noqa: N802
         self._change_many(names, "admin", profile_bulk.delete, "{} profiles moved to Deleted profiles", "delete")
 
+    @pyqtSlot(str)
+    def openDownloads(self, name: str) -> None:  # noqa: N802
+        from PyQt6.QtCore import QUrl
+        from PyQt6.QtGui import QDesktopServices
+
+        from app.core.downloads import folder_for
+
+        folder = folder_for(str(name))
+        if not folder.is_dir():
+            self._emit_message("This profile has not downloaded anything yet")
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+            self._emit_message(f"Cannot open the folder {folder}")
+
     @pyqtSlot("QVariantList")
     def clearCache(self, names) -> None:  # noqa: N802
         """Pages and pictures that the browsers keep to load faster. Works for own and team profiles on this computer."""
@@ -1620,6 +1633,8 @@ class ProfilesBridge(QObject):
         stopped = threading.Event()
         self._browser_stops[name] = stopped
         browser.add_ready_callback(lambda: self.uiCall.emit(self._render_accounts))
+        browser.on_file_saved = lambda path: self.uiCall.emit(lambda: self._emit_message(f"File saved in Downloads, CamouFlow, {path.parent.name}: {path.name}"))
+        browser.on_file_lost = lambda text: self.uiCall.emit(lambda: self._emit_message(text))
         browser.add_close_callback(stopped.set)
         browser.add_process_exit_callback(stopped.set)
         browser.add_resource_callback(lambda resource: self.browserResourceUpdated.emit(name, (browser, resource)))

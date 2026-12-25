@@ -2093,5 +2093,10 @@
  "Clear cache": "Очистить кэш",
  "Freed {}. Sign-ins and tabs are in place": "Освобождено {}. Входы и вкладки на месте",
  "Freed {}. Some files are still in use, try again later": "Освобождено {}. Часть файлов ещё занята, попробуйте позже",
- "The cache is already empty": "Кэш уже пуст"
+ "The cache is already empty": "Кэш уже пуст",
+ "Downloaded files": "Скачанные файлы",
+ "File saved in Downloads, CamouFlow, {}: {}": "Файл сохранён в Загрузки, CamouFlow, {}: {}",
+ "The file {} was not saved: {}": "Файл {} не сохранён: {}",
+ "This profile has not downloaded anything yet": "Этот профиль ещё ничего не скачивал",
+ "Cannot open the folder {}": "Не удалось открыть папку {}"
 }

@@ -246,7 +246,7 @@ Item {
                         id: tagText
                         textFormat: Text.PlainText
                         anchors.centerIn: parent
-                        text: (model.name === "All tags" ? language.shown(model.name, language.current) : model.name) + "  " + model.count
+                        text: (model.name === "All tags" || model.name === "No tag" ? language.shown(model.name, language.current) : model.name) + "  " + model.count
                         color: model.selected ? Theme.sidebarText : Theme.muted
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -865,6 +865,7 @@ Item {
         id: profileMenu
         MenuItem { text: qsTr("Open browser"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.startProfile(root.contextProfile) }
         MenuItem { text: qsTr("Stop browser"); visible: !!root.contextActions.stopAllowed; onTriggered: profilesBridge.stopProfile(root.contextProfile) }
+        MenuItem { objectName: "downloadsItem"; text: qsTr("Downloaded files"); onTriggered: profilesBridge.openDownloads(root.contextProfile) }
         MenuItem { text: qsTr("Run scenario..."); enabled: !!root.contextActions.startAllowed; onTriggered: operationsBridge.prepareRun(root.contextProfile) }
         MenuSeparator {}
         MenuItem { text: qsTr("Profile settings"); enabled: !!root.contextActions.editAllowed; onTriggered: root.openProfileModal(root.contextProfile) }

@@ -6,6 +6,12 @@ build attached.
 
 ## Unreleased
 
+## 0.8.6 - 2026-12-26
+
+Downloaded files stay, and the cache can go.
+
+- **Downloaded files are no longer lost.** Files from open profiles disappeared when the browser was closed. Now they are kept in
+  Downloads, CamouFlow, in a folder of the profile; the menu of a profile opens it.
 - **Clear cache.** Select profiles, press More, Clear cache: the program says how much disk space is free again. Sign-ins,
   tabs, history and data of sites stay.
 
