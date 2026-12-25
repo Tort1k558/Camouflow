@@ -133,14 +133,14 @@ Flickable {
                     ColumnLayout {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; spacing: 6
                         Text { text: qsTr("Scenario"); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        PlainComboBox { id: scenario; objectName: "runScenario"; Layout.fillWidth: true; model: scenariosBridge.model; textRole: "name"; onCountChanged: { var selected = find(scenariosBridge.selectedName); if (selected >= 0) currentIndex = selected } }
+                        PlainComboBox { plain: true; id: scenario; objectName: "runScenario"; Layout.fillWidth: true; model: scenariosBridge.model; textRole: "name"; onCountChanged: { var selected = find(scenariosBridge.selectedName); if (selected >= 0) currentIndex = selected } }
                         PrimaryButton { Layout.topMargin: 6; text: runForm.advanced ? qsTr("Fewer options") : qsTr("Schedule, proxy and debug options"); secondary: true; onClicked: runForm.advanced = !runForm.advanced }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; spacing: 6
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { Layout.fillWidth: true; text: root.chosen.length ? qsTr("Profiles: ") + root.chosen.length + qsTr(" selected") : qsTr("Profiles"); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            Text { Layout.fillWidth: true; text: root.chosen.length ? qsTr("Selected profiles: ") + root.chosen.length : qsTr("Profiles"); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
                             Text { visible: root.chosen.length > 0; text: qsTr("Clear"); color: Theme.primaryLight; font.pixelSize: 12; font.weight: Font.DemiBold; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: operationsBridge.clearSelection() } }
                         }
                         Rectangle {

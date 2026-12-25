@@ -133,7 +133,7 @@ Rectangle {
             PrimaryButton {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
-                text: root.stopAllowed ? qsTr("Stop") : qsTr("Open")
+                text: root.stopAllowed ? qsTr("Close") : qsTr("Open")
                 icon: root.stopAllowed ? "stop" : "play"
                 secondary: root.stopAllowed
                 tooltip: root.stopAllowed ? qsTr("Stop browser") : qsTr("Open browser")

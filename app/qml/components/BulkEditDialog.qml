@@ -11,9 +11,9 @@ WorkspaceDialog {
     property var groups: []
     property string group: ""
     property bool chosen: false  // nothing is preselected: removing proxies by accident shows the real address
-    function openFor(kind, chosen) {
+    function openFor(kind, selection) {
         mode = kind
-        names = chosen.slice()
+        names = selection.slice()
         tagField.text = ""
         groups = kind === "proxy" ? profilesBridge.proxyGroups() : []
         group = ""

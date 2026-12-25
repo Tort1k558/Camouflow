@@ -15,7 +15,17 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  BROWSER_ENGINE_CAMOUFOX = "camoufox"
  BROWSER_ENGINE_CLOAKBROWSER = "cloakbrowser"
  BROWSER_ENGINE_NATIVE = "native"
-@@ -74,8 +81,12 @@ class BrowserInterface:
+@@ -58,6 +65,9 @@ def cloakbrowser_profile_dir(profile_dir: Path) -> Path:
+     return Path(profile_dir) / BROWSER_ENGINE_CLOAKBROWSER
+ 
+ 
++CAMOUFOX_START_MS = (60_000, 180_000)
++
++
+ class BrowserInterface:
+     """Browser/proxy interface that starts Camoufox or CloakBrowser and exposes a Playwright page."""
+ 
+@@ -74,8 +84,12 @@ class BrowserInterface:
          browser_engine: Optional[str] = None,
          browser_settings: Optional[Dict[str, object]] = None,
          storage_scope: Optional[Dict[str, str]] = None,
@@ -28,7 +38,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.proxy = proxy
          self.keep_browser_open = keep_browser_open
          self.profile_root = (checked_profile_storage(self.profile_name, storage_scope)
-@@ -285,6 +296,13 @@ class BrowserInterface:
+@@ -285,6 +299,13 @@ class BrowserInterface:
          if not self.context or not self._storage_state_payload or self._storage_state_native:
              return
          payload = self._storage_state_payload
@@ -42,7 +52,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          cookies = payload.get("cookies")
          if isinstance(cookies, list) and cookies:
              try:
-@@ -312,6 +330,23 @@ class BrowserInterface:
+@@ -312,6 +333,23 @@ class BrowserInterface:
              finally:
                  if restore_page is not None:
                      await restore_page.close()
@@ -66,7 +76,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
      def _probe_proxy_endpoint(self) -> bool:
          return self._proxy_service.probe_endpoint()
-@@ -389,7 +424,31 @@ class BrowserInterface:
+@@ -389,7 +427,31 @@ class BrowserInterface:
      def _detect_browser_timezone(self) -> Optional[str]:
          return self._proxy_service.detect_timezone()
  
@@ -98,7 +108,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self._last_native_close_report = None
          self._lifecycle.reset_for_start()
          self._storage_state_payload = self._load_storage_state_payload()
-@@ -417,6 +476,7 @@ class BrowserInterface:
+@@ -417,6 +479,7 @@ class BrowserInterface:
              else:
                  await self._start_camoufox()
              await self._restore_storage_state()
@@ -106,7 +116,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -431,13 +491,32 @@ class BrowserInterface:
+@@ -431,16 +494,47 @@ class BrowserInterface:
          self.logger.info("%s context started for %s", self.browser_engine, self.profile_name)
          self.page.set_default_navigation_timeout(60000)
          self.page.set_default_timeout(60000)
@@ -135,12 +145,28 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          Camoufox = _import_camoufox()
 -        self._camoufox_ctx = Camoufox(**launch_kwargs)
 +        from .camoufox_options import finalize
-+
-+        self._camoufox_ctx = Camoufox(**await asyncio.to_thread(finalize, launch_kwargs))
  
          use_persistent = launch_kwargs.get("persistent_context", False)
-         camoufox_result = await self._camoufox_ctx.__aenter__()
-@@ -460,6 +539,9 @@ class BrowserInterface:
+-        camoufox_result = await self._camoufox_ctx.__aenter__()
++        # Rarely Firefox starts without a window and never recovers (its GPU process fails). A new start helps.
++        for limit in CAMOUFOX_START_MS:
++            self._camoufox_ctx = Camoufox(**await asyncio.to_thread(finalize, {**launch_kwargs, "timeout": limit}))
++            try:
++                camoufox_result = await self._camoufox_ctx.__aenter__()
++                break
++            except Exception as error:
++                if limit == CAMOUFOX_START_MS[-1] or type(error).__name__ != "TimeoutError":
++                    raise
++                self.logger.warning("Camoufox did not start in time for %s, trying once more", self.profile_name)
++                context, self._camoufox_ctx = self._camoufox_ctx, None
++                try:
++                    await context.__aexit__(None, None, None)
++                except Exception:
++                    self.logger.debug("The failed start was not cleaned up completely", exc_info=True)
+         if use_persistent:
+             self.context = camoufox_result
+             self.browser = getattr(self.context, "browser", None)
+@@ -460,6 +554,9 @@ class BrowserInterface:
              from cloakbrowser import launch_context_async, launch_persistent_context_async
          except Exception as exc:
              raise RuntimeError("CloakBrowser is not installed. Run: pip install -r requirements.txt") from exc
@@ -150,7 +176,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,6 +560,7 @@ class BrowserInterface:
+@@ -478,6 +575,7 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -158,7 +184,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  persistent_kwargs.update(context_kwargs)
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
-@@ -494,15 +577,18 @@ class BrowserInterface:
+@@ -494,15 +592,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -179,7 +205,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +604,30 @@ class BrowserInterface:
+@@ -518,8 +619,30 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -212,7 +238,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +638,20 @@ class BrowserInterface:
+@@ -530,6 +653,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -233,7 +259,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +709,10 @@ class BrowserInterface:
+@@ -587,6 +724,10 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -598,7 +624,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
  import re
  from typing import Any, Dict, List, Optional, Tuple
  
-+from app.core.page_actions import set_checked
++from app.core.page_actions import click, set_checked
 +
  TEXT_IS_RE = re.compile(r"^([a-zA-Z][\w-]*):text-is\((.*)\)$", re.DOTALL)
  
@@ -634,6 +660,15 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
          '- {"name":"find","text":"phrase"} ? scroll to matching page text\n'
          '- {"name":"ask_user","question":"..."} ? pause for help or missing information\n'
          '- {"name":"done","status":"success|partial|failed","result":"<final answer for the user>"} — task complete; ALWAYS use this to finish\n'
+@@ -192,7 +200,7 @@ def describe_action(action: Dict[str, Any], elements: Optional[List[Dict[str, An
+ 
+ async def _click(page, selector: str) -> None:
+     """Use browser actionability checks; never bypass overlays or missing targets."""
+-    await page.locator(selector).click(timeout=8000)
++    await click(page.locator(selector), timeout=8000)
+ 
+ 
+ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str, Any]], secret_serial: int = 0) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, str]], str]:
 @@ -213,8 +221,10 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
      elif name == "click":
          element = elements[action["index"]]
@@ -1056,11 +1091,29 @@ diff --git a/app/services/steps/interaction.py b/app/services/steps/interaction.
 @@ -1,5 +1,7 @@
  from typing import Dict
  
-+from app.core.page_actions import set_checked
++from app.core.page_actions import click, set_checked
 +
  from .base import StepResult
  
  
+@@ -13,7 +15,7 @@ class InteractionSteps:
+             options["button"] = step.get("button")
+         if step.get("click_delay_ms") is not None:
+             options["delay"] = step.get("click_delay_ms")
+-        await element.click(**options)
++        await click(element, **options)
+         return StepResult.next()
+ 
+     async def _action_type(self, step: Dict) -> StepResult:
+@@ -26,7 +28,7 @@ class InteractionSteps:
+         text = self._apply_template(step.get("value") or step.get("text") or "")
+         clear = step.get("clear", True)
+         try:
+-            await element.click()
++            await click(element)
+         except Exception:
+             pass
+         await self._human_type(element, text, clear=bool(clear))
 @@ -46,7 +48,7 @@ class InteractionSteps:
          element = await self._locate_element(step, wait=True)
          if element is None:
@@ -3074,7 +3127,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  from app.ui.bridge.app_state import AppState
  from app.ui.bridge.ai import AIBridge
  from app.ui.bridge.browser_settings import BrowserSettingsBridge
-@@ -23,11 +24,19 @@ from app.version import APP_VERSION
+@@ -23,12 +24,21 @@ from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
  from app.ui.bridge.recorder import RecorderBridge
@@ -3092,9 +3145,11 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +from app.ui.bridge.trash import TrashBridge
 +from app.ui.bridge.updates import UpdateBridge
  from app.ui.bridge.user import UserBridge
++from app.ui.bridge.window_sync import SyncBridge
  
  LOGGER = logging.getLogger(__name__)
-@@ -52,8 +61,14 @@ class QmlApplication:
+ 
+@@ -52,8 +62,14 @@ class QmlApplication:
          self._workspace_lock = acquire_workspace_lock()
          self.engine = QQmlApplicationEngine()
          self.root_dir = self._resource_path("app/qml")
@@ -3109,7 +3164,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -69,7 +84,7 @@ class QmlApplication:
+@@ -69,7 +85,7 @@ class QmlApplication:
          self.browser_settings = BrowserSettingsBridge(self.state)
          self.logs = LogsBridge(self.state)
          self.ai = AIBridge(self.operations, self.scenarios, self.state)
@@ -3118,13 +3173,14 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +92,32 @@ class QmlApplication:
+@@ -77,12 +93,34 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
 +        self.api = ApiBridge(self.profiles, self.scenarios, self.operations, self.state)
 +        self.remote = RemoteBridge(self.operations, self.scenarios, self.state)
 +        self.assignments = AssignmentsBridge(self.remote, self.state)
++        self.sync = SyncBridge(self.profiles, self.state)
 +        self.updates = UpdateBridge(self._work_in_progress, self.state)
          self._connect_messages()
          self._install_context()
@@ -3135,6 +3191,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +        self.app.aboutToQuit.connect(self.assignments.shutdown)
 +        self.app.aboutToQuit.connect(self.updates.shutdown)
 +        self.app.aboutToQuit.connect(self.glint.shutdown)
++        self.app.aboutToQuit.connect(self.sync.shutdown)
 +        self.app.aboutToQuit.connect(self.profiles.shutdown)
          self.app.aboutToQuit.connect(self._workspace_lock.unlock)
  
@@ -3151,7 +3208,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,11 +137,12 @@ class QmlApplication:
+@@ -102,11 +140,12 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -3165,7 +3222,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("operationsBridge", self.operations)
          context.setContextProperty("recorderBridge", self.recorder)
          context.setContextProperty("tasksBridge", self.tasks)
-@@ -125,6 +161,14 @@ class QmlApplication:
+@@ -125,6 +164,15 @@ class QmlApplication:
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
          context.setContextProperty("LogsBridge", self.logs)
          context.setContextProperty("logsBridge", self.logs)
@@ -3176,6 +3233,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +        context.setContextProperty("assignmentsBridge", self.assignments)
 +        context.setContextProperty("updateBridge", self.updates)
 +        context.setContextProperty("downloadBridge", self.downloads)
++        context.setContextProperty("syncBridge", self.sync)
 +        context.setContextProperty("trashBridge", self.trash)
          context.setContextProperty("SettingsBridge", self.settings)
          context.setContextProperty("settingsBridge", self.settings)
@@ -3188,4 +3246,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.6.2"
++APP_VERSION = "0.7.0"

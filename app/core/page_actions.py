@@ -6,6 +6,71 @@ import asyncio
 from typing import Any
 
 ATTEMPTS = 3
+# Where the button went down, compared with the place of the element at that moment. The answer lives in a
+# handle of the program; nothing is added to the page.
+AIM = """element => {
+    const state = {missed: false}, view = element.ownerDocument.defaultView;
+    const down = event => {
+        view.removeEventListener('mousedown', down, true);
+        const box = element.getBoundingClientRect();
+        const inside = event.clientX >= box.left - 1 && event.clientX <= box.right + 1 && event.clientY >= box.top - 1 && event.clientY <= box.bottom + 1;
+        state.missed = !inside && !event.composedPath().includes(element);
+        state.done = true;
+    };
+    view.addEventListener('mousedown', down, true);
+    state.forget = () => view.removeEventListener('mousedown', down, true);
+    return state;
+}"""
+
+
+def _humanized(locator: Any) -> bool:
+    """CloakBrowser replaces the mouse of its pages; other browsers let the driver check the target."""
+    return hasattr(getattr(locator, "page", None), "_original")
+
+
+async def click(locator: Any, **options: Any) -> None:
+    """Click and make sure that the click went to the element.
+
+    Only a click seen outside the element is repeated: a second press of a button that did get the
+    first one could buy or send something twice.
+    """
+    if not _humanized(locator):
+        await locator.click(**options)
+        return
+    for _ in range(ATTEMPTS):
+        try:
+            aim = await locator.evaluate_handle(AIM, timeout=options.get("timeout", 30_000))
+        except Exception:
+            aim = None  # the click itself explains what is wrong
+        await locator.click(**options)
+        if aim is None:
+            return
+        try:
+            missed = await asyncio.wait_for(aim.evaluate("state => { state.forget(); return state.missed; }"), 3)
+        except Exception:
+            return  # the click has opened another page
+        if not missed:
+            return
+        await asyncio.sleep(0.2)
+    raise RuntimeError("The element moved away from the mouse")
+
+
+async def fill(locator: Any, value: str, **options: Any) -> None:
+    """Replace the text of a field and make sure that something has arrived.
+
+    The humanized keyboard first clicks the field; after a miss the text goes nowhere. A field may
+    change what is typed, a phone number for example, so only an empty one counts as a failure.
+    """
+    for _ in range(ATTEMPTS):
+        await locator.fill(value, **options)
+        if not value or not _humanized(locator):
+            return
+        try:
+            if await locator.input_value(timeout=3000):
+                return
+        except Exception:
+            return  # not an ordinary field, or the page has moved on
+    raise RuntimeError("The text did not arrive in the field")
 
 
 async def set_checked(locator: Any, checked: bool, **options: Any) -> None:

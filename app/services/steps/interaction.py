@@ -1,6 +1,6 @@
 from typing import Dict
 
-from app.core.page_actions import set_checked
+from app.core.page_actions import click, set_checked
 
 from .base import StepResult
 
@@ -15,7 +15,7 @@ class InteractionSteps:
             options["button"] = step.get("button")
         if step.get("click_delay_ms") is not None:
             options["delay"] = step.get("click_delay_ms")
-        await element.click(**options)
+        await click(element, **options)
         return StepResult.next()
 
     async def _action_type(self, step: Dict) -> StepResult:
@@ -28,7 +28,7 @@ class InteractionSteps:
         text = self._apply_template(step.get("value") or step.get("text") or "")
         clear = step.get("clear", True)
         try:
-            await element.click()
+            await click(element)
         except Exception:
             pass
         await self._human_type(element, text, clear=bool(clear))

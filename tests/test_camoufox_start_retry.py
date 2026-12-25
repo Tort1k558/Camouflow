@@ -1,0 +1,49 @@
+"""A Camoufox that starts without a window is started once more instead of waiting three minutes."""
+import asyncio
+import logging
+from types import SimpleNamespace
+
+import pytest
+
+from app.core import browser_interface as module
+
+
+class TimeoutError(Exception):  # noqa: A001 - the name is what the driver's error has
+    pass
+
+
+def start(monkeypatch, outcomes):
+    limits, cleaned = [], []
+
+    class Fox:
+        def __init__(self, **options):
+            limits.append(options["timeout"])
+
+        async def __aenter__(self):
+            outcome = outcomes.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
+        async def __aexit__(self, *_):
+            cleaned.append(True)
+    monkeypatch.setattr(module, "_import_camoufox", lambda: Fox)
+    monkeypatch.setattr("app.core.camoufox_options.finalize", lambda options: options)
+
+    async def ready(_):
+        pass
+    fake = SimpleNamespace(_prepare_engine=ready, _build_launch_kwargs=lambda: {"persistent_context": True}, logger=logging.getLogger("test"), profile_name="P")
+    asyncio.run(module.BrowserInterface._start_camoufox(fake))
+    return fake.context, limits, len(cleaned)
+
+
+def test_the_second_start_gets_the_full_time(monkeypatch):
+    context = SimpleNamespace(browser=None)
+    assert start(monkeypatch, [context]) == (context, [60_000], 0)
+    assert start(monkeypatch, [TimeoutError(), context]) == (context, [60_000, 180_000], 1)
+
+
+@pytest.mark.parametrize("outcomes, error", [([TimeoutError(), TimeoutError()], TimeoutError), ([ValueError()], ValueError)])
+def test_other_errors_are_not_hidden(monkeypatch, outcomes, error):
+    with pytest.raises(error):
+        start(monkeypatch, outcomes)

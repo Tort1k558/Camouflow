@@ -65,6 +65,9 @@ def cloakbrowser_profile_dir(profile_dir: Path) -> Path:
     return Path(profile_dir) / BROWSER_ENGINE_CLOAKBROWSER
 
 
+CAMOUFOX_START_MS = (60_000, 180_000)
+
+
 class BrowserInterface:
     """Browser/proxy interface that starts Camoufox or CloakBrowser and exposes a Playwright page."""
 
@@ -516,10 +519,22 @@ class BrowserInterface:
         Camoufox = _import_camoufox()
         from .camoufox_options import finalize
 
-        self._camoufox_ctx = Camoufox(**await asyncio.to_thread(finalize, launch_kwargs))
-
         use_persistent = launch_kwargs.get("persistent_context", False)
-        camoufox_result = await self._camoufox_ctx.__aenter__()
+        # Rarely Firefox starts without a window and never recovers (its GPU process fails). A new start helps.
+        for limit in CAMOUFOX_START_MS:
+            self._camoufox_ctx = Camoufox(**await asyncio.to_thread(finalize, {**launch_kwargs, "timeout": limit}))
+            try:
+                camoufox_result = await self._camoufox_ctx.__aenter__()
+                break
+            except Exception as error:
+                if limit == CAMOUFOX_START_MS[-1] or type(error).__name__ != "TimeoutError":
+                    raise
+                self.logger.warning("Camoufox did not start in time for %s, trying once more", self.profile_name)
+                context, self._camoufox_ctx = self._camoufox_ctx, None
+                try:
+                    await context.__aexit__(None, None, None)
+                except Exception:
+                    self.logger.debug("The failed start was not cleaned up completely", exc_info=True)
         if use_persistent:
             self.context = camoufox_result
             self.browser = getattr(self.context, "browser", None)

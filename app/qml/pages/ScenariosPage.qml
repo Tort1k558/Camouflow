@@ -344,7 +344,7 @@ Item {
                                 Component.onCompleted: { for (var i = 0; i < fieldRow.modelData.choices.length; ++i) if (fieldRow.modelData.choices[i].value === fieldRow.modelData.value) currentIndex = i }
                                 onActivated: function(index) { root.setStepValue(fieldRow.modelData.key, fieldRow.modelData.choices[index].value) }
                             }
-                            PlainComboBox {
+                            PlainComboBox { plain: true;
                                 id: scenarioBox
                                 visible: fieldRow.modelData.kind === "scenario"
                                 width: parent.width; model: visible ? scenariosBridge.model : null; textRole: "name"

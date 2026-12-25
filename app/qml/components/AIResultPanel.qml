@@ -23,7 +23,7 @@ GlassCard {
             Text { Layout.fillWidth: true; text: qsTr("Result"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
             PrimaryButton { objectName: "aiExportButton"; text: root.preview && root.preview.format === "table" ? qsTr("Export JSON / CSV") : qsTr("Export JSON"); icon: "save"; secondary: true; visible: root.outputs.length > 0; tooltip: qsTr("JSON includes all outputs. CSV exports the selected table."); onClicked: exportDialog.open() }
         }
-        PlainComboBox {
+        PlainComboBox { plain: true;
             objectName: "aiOutputSelector"; Layout.fillWidth: true; visible: root.outputs.length > 1
             model: root.outputs; textRole: "name"; currentIndex: root.outputIndex
             onActivated: function(index) { root.outputIndex = index }

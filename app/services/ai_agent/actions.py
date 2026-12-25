@@ -13,7 +13,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.core.page_actions import set_checked
+from app.core.page_actions import click, set_checked
 
 TEXT_IS_RE = re.compile(r"^([a-zA-Z][\w-]*):text-is\((.*)\)$", re.DOTALL)
 
@@ -200,7 +200,7 @@ def describe_action(action: Dict[str, Any], elements: Optional[List[Dict[str, An
 
 async def _click(page, selector: str) -> None:
     """Use browser actionability checks; never bypass overlays or missing targets."""
-    await page.locator(selector).click(timeout=8000)
+    await click(page.locator(selector), timeout=8000)
 
 
 async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str, Any]], secret_serial: int = 0) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, str]], str]:

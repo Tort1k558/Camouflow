@@ -127,7 +127,7 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth: true; spacing: 7
                                     Text { text: qsTr("Browser profile"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                                    PlainComboBox {
+                                    PlainComboBox { plain: true;
                                         id: profile; objectName: "aiProfileSelector"; Layout.fillWidth: true; Layout.preferredHeight: 40
                                         model: profilesBridge.selectionModel; textRole: "name"
                                         onCountChanged: Qt.callLater(root.ensureProfileSelection)

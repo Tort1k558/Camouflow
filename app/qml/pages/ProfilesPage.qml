@@ -201,6 +201,7 @@ Item {
     }
     TrashDialog { id: trashDialog }
     BulkEditDialog { id: bulkEditDialog }
+    SyncDialog { id: syncDialog }
     QtObject { id: importButtonState; readonly property bool allowed: profilesBridge.canManage && !profilesBridge.busy }
 
     ColumnLayout {
@@ -251,15 +252,37 @@ Item {
             }
         }
         Rectangle {
+            objectName: "syncBar"
+            Layout.fillWidth: true; Layout.preferredHeight: syncWords.implicitHeight + 20
+            visible: syncBridge.active
+            radius: Theme.radiusSm; color: Theme.selection; border.color: Theme.primary
+            RowLayout {
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 8; spacing: 12
+                Column {
+                    id: syncWords
+                    Layout.fillWidth: true; spacing: 3
+                    Text { width: parent.width; textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold
+                        text: syncBridge.busy ? qsTr("Preparing the windows…") : qsTr("Work in ") + syncBridge.lead + qsTr(". Repeating: ") + language.counted(syncBridge.followers, "profile", language.current) }
+                    Text { width: parent.width; visible: syncBridge.note !== ""; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12; text: language.shown(syncBridge.note, language.current) }
+                    Repeater {
+                        model: syncBridge.problems
+                        delegate: Text { required property var modelData; width: syncWords.width; textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.danger; font.pixelSize: 12; text: modelData.name + ": " + language.shown(modelData.text, language.current) }
+                    }
+                }
+                PrimaryButton { objectName: "syncStop"; Layout.preferredHeight: 32; text: qsTr("Stop"); icon: "stop"; secondary: true; onClicked: syncBridge.stop() }
+            }
+        }
+        Rectangle {
             objectName: "profileSelectionBar"
             Layout.fillWidth: true; Layout.preferredHeight: 42
             visible: root.chosen.length > 0
             radius: Theme.radiusSm; color: Theme.sidebar
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 5; spacing: 6
-                Text { Layout.fillWidth: true; text: root.chosen.length + qsTr(" selected"); color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
+                Text { Layout.fillWidth: true; text: qsTr("Selected: ") + root.chosen.length; color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
                 PrimaryButton { objectName: "openSelected"; Layout.preferredHeight: 32; text: qsTr("Open"); icon: "play"; enabled: profilesBridge.canRun; onClicked: profilesBridge.startProfiles(root.chosen) }
                 PrimaryButton { objectName: "stopSelected"; Layout.preferredHeight: 32; text: qsTr("Stop"); icon: "stop"; secondary: true; onClicked: profilesBridge.stopProfiles(root.chosen) }
+                PrimaryButton { objectName: "syncSelected"; visible: root.chosen.length > 1; Layout.preferredHeight: 32; text: qsTr("Synchronize"); secondary: true; enabled: profilesBridge.canRun && !syncBridge.active; onClicked: syncDialog.openFor(root.chosen) }
                 PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Run scenario"); secondary: true; enabled: scenariosBridge.canRun; onClicked: appState.setPage("ScenarioRuns") }
                 PrimaryButton { objectName: "tagSelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: qsTr("Tag"); secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: bulkEditDialog.openFor("tag", root.chosen) }
                 PrimaryButton { objectName: "proxySelected"; visible: !appState.cloudEnabled; Layout.preferredHeight: 32; text: qsTr("Proxy"); secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: bulkEditDialog.openFor("proxy", root.chosen) }

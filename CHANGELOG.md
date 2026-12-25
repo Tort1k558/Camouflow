@@ -6,6 +6,20 @@ build attached.
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-25
+
+Work in one window, and the others repeat it.
+
+- **Synchronize windows.** Select open profiles, press Synchronize and work in one of them: the others open the same
+  pages, click, type and choose. They look for the same button, not the same place, so windows, scales and browsers may
+  differ. Passwords, codes and files are not copied, and profiles that could not repeat an action are listed.
+- **Changing proxies of many profiles never starts with an answer.** When the window was opened a second time, Remove proxy
+  was already chosen.
+- **A click that missed is made again.** The humanized mouse of CloakBrowser remembers where a button was. When the page
+  moved meanwhile, the click went past it and the step still counted as done. A click that did arrive is never repeated.
+  Text that went nowhere after such a miss is typed again, too.
+- **A Camoufox that starts without a window is started again after a minute.** Before, the profile failed after three.
+
 ## 0.6.2 - 2026-12-24
 
 Several visible profiles work reliably at the same time.

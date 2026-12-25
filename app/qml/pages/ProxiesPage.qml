@@ -106,7 +106,7 @@ Item {
             radius: Theme.radiusSm; color: Theme.sidebar
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 5; spacing: 6
-                Text { Layout.fillWidth: true; text: (root.bridge ? root.bridge.selectedCount : 0) + qsTr(" selected"); color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
+                Text { Layout.fillWidth: true; text: qsTr("Selected: ") + (root.bridge ? root.bridge.selectedCount : 0); color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
                 PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Unassign from profiles"); secondary: true; enabled: root.bridge && root.bridge.canManage; onClicked: root.bridge.releaseSelected() }
                 PrimaryButton { objectName: "quarantineRelease"; Layout.preferredHeight: 32; text: qsTr("Remove quarantine"); secondary: true; visible: root.bridge && root.bridge.canReleaseQuarantine; enabled: visible; onClicked: root.bridge.releaseQuarantineSelected() }
                 PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Delete"); danger: true; enabled: root.bridge && root.bridge.canAdmin; onClicked: confirmDialog.ask(qsTr("Delete the selected proxies? This action cannot be undone."), function() { root.bridge.removeSelected() }) }

@@ -38,6 +38,7 @@ from app.ui.bridge.tasks import TasksBridge
 from app.ui.bridge.trash import TrashBridge
 from app.ui.bridge.updates import UpdateBridge
 from app.ui.bridge.user import UserBridge
+from app.ui.bridge.window_sync import SyncBridge
 
 LOGGER = logging.getLogger(__name__)
 
@@ -95,6 +96,7 @@ class QmlApplication:
         self.api = ApiBridge(self.profiles, self.scenarios, self.operations, self.state)
         self.remote = RemoteBridge(self.operations, self.scenarios, self.state)
         self.assignments = AssignmentsBridge(self.remote, self.state)
+        self.sync = SyncBridge(self.profiles, self.state)
         self.updates = UpdateBridge(self._work_in_progress, self.state)
         self._connect_messages()
         self._install_context()
@@ -105,6 +107,7 @@ class QmlApplication:
         self.app.aboutToQuit.connect(self.assignments.shutdown)
         self.app.aboutToQuit.connect(self.updates.shutdown)
         self.app.aboutToQuit.connect(self.glint.shutdown)
+        self.app.aboutToQuit.connect(self.sync.shutdown)
         self.app.aboutToQuit.connect(self.profiles.shutdown)
         self.app.aboutToQuit.connect(self._workspace_lock.unlock)
 
@@ -168,6 +171,7 @@ class QmlApplication:
         context.setContextProperty("assignmentsBridge", self.assignments)
         context.setContextProperty("updateBridge", self.updates)
         context.setContextProperty("downloadBridge", self.downloads)
+        context.setContextProperty("syncBridge", self.sync)
         context.setContextProperty("trashBridge", self.trash)
         context.setContextProperty("SettingsBridge", self.settings)
         context.setContextProperty("settingsBridge", self.settings)
