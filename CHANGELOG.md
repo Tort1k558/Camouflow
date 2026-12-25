@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.7.2 - 2026-12-25
+
+The AI assistant works with more providers.
+
+- **AI types with keys, too.** The AI assistant and connected agents inserted text at once; now they press the keys.
+- **The AI assistant works with providers that lose its instructions.** Some services drop them for some models, and every
+  task ended with an error. The rules are now sent again in another way, including those that protect you from texts on pages.
+
 ## 0.7.1 - 2026-12-25
 
 Typing that looks like typing.

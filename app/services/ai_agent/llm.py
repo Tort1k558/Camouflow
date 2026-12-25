@@ -51,6 +51,17 @@ def configured_llm_config(timeout_s=DEFAULT_TIMEOUT_S):
     )
 
 
+def _rules_in_user(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The same conversation with the system text at the beginning of the first message of the person."""
+    rules = "\n\n".join(str(message.get("content") or "") for message in messages if message.get("role") == "system")
+    rest = [dict(message) for message in messages if message.get("role") != "system"]
+    first = next((message for message in rest if message.get("role") == "user"), None)
+    if not rules or first is None or not isinstance(first.get("content"), str):
+        return [dict(message) for message in messages]
+    first["content"] = rules + "\n\n" + first["content"]
+    return rest
+
+
 class LLMClient:
     def __init__(self, config: LLMConfig, transport: Optional[Transport] = None) -> None:
         self.requests = 0
@@ -58,6 +69,7 @@ class LLMClient:
         self.completion_tokens = 0
         self.config = config
         self._transport = transport or self._http_transport
+        self._rules_in_user = False  # this provider loses system messages
 
     async def _http_transport(self, method: str, url: str, headers: Dict[str, str], payload: Dict[str, Any]) -> Tuple[int, Any]:
         async with httpx.AsyncClient(timeout=self.config.timeout_s) as client:
@@ -73,7 +85,7 @@ class LLMClient:
 
         Retries once on malformed/invalid JSON before giving up.
         """
-        work = list(messages)
+        work = _rules_in_user(messages) if self._rules_in_user else list(messages)
         last_error = ""
         for _attempt in range(2):
             status, body = await self._call(work)
@@ -82,6 +94,11 @@ class LLMClient:
             if action is not None:
                 return thought, action
             last_error = error
+            if not self._rules_in_user and any(message.get("role") == "system" for message in work):
+                # Some providers drop system messages for some models. Then the model has seen neither the
+                # format nor the rules that protect a person from texts on pages.
+                self._rules_in_user = True
+                work = _rules_in_user(work)
             # Feed the failure back so the model can correct itself once.
             work = work + [
                 {"role": "assistant", "content": content[:2000]},

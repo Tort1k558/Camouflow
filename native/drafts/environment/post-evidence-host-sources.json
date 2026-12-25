@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "c28d2bbf63df9a5a53752a5bb47d74ca9b258f91647bd656e89d434d55ed640e",
+  "patch_sha256": "52181e92a8dbc69ba16e3ca89f9de065b8ac8fd014b375d0e39ccd2be5ebb0c0",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -10,6 +10,7 @@
     "app/core/camoufox_profile_fingerprint.py": "54a15ce62f2b274c6940a592a08671ed7166f5ed198a855b6deefbf16fd6bb1c",
     "app/services/ai_agent/actions.py": "4480795f766c6df653bc91ed465f2c271c6ac00275ada054ea68063922b3fbbf",
     "app/services/ai_agent/extraction.py": "3dbaff47a048f5326e3fadca6ebeef39141676da174b7f0c6fb2ac60f85ab3d0",
+    "app/services/ai_agent/llm.py": "43e4e32fca57bb7a5f29b195ef405e38eff9280042b6d9a2ca61e9170e4619f0",
     "app/services/ai_agent/loop.py": "7fc9d8271943e601cec82228d1476ec399157871ab38a3c57c51e10f9d80b185",
     "app/services/ai_agent/templates.py": "a9d4bd6913d2a28782c5c9b56a6493292f8a3975bf4f6335ed4dea3d68be5844",
     "app/services/cloud_sync.py": "873bd477d28d59ea7d45abb61579e0ec9b69cfdf9f4ff0a46ea754413689e5ee",

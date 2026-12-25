@@ -655,16 +655,17 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
 diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
 --- a/app/services/ai_agent/actions.py
 +++ b/app/services/ai_agent/actions.py
-@@ -13,6 +13,8 @@ import json
+@@ -13,6 +13,9 @@ import json
  import re
  from typing import Any, Dict, List, Optional, Tuple
  
 +from app.core.page_actions import click, press, set_checked
++from app.core.typing_text import type_text
 +
  TEXT_IS_RE = re.compile(r"^([a-zA-Z][\w-]*):text-is\((.*)\)$", re.DOTALL)
  
  ALLOWED_KEYS = {
-@@ -108,7 +110,10 @@ def validate_action(payload: Any, element_count: int = 250) -> Dict[str, Any]:
+@@ -108,7 +111,10 @@ def validate_action(payload: Any, element_count: int = 250) -> Dict[str, Any]:
          action["seconds"] = float(seconds)
          unknown -= {"seconds"}
      elif name == "extract":
@@ -676,7 +677,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
          action["variable"] = _require_str(payload, "variable", 50)
          if action["variable"] in {"name", "timestamp", "cookies"}:
              raise ActionError("Output variable is reserved by the scenario engine")
-@@ -117,7 +122,9 @@ def validate_action(payload: Any, element_count: int = 250) -> Dict[str, Any]:
+@@ -117,7 +123,9 @@ def validate_action(payload: Any, element_count: int = 250) -> Dict[str, Any]:
          action["format"] = payload.get("format", "text")
          if action["format"] not in {"text", "table"}:
              raise ActionError("Extraction format must be text or table")
@@ -687,7 +688,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
      elif name == "ask_user":
          action["question"] = _require_str(payload, "question", 500)
          unknown -= {"question"}
-@@ -152,6 +159,7 @@ def action_protocol_prompt() -> str:
+@@ -152,6 +160,7 @@ def action_protocol_prompt() -> str:
          '- {"name":"scroll","direction":"down","amount":600} — scroll the page\n'
          '- {"name":"wait","seconds":2} — wait for content to load\n'
          '- {"name":"extract","index":<int>,"variable":"result","format":"text"} ? extract visible text; format=table for a HTML table with unique headers\n'
@@ -695,7 +696,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
          '- {"name":"find","text":"phrase"} ? scroll to matching page text\n'
          '- {"name":"ask_user","question":"..."} ? pause for help or missing information\n'
          '- {"name":"done","status":"success|partial|failed","result":"<final answer for the user>"} — task complete; ALWAYS use this to finish\n'
-@@ -192,7 +200,7 @@ def describe_action(action: Dict[str, Any], elements: Optional[List[Dict[str, An
+@@ -192,7 +201,7 @@ def describe_action(action: Dict[str, Any], elements: Optional[List[Dict[str, An
  
  async def _click(page, selector: str) -> None:
      """Use browser actionability checks; never bypass overlays or missing targets."""
@@ -704,7 +705,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
  
  
  async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str, Any]], secret_serial: int = 0) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, str]], str]:
-@@ -213,8 +221,10 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
+@@ -213,8 +222,10 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
      elif name == "click":
          element = elements[action["index"]]
          url_before = page.url
@@ -717,8 +718,18 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
          await _settle(page)
          if _normalized_url(page.url) != _normalized_url(url_before):
              steps.append({"action": "wait_for_load_state", "state": "domcontentloaded"})
-@@ -232,7 +242,7 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
-             await page.locator(selector).fill(text, timeout=10000)
+@@ -224,15 +235,15 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
+         sensitive = element.get("type") == "password"
+         text = action["text"]
+         if sensitive:
+-            await page.locator(selector).fill(text, timeout=10000)
++            await type_text(page.locator(selector), text, (0.03, 0.11), 400, timeout=10000)
+             variable = f"recorded_secret_{secret_serial}"
+             steps.append({"action": "type", "selector": selector, "value": "{{" + variable + "}}", "clear": True, "required_variable": variable})
+             secret = {"variable": variable, "value": text}
+         else:
+-            await page.locator(selector).fill(text, timeout=10000)
++            await type_text(page.locator(selector), text, (0.03, 0.11), 400, timeout=10000)
              steps.append({"action": "type", "selector": selector, "value": text, "clear": True})
          if action.get("submit"):
 -            await page.locator(selector).press("Enter", timeout=10000)
@@ -726,7 +737,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
              steps.append({"action": "press", "selector": selector, "value": "Enter"})
      elif name == "select_option":
          element = elements[action["index"]]
-@@ -240,7 +250,7 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
+@@ -240,7 +251,7 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
          steps.append({"action": "select_option", "selector": element["selector"], "value": action["value"]})
      elif name == "set_checked":
          element = elements[action["index"]]
@@ -735,7 +746,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
          steps.append({"action": "set_checked", "selector": element["selector"], "value": "true" if action["checked"] else "false"})
      elif name == "press":
          await page.keyboard.press(action["key"])
-@@ -252,7 +262,15 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
+@@ -252,7 +263,15 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
          await asyncio.sleep(action["seconds"])
          steps.append({"action": "sleep", "seconds": action["seconds"]})
      elif name == "extract":
@@ -835,6 +846,56 @@ diff --git a/app/services/ai_agent/extraction.py b/app/services/ai_agent/extract
 +    if ":text-is(" not in selector or not (reading or _COUNTED.search(shown)):
 +        return selector
 +    return str(await page.locator(selector).evaluate(DESCRIBE_JS, shown) or "") or selector
+diff --git a/app/services/ai_agent/llm.py b/app/services/ai_agent/llm.py
+--- a/app/services/ai_agent/llm.py
++++ b/app/services/ai_agent/llm.py
+@@ -51,6 +51,17 @@ def configured_llm_config(timeout_s=DEFAULT_TIMEOUT_S):
+     )
+ 
+ 
++def _rules_in_user(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
++    """The same conversation with the system text at the beginning of the first message of the person."""
++    rules = "\n\n".join(str(message.get("content") or "") for message in messages if message.get("role") == "system")
++    rest = [dict(message) for message in messages if message.get("role") != "system"]
++    first = next((message for message in rest if message.get("role") == "user"), None)
++    if not rules or first is None or not isinstance(first.get("content"), str):
++        return [dict(message) for message in messages]
++    first["content"] = rules + "\n\n" + first["content"]
++    return rest
++
++
+ class LLMClient:
+     def __init__(self, config: LLMConfig, transport: Optional[Transport] = None) -> None:
+         self.requests = 0
+@@ -58,6 +69,7 @@ class LLMClient:
+         self.completion_tokens = 0
+         self.config = config
+         self._transport = transport or self._http_transport
++        self._rules_in_user = False  # this provider loses system messages
+ 
+     async def _http_transport(self, method: str, url: str, headers: Dict[str, str], payload: Dict[str, Any]) -> Tuple[int, Any]:
+         async with httpx.AsyncClient(timeout=self.config.timeout_s) as client:
+@@ -73,7 +85,7 @@ class LLMClient:
+ 
+         Retries once on malformed/invalid JSON before giving up.
+         """
+-        work = list(messages)
++        work = _rules_in_user(messages) if self._rules_in_user else list(messages)
+         last_error = ""
+         for _attempt in range(2):
+             status, body = await self._call(work)
+@@ -82,6 +94,11 @@ class LLMClient:
+             if action is not None:
+                 return thought, action
+             last_error = error
++            if not self._rules_in_user and any(message.get("role") == "system" for message in work):
++                # Some providers drop system messages for some models. Then the model has seen neither the
++                # format nor the rules that protect a person from texts on pages.
++                self._rules_in_user = True
++                work = _rules_in_user(work)
+             # Feed the failure back so the model can correct itself once.
+             work = work + [
+                 {"role": "assistant", "content": content[:2000]},
 diff --git a/app/services/ai_agent/loop.py b/app/services/ai_agent/loop.py
 --- a/app/services/ai_agent/loop.py
 +++ b/app/services/ai_agent/loop.py
@@ -3297,4 +3358,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.7.1"
++APP_VERSION = "0.7.2"

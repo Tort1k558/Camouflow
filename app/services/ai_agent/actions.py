@@ -14,6 +14,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.page_actions import click, press, set_checked
+from app.core.typing_text import type_text
 
 TEXT_IS_RE = re.compile(r"^([a-zA-Z][\w-]*):text-is\((.*)\)$", re.DOTALL)
 
@@ -234,12 +235,12 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str, 
         sensitive = element.get("type") == "password"
         text = action["text"]
         if sensitive:
-            await page.locator(selector).fill(text, timeout=10000)
+            await type_text(page.locator(selector), text, (0.03, 0.11), 400, timeout=10000)
             variable = f"recorded_secret_{secret_serial}"
             steps.append({"action": "type", "selector": selector, "value": "{{" + variable + "}}", "clear": True, "required_variable": variable})
             secret = {"variable": variable, "value": text}
         else:
-            await page.locator(selector).fill(text, timeout=10000)
+            await type_text(page.locator(selector), text, (0.03, 0.11), 400, timeout=10000)
             steps.append({"action": "type", "selector": selector, "value": text, "clear": True})
         if action.get("submit"):
             await press(page.locator(selector), "Enter", timeout=10000)

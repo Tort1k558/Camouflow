@@ -124,6 +124,9 @@ class FakeLocator:
     async def click(self, timeout=None):
         self.page.performed.append(("click", self.selector))
 
+    async def evaluate(self, *_, **__):
+        return {"editable": False, "type": "", "value": "", "focused": False, "end": True}  # the whole value is set
+
     async def fill(self, text, timeout=None):
         self.page.performed.append(("fill", self.selector, text))
 
