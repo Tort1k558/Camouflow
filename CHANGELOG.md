@@ -6,6 +6,10 @@ build attached.
 
 ## Unreleased
 
+## 0.8.4 - 2026-12-25
+
+Clearer and quicker with proxies.
+
 - **You are told why a proxy does not work:** wrong password, no answer, wrong address. Before, the program sent you to a log
   file. The profile still never opens without its proxy.
 - **Profiles with a proxy open faster.** The country of the proxy was asked three times in a row; now once.

@@ -236,6 +236,8 @@ class BrowserProxyService:
                 return _open_with_proxy(opener, "https://ipwho.is/")
             except Exception as exc:
                 last_error = str(exc)
+                if reason(last_error) == "No answer in time":
+                    timeout = min(timeout, 4)  # the second service will hardly be luckier through a silent proxy
 
             try:
                 data = _open_with_proxy(

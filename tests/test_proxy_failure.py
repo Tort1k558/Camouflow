@@ -50,3 +50,21 @@ def test_the_whole_message_in_russian():
     from app.ui.language import load_catalog
     message = load_catalog("ru", Path(__file__).resolve().parents[1] / "app/qml/i18n").message
     assert message("Cannot start Shop: Proxy verification failed: Wrong login or password") == "Не удалось открыть Shop: Прокси не работает: " + message("Wrong login or password")
+
+
+@pytest.mark.parametrize("error, expected", [("timed out", [10, 4]), ("certificate has expired", [10, 10])])
+def test_a_silent_proxy_is_not_waited_for_twice(monkeypatch, error, expected):
+    from contextlib import contextmanager
+    waits = []
+
+    class Opener:
+        def open(self, url, timeout):
+            waits.append(timeout)
+            raise OSError(error)
+
+    @contextmanager
+    def through():
+        yield Opener()
+    proxy = BrowserProxyService("P", {"server": "x"}, SimpleNamespace(host="h", port=1), LOG, LOG)
+    monkeypatch.setattr(proxy, "geo_proxy_context", through)
+    assert proxy.fetch_country()["error"] == error and waits == expected

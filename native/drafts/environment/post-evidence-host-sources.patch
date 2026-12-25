@@ -595,6 +595,15 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
          """Try multiple public geo APIs (over the current proxy) to get country code."""
  
          def _open_with_proxy(opener, url: str):
+@@ -218,6 +236,8 @@ class BrowserProxyService:
+                 return _open_with_proxy(opener, "https://ipwho.is/")
+             except Exception as exc:
+                 last_error = str(exc)
++                if reason(last_error) == "No answer in time":
++                    timeout = min(timeout, 4)  # the second service will hardly be luckier through a silent proxy
+ 
+             try:
+                 data = _open_with_proxy(
 diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profile_fingerprint.py
 --- a/app/core/camoufox_profile_fingerprint.py
 +++ b/app/core/camoufox_profile_fingerprint.py
@@ -3985,4 +3994,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.8.3"
++APP_VERSION = "0.8.4"
