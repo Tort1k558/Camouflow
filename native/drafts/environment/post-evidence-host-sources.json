@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "ab7a35ea5b4b2d4233b71460e9d2430f0047d7cc56ab2679a557bf14c002c89d",
+  "patch_sha256": "beb51030767be26e8fab37e1773ce7379dfd765135238146d157d25c3f68829a",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -72,6 +72,7 @@
     "app/services/step_form.py",
     "app/services/steps/dialogs.py",
     "app/services/steps/numbers.py",
+    "app/services/steps/tabs.py",
     "app/services/steps/visits.py",
     "app/services/team_sessions.py",
     "app/services/waiting_recorder.py",

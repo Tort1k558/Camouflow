@@ -103,7 +103,8 @@ class RecorderBridge(QObject):
     def recordedActions(self):  # noqa: N802
         labels = {"goto": "Open website", "click": "Click", "type": "Fill field",
                   "select_option": "Choose option", "set_checked": "Set checkbox",
-                  "press": "Press key", "wait_for_load_state": "Wait for page", "answer_dialog": "Answer the site's question"}
+                  "press": "Press key", "wait_for_load_state": "Wait for page", "answer_dialog": "Answer the site's question",
+                  "new_tab": "Open new tab", "switch_tab": "Switch tab", "close_tab": "Close tab"}
         return [{"number": index, "title": labels.get(step.get("action"), step.get("action", "")),
                  "detail": "Profile variable required" if step.get("required_variable") else
                  {"accept": "OK", "dismiss": "Cancel"}.get(step.get("answer"), "") if step.get("action") == "answer_dialog" else

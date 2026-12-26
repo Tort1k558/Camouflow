@@ -1467,11 +1467,12 @@ diff --git a/app/services/run_queue.py b/app/services/run_queue.py
 diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
 --- a/app/services/scenario_engine.py
 +++ b/app/services/scenario_engine.py
-@@ -25,15 +25,19 @@ from app.storage.db import (
+@@ -25,15 +25,20 @@ from app.storage.db import (
  from app.services.scenario_debug import ScenarioDebugSession
  from app.services.steps.base import StepResult
  from app.services.steps.data import DataSteps
 +from app.services.steps.dialogs import DialogSteps
++from app.services.steps.tabs import TabSteps
  from app.services.steps.flow import FlowSteps
  from app.services.steps.helpers import LocatorSteps, TemplateSteps
  from app.services.steps.interaction import InteractionSteps
@@ -1481,13 +1482,14 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
  
  
  class ScenarioExecutor(
-     NavigationSteps,
+-    NavigationSteps,
++    TabSteps, NavigationSteps,
 +    VisitSteps,
 +    DialogSteps,
      InteractionSteps,
      DataSteps,
      SharedSteps,
-@@ -93,6 +97,8 @@ class ScenarioExecutor(
+@@ -93,6 +98,8 @@ class ScenarioExecutor(
          payload = dict(account_payload or {})
          self.account_payload = payload
          for key, val in payload.items():
@@ -1496,7 +1498,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if key == "extra_fields" and isinstance(val, dict):
                  for ek, ev in val.items():
                      self.variables[str(ek)] = "" if ev is None else str(ev)
-@@ -653,6 +659,10 @@ class ScenarioExecutor(
+@@ -653,6 +660,10 @@ class ScenarioExecutor(
                  return await execute_script(self, step)
              if action == "goto":
                  return await self._action_goto(step)
@@ -3521,19 +3523,20 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
          self.saveFinished.connect(self._save_finished)
  
      @staticmethod
-@@ -84,9 +103,10 @@ class RecorderBridge(QObject):
+@@ -84,9 +103,11 @@ class RecorderBridge(QObject):
      def recordedActions(self):  # noqa: N802
          labels = {"goto": "Open website", "click": "Click", "type": "Fill field",
                    "select_option": "Choose option", "set_checked": "Set checkbox",
 -                  "press": "Press key", "wait_for_load_state": "Wait for page"}
-+                  "press": "Press key", "wait_for_load_state": "Wait for page", "answer_dialog": "Answer the site's question"}
++                  "press": "Press key", "wait_for_load_state": "Wait for page", "answer_dialog": "Answer the site's question",
++                  "new_tab": "Open new tab", "switch_tab": "Switch tab", "close_tab": "Close tab"}
          return [{"number": index, "title": labels.get(step.get("action"), step.get("action", "")),
                   "detail": "Profile variable required" if step.get("required_variable") else
 +                 {"accept": "OK", "dismiss": "Cancel"}.get(step.get("answer"), "") if step.get("action") == "answer_dialog" else
                   str(step.get("field_label") or step.get("url") or step.get("value") or step.get("selector") or "")[:200]}
                  for index, step in enumerate(self._steps[1:], 1)]
  
-@@ -112,8 +132,8 @@ class RecorderBridge(QObject):
+@@ -112,8 +133,8 @@ class RecorderBridge(QObject):
          if not account:
              return "Choose a loaded profile"
          engine = account.get("_browser_engine") or account.get("browser_engine") or db.db_get_browser_engine()
@@ -3544,7 +3547,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
          if not self.operations.profiles.actionState(profile).get("startAllowed"):
              return "Profile is unavailable or you do not have permission to start it"
          return ""
-@@ -127,16 +147,17 @@ class RecorderBridge(QObject):
+@@ -127,16 +148,17 @@ class RecorderBridge(QObject):
              session = get_server_session()
              if session.enabled and not self.scenarios._ensure_allowed("operator"):
                  return
@@ -3566,7 +3569,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
              account["browser_engine"] = engine
              self.operations._reserve([account["name"]])
          except Exception as exc:
-@@ -159,6 +180,7 @@ class RecorderBridge(QObject):
+@@ -159,6 +181,7 @@ class RecorderBridge(QObject):
          client = ServerClient(session) if session.enabled else None
          profile_id = str(account.get("id") or "")
          locked = False
@@ -3574,7 +3577,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
          heartbeat_stop = threading.Event()
          heartbeat_thread = None
          heartbeat_errors = []
-@@ -173,8 +195,8 @@ class RecorderBridge(QObject):
+@@ -173,8 +196,8 @@ class RecorderBridge(QObject):
                  if fresh is None or fresh["name"] != account["name"]:
                      raise ValueError("Cloud profile was removed or renamed; refresh the profile list")
                  account = fresh
@@ -3585,7 +3588,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
                  if self._stop.is_set():
                      return
                  client.lock_profile(profile_id)
-@@ -192,6 +214,8 @@ class RecorderBridge(QObject):
+@@ -192,6 +215,8 @@ class RecorderBridge(QObject):
                              return
                  heartbeat_thread = threading.Thread(target=renew, daemon=True, name="recording-lock-heartbeat")
                  heartbeat_thread.start()
@@ -3594,7 +3597,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
              asyncio.run(self._record(account, url))
          except asyncio.CancelledError:
              pass
-@@ -205,6 +229,8 @@ class RecorderBridge(QObject):
+@@ -205,6 +230,8 @@ class RecorderBridge(QObject):
              if heartbeat_thread:
                  heartbeat_thread.join()
              if client and locked:
@@ -3603,7 +3606,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
                  try:
                      client.unlock_profile(profile_id)
                  except Exception:
-@@ -224,7 +250,8 @@ class RecorderBridge(QObject):
+@@ -224,7 +251,8 @@ class RecorderBridge(QObject):
          browser = BrowserInterface(account["name"], proxy=account_proxy(account), browser_engine=engine,
                                     browser_settings={**settings, "headless": False}, keep_browser_open=False,
                                     storage_scope=account.get("_storage_scope"))
@@ -4316,4 +4319,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.9.5"
++APP_VERSION = "0.9.6"

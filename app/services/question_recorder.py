@@ -1,4 +1,4 @@
-"""Recording of answers to questions of a site: "Delete this?" and "Your name?".
+"""Recording of what happens around a page: answers to questions of a site ("Delete this?") and other tabs.
 
 Without a listener the driver cancels every question at once, and the person who records sees a button that does nothing.
 """
@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import asyncio
 import time
+from urllib.parse import urlsplit
 
-from app.services.scenario_recorder import ScenarioRecorder
+from app.services.scenario_recorder import RECORDER_SCRIPT, ScenarioRecorder
 
 # Firefox does not tell the program how a question was answered, so the page itself does while it is recorded.
 QUESTION_SCRIPT = r"""
@@ -34,25 +35,171 @@ QUESTION_SCRIPT = r"""
 """
 
 
+SAME_MOMENT = 2.5  # Camoufox sometimes tells about a click a second later
+
+
 class QuestionRecorder(ScenarioRecorder):
+    PAGE_SCRIPT = RECORDER_SCRIPT  # safe to repeat; in a window of Firefox the marks may outlive the listeners
+
     def __init__(self, on_change=None):
         super().__init__(on_change)
         self._questions = 0  # asked by the site and not yet written down
-        self._devtools = None
+        self._devtools = []
+        self._tabs = []  # in the order in which a scenario will see them
+        self._opened = {}  # when a tab came; a tab that the scenario already has is not here
+        self._clicks = []
+        self._by_site = set()  # tabs known to come from another page
+        self._setting_up = set()
 
     async def attach(self, page):
+        self._tabs = [page]
         await self._watch_questions(page)
         await super().attach(page)
 
     async def stop(self):
+        if self._setting_up:
+            await asyncio.wait(self._setting_up, timeout=SAME_MOMENT + 1)
+        for page in self._tabs:
+            if self.active and page != self.page and not page.is_closed():
+                try:
+                    await asyncio.wait_for(asyncio.gather(*[frame.evaluate("window.__camouflowStopRecording?.()") for frame in page.frames],
+                                                          return_exceptions=True), timeout=2)
+                except Exception:
+                    self.warn("Could not flush the last browser events. Review the final steps.")
         await super().stop()
+        for page in self._tabs:
+            for name, listener in (("framenavigated", self._frame_navigated), ("close", self._tab_closed)):
+                try:
+                    page.remove_listener(name, listener)
+                except Exception:
+                    pass
         await self._leave_questions()
+
+    def _new_page(self, page):
+        """Instead of a warning: the scripts are already in every page of the browser, only the listeners are missing."""
+        if not self.active or page in self._tabs:
+            return
+        self._tabs.append(page)
+        self._opened[page] = time.monotonic()
+        page.on("framenavigated", self._frame_navigated)
+        page.on("close", self._tab_closed)
+        task = asyncio.ensure_future(self._join(page))
+        self._setting_up.add(task)
+        task.add_done_callback(self._setting_up.discard)
+
+    async def _join(self, page):
+        """A window opened by a site may have its page before anybody listens, and it keeps the marks of the empty page before it."""
+        await self._watch_page(page)
+        for frame in list(page.frames):
+            await self._instrument(frame)
+        try:
+            await page.wait_for_load_state("domcontentloaded", timeout=15000)
+        except Exception:
+            pass
+        for frame in list(page.frames):
+            await self._instrument(frame)
+        await self._came_to(page)
+
+    def _is_own(self, page):
+        """Opened by the person and not by the site. The news of a tab may come before the news of the click that opened it."""
+        opened = self._opened.get(page)
+        return opened is not None and page not in self._by_site and not any(opened - 5 <= click <= opened + SAME_MOMENT for click in self._clicks)
+
+    async def _ask_origin(self, page):
+        """A slow page may come long after the click. A typed address has neither an opener nor a page it came from."""
+        if page not in self._opened or page in self._by_site:
+            return
+        try:
+            if await asyncio.wait_for(page.opener(), 2) or await asyncio.wait_for(page.evaluate("document.referrer"), 2):
+                self._by_site.add(page)
+        except Exception:
+            pass  # the time of the click decides
+
+    async def _came_to(self, page):
+        await asyncio.sleep(SAME_MOMENT)
+        await self._ask_origin(page)
+        if self.active and page in self._tabs and self._is_own(page):
+            self._open_own(page)
+
+    def _open_own(self, page):
+        """An empty tab of the person is not a step; its first address is."""
+        address = urlsplit(page.url)
+        if address.scheme not in {"http", "https"}:
+            return
+        if address.username or address.password or "{{" in page.url:
+            self.warn("A URL containing credentials or template syntax was not recorded.")
+            return
+        del self._opened[page]
+        self._tabs.remove(page)  # the scenario opens it now, after all others
+        self._tabs.append(page)
+        self._append({"action": "new_tab", "url": page.url, "value": page.url})
+        self.page = page
+
+    async def _instrument(self, frame):
+        """The page may be replaced at this very moment; the next one is asked a little later."""
+        for pause in (0.1, 0.4, 0):
+            try:
+                await frame.evaluate(self.PAGE_SCRIPT)
+                return
+            except Exception:
+                if not self.active or frame.is_detached():
+                    return
+                await asyncio.sleep(pause)
+        self.warn("A frame could not be instrumented; review its actions before replay.")
+
+    async def _frame_navigated(self, frame):
+        if self.active:
+            self.navigated(frame)
+            await self._instrument(frame)
+
+    def _tab_closed(self, page):
+        if page not in self._tabs:
+            return
+        number, count = self._tabs.index(page), len(self._tabs)
+        own = [tab for tab in self._tabs if self._is_own(tab)]  # a scenario does not have them
+        number, count = number - sum(self._tabs.index(tab) < number for tab in own), count - len(own)
+        self._tabs.remove(page)
+        self._opened.pop(page, None)
+        if not self.active or page in own or not self._tabs:
+            return
+        self._append({"action": "close_tab", "index": number, "tab_index": number, "tabs_before": count})
+        self.page = self._tabs[0]
+
+    def _go_to(self, page):
+        """The person has done something in another tab."""
+        if page == self.page or page not in self._tabs:
+            return
+        if self._is_own(page):
+            self._open_own(page)
+            return
+        number = [tab for tab in self._tabs if not self._is_own(tab)].index(page)
+        self._append({"action": "switch_tab", "index": number, "tab_index": number})
+        self.page = page
+
+    def navigated(self, frame):
+        page = getattr(frame, "page", None)
+        if page not in self._opened:
+            super().navigated(frame)
+        elif self.active and frame == page.main_frame:
+            task = asyncio.ensure_future(self._came_to(page))
+            self._setting_up.add(task)
+            task.add_done_callback(self._setting_up.discard)
+
+    async def _receive_event(self, source, payload):
+        if isinstance(payload, dict) and payload.get("action"):
+            await self._ask_origin(source["page"])
+            async with self._event_lock:
+                if self.active:
+                    self._go_to(source["page"])
+                    if payload["action"] in {"click", "press"}:
+                        self._clicks = [*self._clicks[-20:], time.monotonic()]
+        await super()._receive_event(source, payload)
 
     def receive(self, source, payload, *, frame_selectors=None):
         question = payload.get("question") if isinstance(payload, dict) else None
         if not isinstance(question, dict):
             super().receive(source, payload, frame_selectors=frame_selectors)
-        elif source["page"] == self.page:
+        elif source["page"] in self._tabs or source["page"] == self.page:
             self.answered(question.get("accepted") is True, question.get("reply"))
 
     def _asked(self, dialog):
@@ -91,20 +238,25 @@ class QuestionRecorder(ScenarioRecorder):
 
     async def _watch_questions(self, page):
         page.context.on("dialog", self._asked)
-        try:
-            self._devtools = await page.context.new_cdp_session(page)
-            await self._devtools.send("Page.enable")
-        except Exception:  # Firefox
-            self._devtools = None
+        if not await self._watch_page(page):  # Firefox
             await page.context.add_init_script(QUESTION_SCRIPT)
-            return
+
+    async def _watch_page(self, page):
+        """Chromium itself tells how the person has answered. Returns False in Firefox."""
+        try:
+            devtools = await page.context.new_cdp_session(page)
+            await devtools.send("Page.enable")
+        except Exception:
+            return False
+        self._devtools.append(devtools)
         kinds = []
-        self._devtools.on("Page.javascriptDialogOpening", lambda event: kinds.append(event.get("type")))
+        devtools.on("Page.javascriptDialogOpening", lambda event: kinds.append(event.get("type")))
 
         def closed(event):
             if kinds and kinds.pop() in ("confirm", "prompt"):
                 self.answered(bool(event.get("result")), event.get("userInput"))
-        self._devtools.on("Page.javascriptDialogClosed", closed)
+        devtools.on("Page.javascriptDialogClosed", closed)
+        return True
 
     async def _leave_questions(self):
         if self._questions:
@@ -114,9 +266,9 @@ class QuestionRecorder(ScenarioRecorder):
                 self.page.context.remove_listener("dialog", self._asked)
             except Exception:
                 pass
-        if self._devtools is not None:
+        for devtools in self._devtools:
             try:
-                await asyncio.wait_for(self._devtools.detach(), 2)
+                await asyncio.wait_for(devtools.detach(), 2)
             except Exception:
                 pass
-            self._devtools = None
+        self._devtools.clear()

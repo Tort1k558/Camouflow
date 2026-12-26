@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.9.6 - 2026-12-26
+
+Recording follows you from tab to tab.
+
+- **Recording works in several tabs.** Actions in a tab or window opened by a site, a sign-in window for example, are recorded, and so
+  are tabs that you open and close yourself. Before, only a warning said that they were missing.
+- The steps "Switch tab" and "Close tab" wait for a tab that a site opens or closes in its own time.
+
 ## 0.9.5 - 2026-12-26
 
 Recording listens to your answers.
