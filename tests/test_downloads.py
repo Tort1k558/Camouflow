@@ -61,7 +61,8 @@ def keep(*items, arrive=0.5):
 
 def test_closing_waits_for_the_files():
     saved, lost = keep(Download(delay=0.05), Download(delay=0.1))
-    assert [path.name for path in saved] == ["a.csv", "a (1).csv"] and lost == [] and all(path.read_bytes() == b"data" for path in saved)
+    # Which of two files is written first is not promised: on a slow computer the second one may be.
+    assert sorted(path.name for path in saved) == ["a (1).csv", "a.csv"] and lost == [] and all(path.read_bytes() == b"data" for path in saved)
 
 
 def test_a_canceled_or_broken_download_leaves_nothing(place):

@@ -10,6 +10,12 @@ from app.services.server_client import ServerClientError
 from app.ui.bridge import profiles
 
 
+def in_place(bridge):
+    """The work that the program does in the background, done at once."""
+    bridge._import_lines = lambda *args: profiles.ProfilesBridge._import_lines(bridge, *args)
+    bridge._mutate = lambda work: bridge._emit_message(work(bridge._server_client() if profiles.server_enabled() else None))
+
+
 @pytest.mark.parametrize("blocked", [
     {"quarantine_until": "malformed"},
     {"quarantine_until": "2099-01-01T00:00:00"},
@@ -63,7 +69,7 @@ def test_exhausted_cloud_import_pool_fails():
 
 @pytest.mark.parametrize("cloud", [False, True])
 def test_failed_pool_import_creates_no_profile_and_does_not_log_credentials(monkeypatch, caplog, cloud):
-    client = SimpleNamespace(proxies=lambda: [], create_profile=Mock())
+    client = SimpleNamespace(proxies=lambda: [], profiles=lambda: [], create_profile=Mock())
     monkeypatch.setattr(profiles, "server_enabled", lambda: cloud)
     monkeypatch.setattr(profiles, "db_get_setting", lambda key: "{}")
     create_local = Mock()
@@ -72,7 +78,8 @@ def test_failed_pool_import_creates_no_profile_and_does_not_log_credentials(monk
                              _emit_message=Mock(), refresh=Mock(), profilesImportFinished=Mock(),
                              _parse_proxy_value=profiles.ProfilesBridge._parse_proxy_value)
     bridge._take_proxy_from_pool = lambda pool, name: profiles.ProfilesBridge._take_proxy_from_pool(bridge, pool, name)
-    bridge._take_server_proxy_from_pool = lambda client, pool: profiles.ProfilesBridge._take_server_proxy_from_pool(bridge, client, pool)
+    bridge._take_server_proxy_from_pool = lambda client, pool, rows=None: profiles.ProfilesBridge._take_server_proxy_from_pool(bridge, client, pool, rows)
+    in_place(bridge)
     profiles.ProfilesBridge.importProfiles(bridge, "profile1;synthetic-import-secret", "{name};{password}", "", "QA")
     create_local.assert_not_called()
     client.create_profile.assert_not_called()
@@ -95,6 +102,7 @@ def test_failed_local_account_write_restores_pool_assignment(tmp_path, monkeypat
     bridge = SimpleNamespace(_ensure_allowed=lambda role: True, _emit_message=Mock(), refresh=Mock(), profilesImportFinished=Mock(),
                              _parse_proxy_value=profiles.ProfilesBridge._parse_proxy_value)
     bridge._take_proxy_from_pool = lambda pool, name: profiles.ProfilesBridge._take_proxy_from_pool(bridge, pool, name)
+    in_place(bridge)
     profiles.ProfilesBridge.importProfiles(bridge, "profile1;synthetic-password", "{name};{password}", "", "QA")
     assert accounts.read_text(encoding="utf-8") == content
     assert json.loads(db.db_get_setting("proxy_pools")) == initial
@@ -108,6 +116,7 @@ def test_explicit_no_pool_import_preserves_direct_profile_intent(monkeypatch):
     monkeypatch.setattr(profiles, "db_add_account", create)
     bridge = SimpleNamespace(_ensure_allowed=lambda role: True, _emit_message=Mock(), refresh=Mock(), profilesImportFinished=Mock())
     bridge._take_proxy_from_pool = lambda pool, name: profiles.ProfilesBridge._take_proxy_from_pool(bridge, pool, name)
+    in_place(bridge)
     profiles.ProfilesBridge.importProfiles(bridge, "profile1;synthetic-password", "{name};{password}", "", "")
     create.assert_called_once()
     assert "proxy_host" not in create.call_args.args[0]
@@ -121,6 +130,7 @@ def test_incomplete_cloud_session_does_not_import_locally(monkeypatch):
     monkeypatch.setattr(profiles, "db_add_account", create)
     bridge = SimpleNamespace(_ensure_allowed=lambda role: True, _server_client=lambda: None,
                              _emit_message=Mock(), refresh=Mock(), profilesImportFinished=Mock())
+    in_place(bridge)
     profiles.ProfilesBridge.importProfiles(bridge, "profile1", "{name}", "", "")
     create.assert_not_called()
     assert "Cloud session is not configured" in bridge._emit_message.call_args.args[0]
@@ -142,3 +152,24 @@ def test_cloud_profile_proxy_fields_use_canonical_connection_strings(host, user,
         client.create_proxy.assert_not_called()
     else:
         client.create_proxy.assert_called_once_with({"value": value, "group_name": "QA"})
+
+
+def test_many_profiles_of_a_team_read_the_proxies_once(monkeypatch):
+    asked, made, given = [], [], []
+
+    def proxies():
+        asked.append(1)
+        return [{"id": str(n), "group_name": "QA"} for n in range(3)]
+
+    def create_profile(payload):
+        made.append(payload)
+        return {"id": f"p{len(made)}"}
+    client = SimpleNamespace(proxies=proxies, profiles=lambda: [{}] * 7, create_profile=create_profile, update_proxy=lambda *args: given.append(args))
+    monkeypatch.setattr(profiles, "server_enabled", lambda: True)
+    bridge = SimpleNamespace(_ensure_allowed=lambda role: True, _server_client=lambda: client, _emit_message=Mock(), profilesImportFinished=Mock())
+    bridge._take_server_proxy_from_pool = lambda *args: profiles.ProfilesBridge._take_server_proxy_from_pool(bridge, *args)
+    in_place(bridge)
+    profiles.ProfilesBridge.importProfiles(bridge, "\n".join(f"a{n};x" for n in range(4)), "{name};{password}", "shop", "QA")
+    assert len(asked) == 1 and [row["proxy_id"] for row in made] == ["0", "1", "2"] and given == [(str(n), {"assigned_profile_id": f"p{n + 1}"}) for n in range(3)]
+    assert bridge._emit_message.call_args.args[0] == "Imported 3 profile(s), 1 failed"
+    bridge.profilesImportFinished.emit.assert_called_once_with("a3;x")

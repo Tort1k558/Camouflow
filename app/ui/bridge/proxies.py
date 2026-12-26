@@ -539,16 +539,9 @@ class ProxiesBridge(QObject):
             return
         client = self._server_client()
         if server_enabled() and client:
-            try:
-                for entry in self._load().get(old_name, {}).get("proxies", []):
-                    if isinstance(entry, dict) and entry.get("id"):
-                        client.update_proxy(str(entry["id"]), {"group_name": new_name})
-            except ServerClientError as exc:
-                self._emit_message(f"Cannot rename server group: {exc}")
-                return
             self._selected_pool = new_name
-            self._emit_message(f"Server proxy group renamed to {new_name}")
-            self.refresh()
+            self._for_team_entries(self._ids_of_pool(old_name), lambda identity: client.update_proxy(identity, {"group_name": new_name}),
+                                   lambda done: f"Server proxy group renamed to {new_name}")
             return
         pools = self._load()
         if old_name not in pools:
@@ -573,16 +566,8 @@ class ProxiesBridge(QObject):
             return
         client = self._server_client()
         if server_enabled() and client:
-            try:
-                for entry in list(self._load().get(name, {}).get("proxies", [])):
-                    if isinstance(entry, dict) and entry.get("id"):
-                        client.delete_proxy(str(entry["id"]))
-            except ServerClientError as exc:
-                self._emit_message(f"Cannot delete server group: {exc}")
-                return
             self._selected_pool = ""
-            self._emit_message(f"Server proxy group {name} deleted")
-            self.refresh()
+            self._for_team_entries(self._ids_of_pool(name), client.delete_proxy, lambda done: f"Server proxy group {name} deleted")
             return
         pools = self._load()
         if name not in pools:
@@ -606,20 +591,21 @@ class ProxiesBridge(QObject):
             pool_name = self._selected_pool or "Default"
             pool_info = self._server_pools.get(pool_name, {})
             pool_id = pool_info.get("id") if pool_info.get("source") in {"owned", "global", "shared"} and pool_info.get("permission", "attach") == "attach" else None
-            added = 0
-            for value in lines:
-                try:
-                    payload = {"value": value, "group_name": pool_name}
-                    if pool_id:
-                        payload["pool_id"] = pool_id
-                    client.create_proxy(payload)
-                    added += 1
-                except ServerClientError as exc:
-                    self._emit_message(f"Cannot add server proxy: {exc}")
-                    break
             self._selected_pool = pool_name
-            self._emit_message(f"Added {added} server proxies to {pool_name}")
-            self.refresh()
+            self._emit_message(f"Adding {len(lines)} proxies")
+
+            def worker() -> None:
+                try:
+                    added, problem = self._add_for_team(client, lines, {"group_name": pool_name, **({"pool_id": pool_id} if pool_id else {})})
+                except Exception as exc:
+                    added, problem = [], str(exc)
+                if problem:
+                    self._emit_message(f"Cannot add server proxy: {problem}")
+                self._emit_message(f"Added {len(added)} proxies to {pool_name}")
+                self.refresh()
+                if added:
+                    self._check_team_entries(client, added)
+            threading.Thread(target=worker, daemon=True, name="proxies-add").start()
             return
         pools = self._load()
         pool_name = self._selected_pool or "Default"
@@ -842,18 +828,8 @@ class ProxiesBridge(QObject):
             return
         client = self._server_client()
         if server_enabled() and client:
-            released = 0
-            for pool_name, index in list(self._selected):
-                entry = self._server_proxy_entry(pool_name, index)
-                if entry and entry.get("id"):
-                    try:
-                        client.update_proxy(str(entry["id"]), {"assigned_profile_id": ""})
-                        released += 1
-                    except ServerClientError:
-                        pass
-            self._selected.clear()
-            self._emit_message(f"Released {released} server proxy(s)")
-            self.refresh()
+            self._for_team_entries(self._ids_of_selected(), lambda identity: client.update_proxy(identity, {"assigned_profile_id": ""}),
+                                   lambda done: f"Released {done} proxy(s)")
             return
         released = 0
         assigned_names: set[str] = set()
@@ -899,18 +875,7 @@ class ProxiesBridge(QObject):
             return
         client = self._server_client()
         if server_enabled() and client:
-            removed = 0
-            for pool_name, index in list(self._selected):
-                entry = self._server_proxy_entry(pool_name, index)
-                if entry and entry.get("id"):
-                    try:
-                        client.delete_proxy(str(entry["id"]))
-                        removed += 1
-                    except ServerClientError:
-                        pass
-            self._selected.clear()
-            self._emit_message(f"Removed {removed} server proxy(s)")
-            self.refresh()
+            self._for_team_entries(self._ids_of_selected(), client.delete_proxy, lambda done: f"Removed {done} proxy(s)")
             return
         removed = 0
         with db._STORAGE_LOCK:
@@ -929,6 +894,94 @@ class ProxiesBridge(QObject):
         self.refresh()
 
 
+    def _ids_of_pool(self, name: str) -> list:
+        """From the list a person sees: asking the server again would stop the window."""
+        pool = self._pools_cache.get(name) if _proxy_workspace_matches(self._cache_session, get_server_session()) else None
+        return [str(entry["id"]) for entry in (pool or {}).get("proxies", []) if isinstance(entry, dict) and entry.get("id")]
+
+    def _ids_of_selected(self) -> list:
+        """The chosen proxies, which are chosen no more. Read at once: later the numbers may mean others."""
+        entries = [self._server_proxy_entry(pool_name, index) for pool_name, index in list(self._selected)]
+        self._selected.clear()
+        return [str(entry["id"]) for entry in entries if entry and entry.get("id")]
+
+    def _for_team_entries(self, identities, act, message) -> None:
+        """One request for every proxy, a few at a time and in the background: a hundred of them one after another stopped the window."""
+        def one(identity: str) -> str:
+            try:
+                act(identity)
+                return ""
+            except Exception as exc:
+                return str(exc) or type(exc).__name__
+
+        def worker() -> None:
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(4, thread_name_prefix="proxy-team") as pool:
+                problems = [text for text in pool.map(one, identities) if text]
+            if problems:
+                self._emit_message(f"Not changed: {len(problems)} of {len(identities)} proxies. {problems[0]}")
+            else:
+                self._emit_message(message(len(identities)))
+            self.refresh()
+        threading.Thread(target=worker, daemon=True, name="proxies-team").start()
+
+    @staticmethod
+    def _add_for_team(client, lines, place) -> tuple:
+        """Create what the team does not have yet. Returns the new proxies and the first problem, which stops the rest."""
+        from concurrent.futures import ThreadPoolExecutor
+        from app.services.proxy_text import proxy_fields
+
+        def same(value: str):
+            return tuple(proxy_fields(value).values()) or value
+        known = {same(str(row.get("value") or "")) for row in client.proxies()}
+        wanted = []
+        for value in lines:
+            if same(value) not in known:
+                known.add(same(value))
+                wanted.append(value)
+        problems = []
+
+        def create(value: str):
+            if problems:
+                return None
+            try:
+                return client.create_proxy({"value": value, **place})
+            except ServerClientError as exc:
+                problems.append(str(exc))
+                return None
+        with ThreadPoolExecutor(4, thread_name_prefix="proxy-add") as pool:
+            return [row for row in pool.map(create, wanted) if row], problems[0] if problems else ""
+
+    def _check_team_entries(self, client, entries) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def works(entry) -> bool:
+            try:
+                return self._check_for_team(client, entry)[0]
+            except Exception:
+                return False
+        self._emit_message(f"Checking {len(entries)} proxies")
+        with ThreadPoolExecutor(self.PARALLEL_CHECKS, thread_name_prefix="proxy-check") as pool:
+            working = sum(pool.map(works, entries))
+        self._emit_message(f"Proxy check finished: {working} of {len(entries)} working")
+        self.refresh()
+
+    @staticmethod
+    def _check_for_team(client, entry) -> tuple:
+        """From this computer and with the login, as a browser will use it: the server only knocks at the port,
+        and some proxies let in the addresses of their buyers only. The team sees the result."""
+        from app.core.proxy_failure import reason
+        from app.services.proxy_health import probe_proxy_endpoint
+
+        value = str(entry.get("value") or "")
+        ok, ms, error, meta = probe_proxy_endpoint(value, timeout_s=5.0)
+        why = "" if ok else (reason(error) or "No connection")[:200]
+        found = client.check_proxy(str(entry["id"]), {"value": value, "ok": bool(ok), "ms": min(max(int(ms or 0), 0), 600_000), "error": why,
+                                                      "country": str(meta.get("country_code") or ""), "ip": str(meta.get("ip") or "")})
+        # The proxy may have been changed by a colleague in between; the server then says so.
+        return found.get("status") == "ok", str(found.get("error") or why)
+
     @pyqtSlot(str, int)
     def checkProxy(self, pool_name: str, index: int) -> None:  # noqa: N802
         if not self._ensure_allowed("operator"):
@@ -941,12 +994,12 @@ class ProxiesBridge(QObject):
             if not entry or not entry.get("id"):
                 self._emit_message("Proxy not found")
                 return
-            self._emit_message("Server proxy check started")
+            self._emit_message("Checking the proxy")
 
             def worker() -> None:
                 try:
-                    client.check_proxy(str(entry["id"]))
-                    self._emit_message("Server proxy check finished")
+                    works, why = self._check_for_team(client, entry)
+                    self._emit_message("Proxy check finished" if works else f"The proxy does not work: {why}")
                 except Exception as exc:
                     self._emit_message(f"Server proxy check failed: {exc}")
                 finally:
@@ -1000,26 +1053,16 @@ class ProxiesBridge(QObject):
             if not entries:
                 self._emit_message("No server proxies to check")
                 return
-            self._emit_message("Server proxy checks started")
-
-            def worker() -> None:
-                checked = 0
-                for entry in entries:
-                    try:
-                        client.check_proxy(str(entry["id"]))
-                        checked += 1
-                    except Exception:
-                        continue
-                self._emit_message(f"Server proxy checks finished: {checked}")
-                self.refresh()
-
-            threading.Thread(target=worker, daemon=True).start()
+            threading.Thread(target=self._check_team_entries, args=(client, entries), daemon=True).start()
             return
         self._check_local(lambda entry: True)
 
     @pyqtSlot()
     def checkUnchecked(self) -> None:  # noqa: N802
-        """Check proxies that were just added; the ones checked before are left alone."""
+        """Check proxies that were just added; the ones checked before are left alone.
+
+        Those of a team are checked by addProxies itself: they are added in the background.
+        """
         if server_enabled() or not self._ensure_allowed("operator"):
             return
         self._check_local(lambda entry: not str((entry.get("last_check") or {}).get("status") or ""), quiet=True)

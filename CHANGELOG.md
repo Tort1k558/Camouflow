@@ -6,6 +6,19 @@ build attached.
 
 ## Unreleased
 
+## 0.10.16 - 2026-12-26
+
+Teams: nothing is lost and nothing waits.
+
+- **Proxies of a team are checked from your computer, with the login.** The server only knocked at the port, and a proxy with a wrong password
+  or without payment was marked as working. The whole team sees the result, the country and the reason of a failure.
+- Adding many proxies to a team does not stop the window, skips the ones the team already has and checks the new ones.
+- Importing profiles into a team and changing many of its proxies at once do not stop the window either.
+- **Editing a scenario of a team does not wait for the server.** A run started right after a change uses the changed scenario; it took the one
+  from before. Without a connection the change is kept and sent later.
+- **Two people can edit one scenario without losing anything.** The last one to save silently replaced the work of the other. Now the second
+  version is saved as a copy, and the program says who changed the scenario.
+
 ## 0.10.15 - 2026-12-26
 
 Proxies work however their seller writes them.

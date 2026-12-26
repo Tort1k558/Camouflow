@@ -373,8 +373,9 @@ class ServerClient:
     def delete_proxy(self, proxy_id: str) -> None:
         self.request("DELETE", f"/api/v1/teams/{self.session.team_id}/proxies/{proxy_id}")
 
-    def check_proxy(self, proxy_id: str) -> Dict[str, Any]:
-        return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/proxies/{proxy_id}/check", {}) or {})
+    def check_proxy(self, proxy_id: str, measured: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """`measured`: what was found out on this computer. A server of an older version ignores it and knocks at the port."""
+        return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/proxies/{proxy_id}/check", measured or {}) or {})
 
     def scenarios(self) -> List[Dict[str, Any]]:
         return list(self.request("GET", f"/api/v1/teams/{self.session.team_id}/scenarios") or [])

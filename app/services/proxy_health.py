@@ -310,6 +310,9 @@ def _probe(proxy_value: str, timeout_s: float, check_url: str) -> Tuple[bool, Op
 
         if isinstance(payload, dict):
             country = payload.get("country")
+            code = str(payload.get("country_code") or payload.get("countryCode") or country or "").upper()
+            if len(code) == 2 and code.isascii() and code.isalpha():
+                meta["country_code"] = code
             city = payload.get("city")
             timezone = payload.get("timezone")
             if isinstance(timezone, dict):

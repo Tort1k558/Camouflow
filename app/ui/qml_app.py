@@ -88,6 +88,7 @@ class QmlApplication:
         self.profiles.operations = self.operations
         self.scenarios.operations = self.operations
         self.app.aboutToQuit.connect(self.operations.shutdown)
+        self.app.aboutToQuit.connect(self.scenarios.shutdown)
         self.proxies = ProxiesBridge(self.state)
         self.two_factor = TwoFactorBridge(self.state, self.profiles)
         self.shared_ip = self.profiles.shared_ip = SharedIpBridge(self.state, self.profiles)

@@ -656,10 +656,9 @@ class ProfilesBridge(QObject):
         account = self._cached_account(name) or {}
         return {"name": base_name(name), "tag": str(account.get("stage") or ""), "engine": str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox")}
 
-    def _take_server_proxy_from_pool(self, client, pool_name: str) -> str:
-        """Resolve an available pool connection or fail without a direct fallback."""
-        rows = client.proxies()
-        for row in rows:
+    def _take_server_proxy_from_pool(self, client, pool_name: str, rows: Optional[List[Dict[str, Any]]] = None) -> str:
+        """Resolve an available pool connection or fail without a direct fallback. `rows`: a list read before, for many profiles."""
+        for row in client.proxies() if rows is None else rows:
             if str(row.get("group_name") or "") != str(pool_name or ""):
                 continue
             if str(row.get("assigned_profile_id") or ""):
@@ -682,19 +681,24 @@ class ProfilesBridge(QObject):
         template = str(template or "").strip() or DEFAULT_ACCOUNT_TEMPLATE
         default_stage = str(default_stage or "").strip()
         proxy_pool = str(proxy_pool or "").strip()
+        if server_enabled() and not self._server_client():
+            self._emit_message("Cloud session is not configured; connect before importing profiles")
+            return
+        self._mutate(lambda client: self._import_lines(client, raw_lines, template, default_stage, proxy_pool))
+
+    def _import_lines(self, client, raw_lines: List[str], template: str, default_stage: str, proxy_pool: str) -> str:
+        """In the background: a profile of a team takes several requests, and a hundred of them stopped the window."""
         added = 0
         errors = 0
         failed_lines = []
-        client = self._server_client() if server_enabled() else None
-        if server_enabled() and not client:
-            self._emit_message("Cloud session is not configured; connect before importing profiles")
-            return
+        team_proxies = None  # read once and marked here: the list was asked for again for every profile
+        taken = len(client.profiles()) if client else 0
         for line_number, line in enumerate(raw_lines, start=1):
             try:
                 parsed = parse_account_line(line, template)
                 name = str(parsed.get("name") or parsed.get("email") or "").strip()
                 if not name:
-                    name = f"profile{len(self._server_accounts() if client else db_get_accounts()) + 1}"
+                    name = f"profile{(taken + added if client else len(db_get_accounts())) + 1}"
                 account: Dict[str, Any] = {
                     "name": name,
                     "stage": default_stage,
@@ -709,11 +713,16 @@ class ProfilesBridge(QObject):
                         "browser_engine": "camoufox",
                         "settings": {"variables": dict(parsed)},
                     }
-                    proxy_id = self._take_server_proxy_from_pool(client, proxy_pool) if proxy_pool else ""
+                    if proxy_pool and team_proxies is None:
+                        team_proxies = client.proxies()
+                    proxy_id = self._take_server_proxy_from_pool(client, proxy_pool, team_proxies) if proxy_pool else ""
                     if proxy_id:
                         payload["proxy_id"] = proxy_id
                     created = client.create_profile(payload)
                     if proxy_id:
+                        for row in team_proxies:
+                            if str(row.get("id") or "") == proxy_id:
+                                row["assigned_profile_id"] = str(created.get("id") or "taken")
                         try:
                             client.update_proxy(proxy_id, {"assigned_profile_id": str(created.get("id") or "")})
                         except ServerClientError:
@@ -738,9 +747,8 @@ class ProfilesBridge(QObject):
                 LOGGER.exception("Profile import failed for line %d", line_number)
                 errors += 1
                 failed_lines.append(line)
-        self._emit_message(f"Imported {added} profile(s)" + (f", {errors} failed" if errors else ""))
         self.profilesImportFinished.emit("\n".join(failed_lines))
-        self.refresh()
+        return f"Imported {added} profile(s)" + (f", {errors} failed" if errors else "")
 
     @pyqtSlot(str, str, result="QVariant")
     def getProfile(self, name: str, engine: str = "camoufox") -> Dict[str, Any]:  # noqa: N802

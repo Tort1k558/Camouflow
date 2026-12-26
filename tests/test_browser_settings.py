@@ -1,5 +1,6 @@
 """Settings must survive persistence and reach the selected browser engine."""
 import asyncio
+import threading
 import copy
 import json
 from dataclasses import asdict
@@ -376,7 +377,12 @@ def test_cloud_bulk_delete_uses_original_ids_after_each_server_reorder(monkeypat
                              _ensure_allowed=lambda _: True, _emit_message=Mock(), refresh=Mock(),
                              _load=lambda: {"QA": {"proxies": list(server_rows)}})
     bridge._server_proxy_entry = lambda pool, index: proxies.ProxiesBridge._server_proxy_entry(bridge, pool, index)
+    bridge._ids_of_selected = lambda: proxies.ProxiesBridge._ids_of_selected(bridge)
+    done = threading.Event()
+    bridge.refresh.side_effect = done.set
+    bridge._for_team_entries = lambda *args: proxies.ProxiesBridge._for_team_entries(bridge, *args)
     proxies.ProxiesBridge.removeSelected(bridge)
+    assert done.wait(5) and bridge._emit_message.call_args.args[0] == "Removed 2 proxy(s)" and not bridge._selected
     assert set(deleted) == {"selected-A", "selected-B"}
     assert server_rows == [{"id": "unselected-C"}]
 

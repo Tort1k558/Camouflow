@@ -28,6 +28,7 @@ from app.ui.bridge.cloud_permissions import allows, deny_message
 from app.services import step_form
 from app.ui.bridge.models import DictListModel
 from app.ui.bridge.background import BackgroundRead
+from app.ui.bridge.scenario_saving import CHANGED, BackgroundSave
 from app.services.server_client import get_server_session
 
 LOGGER = logging.getLogger(__name__)
@@ -123,6 +124,8 @@ class ScenariosBridge(QObject):
         self._scenario_cache = []
         self._scenario_cache_session = None
         self._read = BackgroundRead(self, self._apply_refresh, self._emit_message)
+        self._team_saves = BackgroundSave(self, lambda: self._server_scenario_ids, self._emit_message, self.refresh, self._keep_both)
+        self._server_revisions: Dict[str, str] = {}
         self._read.busyChanged.connect(self.modelChanged.emit)
         self._selected_name = ""
         self._selected_description = ""
@@ -340,12 +343,12 @@ class ScenariosBridge(QObject):
     def _save_scenario(self, name: str, steps: List[Dict], description: str) -> None:
         client = self._server_client()
         if server_enabled() and client:
-            scenario_id = self._server_scenario_ids.get(name)
-            payload = {"name": name, "description": description or "", "definition": {"steps": steps or []}}
-            if scenario_id:
-                client.update_scenario(scenario_id, payload)
-            else:
-                client.create_scenario(payload)
+            session = get_server_session()
+            self._team_saves.remember(session, name, steps, description)
+            # It counts at once: a run started right after a change took the text from before it.
+            self._scenario_cache_session = self._scenario_cache_session or session
+            self._scenario_cache = self._team_saves.over(self._scenario_cache, session)
+            self._show_list()
             return
         db_save_scenario(name, steps, description)
 
@@ -403,27 +406,56 @@ class ScenariosBridge(QObject):
         self._read.submit(self._fetch_refresh)
 
     def _fetch_refresh(self, session):
+        epoch = self._team_saves.epoch
         if not session.enabled:
-            return db_get_scenarios(), {}, []
+            return db_get_scenarios(), {}, [], {}, epoch
         client = ServerClient(session)
         rows = client.scenarios()
         scenarios = [Scenario(name=row["name"], description=row.get("description") or "",
                               steps=(row.get("definition") or {}).get("steps") or []) for row in rows]
-        return scenarios, {row["name"]: row["id"] for row in rows}, client.scenario_runs(limit=80)
+        return scenarios, {row["name"]: row["id"] for row in rows}, client.scenario_runs(limit=80), {row["name"]: str(row.get("revision") or "") for row in rows}, epoch
 
     def _apply_refresh(self, result):
-        scenarios, self._server_scenario_ids, runs = result
-        self._scenario_cache = copy.deepcopy(scenarios)
+        scenarios, ids, runs, revisions, epoch = result
+        if server_enabled() and epoch != self._team_saves.epoch:
+            self.refresh()  # it was read before the last change, which it would undo on the screen
+            return
+        self._server_scenario_ids, self._server_revisions = ids, revisions
         self._scenario_cache_session = get_server_session()
-        self._model.set_rows([
-            {"name": s.name, "description": s.description or "", "steps": len(s.steps or [])}
-            for s in scenarios
-        ])
+        scenarios = self._team_saves.over(scenarios, self._scenario_cache_session)
+        self._scenario_cache = copy.deepcopy(scenarios)
+        self._show_list()
+        shown = next((item for item in scenarios if item.name == self._selected_name), None)
         if not self._selected_name and scenarios:
             self._set_selected(scenarios[0])
+        elif shown is not None and self._team_saves.is_changed(shown.name, revisions.get(shown.name, "")):
+            self._set_selected(shown)  # a colleague has changed what is shown here
         self._runs_model.set_rows([self._run_row(row) for row in runs])
         self.runsChanged.emit()
         self.modelChanged.emit()
+
+    def _keep_both(self, change, who: str) -> None:
+        """A colleague was faster: their version keeps the name, the one from here becomes a copy."""
+        name = self._unique_scenario_name(f"{change.name} (my version)")
+        shown = self._selected_name == change.name
+        self._team_saves.remember(change.session, name, change.steps, change.description)
+        if change.session == get_server_session():
+            self._scenario_cache = self._team_saves.over(self._scenario_cache, change.session)
+            if shown:
+                self._selected_name = name
+                self.selectedChanged.emit()
+            self._show_list()
+        self._emit_message(f"{who} changed {change.name} at the same time. Your version is saved as {name}")
+
+    def _show_list(self) -> None:
+        self._model.set_rows([
+            {"name": s.name, "description": s.description or "", "steps": len(s.steps or [])}
+            for s in self._scenario_cache
+        ])
+
+    @pyqtSlot()
+    def shutdown(self) -> None:
+        self._team_saves.flush()
 
     def _refresh_runs(self) -> None:
         client = self._server_client()
@@ -522,6 +554,7 @@ class ScenariosBridge(QObject):
 
     def _set_selected(self, scenario: Scenario) -> None:
         self._selected_name = scenario.name
+        self._team_saves.edited_from(scenario.name, self._server_revisions.get(scenario.name, ""))
         self._selected_description = scenario.description or ""
         self._current_steps = _deepcopy_steps(scenario.steps or [])
         self._ensure_start_step()
@@ -652,7 +685,8 @@ class ScenariosBridge(QObject):
         self._ensure_step_tags()
         self._save_scenario(self._selected_name, self._current_steps, self._selected_description)
         self._rebuild_steps_model()
-        self.refresh()
+        if not server_enabled():  # a team is read again when the change has reached it
+            self.refresh()
 
     @pyqtSlot(str)
     def setCategory(self, name: str) -> None:  # noqa: N802
@@ -698,23 +732,27 @@ class ScenariosBridge(QObject):
         self._ensure_step_tags()
         steps = _deepcopy_steps(self._current_steps)
         session = get_server_session()
+        based_on = self._team_saves.base_of(old) if session.enabled else ""
+        unsent = self._team_saves.forget(old) if session.enabled else None  # this save has all of it
         self._saving = True
         self.modelChanged.emit()
         def worker():
-            scenario_id = ""
+            scenario_id = revision = ""
             try:
                 if session.enabled:
-                    client = ServerClient(session)
-                    rows = client.scenarios()
-                    existing = next((row for row in rows if row["name"] == old), None)
-                    if any(row["name"].casefold() == target.casefold() and row is not existing for row in rows):
-                        raise ValueError("Another scenario already has this name")
-                    payload = {"name": target, "description": description, "definition": {"steps": steps}}
-                    if existing:
-                        client.update_scenario(existing["id"], payload)
-                        scenario_id = existing["id"]
-                    else:
-                        scenario_id = client.create_scenario(payload)["id"]
+                    with self._team_saves.lock:
+                        client = ServerClient(session)
+                        rows = client.scenarios()
+                        existing = next((row for row in rows if row["name"] == old), None)
+                        if any(row["name"].casefold() == target.casefold() and row is not existing for row in rows):
+                            raise ValueError("Another scenario already has this name")
+                        payload = {"name": target, "description": description, "definition": {"steps": steps}}
+                        if existing:
+                            answer = client.update_scenario(existing["id"], {**payload, **({"based_on": based_on} if based_on else {})})
+                            revision = str((answer or {}).get("revision") or "")
+                            scenario_id = existing["id"]
+                        else:
+                            scenario_id = client.create_scenario(payload)["id"]
                 else:
                     from app.storage import db
                     with db._STORAGE_LOCK:
@@ -730,9 +768,15 @@ class ScenariosBridge(QObject):
                 self._saving = False
                 self.modelChanged.emit()
                 if error:
+                    if session.enabled and old == self._selected_name and (unsent is not None or CHANGED in error):
+                        self._team_saves.edited_from(old, based_on)
+                        self._team_saves.remember(session, old, steps, description)  # tried again there, or kept as a copy
+                        if CHANGED in error:
+                            return
                     self._emit_message("Cannot save scenario: " + error)
                     return
                 if session == get_server_session():
+                    self._server_revisions[target] = revision
                     self._set_selected(Scenario(target, steps, description))
                     if scenario_id:
                         self._server_scenario_ids.pop(old, None)
@@ -769,7 +813,18 @@ class ScenariosBridge(QObject):
         if not self._selected_name:
             return
         old = self._selected_name
-        self._delete_scenario(old)
+        if server_enabled():
+            self._team_saves.forget(old)
+            try:
+                with self._team_saves.lock:
+                    self._delete_scenario(old)
+            except ServerClientError as exc:
+                self._emit_message(f"Cannot delete the scenario: {exc}")
+                return
+            self._server_scenario_ids.pop(old, None)
+            self._scenario_cache = [item for item in self._scenario_cache if item.name != old]
+        else:
+            self._delete_scenario(old)
         self._selected_name = ""
         self._selected_description = ""
         self._selected_step_index = -1
