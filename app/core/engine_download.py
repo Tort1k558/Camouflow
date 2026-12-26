@@ -17,8 +17,8 @@ CHUNK = 256 * 1024
 _guard = threading.Lock()
 _active: Dict[str, Dict[str, Any]] = {}
 _listeners: List[Callable[[], None]] = []
-_engine_locks = {"camoufox": threading.Lock(), "cloakbrowser": threading.Lock()}
-NAMES = {"camoufox": "Camoufox", "cloakbrowser": "CloakBrowser"}
+_engine_locks = {"camoufox": threading.Lock(), "cloakbrowser": threading.Lock(), "native": threading.Lock()}
+NAMES = {"camoufox": "Camoufox", "cloakbrowser": "CloakBrowser", "native": "Glint"}
 
 
 def listen(callback: Callable[[], None]) -> None:
@@ -129,6 +129,38 @@ def prepare_cloakbrowser() -> None:
         if hasattr(download, "_download_file"):
             download._download_file = visible
         download.ensure_binary()
+
+
+def prepare_glint(settings: Dict[str, Any]) -> None:
+    """Glint arrives at the first start of a profile, too. It used to be hidden behind a button on another page."""
+    from app.core import glint_install
+
+    def missing() -> bool:
+        try:
+            glint_install.resolve_executable(dict(settings))
+            return False
+        except ValueError as error:
+            if str(error) != glint_install.NOT_INSTALLED:
+                raise  # a browser chosen by hand that is not there: another one must not replace it
+            return True
+
+    if glint_install.RELEASE is None or not missing():
+        return
+    with preparing("native"):
+        megabytes = glint_install.RELEASE.size // 2**20
+        _show("native", stage="Downloading", percent=0, megabytes=megabytes)
+        while missing():
+            try:
+                glint_install.install(lambda done, total: _show("native", stage="Downloading", percent=min(99, done * 100 // max(total, 1)), megabytes=megabytes),
+                                      lambda stage: _show("native", stage="Downloading" if stage == "Downloading" else "Unpacking", percent=0 if stage == "Downloading" else 100))
+                if missing():  # without this it was downloaded again and again
+                    raise RuntimeError("Glint was installed, but its files have disappeared. An antivirus may have removed them: allow the folder of CamouFlow there and open the profile again")
+            except ValueError as error:
+                if str(error) != glint_install.ALREADY:
+                    raise RuntimeError(f"Glint was not installed: {error}") from error
+                time.sleep(1)  # the button on the page Browser engines was pressed before
+            except OSError as error:
+                raise RuntimeError(f"Glint was not installed: {error}") from error
 
 
 async def in_background(work: Callable[[], Any]) -> Any:

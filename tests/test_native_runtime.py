@@ -1451,6 +1451,11 @@ def test_native_browser_interface_uses_separate_storage_and_never_falls_back(tmp
     assert browser._browser_settings["environment"] == "desktop"
     assert "fingerprint_noise" not in browser._browser_settings
     monkeypatch.setattr("app.core.glint_install.installed", lambda: None)
+    monkeypatch.setattr("app.core.glint_install.install", Mock(side_effect=OSError("Cannot download Glint: ConnectError")))
+    with pytest.raises(RuntimeError, match="Glint was not installed: Cannot download"):
+        asyncio.run(browser.start())
+    fallback.assert_not_called()
+    monkeypatch.setattr("app.core.glint_install.RELEASE", None)
     with pytest.raises(RuntimeError, match="Glint is not installed"):
         asyncio.run(browser.start())
     fallback.assert_not_called()

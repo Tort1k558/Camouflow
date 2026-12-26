@@ -35,11 +35,31 @@ QUESTION_SCRIPT = r"""
 """
 
 
+# What a person sees on an element: the text of a button, and a label without the choices of the list inside it.
+_LABEL = "(el.labels && el.labels[0] ? el.labels[0].textContent : '') || el.getAttribute('placeholder') || '')"
+_NAMED = "(el.labels && el.labels[0] ? words(el.labels[0]) : '') || el.getAttribute('placeholder') || (action === 'click' ? seen(el) : ''))"
+_EMIT = "    const emit = (el, action, value = '') => {\n"
+_WORDS = r"""    const words = root => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let text = '';
+        while (walker.nextNode()) {
+            const parent = walker.currentNode.parentElement;
+            if (!parent || !parent.closest('select,textarea,button,script,style')) text += ' ' + walker.currentNode.data;
+        }
+        return text.trim();
+    };
+    const seen = el => {
+        const text = (el.innerText || (el.matches('input') ? el.value : '') || el.getAttribute('title') || el.querySelector('img[alt]')?.alt || '').trim();
+        return text.includes('{{') ? '' : text;
+    };
+"""
+NAMED_SCRIPT = RECORDER_SCRIPT.replace(_LABEL, _NAMED).replace(_EMIT, _WORDS + _EMIT)
+
 SAME_MOMENT = 2.5  # Camoufox sometimes tells about a click a second later
 
 
 class QuestionRecorder(ScenarioRecorder):
-    PAGE_SCRIPT = RECORDER_SCRIPT  # safe to repeat; in a window of Firefox the marks may outlive the listeners
+    PAGE_SCRIPT = NAMED_SCRIPT  # safe to repeat; in a window of Firefox the marks may outlive the listeners
 
     def __init__(self, on_change=None):
         super().__init__(on_change)
@@ -54,7 +74,18 @@ class QuestionRecorder(ScenarioRecorder):
     async def attach(self, page):
         self._tabs = [page]
         await self._watch_questions(page)
-        await super().attach(page)
+        self.page = page
+        self.active = True
+        await page.context.expose_binding("__camouflowRecord", self._receive_event)
+        await page.evaluate("window.__camouflowRecord({})")
+        await page.context.add_init_script(self.PAGE_SCRIPT)
+        for frame in page.frames:
+            try:
+                await frame.evaluate(self.PAGE_SCRIPT)
+            except Exception:
+                self.warn("A frame could not be instrumented; review its actions before replay.")
+        page.on("framenavigated", self._frame_navigated)
+        page.context.on("page", self._new_page)
 
     async def stop(self):
         if self._setting_up:

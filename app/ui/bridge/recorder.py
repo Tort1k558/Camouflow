@@ -106,10 +106,20 @@ class RecorderBridge(QObject):
                   "press": "Press key", "wait_for_load_state": "Wait for page", "answer_dialog": "Answer the site's question",
                   "new_tab": "Open new tab", "switch_tab": "Switch tab", "close_tab": "Close tab"}
         return [{"number": index, "title": labels.get(step.get("action"), step.get("action", "")),
-                 "detail": "Profile variable required" if step.get("required_variable") else
-                 {"accept": "OK", "dismiss": "Cancel"}.get(step.get("answer"), "") if step.get("action") == "answer_dialog" else
-                 str(step.get("field_label") or step.get("url") or step.get("value") or step.get("selector") or "")[:200]}
+                 **self._detail(step)}
                 for index, step in enumerate(self._steps[1:], 1)]
+
+    @staticmethod
+    def _detail(step):
+        """`own`: words of the program, which are translated. Words of the site stay as they are."""
+        if step.get("required_variable"):
+            return {"own": True, "detail": f"From the profile variable {step['required_variable']}"}
+        if step.get("action") == "answer_dialog":
+            return {"own": True, "detail": {"accept": "OK", "dismiss": "Cancel"}.get(step.get("answer"), "")}
+        label = str(step.get("field_label") or "")
+        if label and step.get("action") in ("type", "select_option"):
+            label += f": {step.get('value') or ''}"
+        return {"own": False, "detail": (label or str(step.get("url") or step.get("value") or step.get("selector") or ""))[:200]}
 
     @pyqtProperty(bool, notify=changed)
     def hasDraft(self):  # noqa: N802

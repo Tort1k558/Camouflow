@@ -27,6 +27,7 @@ from app.services.scenario_debug import ScenarioDebugSession
 from app.ui.scenario_debugger_window import ScenarioDebuggerWindow
 from app.services.server_client import ServerClient, get_server_session, role_allows
 from app.storage import db
+from app.services import run_results
 from app.ui.bridge.models import DictListModel
 
 
@@ -50,8 +51,8 @@ class OperationsBridge(QObject):
     def __init__(self, profiles, scenarios, state, parent=None):
         super().__init__(parent)
         self.profiles, self.scenarios, self.state = profiles, scenarios, state
-        self._model = DictListModel(["id", "scenario", "profile", "status", "due", "error", "artifacts", "duration"], parent=self)
-        self._history_model = DictListModel(["id", "scenario", "profile", "status", "started", "finished", "duration", "error", "artifacts"], parent=self)
+        self._model = DictListModel(["id", "scenario", "profile", "status", "due", "error", "artifacts", "duration", "files"], parent=self)
+        self._history_model = DictListModel(["id", "scenario", "profile", "status", "started", "finished", "duration", "error", "artifacts", "files"], parent=self)
         self._run_query = ""
         self._run_status = ""
         self._debug_windows = {}
@@ -253,7 +254,7 @@ class OperationsBridge(QObject):
         for job in reversed(self.queue.snapshot()):
             if job.get("workspace") != workspace or not self._matches_run(job):
                 continue
-            rows.append({**job, "due": datetime.fromtimestamp(job["due"]).strftime("%Y-%m-%d %H:%M"),
+            rows.append({**job, "files": run_results.count(job), "due": datetime.fromtimestamp(job["due"]).strftime("%Y-%m-%d %H:%M"),
                          "duration": f"{max(0, (job.get('finished') or time.time()) - job['started']):.1f}s" if job["started"] else "—"})
         if rows != self._model.rows():
             self._model.set_rows(rows)
@@ -276,6 +277,7 @@ class OperationsBridge(QObject):
         finished = float(row.get("finished") or 0)
         return {
             **row,
+            "files": run_results.count(row),
             "started": cls._time_label(started),
             "finished": cls._time_label(finished),
             "duration": f"{max(0, finished - started):.1f}s" if started and finished else "—",
@@ -893,6 +895,19 @@ class OperationsBridge(QObject):
             return
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
             self._notify("Could not open artifact directory")
+
+    @pyqtSlot(str)
+    def openResults(self, job_id):
+        found = run_results.files(str((self._find_run(job_id) or {}).get("artifacts") or ""))
+        if not found:
+            self._notify("The result files are no longer there")
+            return
+        try:
+            opened = run_results.show(found)
+        except OSError:
+            opened = False
+        if not opened:
+            self._notify("The result could not be opened. Press Details, then Files")
 
     @staticmethod
     def _artifact_directory(job):

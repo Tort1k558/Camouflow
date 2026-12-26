@@ -6,6 +6,29 @@ build attached.
 
 ## Unreleased
 
+## 0.10.18 - 2026-12-26
+
+An easier first profile.
+
+- **Glint downloads itself at the first start of a profile,** as the other browsers do. It had to be found and installed on another page.
+- The choice of a browser for a new profile says what each one is, and the button on the empty page creates the chosen one. It always made
+  a Camoufox profile.
+- **A new profile opens its settings at once,** with the name ready to be typed over and the proxy below. It used to appear as profile3 in the
+  list, and the settings had to be found.
+- Where a task, a recording or the AI assistant needs a profile and there is none, the program says so and offers to create one. There was an
+  empty list and a grey button.
+- **A run that has made a file has the button Open result.** The file was behind Details and Files, next to a trace and logs.
+- The activity log speaks the language of the program. The log files stay in English. The last messages without a Russian text,
+  such as the one after an import of profiles, have it now.
+- **A recorded task is described in the words of the page:** "Click: Find", "Fill field: Search: lamp". A button was shown as button[id="go"],
+  and the name of a list had all its choices in it.
+- **Join my team leads into the team.** The window to sign in opens at once, Enter works in it, and after it the profiles of the team are
+  shown. The message names the team instead of a code. A wrong password is told in plain words next to
+  the button; it was "Login failed: 401: Invalid credentials" in grey at the bottom.
+- A busy profile of a team shows the name of the person who has it, without a time that meant nothing. An operator does not see the buttons
+  for creating profiles, which never worked for them.
+- Notepad with a result does not hold the folder of the program.
+
 ## 0.10.17 - 2026-12-26
 
 Help when a proxy does not work.

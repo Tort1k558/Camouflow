@@ -99,7 +99,7 @@ Item {
                         anchors.left: parent.left; anchors.leftMargin: 16
                         anchors.verticalCenter: parent.verticalCenter
                         width: 86
-                        text: model.level
+                        text: language.shown(model.level, language.current)
                         color: model.level === "ERROR" ? Theme.danger : model.level === "WARNING" ? Theme.warning : Theme.success
                         font.pixelSize: 11; font.weight: Font.DemiBold
                     }
@@ -118,7 +118,7 @@ Item {
                         anchors.left: parent.left; anchors.leftMargin: 252
                         anchors.right: parent.right; anchors.rightMargin: 16
                         anchors.verticalCenter: parent.verticalCenter
-                        text: model.message
+                        text: language.lines(model.message, language.current)  // the file stays as it is: support reads it
                         textFormat: Text.PlainText
                         color: Theme.muted
                         font.family: Theme.monoFamily

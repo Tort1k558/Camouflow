@@ -88,7 +88,8 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 6
                             Text { text: qsTr("Browser profile"); color: Theme.muted; font.pixelSize: 12 }
-                            PlainComboBox { plain: true; id: profile; objectName: "taskProfileSelector"; Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name" }
+                            PlainComboBox { plain: true; id: profile; objectName: "taskProfileSelector"; visible: count > 0; Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name" }
+                            NoProfilesHint { Layout.fillWidth: true; count: profile.count }
                         }
                         Repeater {
                             model: fields

@@ -1326,3 +1326,16 @@ def _proxies_are_what_is_written(request, monkeypatch):
     """The question about the type of a proxy opens connections of its own; test_https_proxy.py is about it."""
     if request.module.__name__.rpartition(".")[2] != "test_https_proxy":
         monkeypatch.setattr("app.core.https_proxy._plain_kind", lambda place, written: written)
+
+
+@pytest.fixture(autouse=True)
+def no_browser_is_downloaded(monkeypatch):
+    """A test that starts a missing browser hung for a quarter of an hour: it was really being downloaded."""
+    from app.core import glint_install
+
+    def refuse(release, *args):
+        if release.url.startswith("https:"):
+            raise AssertionError("A test must not download " + release.url)
+        return real(release, *args)
+    real = glint_install._download
+    monkeypatch.setattr(glint_install, "_download", refuse)

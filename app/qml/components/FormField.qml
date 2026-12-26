@@ -13,6 +13,8 @@ Column {
     property string placeholder: ""
     property int echoMode: TextInput.Normal
     signal editingFinished()
+    signal accepted()  // Enter
+    function take() { input.forceActiveFocus(); input.selectAll() }  // ready to be typed over
     spacing: 7
 
     Text { text: root.label; textFormat: Text.PlainText; color: Theme.dim; font.pixelSize: 11; font.bold: true }
@@ -41,6 +43,7 @@ Column {
             selectionColor: Theme.primary
             selectedTextColor: Theme.primaryText
             onEditingFinished: root.editingFinished()
+            onAccepted: root.accepted()
         }
     }
 }

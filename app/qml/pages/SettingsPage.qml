@@ -32,7 +32,7 @@ Flickable {
             width: parent.width
             height: 128
             title: qsTr("Language · Язык")
-            subtitle: qsTr("Language of the program. Scenarios and logs do not change.")
+            subtitle: qsTr("Language of the program. Your scenarios do not change; log files stay in English.")
             icon: "globe"
             accent: Theme.primary
             LanguageSwitch {}

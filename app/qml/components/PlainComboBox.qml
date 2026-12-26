@@ -6,7 +6,9 @@ ComboBox {
     id: root
     property bool plain: false  // names given by people are shown as they are
     property bool roles: false
-    function shownText(text) { return plain ? text : roles ? language.role(text, language.current) : language.shown(text, language.current) }
+    property bool scenarios: false  // the built-in examples have names in both languages
+    property var notes: []  // a line about each choice, shown in the open list
+    function shownText(text) { return scenarios ? language.scenario(text, language.current) : plain ? text : roles ? language.role(text, language.current) : language.shown(text, language.current) }
     implicitHeight: 38
     leftPadding: 12
     rightPadding: 34
@@ -54,16 +56,32 @@ ComboBox {
         highlighted: root.highlightedIndex === index
         hoverEnabled: root.hoverEnabled
         background: Rectangle { radius: 5; color: entry.highlighted ? Theme.selection : "transparent" }
-        contentItem: Text {
-            text: entry.text
-            textFormat: Text.PlainText
-            font: entry.font
-            color: entry.highlighted ? entry.palette.highlightedText : entry.palette.text
-            horizontalAlignment: entry.mirrored ? Text.AlignRight : Text.AlignLeft
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+        readonly property string note: root.notes[index] || ""
+        contentItem: Column {
+            spacing: 2
+            Text {
+                width: parent.width
+                text: entry.text
+                textFormat: Text.PlainText
+                font: entry.font
+                color: entry.highlighted ? entry.palette.highlightedText : entry.palette.text
+                horizontalAlignment: entry.mirrored ? Text.AlignRight : Text.AlignLeft
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                visible: entry.note !== ""
+                text: entry.note
+                textFormat: Text.PlainText
+                color: entry.highlighted ? entry.palette.highlightedText : Theme.muted
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
         }
     }
     popup.background: Rectangle { radius: Theme.radiusSm; color: Theme.card; border.color: Theme.border }
     popup.padding: 4
+    popup.height: Math.min(popup.contentItem.implicitHeight + 8, (Window.height || 600) - 24)  // the last choice was cut by the padding
+    popup.width: notes.length ? Math.max(width, 330) : width
+    popup.x: notes.length ? width - popup.width : 0
 }

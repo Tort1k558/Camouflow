@@ -10,6 +10,7 @@ Item {
     clip: true
     property string editingId: ""
     property string editingEngine: "camoufox"
+    readonly property var engineNotes: [qsTr("Firefox inside, an older version"), qsTr("Chrome inside, an older version"), qsTr("Current Chrome inside. Best to start with")]
     property var contextActions: ({})
     property string editingProfile: ""
     property string contextProfile: ""
@@ -22,6 +23,7 @@ Item {
     Connections {
         target: profilesBridge
         function onModelChanged() { root.contextActions = profilesBridge.actionState(root.contextProfile) }
+        function onProfileMade(name) { root.openProfileModal(name); if (profileDialog.visible) editName.take() }
         function onProfileSaved(name) { if (name === root.editingProfile) profileDialog.close() }
         function onProfilesImportFinished(remaining) {
             if (remaining) importLines.text = remaining
@@ -229,17 +231,19 @@ Item {
         RowLayout {
             Layout.fillWidth: true; spacing: 8
             PageHeader { Layout.fillWidth: true; height: 64; title: qsTr("Profiles"); subtitle: qsTr("Each profile keeps its own cookies, fingerprint and proxy") }
-            PrimaryButton { id: moreButton; objectName: "profilesMore"; text: qsTr("More ways to add"); secondary: true; onClicked: moreMenu.open() }
+            PrimaryButton { id: moreButton; objectName: "profilesMore"; visible: profilesBridge.canManage; text: qsTr("More ways to add"); secondary: true; onClicked: moreMenu.open() }
             PlainComboBox {
                 id: newProfileEngine
                 objectName: "newProfileEngine"
+                visible: profilesBridge.canManage  // an operator only opens profiles
                 Layout.preferredWidth: 150
-                model: ["Camoufox", "CloakBrowser", "Glint (preview)"]
+                model: ["Camoufox", "CloakBrowser", "Glint"]
+                notes: root.engineNotes
                 currentIndex: ["camoufox", "cloakbrowser", "native"].indexOf(browserSettingsBridge.engine)
                 Accessible.name: qsTr("New profile engine")
                 enabled: profilesBridge.canManage && !profilesBridge.busy
             }
-            PrimaryButton { text: qsTr("New Profile"); icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
+            PrimaryButton { objectName: "newProfile"; visible: profilesBridge.canManage; text: qsTr("New Profile"); icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
         }
         RowLayout {
             Layout.fillWidth: true; Layout.preferredHeight: 42; spacing: 10
@@ -355,7 +359,7 @@ Item {
                 x: 1; y: tableHeader.visible ? 39 : 1
                 width: parent.width - 2; height: parent.height - y - 1
                 EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: profileList.count === 0 && !profilesBridge.loading; title: search.text ? qsTr("No matching profiles") : qsTr("Your first profile starts here"); description: search.text ? qsTr("Try a different name, tag or proxy.") : qsTr("Create a browser profile or import existing accounts."); icon: "user"
-                    PrimaryButton { objectName: "emptyCreate"; visible: !search.text && profilesBridge.canManage; text: qsTr("Create a profile"); icon: "plus"; enabled: !profilesBridge.busy; onClicked: profilesBridge.createProfile("camoufox") }
+                    PrimaryButton { objectName: "emptyCreate"; visible: !search.text && profilesBridge.canManage; text: qsTr("Create a profile"); icon: "plus"; enabled: !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
                 }
                 BusyIndicator { anchors.centerIn: parent; running: profilesBridge.loading && profileList.count === 0; visible: running }
                 model: profilesBridge.model
@@ -449,7 +453,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
                     Text { text: qsTr("Browser"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                    PlainComboBox { id: batchEngine; enabled: batchDialog.like === ""; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Camoufox", "CloakBrowser", "Glint (preview)"]; Accessible.name: qsTr("Browser") }
+                    PlainComboBox { id: batchEngine; enabled: batchDialog.like === ""; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Camoufox", "CloakBrowser", "Glint"]; notes: root.engineNotes; Accessible.name: qsTr("Browser") }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7

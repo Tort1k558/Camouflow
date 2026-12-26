@@ -84,6 +84,7 @@ class ProfilesBridge(QObject):
     cookiesLoaded = pyqtSignal(str, str, str)
     proxyChecked = pyqtSignal(str, "QVariant")
     profilesCreated = pyqtSignal(str)
+    profileMade = pyqtSignal(str)  # one, by the button: its settings open at once
     modelChanged = pyqtSignal()
     countsChanged = pyqtSignal()
     message = pyqtSignal(str)
@@ -103,6 +104,7 @@ class ProfilesBridge(QObject):
         self._busy = False
         self._accounts_index = {}
         self._accounts_cache = []
+        self._just_made = ""
         self._accounts_session = None
         self._refresh_task = BackgroundRead(self, self._accept_accounts, self._emit_message)
         self._refresh_task.busyChanged.connect(self.modelChanged.emit)
@@ -236,6 +238,7 @@ class ProfilesBridge(QObject):
                 "status": str(profile.get("status") or "idle"),
                 "lock_user_id": str(profile.get("lock_user_id") or ""),
                 "lock_user_email": str(profile.get("lock_user_email") or ""),
+                "lock_user_name": str(profile.get("lock_user_name") or ""),
                 "lock_expires_at": str(profile.get("lock_expires_at") or ""),
                 "camoufox_settings": settings,
                 "cloakbrowser_settings": settings,
@@ -375,6 +378,9 @@ class ProfilesBridge(QObject):
         else:
             self._lock_refresh_timer.stop()
         self._render_accounts()
+        if self._just_made in self._accounts_index:
+            name, self._just_made = self._just_made, ""
+            self.profileMade.emit(name)
 
     def _cached_account(self, name):
         if self._accounts_session != get_server_session():
@@ -482,7 +488,7 @@ class ProfilesBridge(QObject):
                 "stage": stage or "No tag",
                 "tags": "  ".join(f"#{tag}" for tag in tags) if tags else "#profile",
                 "running": running,
-                "lockedBy": str(acc.get("lock_user_email") or ""),
+                "lockedBy": str(acc.get("lock_user_name") or "").strip() or str(acc.get("lock_user_email") or "").partition("@")[0],
                 "lockExpires": str(acc.get("lock_expires_at") or ""),
             })
         self._profile_rows = rows
@@ -574,6 +580,7 @@ class ProfilesBridge(QObject):
             else:
                 profile_trash.make_room(name)
                 db_add_account({"name": name, "stage": "", "_browser_engine": engine})
+            self._just_made = name
             return f"Profile {name} created"
         self._mutate(work)
 
@@ -2020,7 +2027,7 @@ class ProfilesBridge(QObject):
     def _on_heartbeat_finished(self, failed: List[str]) -> None:
         self._heartbeat_in_flight = False
         if failed:
-            self._emit_message("Profile lock heartbeat failed: " + ", ".join(failed))
+            self._emit_message("The team server has not confirmed that these profiles are yours. A colleague may open them: " + ", ".join(failed))
         self._ensure_heartbeat_timer()
         self.refresh()
 

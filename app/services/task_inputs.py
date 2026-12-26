@@ -101,7 +101,7 @@ def recording_candidates(steps):
             continue
         seen.add(value)
         label = step.get("field_label") or {"goto": "Website URL", "type": "Text field", "select_option": "Selection"}[action]
-        candidates.append({"value": value, "label": label, "step": step.get("tag", "")})
+        candidates.append({"value": value, "label": label, "step": step.get("tag", ""), "own": not step.get("field_label")})
     return candidates
 
 

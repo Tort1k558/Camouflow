@@ -78,6 +78,7 @@ Flickable {
         property string moment: ""
         property string duration: ""
         property string error: ""
+        property int files: 0
         property bool first: false
         height: 56
         color: root.selectedJob === jobId ? Theme.selection : rowHover.hovered ? Theme.input : Theme.card
@@ -91,6 +92,7 @@ Flickable {
                 Text { Layout.fillWidth: true; text: language.scenario(runRow.scenarioName, language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 Text { Layout.fillWidth: true; text: runRow.error ? language.shown(runRow.error, language.current) : runRow.profileName; textFormat: Text.PlainText; color: runRow.error ? Theme.danger : Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
             }
+            PrimaryButton { objectName: "openRunResult"; Layout.preferredHeight: 32; visible: runRow.files > 0; icon: "folder"; text: qsTr("Open result"); onClicked: operationsBridge.openResults(runRow.jobId) }
             Text { text: runRow.moment; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
             Text { Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight; text: runRow.duration; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
             PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Details"); secondary: true; onClicked: operationsBridge.selectJob(runRow.jobId) }
@@ -134,7 +136,7 @@ Flickable {
                     ColumnLayout {
                         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; spacing: 6
                         Text { text: qsTr("Scenario"); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        PlainComboBox { plain: true; id: scenario; objectName: "runScenario"; Layout.fillWidth: true; model: scenariosBridge.model; textRole: "name"; onCountChanged: { var selected = find(scenariosBridge.selectedName); if (selected >= 0) currentIndex = selected } }
+                        PlainComboBox { scenarios: true; plain: true; id: scenario; objectName: "runScenario"; Layout.fillWidth: true; model: scenariosBridge.model; textRole: "name"; onCountChanged: { var selected = find(scenariosBridge.selectedName); if (selected >= 0) currentIndex = selected } }
                         PrimaryButton { Layout.topMargin: 6; text: runForm.advanced ? qsTr("Fewer options") : qsTr("Schedule, proxy and debug options"); secondary: true; onClicked: runForm.advanced = !runForm.advanced }
                     }
                     ColumnLayout {
@@ -152,7 +154,7 @@ Flickable {
                                 anchors.fill: parent; anchors.margins: 6; clip: true
                                 model: profilesBridge.selectionModel
                                 ScrollBar.vertical: ScrollBar {}
-                                Text { anchors.centerIn: parent; visible: runProfiles.count === 0; text: qsTr("Create a profile first"); color: Theme.dim; font.pixelSize: 12 }
+                                NoProfilesHint { anchors.centerIn: parent; width: parent.width - 16; count: runProfiles.count }
                                 delegate: PlainCheckBox {
                                     width: ListView.view.width
                                     text: model.name
@@ -237,7 +239,7 @@ Flickable {
                 delegate: RunRow {
                     width: ListView.view.width; first: index === 0
                     jobId: model.id; scenarioName: model.scenario; profileName: model.profile; status: model.status
-                    inQueue: true; moment: model.due; duration: model.duration; error: model.error || ""
+                    inQueue: true; moment: model.due; duration: model.duration; error: model.error || ""; files: model.files || 0
                 }
             }
         }
@@ -288,7 +290,7 @@ Flickable {
                 delegate: RunRow {
                     width: ListView.view.width; first: index === 0
                     jobId: model.id; scenarioName: model.scenario; profileName: model.profile; status: model.status
-                    moment: model.finished; duration: model.duration; error: model.error || ""
+                    moment: model.finished; duration: model.duration; error: model.error || ""; files: model.files || 0
                 }
             }
         }

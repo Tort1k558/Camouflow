@@ -79,8 +79,13 @@ class UserBridge(QObject):
     def authMessage(self) -> str:  # noqa: N802
         return self._auth_message
 
-    def _set_auth_status(self, text: str, busy: bool = False) -> None:
+    @pyqtProperty(bool, notify=authChanged)
+    def authFailed(self) -> bool:  # noqa: N802
+        return getattr(self, "_auth_failed", False)
+
+    def _set_auth_status(self, text: str, busy: bool = False, failed: bool = False) -> None:
         self._auth_message = text
+        self._auth_failed = failed
         self._auth_busy = busy
         self.authChanged.emit()
 
@@ -725,7 +730,7 @@ class UserBridge(QObject):
         def work():
             return ServerClient().login(get_server_session().url, str(email or "").strip(), str(password or ""))
 
-        self._async(work, then=self._after_login, fail=lambda exc: self._set_auth_status(f"Login failed: {exc}"))
+        self._async(work, then=self._after_login, fail=lambda exc: self._set_auth_status(f"Login failed: {exc}", failed=True))
 
     @pyqtSlot()
     def googleLogin(self) -> None:  # noqa: N802
@@ -738,11 +743,11 @@ class UserBridge(QObject):
 
         def done(url: str) -> None:
             if not QDesktopServices.openUrl(QUrl(url)):
-                self._set_auth_status("Could not open the browser. Check your default browser in system settings and retry.")
+                self._set_auth_status("Could not open the browser. Check your default browser in system settings and retry.", failed=True)
                 return
             self._set_auth_status("Finish Google sign-in in your browser, then paste the pairing code below.")
 
-        self._async(work, then=done, fail=lambda exc: self._set_auth_status(f"Google sign-in unavailable: {exc}"))
+        self._async(work, then=done, fail=lambda exc: self._set_auth_status(f"Google sign-in unavailable: {exc}", failed=True))
 
     @pyqtSlot(str)
     def loginWithPairCode(self, code: str) -> None:  # noqa: N802
@@ -756,8 +761,20 @@ class UserBridge(QObject):
         self._async(
             lambda: ServerClient().login_with_pair_code(code),
             then=self._after_login,
-            fail=lambda exc: self._set_auth_status(f"Pairing failed: {exc}"),
+            fail=lambda exc: self._set_auth_status(f"Pairing failed: {exc}", failed=True),
         )
+
+    @pyqtSlot()
+    def wantLogin(self) -> None:  # noqa: N802
+        """Join my team was pressed: the page of the account opens the window to sign in as soon as it is there."""
+        self._login_wanted = True
+
+    @pyqtSlot(result=bool)
+    def takeLoginWanted(self) -> bool:  # noqa: N802
+        wanted = getattr(self, "_login_wanted", False) and not get_server_session().enabled
+        self._login_wanted = False
+        self._joining = wanted
+        return wanted
 
     def _after_login(self, result: dict) -> None:
         self._set_auth_status("")
@@ -767,7 +784,11 @@ class UserBridge(QObject):
         except Exception as exc:
             self._notify(f"Cannot save onboarding preference: {exc}")
         team_id = str(result.get("team_id") or "")
-        self._notify(f"Cloud connected, team {team_id[:8]}" if team_id else "Cloud connected. Accept an invite below.")
+        name = next((str(team.get("name") or "") for team in result.get("teams") or [] if str(team.get("id") or "") == team_id), "") or team_id[:8]
+        self._notify(f"Cloud connected, team {name}" if team_id else "Cloud connected. Accept an invite below.")
+        joining, self._joining = getattr(self, "_joining", False), False
+        if joining and team_id and self._app_state is not None:
+            self._app_state.setPage("Profiles")  # what they were invited for
         self.refresh()
         if self._app_state is not None:
             self._app_state.refreshAll()

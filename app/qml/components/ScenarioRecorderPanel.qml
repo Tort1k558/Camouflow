@@ -15,7 +15,7 @@ Flickable {
         candidateSignature = signature
         inputs.clear()
         var candidates = recorderBridge.parameterCandidates
-        for (var i = 0; i < candidates.length; i++) inputs.append({value: candidates[i].value, label: candidates[i].label, name: "input_" + (i + 1), selected: false})
+        for (var i = 0; i < candidates.length; i++) inputs.append({value: candidates[i].value, label: candidates[i].own ? language.shown(candidates[i].label, language.current) : candidates[i].label, name: "input_" + (i + 1), selected: false})
     }
     function selectedInputs() {
         var result = []
@@ -45,18 +45,20 @@ Flickable {
         RowLayout {
             Layout.fillWidth: true; spacing: 12
             ColumnLayout {
+                visible: profile.count > 0 || recorderBridge.active || recorderBridge.hasDraft
                 Layout.preferredWidth: 220
                 Text { text: qsTr("Profile"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                PlainComboBox { plain: true; id: profile; onCurrentTextChanged: root.recordingProblem = recorderBridge.recordingIssue(currentText); Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name"; visible: !recorderBridge.active && !recorderBridge.hasDraft }
+                PlainComboBox { plain: true; id: profile; onCurrentTextChanged: root.recordingProblem = recorderBridge.recordingIssue(currentText); Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name"; visible: count > 0 && !recorderBridge.active && !recorderBridge.hasDraft }
                 Text { textFormat: Text.PlainText; text: recorderBridge.profileName; visible: recorderBridge.active || recorderBridge.hasDraft; Layout.fillWidth: true; Layout.preferredHeight: 38; color: Theme.text; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
             }
             FormField { id: startUrl; Layout.fillWidth: true; label: qsTr("Website address"); text: recorderBridge.startUrl; placeholder: "https://example.com"; enabled: !recorderBridge.active && !recorderBridge.hasDraft }
         }
-        Text { Layout.fillWidth: true; visible: !recorderBridge.active && !recorderBridge.hasDraft && root.recordingProblem !== ""; textFormat: Text.PlainText; text: language.shown(root.recordingProblem, language.current); color: Theme.warning; wrapMode: Text.WordWrap }
+        Text { Layout.fillWidth: true; visible: profile.count > 0 && !recorderBridge.active && !recorderBridge.hasDraft && root.recordingProblem !== ""; textFormat: Text.PlainText; text: language.shown(root.recordingProblem, language.current); color: Theme.warning; wrapMode: Text.WordWrap }
+        NoProfilesHint { Layout.fillWidth: true; count: profile.count }
         RowLayout {
             PrimaryButton { text: qsTr("Start recording"); icon: "play"; enabled: !recorderBridge.active && !recorderBridge.hasDraft && profile.currentIndex >= 0 && root.recordingProblem === "" && startUrl.text.trim() !== ""; onClicked: recorderBridge.start(profile.currentText, startUrl.text) }
             PrimaryButton { text: qsTr("Stop"); secondary: true; enabled: recorderBridge.active; onClicked: recorderBridge.stop() }
-            Text { textFormat: Text.PlainText; text: language.shown(recorderBridge.status, language.current); color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            Text { visible: profile.count > 0 || recorderBridge.active || recorderBridge.hasDraft; textFormat: Text.PlainText; text: language.shown(recorderBridge.status, language.current); color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         }
         Text {
             Layout.fillWidth: true; color: Theme.dim; font.pixelSize: 12; wrapMode: Text.WordWrap
@@ -74,7 +76,7 @@ Flickable {
                 ColumnLayout {
                     id: actionBody; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10; spacing: 4
                     Text { text: modelData.number + ". " + language.shown(modelData.title, language.current); color: Theme.text; font.weight: Font.DemiBold }
-                    Text { Layout.fillWidth: true; text: language.shown(modelData.detail, language.current); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                    Text { Layout.fillWidth: true; text: modelData.own ? language.shown(modelData.detail, language.current) : modelData.detail; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
                 }
             }
         }

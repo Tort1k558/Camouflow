@@ -40,10 +40,10 @@ WorkspaceDialog {
                 Text { Layout.fillWidth: true; text: qsTr("What do you want to do?"); color: Theme.text; font.pixelSize: 25; font.weight: Font.Medium; font.letterSpacing: -0.6; wrapMode: Text.WordWrap }
                 LanguageSwitch { Layout.alignment: Qt.AlignTop }
             }
-            ChoiceCard { objectName: "welcomeProfilesButton"; main: true; icon: "user"; title: qsTr("Keep several accounts apart"); description: qsTr("Create the first browser profile with its own cookies, fingerprint and proxy."); onClicked: { settingsBridge.startLocalMode(); appState.setPage("Profiles"); profilesBridge.createProfile("camoufox") } }
+            ChoiceCard { objectName: "welcomeProfilesButton"; main: true; icon: "user"; title: qsTr("Keep several accounts apart"); description: qsTr("Create the first browser profile with its own cookies, fingerprint and proxy."); onClicked: { settingsBridge.startLocalMode(); appState.setPage("Profiles"); profilesBridge.createProfile("") } }
             ChoiceCard { objectName: "welcomeDemoButton"; icon: "play"; title: qsTr("Automate a task"); description: qsTr("See a ready example: it reads a table and saves it to a file. It needs no accounts and no network access."); onClicked: { settingsBridge.startLocalMode(); aiBridge.openStarterDemo() } }
             ChoiceCard { icon: "folder"; title: qsTr("Look around first"); description: qsTr("Open an empty workspace on this computer."); onClicked: settingsBridge.startLocalMode() }
-            ChoiceCard { icon: "logs"; title: qsTr("Join my team"); description: qsTr("Sign in to get shared profiles and assignments."); onClicked: settingsBridge.openUserLogin() }
+            ChoiceCard { icon: "logs"; title: qsTr("Join my team"); description: qsTr("Sign in to get shared profiles and assignments."); onClicked: { userBridge.wantLogin(); settingsBridge.openUserLogin() } }
             Text { Layout.fillWidth: true; text: qsTr("An account is needed only for a team. Your profiles, proxies and scenarios stay on this computer."); color: Theme.dim; font.pixelSize: 12; wrapMode: Text.WordWrap; lineHeight: 1.3 }
             Item { Layout.fillHeight: true }
         }

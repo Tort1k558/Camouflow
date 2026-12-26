@@ -119,7 +119,7 @@ Flickable {
                 id: startColumn
                 x: 26; y: 24; width: parent.width - 52; spacing: 10
                 Text { text: qsTr("First steps"); color: Theme.sidebarText; font.pixelSize: 22; font.weight: Font.DemiBold }
-                Step { objectName: "stepProfile"; done: !!root.bridge && root.bridge.profiles > 0; title: qsTr("Create a profile"); description: qsTr("A separate browser for one account: its own cookies and fingerprint."); action: qsTr("Create"); onClicked: { appState.setPage("Profiles"); profilesBridge.createProfile("camoufox") } }
+                Step { objectName: "stepProfile"; done: !!root.bridge && root.bridge.profiles > 0; title: qsTr("Create a profile"); description: qsTr("A separate browser for one account: its own cookies and fingerprint."); action: qsTr("Create"); onClicked: { appState.setPage("Profiles"); profilesBridge.createProfile("") } }
                 Step { objectName: "stepProxy"; done: !!root.bridge && root.bridge.proxies > 0; title: qsTr("Add a proxy"); description: qsTr("Then sites see the address of the proxy. The language and time zone follow it."); action: qsTr("Add"); onClicked: appState.setPage("Proxies") }
                 Step { objectName: "stepDemo"; done: false; button: "dashboardDemoButton"; title: qsTr("See a task done for you"); description: qsTr("The example reads a table from a built-in page and saves it to a file."); action: qsTr("Try the demo"); onClicked: aiBridge.openStarterDemo() }
             }

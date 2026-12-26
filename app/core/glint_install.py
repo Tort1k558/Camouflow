@@ -25,6 +25,7 @@ from app.storage.db import DATA_ROOT
 CHUNK = 1024 * 1024
 ATTEMPTS = 3
 NOT_INSTALLED = "Glint is not installed. Open Browser engines, choose Glint and press Install."
+ALREADY = "Glint is already being installed"
 _LOCK = threading.Lock()
 MOVE_SECONDS = 90.0
 
@@ -192,7 +193,7 @@ def install(progress: Callable[[int, int], None] = lambda done, total: None, sta
     if release is None:
         raise ValueError("This version of CamouFlow has no Glint package yet")
     if not _LOCK.acquire(blocking=False):
-        raise ValueError("Glint is already being installed")
+        raise ValueError(ALREADY)
     try:
         root = store_directory()
         root.parent.mkdir(parents=True, exist_ok=True)

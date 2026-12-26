@@ -116,16 +116,19 @@ Rectangle {
             Layout.preferredWidth: columns.status
             spacing: 8
             Rectangle { width: 7; height: 7; radius: 4; color: root.running ? Theme.success : root.lockedBy ? Theme.warning : Theme.border; anchors.verticalCenter: parent.verticalCenter }
-            Text {
-                textFormat: Text.PlainText
-                text: root.lockedBy && !root.running
-                    ? qsTr("Locked: ") + root.lockedBy + (root.lockExpires ? qsTr(" until ") + new Date(root.lockExpires).toLocaleTimeString(Qt.locale(), qsTr("HH:mm")) : "")
-                    : language.shown(root.status, language.current)
-                color: root.running ? Theme.success : Theme.muted
-                font.pixelSize: 13
-                font.weight: root.running ? Font.DemiBold : Font.Normal
-                elide: Text.ElideRight
+            Column {
+                readonly property bool taken: root.lockedBy !== "" && !root.running
                 width: parent.width - 15
+                spacing: 2
+                Text {
+                    width: parent.width
+                    text: parent.taken ? qsTr("Busy") : language.shown(root.status, language.current)
+                    color: root.running ? Theme.success : Theme.muted
+                    font.pixelSize: 13
+                    font.weight: root.running ? Font.DemiBold : Font.Normal
+                    elide: Text.ElideRight
+                }
+                Text { objectName: "busyWith"; visible: parent.taken; width: parent.width; text: root.lockedBy; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 12; elide: Text.ElideRight }
             }
         }
         RowLayout {

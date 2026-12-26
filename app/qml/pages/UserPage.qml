@@ -104,9 +104,7 @@ Flickable {
                 text: qsTr("Login")
                 icon: "link"
                 onClicked: {
-                    loginEmail.text = root.bridge ? root.bridge.serverEmail : ""
-                    loginPassword.text = ""
-                    loginDialog.open()
+                    loginDialog.start()
                 }
             }
         }
@@ -544,11 +542,20 @@ Flickable {
         ConfirmDialog { id: inviteConfirm }
     }
 
+    Component.onCompleted: if (root.bridge && root.bridge.takeLoginWanted()) Qt.callLater(loginDialog.start)
+
     ConfirmDialog { id: syncConfirm }
 
     WorkspaceDialog {
         id: loginDialog
         objectName: "loginDialog"
+        function signIn() { if (root.bridge && !root.bridge.authBusy) root.bridge.login(loginEmail.text, loginPassword.text) }
+        function start() {
+            loginEmail.text = root.bridge ? root.bridge.serverEmail : ""
+            loginPassword.text = ""
+            open()
+            if (loginEmail.text) loginPassword.take(); else loginEmail.take()
+        }
         modal: true
         width: Math.min(460, root.width - 80)
         height: Math.min(implicitHeight, root.height - 24)
@@ -567,8 +574,17 @@ Flickable {
 
                 Text { text: qsTr("Login"); color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
                 Text { text: qsTr("Connect your account to enable teams, roles, invites and cloud sync."); color: Theme.muted; font.pixelSize: 13; wrapMode: Text.WordWrap; width: parent.width }
-                FormField { id: loginEmail; width: parent.width; label: qsTr("Email"); placeholder: "you@company.com" }
-                FormField { id: loginPassword; width: parent.width; label: qsTr("Password"); placeholder: qsTr("Password"); echoMode: TextInput.Password }
+                FormField { id: loginEmail; width: parent.width; label: qsTr("Email"); placeholder: "you@company.com"; onAccepted: loginPassword.take() }
+                FormField { id: loginPassword; width: parent.width; label: qsTr("Password"); placeholder: qsTr("Password"); echoMode: TextInput.Password; onAccepted: loginDialog.signIn() }
+                Text {  // next to the button that was pressed: at the bottom, in grey, it was not seen
+                    objectName: "loginMessage"
+                    width: parent.width
+                    visible: text !== ""
+                    text: language.shown(root.bridge ? root.bridge.authMessage : "", language.current)
+                    color: root.bridge && root.bridge.authFailed ? Theme.danger : Theme.muted
+                    font.pixelSize: 13
+                    wrapMode: Text.WordWrap
+                }
                 Row {
                     width: parent.width
                     spacing: 10
@@ -579,7 +595,7 @@ Flickable {
                         enabled: root.bridge && !root.bridge.authBusy
                         icon: "link"
                         onClicked: {
-                            if (root.bridge) root.bridge.login(loginEmail.text, loginPassword.text)
+                            loginDialog.signIn()
                         }
                     }
                 }
@@ -601,14 +617,6 @@ Flickable {
                     onClicked: {
                         if (root.bridge) root.bridge.loginWithPairCode(loginPairCode.text)
                     }
-                }
-                Text {
-                    width: parent.width
-                    visible: text !== ""
-                    text: language.shown(root.bridge ? root.bridge.authMessage : "", language.current)
-                    color: Theme.muted
-                    font.pixelSize: 12
-                    wrapMode: Text.Wrap
                 }
             }
         }
