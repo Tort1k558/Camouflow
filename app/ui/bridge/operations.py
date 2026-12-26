@@ -9,6 +9,7 @@ import json
 import threading
 import time
 import uuid
+from functools import lru_cache
 from datetime import datetime
 from pathlib import Path
 
@@ -29,9 +30,14 @@ from app.storage import db
 from app.ui.bridge.models import DictListModel
 
 
+@lru_cache(maxsize=20_000)
+def _folder_in(root: str, name: str) -> str:
+    return os.path.normcase(os.path.abspath(os.path.join(root, db.profile_dir_for_email(name).name)))
+
+
 def _folder(name) -> str:
-    """The profile folder as text; different names can share one."""
-    return os.path.normcase(os.path.abspath(db.profile_dir_for_email(name)))
+    """The profile folder as text; different names can share one. Asked for every row of the list at every change."""
+    return _folder_in(str(db.PROFILES_DIR), str(name))
 
 
 class OperationsBridge(QObject):

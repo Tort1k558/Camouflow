@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.10.13 - 2026-12-26
+
+Faster with hundreds of profiles.
+
+- Profiles with numbers are listed as people count: Shop 2 comes before Shop 10.
+- Deleting hundreds of profiles no longer stops the window: with 300 of a thousand it stood still for six seconds.
+- The list of profiles is refreshed faster when there are many: settings are read from the disk only after they have changed.
+
 ## 0.10.12 - 2026-12-26
 
 Fewer ways for sites to link your profiles, errors in plain words, and no freeze with many profiles.

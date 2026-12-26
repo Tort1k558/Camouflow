@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any, Callable, Dict, List
 
 from app.services import profile_trash
@@ -108,19 +109,24 @@ def set_proxies(names: List[str], pool: str, parse: Callable[[str], Dict[str, An
 
 
 def delete(names: List[str]) -> int:
-    """Move to the trash. Stops at the first profile that cannot be moved and says how many were."""
+    """Move to the trash. Stops at the first profile that cannot be moved and says how many were.
+
+    Every profile is moved safely on its own. The storage is free between them, because the window
+    waits for it: three hundred profiles under one lock stopped the window for six seconds.
+    """
+    names, done, problem = _existing(names), [], None
+    for name in names:
+        try:
+            profile_trash.delete(name)
+        except (OSError, ValueError) as error:
+            problem = error
+            break
+        done.append(name)
+        time.sleep(0.001)
     with db._STORAGE_LOCK:
-        names, done, problem = _existing(names), [], None
-        for name in names:
-            try:
-                profile_trash.delete(name)
-            except (OSError, ValueError) as error:
-                problem = error
-                break
-            done.append(name)
         pools = _pools()
         _release(pools, done)
         db.db_set_setting("proxy_pools", json.dumps(pools, ensure_ascii=False))
-        if problem:
-            raise ValueError(f"{len(done)} of {len(names)} profiles deleted. {problem}") from problem
+    if problem:
+        raise ValueError(f"{len(done)} of {len(names)} profiles deleted. {problem}") from problem
     return len(done)

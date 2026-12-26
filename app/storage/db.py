@@ -1,6 +1,7 @@
 from functools import wraps
 from threading import RLock
 
+import copy
 import hashlib
 import json
 import unicodedata
@@ -614,13 +615,23 @@ def db_change_accounts(changes: Dict[str, Dict[str, Any]]) -> None:
     _save_accounts_raw(accounts)
 
 
+_settings_read: Optional[Tuple[Tuple, Dict[str, str]]] = None  # a saved file is a new one, so its stamp differs
+
+
 def _load_settings(*, strict: bool = False) -> Dict[str, str]:
+    global _settings_read
     with _STORAGE_LOCK:
         try:
-            data = json.loads(SETTINGS_FILE.read_text(encoding="utf-8-sig"))
-            if not isinstance(data, dict):
-                raise ValueError("Settings must be an object")
-            return data
+            state = SETTINGS_FILE.stat()
+            stamp = (str(SETTINGS_FILE), state.st_ino, state.st_mtime_ns, state.st_size)
+            if _settings_read is None or _settings_read[0] != stamp:
+                text = SETTINGS_FILE.read_text(encoding="utf-8-sig")
+                data = json.loads(text)
+                if not isinstance(data, dict):
+                    raise ValueError("Settings must be an object")
+                _settings_read = (stamp, data)
+            # The list of profiles asks for settings many times at every change. Callers may change what they get.
+            return copy.deepcopy(_settings_read[1])
         except FileNotFoundError:
             return {}
         except Exception as exc:

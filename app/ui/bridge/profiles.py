@@ -8,6 +8,7 @@ import hashlib
 import json
 import logging
 import math
+import re
 import threading
 import time
 from pathlib import Path
@@ -69,6 +70,11 @@ def exit_of(browser) -> str:
     changed = getattr(browser, "exit_changed_to", "")
     service = getattr(browser, "_proxy_service", None)
     return changed or (service.exit_seen() if hasattr(service, "exit_seen") else "")
+
+
+def by_number(text: Any) -> List[Any]:
+    """For sorting names: Shop 2 comes before Shop 10. Numbers and words always take turns, so they are never compared."""
+    return [int(part) if number % 2 else part for number, part in enumerate(re.split(r"([0-9]+)", str(text or "").casefold()))]
 
 
 class ProfilesBridge(QObject):
@@ -430,7 +436,7 @@ class ProfilesBridge(QObject):
                 for stage, count in sorted(stage_counts.items(), key=lambda item: item[0].lower())
             ]
         )
-        sorted_accounts = sorted(accounts, key=lambda a: (str(a.get("stage") or "No tag").lower(), str(a.get("name") or "").lower()))
+        sorted_accounts = sorted(accounts, key=lambda a: (by_number(a.get("stage") or "No tag"), by_number(a.get("name"))))
         for index, acc in enumerate(sorted_accounts, start=1):
             name = str(acc.get("name") or f"profile{index}")
             stage = str(acc.get("stage") or "")

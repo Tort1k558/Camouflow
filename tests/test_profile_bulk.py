@@ -96,3 +96,22 @@ def test_outdated_selection_is_refused(names):
         with pytest.raises(ValueError):
             action()
     assert sorted(rows()) == ["a", "b", "c"]
+
+
+def test_the_storage_is_free_between_two_deletions(monkeypatch):
+    """The window reads settings under the same lock; it must not wait for all the profiles."""
+    import threading
+    original, seen = profile_trash.delete, []
+
+    def look(name):
+        def other():
+            free = db._STORAGE_LOCK.acquire(timeout=1)
+            seen.append(free)
+            if free:
+                db._STORAGE_LOCK.release()
+        thread = threading.Thread(target=other)
+        thread.start()
+        thread.join()
+        original(name)
+    monkeypatch.setattr(profile_trash, "delete", look)
+    assert bulk.delete(["a", "b", "c"]) == 3 and seen == [True] * 3
