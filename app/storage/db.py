@@ -336,17 +336,27 @@ def cloud_profile_scope(server_url: str, team_id: str, profile_id: str) -> Dict[
     return {"server_url": origin, "team_id": str(UUID(str(team_id))), "profile_id": str(UUID(str(profile_id)))}
 
 
+def profile_storage_to_read(name: str, scope: Optional[Dict[str, str]] = None) -> Path:
+    """Where the files of a profile are, for reading only.
+
+    Hundreds of profiles are looked through before one opens. The checked functions compare every name with
+    every other: with a thousand profiles that took three seconds.
+    """
+    if scope is None:
+        return profile_dir_for_email(name)
+    import hashlib
+
+    identity = cloud_profile_scope(scope["server_url"], scope["team_id"], scope["profile_id"])
+    return PROFILES_DIR / ".cloud" / hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def checked_profile_storage(name: str, scope: Optional[Dict[str, str]] = None) -> Path:
     """Cloud identity is immutable and never adopts a name-based local directory."""
     if scope is None:
         return checked_profile_dir_for_email(name)
-    import hashlib
-
-    identity = cloud_profile_scope(scope["server_url"], scope["team_id"], scope["profile_id"])
-    identity_key = hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     root = PROFILES_DIR.resolve()
     # One bounded component avoids deep Chromium paths exceeding Windows limits.
-    path = PROFILES_DIR / ".cloud" / identity_key
+    path = profile_storage_to_read(name, scope)
     for candidate in (PROFILES_DIR, path.parent, path):
         if candidate.is_symlink() or candidate.is_junction() or not candidate.resolve().is_relative_to(root):
             raise ValueError("Cloud profile storage must not contain filesystem links or escape its workspace")

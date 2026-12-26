@@ -2226,7 +2226,6 @@
  "Open anyway": "Всё равно открыть",
  "Do not open": "Не открывать",
  "Ask when another profile had the same IP": "Спрашивать, если с этого IP заходил другой профиль",
- "Before a profile opens, CamouFlow looks whether sites have seen its IP from another of your profiles in the last 30 days. Only for profiles with a proxy.": "Перед открытием CamouFlow смотрит, не видели ли сайты этот IP у другого вашего профиля за последние 30 дней. Только для профилей с прокси.",
  "less than an hour ago": "меньше часа назад",
  "{} h ago": "{} ч назад",
  "{} days ago": "{} дн. назад",
@@ -2450,5 +2449,10 @@
  "provider returned HTTP {} {}": "AI-провайдер вернул ошибку {} {}",
  "provider returned empty content": "AI-провайдер прислал пустой ответ",
  "Navigation URL exceeds 2000 characters": "Адрес страницы длиннее 2000 символов",
- "The page could not be opened ({})": "Не удалось открыть страницу ({})"
+ "The page could not be opened ({})": "Не удалось открыть страницу ({})",
+ "Before a profile opens, CamouFlow looks whether sites have seen its IP from another of your profiles in the last 30 days. Profiles without a proxy are asked about once.": "Перед открытием CamouFlow смотрит, не видели ли сайты этот IP у другого вашего профиля за последние 30 дней. Про профили без прокси спросит один раз.",
+ "The profile has no proxy, so sites see the address of this computer. For accounts of one site give each profile its own proxy. Nothing has been opened yet.": "У профиля нет прокси, поэтому сайты видят адрес этого компьютера. Если это аккаунты одного сайта, дайте каждому профилю свой прокси. Пока ничего не открыто.",
+ "Sites see the address of this computer": "Сайты видят адрес этого компьютера",
+ "{}, without a proxy": "{}, без прокси",
+ "Choose a proxy": "Выбрать прокси"
 }

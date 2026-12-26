@@ -212,7 +212,11 @@ class BrowserProxyService:
 
     def exit_seen(self) -> str:
         """Where sites see the browser, as it was learned at the start through its own proxy; empty when it was not."""
-        if not self.proxy_details or not self._place:
+        return self.address_seen() if self.proxy_details else ""
+
+    def address_seen(self) -> str:
+        """The same for a profile without a proxy, too: then it is the address of this computer and must not leave it."""
+        if not self._place:
             return ""
         found = self._place[1]
         address = found.get("ip") or found.get("query")

@@ -217,6 +217,7 @@ Item {
     TrashDialog { id: trashDialog }
     HistoryDialog { id: historyDialog }
     BulkEditDialog { id: bulkEditDialog }
+    Connections { target: sharedIpBridge; function onSettingsWanted(name) { root.openProfileModal(name) } }
     SyncDialog { id: syncDialog }
     MoveInDialog { id: moveInDialog }
     VisitSitesDialog { id: visitDialog }

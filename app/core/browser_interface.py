@@ -499,7 +499,12 @@ class BrowserInterface:
                 self._proxy_logger.error(msg)
                 raise RuntimeError("Proxy locale detection failed; see logs/proxy.log for details.")
 
-        if self.before_opening is not None and not await self.before_opening(self._proxy_service.exit_seen()):
+        if self.before_opening is not None and not self._proxy_config:
+            try:  # the time zone needs the same answer a moment later, so it is not asked twice
+                await asyncio.wait_for(asyncio.to_thread(self._proxy_service.fetch_country, 4), 5)
+            except asyncio.TimeoutError:
+                pass
+        if self.before_opening is not None and not await self.before_opening(self._proxy_service.address_seen()):
             raise OpeningDeclined("You chose not to open it")
         if self.person_present and self.bookmarks:
             from .shared_bookmarks import add
@@ -545,7 +550,7 @@ class BrowserInterface:
         self.automation_url = self._read_automation_url()
         self._opened_at = time.monotonic()
         profile_history.write(self.profile_root, "open", engine=self.browser_engine, by="person" if self.person_present else "program",
-                              exit=getattr(self, "exit_changed_to", "") or self._proxy_service.exit_seen(), proxy=bool(self._proxy_config))
+                              exit=getattr(self, "exit_changed_to", "") or self._proxy_service.address_seen(), proxy=bool(self._proxy_config))
         self.ready = True
         self._notify_browser_ready()
 

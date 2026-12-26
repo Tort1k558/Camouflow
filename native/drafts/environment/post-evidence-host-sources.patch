@@ -181,7 +181,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self._last_native_close_report = None
          self._lifecycle.reset_for_start()
          self._storage_state_payload = self._load_storage_state_payload()
-@@ -402,13 +492,18 @@ class BrowserInterface:
+@@ -402,13 +492,23 @@ class BrowserInterface:
  
          if self._proxy_config:
              if not self._verify_proxy_connection():
@@ -193,7 +193,12 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  self._proxy_logger.error(msg)
                  raise RuntimeError("Proxy locale detection failed; see logs/proxy.log for details.")
  
-+        if self.before_opening is not None and not await self.before_opening(self._proxy_service.exit_seen()):
++        if self.before_opening is not None and not self._proxy_config:
++            try:  # the time zone needs the same answer a moment later, so it is not asked twice
++                await asyncio.wait_for(asyncio.to_thread(self._proxy_service.fetch_country, 4), 5)
++            except asyncio.TimeoutError:
++                pass
++        if self.before_opening is not None and not await self.before_opening(self._proxy_service.address_seen()):
 +            raise OpeningDeclined("You chose not to open it")
 +        if self.person_present and self.bookmarks:
 +            from .shared_bookmarks import add
@@ -201,7 +206,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          try:
              if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER:
                  await self._start_cloakbrowser()
-@@ -417,6 +512,8 @@ class BrowserInterface:
+@@ -417,6 +517,8 @@ class BrowserInterface:
              else:
                  await self._start_camoufox()
              await self._restore_storage_state()
@@ -210,7 +215,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -424,23 +521,106 @@ class BrowserInterface:
+@@ -424,23 +526,106 @@ class BrowserInterface:
              self.page = self.context.pages[0]
          else:
              self.page = await self.context.new_page()
@@ -238,7 +243,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        self.automation_url = self._read_automation_url()
 +        self._opened_at = time.monotonic()
 +        profile_history.write(self.profile_root, "open", engine=self.browser_engine, by="person" if self.person_present else "program",
-+                              exit=getattr(self, "exit_changed_to", "") or self._proxy_service.exit_seen(), proxy=bool(self._proxy_config))
++                              exit=getattr(self, "exit_changed_to", "") or self._proxy_service.address_seen(), proxy=bool(self._proxy_config))
 +        self.ready = True
          self._notify_browser_ready()
  
@@ -319,7 +324,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -458,8 +638,13 @@ class BrowserInterface:
+@@ -458,8 +643,13 @@ class BrowserInterface:
      async def _start_cloakbrowser(self) -> None:
          try:
              from cloakbrowser import launch_context_async, launch_persistent_context_async
@@ -333,7 +338,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,7 +663,10 @@ class BrowserInterface:
+@@ -478,7 +668,10 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -344,7 +349,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
                  self.browser = getattr(self.context, "browser", None)
-@@ -494,15 +682,18 @@ class BrowserInterface:
+@@ -494,15 +687,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -365,7 +370,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +709,38 @@ class BrowserInterface:
+@@ -518,8 +714,38 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -406,7 +411,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +751,20 @@ class BrowserInterface:
+@@ -530,6 +756,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -427,7 +432,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +822,16 @@ class BrowserInterface:
+@@ -587,6 +827,16 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -721,7 +726,7 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
          self.proxy_logger.error(
              "Proxy verification failed for %s (%s). Details: %s",
              self.profile_name,
-@@ -202,7 +208,27 @@ class BrowserProxyService:
+@@ -202,7 +208,31 @@ class BrowserProxyService:
                  return tz_candidate
          return None
  
@@ -729,7 +734,11 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
 +
 +    def exit_seen(self) -> str:
 +        """Where sites see the browser, as it was learned at the start through its own proxy; empty when it was not."""
-+        if not self.proxy_details or not self._place:
++        return self.address_seen() if self.proxy_details else ""
++
++    def address_seen(self) -> str:
++        """The same for a profile without a proxy, too: then it is the address of this computer and must not leave it."""
++        if not self._place:
 +            return ""
 +        found = self._place[1]
 +        address = found.get("ip") or found.get("query")
@@ -749,7 +758,7 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
          """Try multiple public geo APIs (over the current proxy) to get country code."""
  
          def _open_with_proxy(opener, url: str):
-@@ -212,26 +238,29 @@ class BrowserProxyService:
+@@ -212,26 +242,29 @@ class BrowserProxyService:
              with urllib.request.urlopen(url, timeout=timeout) as resp:
                  return json.load(resp)
  
@@ -823,7 +832,7 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
  def _fingerprint_from_dict(payload: Dict) -> Fingerprint:
      FingerprintCls, NavigatorFingerprint, ScreenFingerprint = _import_fingerprint_types()
      screen_raw = payload.get("screen") or {}
-@@ -70,9 +76,61 @@ def _stable_overrides_from_dict(payload: Dict) -> Dict[str, Any]:
+@@ -70,13 +76,87 @@ def _stable_overrides_from_dict(payload: Dict) -> Dict[str, Any]:
          value = payload.get(key)
          if isinstance(value, (int, float)):
              overrides[key] = int(value)
@@ -837,6 +846,7 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
      return overrides
  
  
+-def _generate_stable_overrides() -> Dict[str, int]:
 +def _is_seed(value: Any) -> bool:
 +    return isinstance(value, int) and not isinstance(value, bool) and 0 < value <= 4_294_967_295
 +
@@ -882,10 +892,37 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
 +    return True
 +
 +
- def _generate_stable_overrides() -> Dict[str, int]:
++def _spacing(seed: int) -> float:
++    """The share of the largest letter spacing (0.1 px) that Camoufox makes of a seed; checked against its measured text."""
++    return ((seed * 1103515245 + 12345) & 0x7FFFFFFF) / 2 ** 31
++
++
++def _spacing_seed(profile_dir: Path) -> int:
++    """A seed whose spacing is far from those of the other profiles here.
++
++    Canvas text of Camoufox differs only by this spacing, and the browser rounds it so coarsely that
++    short text has about nineteen drawings. Random seeds gave two profiles the same one too often.
++    """
++    taken = []
++    for path in Path(profile_dir).parent.glob(f"*/{_FINGERPRINT_FILE}"):
++        try:
++            taken.append(_spacing(int(json.loads(path.read_text(encoding="utf-8"))["overrides"]["fonts:spacing_seed"])))
++        except (OSError, ValueError, KeyError, TypeError):
++            continue
++    # The farthest of some random ones: always the farthest of all would be the same on every computer.
++    return max((random.randint(1, 1_073_741_823) for _ in range(40)),
++               key=lambda seed: min((abs(_spacing(seed) - other) for other in taken), default=0))
++
++
++def _generate_stable_overrides(profile_dir: Path) -> Dict[str, int]:
      return {
          "window.history.length": random.randint(1, 5),
-@@ -116,14 +174,12 @@ def _generate_webgl_pair(user_agent: str) -> Optional[Tuple[str, str]]:
+-        "fonts:spacing_seed": random.randint(0, 1_073_741_823),
++        "fonts:spacing_seed": _spacing_seed(profile_dir),
+         "canvas:aaOffset": random.randint(-50, 50),
+         "audio:seed": random.randint(1, 4_294_967_295),
+     }
+@@ -116,14 +196,12 @@ def _generate_webgl_pair(user_agent: str) -> Optional[Tuple[str, str]]:
  
  
  def _webgl_pair_matches_user_agent(user_agent: str, renderer: str) -> bool:
@@ -904,7 +941,7 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
      return True
  
  
-@@ -164,17 +220,24 @@ def load_or_create_profile_fingerprint_bundle(
+@@ -164,17 +242,24 @@ def load_or_create_profile_fingerprint_bundle(
              if requested_os and actual_os not in requested_os:
                  raise ValueError("Profile OS changed; regenerating its fingerprint")
              if _fingerprint_gpu_matches_ua(fp):
@@ -935,16 +972,18 @@ diff --git a/app/core/camoufox_profile_fingerprint.py b/app/core/camoufox_profil
                  return (
                      fp,
                      overrides,
-@@ -192,6 +255,8 @@ def load_or_create_profile_fingerprint_bundle(
+@@ -191,7 +276,9 @@ def load_or_create_profile_fingerprint_bundle(
+         if _fingerprint_gpu_matches_ua(fp):
              break
          fp = _generate_fingerprint(window=window, os=os_payload)
-     overrides = _generate_stable_overrides()
+-    overrides = _generate_stable_overrides()
++    overrides = _generate_stable_overrides(profile_dir)
 +    overrides.update(_pin_random_choices(fp, overrides))
 +    _pin_window_position(fp)
      webgl_pair = _generate_webgl_pair(fp.navigator.userAgent)
      if webgl_pair:
          overrides["webgl_vendor"] = webgl_pair[0]
-@@ -201,9 +266,7 @@ def load_or_create_profile_fingerprint_bundle(
+@@ -201,9 +288,7 @@ def load_or_create_profile_fingerprint_bundle(
          "fingerprint": asdict(fp),
          "overrides": overrides,
      }
@@ -1990,7 +2029,40 @@ diff --git a/app/storage/db.py b/app/storage/db.py
          other = str(account.get("name") or "").strip()
          if other and _safe_profile_name(other).casefold() == storage_name.casefold():
              matches += 1
-@@ -385,6 +421,7 @@ def init_db() -> None:
+@@ -300,17 +336,27 @@ def cloud_profile_scope(server_url: str, team_id: str, profile_id: str) -> Dict[
+     return {"server_url": origin, "team_id": str(UUID(str(team_id))), "profile_id": str(UUID(str(profile_id)))}
+ 
+ 
+-def checked_profile_storage(name: str, scope: Optional[Dict[str, str]] = None) -> Path:
+-    """Cloud identity is immutable and never adopts a name-based local directory."""
++def profile_storage_to_read(name: str, scope: Optional[Dict[str, str]] = None) -> Path:
++    """Where the files of a profile are, for reading only.
++
++    Hundreds of profiles are looked through before one opens. The checked functions compare every name with
++    every other: with a thousand profiles that took three seconds.
++    """
+     if scope is None:
+-        return checked_profile_dir_for_email(name)
++        return profile_dir_for_email(name)
+     import hashlib
+ 
+     identity = cloud_profile_scope(scope["server_url"], scope["team_id"], scope["profile_id"])
+-    identity_key = hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
++    return PROFILES_DIR / ".cloud" / hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
++
++
++def checked_profile_storage(name: str, scope: Optional[Dict[str, str]] = None) -> Path:
++    """Cloud identity is immutable and never adopts a name-based local directory."""
++    if scope is None:
++        return checked_profile_dir_for_email(name)
+     root = PROFILES_DIR.resolve()
+     # One bounded component avoids deep Chromium paths exceeding Windows limits.
+-    path = PROFILES_DIR / ".cloud" / identity_key
++    path = profile_storage_to_read(name, scope)
+     for candidate in (PROFILES_DIR, path.parent, path):
+         if candidate.is_symlink() or candidate.is_junction() or not candidate.resolve().is_relative_to(root):
+             raise ValueError("Cloud profile storage must not contain filesystem links or escape its workspace")
+@@ -385,6 +431,7 @@ def init_db() -> None:
      Initialize JSON storage.
      """
      _ensure_storage()
@@ -1998,7 +2070,7 @@ diff --git a/app/storage/db.py b/app/storage/db.py
  
      # Seed sample scenario in filesystem storage if none exist
      if not any(SCENARIOS_DIR.glob("*.json")):
-@@ -416,8 +453,13 @@ def _load_accounts_raw(*, strict: bool = False) -> List[Dict]:
+@@ -416,8 +463,13 @@ def _load_accounts_raw(*, strict: bool = False) -> List[Dict]:
              return []
  
  
@@ -2013,7 +2085,7 @@ diff --git a/app/storage/db.py b/app/storage/db.py
      _atomic_write_text(ACCOUNTS_FILE, payload, encoding="utf-8")
  
  
-@@ -442,16 +484,26 @@ def _normalize_account(payload: Dict[str, Any]) -> Dict[str, Any]:
+@@ -442,16 +494,26 @@ def _normalize_account(payload: Dict[str, Any]) -> Dict[str, Any]:
  
  @_serialized_write
  def db_add_account(account: Dict[str, Any]) -> Dict[str, Any]:
@@ -2047,7 +2119,7 @@ diff --git a/app/storage/db.py b/app/storage/db.py
  
  
  def db_get_accounts() -> List[Dict[str, Any]]:
-@@ -530,6 +582,26 @@ def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
+@@ -530,6 +592,26 @@ def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
          if renamed:
              new_profile.rename(old_profile)
          raise
@@ -2211,7 +2283,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
  from app.core.proxy_utils import proxy_display_address
 -from app.storage.db import db_get_accounts, db_get_scenarios, db_get_setting
 +from app.storage import profile_history
-+from app.storage.db import checked_profile_storage, db_get_accounts, db_get_scenarios, db_get_setting
++from app.storage.db import profile_storage_to_read, db_get_accounts, db_get_scenarios, db_get_setting
  from app.services.server_client import ServerClient, ServerClientError, server_enabled, get_server_session
  from app.ui.bridge.models import DictListModel
  from app.ui.bridge.background import BackgroundRead
@@ -2254,7 +2326,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
 +        for account in accounts:
 +            name = str(account.get("name") or "")
 +            try:
-+                folders[name] = checked_profile_storage(name, account.get("_storage_scope"))
++                folders[name] = profile_storage_to_read(name, account.get("_storage_scope"))
 +            except (OSError, ValueError):
 +                continue
 +        allowed = set(SharedIpBridge._allowed())
@@ -5014,4 +5086,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.11"
++APP_VERSION = "0.10.12"

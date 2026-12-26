@@ -27,7 +27,7 @@ WorkspaceDialog {
                 Text { required property var modelData; width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 13; text: language.shown(modelData.name, language.current) + ", " + language.shown(modelData.when, language.current) }
             }
         }
-        Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; text: qsTr("If both are accounts of one site, it can link them. Nothing has been opened yet.") }
+        Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; text: root.asked.direct ? qsTr("The profile has no proxy, so sites see the address of this computer. For accounts of one site give each profile its own proxy. Nothing has been opened yet.") : qsTr("If both are accounts of one site, it can link them. Nothing has been opened yet.") }
         PrimaryButton {
             objectName: "sharedIpChange"
             readonly property string proxy: ipChangeBridge.revision >= 0 && root.asked.name ? ipChangeBridge.proxyOf(root.asked.name) : ""
@@ -36,7 +36,12 @@ WorkspaceDialog {
             text: running ? qsTr("Changing IP...") : qsTr("Change IP and open")
             onClicked: ipChangeBridge.change(proxy)
         }
-        PlainCheckBox { id: remember; objectName: "sharedIpRemember"; width: parent.width; text: qsTr("Do not ask about this IP again") }
+        PrimaryButton {
+            objectName: "sharedIpChooseProxy"
+            visible: !!root.asked.direct && profilesBridge.canManage; secondary: true; icon: "settings"; text: qsTr("Choose a proxy")
+            onClicked: { root.answered = true; sharedIpBridge.chooseProxy() }
+        }
+        PlainCheckBox { id: remember; objectName: "sharedIpRemember"; visible: !root.asked.direct; width: parent.width; text: qsTr("Do not ask about this IP again") }
     }
     footer: DialogActions {
         acceptText: qsTr("Open anyway"); cancelText: qsTr("Do not open")

@@ -131,10 +131,32 @@ def _pin_window_position(fp: Fingerprint) -> bool:
     return True
 
 
-def _generate_stable_overrides() -> Dict[str, int]:
+def _spacing(seed: int) -> float:
+    """The share of the largest letter spacing (0.1 px) that Camoufox makes of a seed; checked against its measured text."""
+    return ((seed * 1103515245 + 12345) & 0x7FFFFFFF) / 2 ** 31
+
+
+def _spacing_seed(profile_dir: Path) -> int:
+    """A seed whose spacing is far from those of the other profiles here.
+
+    Canvas text of Camoufox differs only by this spacing, and the browser rounds it so coarsely that
+    short text has about nineteen drawings. Random seeds gave two profiles the same one too often.
+    """
+    taken = []
+    for path in Path(profile_dir).parent.glob(f"*/{_FINGERPRINT_FILE}"):
+        try:
+            taken.append(_spacing(int(json.loads(path.read_text(encoding="utf-8"))["overrides"]["fonts:spacing_seed"])))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    # The farthest of some random ones: always the farthest of all would be the same on every computer.
+    return max((random.randint(1, 1_073_741_823) for _ in range(40)),
+               key=lambda seed: min((abs(_spacing(seed) - other) for other in taken), default=0))
+
+
+def _generate_stable_overrides(profile_dir: Path) -> Dict[str, int]:
     return {
         "window.history.length": random.randint(1, 5),
-        "fonts:spacing_seed": random.randint(0, 1_073_741_823),
+        "fonts:spacing_seed": _spacing_seed(profile_dir),
         "canvas:aaOffset": random.randint(-50, 50),
         "audio:seed": random.randint(1, 4_294_967_295),
     }
@@ -254,7 +276,7 @@ def load_or_create_profile_fingerprint_bundle(
         if _fingerprint_gpu_matches_ua(fp):
             break
         fp = _generate_fingerprint(window=window, os=os_payload)
-    overrides = _generate_stable_overrides()
+    overrides = _generate_stable_overrides(profile_dir)
     overrides.update(_pin_random_choices(fp, overrides))
     _pin_window_position(fp)
     webgl_pair = _generate_webgl_pair(fp.navigator.userAgent)

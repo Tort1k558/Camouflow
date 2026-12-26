@@ -6,10 +6,17 @@ build attached.
 
 ## Unreleased
 
-## 0.10.11 - 2026-12-26
+## 0.10.12 - 2026-12-26
 
-Errors and team activity in plain words.
+Fewer ways for sites to link your profiles, errors in plain words, and no freeze with many profiles.
 
+- **Opening a profile no longer freezes the window when there are many.** With a thousand profiles it took six seconds since 0.10.8.
+- **The question about a shared IP covers profiles without a proxy.** They all show sites the address of your computer, the most common way
+  to get accounts linked. It asks once. This address is compared on your computer only and never sent to the server of a team.
+- **New Camoufox profiles draw canvas text differently from the others on the computer** far more often. The browser knows only about
+  nineteen drawings of a short text; they were drawn by lot, now a new profile takes one that is far from the rest. Existing profiles
+  do not change.
+- The question about a profile without a proxy has a button to choose one: the profile is not opened and its settings appear.
 - **Errors in words.** Instead of "net::ERR_PROXY_CONNECTION_FAILED" or "Timeout 15000ms exceeded" the program says what happened: the proxy
   does not answer, the element is covered or was not found. The technical text stays in the details of the run.
 - "Wait up to" of a step now limits the action, too. A covered button could hold a scenario for a minute.

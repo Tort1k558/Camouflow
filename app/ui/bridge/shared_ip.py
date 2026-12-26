@@ -15,7 +15,7 @@ from collections import deque
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
-from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
 from app.storage import db, profile_history
 from app.storage.db import db_get_setting, db_set_setting
@@ -33,6 +33,7 @@ def ago(seconds: float) -> str:
 
 class SharedIpBridge(QObject):
     changed = pyqtSignal()
+    settingsWanted = pyqtSignal(str)
     _ask = pyqtSignal(object)
     _drop = pyqtSignal(object)
     _render = pyqtSignal(str)
@@ -56,7 +57,7 @@ class SharedIpBridge(QObject):
 
     @pyqtProperty("QVariant", notify=changed)
     def question(self) -> Dict[str, Any]:
-        return {key: self._waiting[0][key] for key in ("name", "exit", "others")} if self._waiting else {}
+        return {key: self._waiting[0][key] for key in ("name", "exit", "others", "direct")} if self._waiting else {}
 
     @staticmethod
     def _allowed() -> List[str]:
@@ -72,7 +73,7 @@ class SharedIpBridge(QObject):
             other = str(row.get("name") or "")
             if other and other != name:
                 try:
-                    folders[other] = db.checked_profile_storage(other, row.get("_storage_scope"))
+                    folders[other] = db.profile_storage_to_read(other, row.get("_storage_scope"))
                 except (OSError, ValueError):
                     continue
         return folders
@@ -107,6 +108,9 @@ class SharedIpBridge(QObject):
 
     def watch(self, name: str, browser: Any, stopped: threading.Event, many: bool, client: Any = None, profile_id: str = "") -> None:
         folders = self._folders(name)  # here, in the thread of the window
+        direct = not getattr(browser, "_proxy_config", True)
+        if direct:
+            client = None  # the address of a person's own computer is compared here and told to nobody
         if client:
             def opened() -> None:
                 service = getattr(browser, "_proxy_service", None)
@@ -140,9 +144,9 @@ class SharedIpBridge(QObject):
                 return True
             browser.exit_shared_with = ", ".join(row["name"] for row in others[:5])
             if many or not self.enabled or ip in self._allowed():
-                self._render.emit(name if many else "")
+                self._render.emit(name if many and not direct else "")  # many without a proxy would all say the same
                 return True
-            asked = {"name": name, "exit": exit_seen, "ip": ip, "others": others[:6], "answer": None}
+            asked = {"name": name, "exit": exit_seen, "ip": ip, "others": others[:6], "direct": direct, "answer": None}
             self._ask.emit(asked)
             while asked["answer"] is None:
                 if stopped.is_set():
@@ -183,12 +187,33 @@ class SharedIpBridge(QObject):
             self._waiting.remove(asked)
             self.changed.emit()
 
+    @pyqtSlot()
+    def chooseProxy(self) -> None:  # noqa: N802
+        """Do not open the profile; show its settings as soon as it is free, because an open one cannot be changed."""
+        if not self._waiting:
+            return
+        name, tries = self._waiting[0]["name"], [100]
+        self.answer(False, False)
+        self._state.setPage("Profiles")
+        timer = QTimer(self)
+
+        def look() -> None:
+            tries[0] -= 1
+            free = name not in self._profiles._live_browsers
+            if free or tries[0] <= 0:
+                timer.stop()
+                timer.deleteLater()
+                if free:
+                    self.settingsWanted.emit(name)
+        timer.timeout.connect(look)
+        timer.start(100)
+
     @pyqtSlot(bool, bool)
     def answer(self, opens: bool, remember: bool) -> None:
         if not self._waiting:
             return
         asked = self._waiting.popleft()
-        if opens and remember:
+        if opens and (remember or asked["direct"]):  # without a proxy the answer will not change next time
             db_set_setting(ALLOWED, json.dumps([*[ip for ip in self._allowed() if ip != asked["ip"]], asked["ip"]][-500:]))
             for other in [row for row in self._waiting if row["ip"] == asked["ip"]]:
                 self._waiting.remove(other)

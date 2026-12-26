@@ -18,7 +18,7 @@ def desk(tmp_path, monkeypatch):
     settings, told = {}, []
     monkeypatch.setattr(module, "db_get_setting", settings.get)
     monkeypatch.setattr(module, "db_set_setting", settings.__setitem__)
-    monkeypatch.setattr(module.db, "checked_profile_storage", lambda name, scope: tmp_path / name)
+    monkeypatch.setattr(module.db, "profile_storage_to_read", lambda name, scope: tmp_path / name)
     H.write(tmp_path / "Fox", "open", exit=HERE)
     H.write(tmp_path / "Far", "open", exit="PL \u00b7 203.0.113.9")
     H.write(tmp_path / "Shop", "open", exit=HERE)
@@ -47,7 +47,7 @@ def open_it(desk, answer=None, remember=False, many=False, seen=HERE, stop=False
 
 def test_it_asks_and_obeys(desk):
     opened, asked, shared = open_it(desk, answer=False)
-    assert not opened and shared == "Fox" and asked == [{"name": "Shop", "exit": HERE, "others": [{"name": "Fox", "when": "less than an hour ago"}]}]
+    assert not opened and shared == "Fox" and asked == [{"name": "Shop", "exit": HERE, "others": [{"name": "Fox", "when": "less than an hour ago"}], "direct": False}]
     assert open_it(desk, answer=True)[0] and len(open_it(desk, answer=True, remember=True)[1]) == 1
     opened, asked, shared = open_it(desk)
     assert opened and asked == [] and shared == "Fox"  # remembered, but still marked
@@ -129,3 +129,52 @@ def test_an_older_or_slow_server_does_not_stop_the_start(desk, monkeypatch):
     monkeypatch.setattr(module, "TEAM_SECONDS", 0.05)
     started = time.monotonic()
     assert in_a_team(desk, SimpleNamespace(session=None, exit_used_by=lambda *_: time.sleep(0.4) or [], tell_exit=fail)) == "" and time.monotonic() - started < 2
+
+
+def test_without_a_proxy_it_asks_once_and_tells_nobody(desk):
+    def refuse(*_):
+        raise AssertionError("the address of the computer left it")
+    client = SimpleNamespace(session=None, exit_used_by=refuse, tell_exit=refuse)
+
+    def start(many=False):
+        browser, asked = SimpleNamespace(_proxy_config=None, add_ready_callback=refuse), []
+        desk.bridge.watch("Shop", browser, threading.Event(), many, client, "id1")
+
+        async def run():
+            task = asyncio.create_task(browser.before_opening(HERE))
+            for _ in range(100):
+                await asyncio.sleep(0.01)
+                if desk.bridge.question and not asked:
+                    asked.append(desk.bridge.question)
+                    desk.bridge.answer(True, False)
+                if task.done():
+                    break
+            return await task
+        return asyncio.run(run()), asked, browser.exit_shared_with
+    assert start(many=True) == (True, [], "Fox") and desk.told == []
+    opened, asked, _ = start()
+    assert opened and asked[0]["direct"] is True and asked[0]["others"][0]["name"] == "Fox"
+    assert start() == (True, [], "Fox")  # not asked again, still marked
+
+
+def test_choosing_a_proxy_waits_until_the_profile_is_free(desk):
+    from PyQt6.QtCore import QCoreApplication
+    app = QCoreApplication.instance() or QCoreApplication([])
+    pages, wanted, live = [], [], desk.bridge._profiles._live_browsers
+    desk.bridge._state.setPage = pages.append
+    desk.bridge.settingsWanted.connect(wanted.append)
+    asked = {"name": "Shop", "exit": HERE, "ip": "203.0.113.2", "others": [], "direct": True, "answer": None}
+    live["Shop"] = object()
+    desk.bridge._add(asked)
+    desk.bridge.chooseProxy()
+
+    def wait(seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            app.processEvents()
+            time.sleep(0.01)
+    wait(0.3)
+    assert asked["answer"] is False and pages == ["Profiles"] and wanted == [] and not desk.settings
+    live.clear()
+    wait(0.3)
+    assert wanted == ["Shop"]

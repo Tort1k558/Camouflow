@@ -9,7 +9,7 @@ from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
 from app.core.proxy_utils import proxy_display_address
 from app.storage import profile_history
-from app.storage.db import checked_profile_storage, db_get_accounts, db_get_scenarios, db_get_setting
+from app.storage.db import profile_storage_to_read, db_get_accounts, db_get_scenarios, db_get_setting
 from app.services.server_client import ServerClient, ServerClientError, server_enabled, get_server_session
 from app.ui.bridge.models import DictListModel
 from app.ui.bridge.background import BackgroundRead
@@ -145,7 +145,7 @@ class DashboardBridge(QObject):
         for account in accounts:
             name = str(account.get("name") or "")
             try:
-                folders[name] = checked_profile_storage(name, account.get("_storage_scope"))
+                folders[name] = profile_storage_to_read(name, account.get("_storage_scope"))
             except (OSError, ValueError):
                 continue
         allowed = set(SharedIpBridge._allowed())

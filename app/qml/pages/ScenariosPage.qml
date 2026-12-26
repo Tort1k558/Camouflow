@@ -677,6 +677,7 @@ Item {
             onTriggered: scenariosBridge.deleteLink(linkMenu.sourceRow, linkMenu.targetRow, linkMenu.kind)
         }
     }
-    Timer { id: fitTimer; interval: 50; onTriggered: { scenariosBridge.setColumns(Math.floor((actionCanvas.width - 20) / 270)); Qt.callLater(actionCanvas.fitView) } }  // when the cards have their size
+    Timer { id: fitTimer; interval: 50; onTriggered: { scenariosBridge.setColumns(Math.floor((actionCanvas.width - 20) / 270)); fitAgain.restart() } }  // when the cards have their size
+    Timer { id: fitAgain; interval: 1; onTriggered: actionCanvas.fitView() }  // a timer ends with the page, a delayed call does not
     Component.onCompleted: { root.lastCanvasScenarioName = scenariosBridge.selectedName; root.reloadStepEditor(); fitTimer.start() }
 }

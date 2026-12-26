@@ -29,6 +29,8 @@ def rows_of(events: list) -> list:
         before, after = str(event.get("before") or ""), str(event.get("after") or "")
         if kind == "open":
             after = str(event.get("exit") or "") or ("Address unknown" if event.get("proxy") else "Without a proxy")
+            if event.get("exit") and event.get("proxy") is False:
+                after += ", without a proxy"
         elif kind == "exit":
             after = str(event.get("exit") or "")
         elif kind == "close":
@@ -63,7 +65,7 @@ class HistoryBridge(QObject):
             histories = {}
             for other, scope in accounts:
                 try:
-                    histories[other] = profile_history.read(db.checked_profile_storage(other, scope))
+                    histories[other] = profile_history.read(db.profile_storage_to_read(other, scope))
                 except (OSError, ValueError):
                     continue
             events = histories.pop(name, [])

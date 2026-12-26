@@ -70,7 +70,7 @@ Flickable {
                     Text { text: qsTr("Ask when another profile had the same IP"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     PlainCheckBox { objectName: "sharedIpEnabled"; checked: sharedIpBridge.enabled; onToggled: sharedIpBridge.setEnabled(checked) }
                 }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Before a profile opens, CamouFlow looks whether sites have seen its IP from another of your profiles in the last 30 days. Only for profiles with a proxy.") }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Before a profile opens, CamouFlow looks whether sites have seen its IP from another of your profiles in the last 30 days. Profiles without a proxy are asked about once.") }
             }
         }
 
