@@ -1,24 +1,11 @@
-"""A checkbox that was missed is tried again, and a failure is never reported as success."""
+"""The mouse travels to the element, buttons are held, and the driver's own methods are used."""
 import asyncio
+import math
+from types import SimpleNamespace
 
 import pytest
 
 from app.core import page_actions
-
-
-class Box:
-    def __init__(self, misses, now=False):
-        self.misses, self.now, self.calls = misses, now, []
-
-    async def set_checked(self, checked, **options):
-        self.calls.append((checked, options))
-        if self.misses:
-            self.misses -= 1
-        else:
-            self.now = checked
-
-    async def is_checked(self):
-        return self.now
 
 
 @pytest.fixture(autouse=True)
@@ -28,102 +15,128 @@ def quick(monkeypatch):
     monkeypatch.setattr(page_actions.asyncio, "sleep", sleep)
 
 
-@pytest.mark.parametrize("misses, wanted, before", [(0, True, False), (1, True, False), (2, False, True)])
-def test_a_miss_is_repeated(misses, wanted, before):
-    box = Box(misses, before)
-    asyncio.run(page_actions.set_checked(box, wanted, timeout=5))
-    assert box.now is wanted and box.calls == [(wanted, {"timeout": 5})] * (misses + 1)
+class Raw:
+    """The driver's object. Its public wrapper has methods that must not be called."""
 
+    def __init__(self, box=(300, 200, 160, 40), one_box=True, checked=False, misses=0, covered=False):
+        self.box, self.one_box, self.checked, self.misses, self.covered, self.log, self.moves = box, one_box, checked, misses, covered, [], []
 
-def test_a_checkbox_that_cannot_be_changed_is_an_error():
-    with pytest.raises(RuntimeError, match="did not change"):
-        asyncio.run(page_actions.set_checked(Box(9), True))
+    async def scroll_into_view_if_needed(self, **_):
+        self.log.append("scroll")
 
-
-class Button:
-    """A humanized locator; `results` says for every click whether it missed, or raises."""
-
-    def __init__(self, *results, humanized=True):
-        self.results, self.clicks, self.aims = list(results), [], 0
-        self.page = type("Page", (), {"_original": 1} if humanized else {})()
-
-    async def evaluate_handle(self, *_, **__):
-        self.aims += 1
-        return self
-
-    async def click(self, **options):
-        self.clicks.append(options)
+    async def bounding_box(self, **_):
+        return dict(zip(("x", "y", "width", "height"), self.box)) if self.box else None
 
     async def evaluate(self, _):
-        result = self.results.pop(0)
-        if isinstance(result, Exception):
-            raise result
-        return result
+        return self.one_box
+
+    async def click(self, **options):
+        if self.covered:
+            raise RuntimeError("covered")
+        self.log.append(("click", options))
+        if self.misses:
+            self.misses -= 1
+        else:
+            self.checked = not self.checked
+
+    async def is_checked(self, **_):
+        return self.checked
+
+    async def set_checked(self, value, **_):
+        self.log.append("set_checked")
+        self.checked = value
+
+    async def fill(self, value, **options):
+        self.log.append(("fill", value, options))
+
+    async def press(self, key, **options):
+        self.log.append(("press", key, options))
+
+    async def select_option(self, value, **options):
+        self.log.append(("select", value, options))
 
 
-@pytest.mark.parametrize("results, clicks", [([False], 1), ([True, False], 2), ([RuntimeError("page was replaced")], 1)])
-def test_only_a_missed_click_is_repeated(results, clicks):
-    button = Button(*results)
-    asyncio.run(page_actions.click(button, timeout=5))
-    assert button.clicks == [{"timeout": 5}] * clicks
+class Thing:
+    pass
 
 
-def test_a_button_that_keeps_moving_is_an_error():
-    with pytest.raises(RuntimeError, match="moved away"):
-        asyncio.run(page_actions.click(Button(True, True, True)))
+def element(raw, itself=False):
+    async def move(x, y):
+        raw.moves.append((x, y))
+    page, context, locator = Thing(), Thing(), Thing()
+    page._impl_obj, context._impl_obj = Thing(), Thing()
+    page._impl_obj.mouse, page.context = SimpleNamespace(move=move), context
+    locator._impl_obj, locator.page = raw, page
+    if itself:
+        page_actions.moves_by_itself(context)
+    return locator
 
 
-def test_other_browsers_are_left_to_the_driver():
-    button = Button(humanized=False)
-    asyncio.run(page_actions.click(button, button="right"))
-    assert button.clicks == [{"button": "right"}] and button.aims == 0
+def test_the_mouse_arrives_where_the_button_is_pressed():
+    raw = Raw()
+    asyncio.run(page_actions.click(element(raw), timeout=5, button="right"))
+    (scroll, (name, options)) = raw.log
+    x, y = options["position"]["x"], options["position"]["y"]
+    assert (scroll, name, options["timeout"], options["button"]) == ("scroll", "click", 5, "right") and 45 <= options["delay"] <= 170
+    assert abs(x - 80) <= 14 and abs(y - 20) <= 6 and raw.moves[-1] == pytest.approx((300 + x, 200 + y)) and len(raw.moves) >= 6
 
 
-class Field(Button):
-    def __init__(self, *arrived, humanized=True):
-        super().__init__(humanized=humanized)
-        self.arrived, self.filled = list(arrived), 0
-
-    async def fill(self, value, **_):
-        self.filled += 1
-
-    async def input_value(self, **_):
-        result = self.arrived.pop(0)
-        if isinstance(result, Exception):
-            raise result
-        return result
+@pytest.mark.parametrize("raw, moved", [(Raw(one_box=False), True), (Raw(box=(5, 5, 8, 8)), True), (Raw(box=None), False)])
+def test_small_and_wrapped_elements_are_clicked_in_the_middle(raw, moved):
+    asyncio.run(page_actions.click(element(raw)))
+    assert "position" not in raw.log[-1][1] and bool(raw.moves) is moved
 
 
-@pytest.mark.parametrize("arrived, times", [(["+7 (900)"], 1), (["", "text"], 2), ([RuntimeError("not a field")], 1)])
-def test_text_that_went_nowhere_is_typed_again(arrived, times):
-    field = Field(*arrived)
-    asyncio.run(page_actions.fill(field, "text"))
-    assert field.filled == times
+def test_a_browser_that_moves_the_mouse_itself_is_left_to_it():
+    raw = Raw()
+    asyncio.run(page_actions.click(element(raw, itself=True)))
+    assert raw.moves == [] and raw.log[-1][1]["position"]
 
 
-def test_empty_text_and_failures():
-    field = Field()
-    asyncio.run(page_actions.fill(field, ""))
-    assert field.filled == 1
-    with pytest.raises(RuntimeError, match="did not arrive"):
-        asyncio.run(page_actions.fill(Field("", "", ""), "text"))
+def test_the_choice_of_the_scenario_is_kept():
+    raw = Raw()
+    asyncio.run(page_actions.click(element(raw), delay=700, position={"x": 1, "y": 2}))
+    assert raw.log == [("click", {"delay": 700, "position": {"x": 1, "y": 2}})]
 
 
-@pytest.mark.parametrize("focused, expected", [(True, ["Enter"]), (False, ["focus", "Enter"])])
-def test_a_key_goes_to_the_element(focused, expected):
-    log = []
+@pytest.mark.parametrize("start, end", [((0, 0), (900, 500)), ((400, 300), (395, 310)), ((700, 90), (20, 640))])
+def test_the_way(start, end):
+    points = page_actions.way(start, end)
+    distance = math.dist(start, end)
+    assert points[-1][:2] == pytest.approx(end) and 0.05 < sum(p[2] for p in points) < 1.3
+    assert all(min(math.dist(p[:2], start), math.dist(p[:2], end)) <= distance * 1.05 + 2 for p in points)
+    assert page_actions.way(end, end) == []
 
-    class Input:
-        page = type("Page", (), {})()
 
-        async def evaluate(self, *_, **__):
-            return focused
+@pytest.mark.parametrize("wanted, before, misses, clicks", [(True, False, 0, 1), (True, False, 1, 2), (False, True, 0, 1), (True, True, 0, 0)])
+def test_a_missed_checkbox_is_tried_again(wanted, before, misses, clicks):
+    raw = Raw(checked=before, misses=misses)
+    asyncio.run(page_actions.set_checked(element(raw), wanted, timeout=5))
+    assert raw.checked is wanted and sum(entry[0] == "click" for entry in raw.log if entry != "scroll") == clicks
 
-        async def focus(self, **_):
-            log.append("focus")
 
-    async def keyboard(key):
-        log.append(key)
-    Input.page._original = type("Original", (), {"keyboard_press": staticmethod(keyboard)})()
-    asyncio.run(page_actions.press(Input(), "Enter", timeout=5))
-    assert log == expected
+def test_a_checkbox_that_cannot_be_changed_is_an_error_and_a_covered_one_is_set():
+    with pytest.raises(RuntimeError, match="did not change"):
+        asyncio.run(page_actions.set_checked(element(Raw(misses=9)), True))
+    raw = Raw(covered=True)
+    asyncio.run(page_actions.set_checked(element(raw), True))
+    assert raw.checked and "set_checked" in raw.log
+
+
+def test_the_methods_of_cloakbrowser_are_never_used():
+    """They find an element by its selector on the main page and forget the frame."""
+    raw = Raw()
+    locator = element(raw)
+    asyncio.run(page_actions.fill(locator, "text", timeout=5))
+    asyncio.run(page_actions.press(locator, "Enter", timeout=5))
+    asyncio.run(page_actions.select_option(locator, "two", timeout=5))
+    assert raw.log[0] == ("fill", "text", {"timeout": 5}) and raw.log[1][:2] == ("press", "Enter") and raw.log[1][2]["delay"] >= 45 and raw.log[2] == ("select", "two", {"timeout": 5})
+
+
+def test_no_other_module_calls_the_replaced_methods():
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "app"
+    found = [f"{path.name}: {match[0]}" for folder in ("core", "services") for path in (root / folder).rglob("*.py") if path.name != "page_actions.py"
+             for match in re.finditer(r"\b(?:element|locator|field)\.(?:click|fill|type|press|check|uncheck|set_checked|select_option|hover|dblclick)\(", path.read_text(encoding="utf-8-sig"))]
+    assert found == ['browser_interface.py: element.fill(', 'browser_interface.py: element.type(']  # the part for objects without a page

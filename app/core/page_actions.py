@@ -1,106 +1,131 @@
-"""Page actions whose result is checked."""
+"""Mouse and keyboard as a person uses them, the same in all browsers.
+
+The driver alone jumps to an element and presses it for no time at all; a page sees both. Here the mouse
+travels to the element and buttons are held down. The press itself is left to the driver, which makes sure
+that the element is visible, stands still, and is not covered, also inside frames.
+
+CloakBrowser replaces the methods of locators by its own. Those look an element up by its selector on the main
+page and forget the frame it belongs to: a click meant for a button in a frame pressed another one outside.
+So its methods are not used.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import math
 import random
-from typing import Any
+import weakref
+from typing import Any, Dict, List, Optional, Tuple
 
 ATTEMPTS = 3
-FOCUSED = "element => { const active = element.getRootNode().activeElement; return active === element || element.contains(active); }"
-# Where the button went down, compared with the place of the element at that moment. The answer lives in a
-# handle of the program; nothing is added to the page.
-AIM = """element => {
-    const state = {missed: false}, view = element.ownerDocument.defaultView;
-    const down = event => {
-        view.removeEventListener('mousedown', down, true);
-        const box = element.getBoundingClientRect();
-        const inside = event.clientX >= box.left - 1 && event.clientX <= box.right + 1 && event.clientY >= box.top - 1 && event.clientY <= box.bottom + 1;
-        state.missed = !inside && !event.composedPath().includes(element);
-        state.done = true;
-    };
-    view.addEventListener('mousedown', down, true);
-    state.forget = () => view.removeEventListener('mousedown', down, true);
-    return state;
-}"""
+_ONE_BOX = "element => element.getClientRects().length === 1"
+_places: "weakref.WeakKeyDictionary[Any, Tuple[float, float]]" = weakref.WeakKeyDictionary()
+_own_movement: "weakref.WeakSet[Any]" = weakref.WeakSet()
 
 
-def _humanized(locator: Any) -> bool:
-    """CloakBrowser replaces the mouse of its pages; other browsers let the driver check the target."""
-    return hasattr(getattr(locator, "page", None), "_original")
+def native(item: Any) -> Any:
+    """The driver's own object under a locator or a page, without the methods that CloakBrowser puts on top."""
+    return getattr(item, "_impl_obj", item)
+
+
+def moves_by_itself(context: Any) -> None:
+    """Camoufox draws the way of the mouse inside the browser."""
+    _own_movement.add(native(context))
+
+
+def hold() -> float:
+    """How long a key or a button stays down, in milliseconds."""
+    return min(170.0, max(45.0, random.gauss(88, 22)))
+
+
+def way(start: Tuple[float, float], end: Tuple[float, float]) -> List[Tuple[float, float, float]]:
+    """Points of a slightly bent way with pauses in seconds: quick in the middle, slow at the end."""
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    distance = math.hypot(dx, dy)
+    if distance < 2:
+        return []
+    count = max(6, min(38, int(distance / 14) + 5))
+    seconds = min(0.65, 0.13 + distance / 2600) * random.uniform(0.85, 1.25)
+    bend = random.uniform(-0.13, 0.13) * distance
+    across = (-dy / distance * bend, dx / distance * bend)
+    points = []
+    for number in range(1, count + 1):
+        part = number / count
+        eased = part * part * (3 - 2 * part)
+        side = math.sin(math.pi * eased)
+        shake = 0 if number == count else random.uniform(-0.6, 0.6)
+        points.append((start[0] + dx * eased + across[0] * side + shake, start[1] + dy * eased + across[1] * side + shake,
+                       seconds / count * random.uniform(0.6, 1.4)))
+    return points
+
+
+async def _aim(locator: Any, options: Dict[str, Any]) -> Optional[Dict[str, float]]:
+    """Bring the mouse to the element. Returns the point inside it, or None for its middle."""
+    raw, timeout = native(locator), options.get("timeout")
+    await raw.scroll_into_view_if_needed(timeout=timeout)
+    box = await raw.bounding_box(timeout=timeout)
+    if not box or box["width"] < 1 or box["height"] < 1:
+        return None
+    middle, point = (box["width"] / 2, box["height"] / 2), None
+    if box["width"] >= 12 and box["height"] >= 12 and await raw.evaluate(_ONE_BOX):  # a wrapped link has its middle elsewhere
+        aside = (min(box["width"] * 0.18, 14), min(box["height"] * 0.18, 6))
+        middle = (middle[0] + random.uniform(-aside[0], aside[0]), middle[1] + random.uniform(-aside[1], aside[1]))
+        point = {"x": middle[0], "y": middle[1]}
+    page = native(locator.page)
+    end = (box["x"] + middle[0], box["y"] + middle[1])
+    if native(locator.page.context) not in _own_movement:
+        start = _places.get(page) or (random.uniform(80, 700), random.uniform(60, 420))
+        for x, y, pause in way(start, end):
+            await page.mouse.move(x, y)
+            await asyncio.sleep(pause)
+        await asyncio.sleep(random.uniform(0.03, 0.11))
+    _places[page] = end
+    return point
 
 
 async def click(locator: Any, **options: Any) -> None:
-    """Click and make sure that the click went to the element.
-
-    Only a click seen outside the element is repeated: a second press of a button that did get the
-    first one could buy or send something twice.
-    """
-    if not _humanized(locator):
-        await locator.click(**options)
-        return
-    for _ in range(ATTEMPTS):
+    """Move to the element and click it once."""
+    raw = native(locator)
+    if raw is not locator and not {"position", "force"} & set(options):
         try:
-            aim = await locator.evaluate_handle(AIM, timeout=options.get("timeout", 30_000))
+            point = await _aim(locator, options)
         except Exception:
-            aim = None  # the click itself explains what is wrong
-        await locator.click(**options)
-        if aim is None:
-            return
-        try:
-            missed = await asyncio.wait_for(aim.evaluate("state => { state.forget(); return state.missed; }"), 3)
-        except Exception:
-            return  # the click has opened another page
-        if not missed:
-            return
-        await asyncio.sleep(0.2)
-    raise RuntimeError("The element moved away from the mouse")
+            point = None  # the click itself explains what is wrong
+        if point is not None:
+            options["position"] = point
+    options.setdefault("delay", hold())
+    await raw.click(**options)
 
 
 async def fill(locator: Any, value: str, **options: Any) -> None:
-    """Replace the text of a field and make sure that something has arrived.
-
-    The humanized keyboard first clicks the field; after a miss the text goes nowhere. A field may
-    change what is typed, a phone number for example, so only an empty one counts as a failure.
-    """
-    for _ in range(ATTEMPTS):
-        await locator.fill(value, **options)
-        if not value or not _humanized(locator):
-            return
-        try:
-            if await locator.input_value(timeout=3000):
-                return
-        except Exception:
-            return  # not an ordinary field, or the page has moved on
-    raise RuntimeError("The text did not arrive in the field")
+    """Set the text of a field at once."""
+    await native(locator).fill(value, **options)
 
 
 async def press(locator: Any, key: str, **options: Any) -> None:
-    """Press a key in an element and make sure that the element has it.
+    """Press a key in an element."""
+    options.setdefault("delay", hold())
+    await native(locator).press(key, **options)
 
-    CloakBrowser clicks the element first. After a miss, Enter would go to the page and nothing would happen.
-    """
-    if not _humanized(locator):
-        await locator.press(key, **options)
-        return
-    timeout = options.get("timeout", 30_000)
-    if not await locator.evaluate(FOCUSED, timeout=timeout):
-        await locator.focus(timeout=timeout)
-        await asyncio.sleep(random.uniform(0.05, 0.15))
-    await locator.page._original.keyboard_press(key)
+
+async def select_option(locator: Any, value: str, **options: Any) -> None:
+    await native(locator).select_option(value=value, **options)
 
 
 async def set_checked(locator: Any, checked: bool, **options: Any) -> None:
-    """Set a checkbox and make sure that it is set.
-
-    The humanized mouse of CloakBrowser remembers where an element was and clicks there. When the page
-    moves meanwhile it misses a small checkbox and still reports success.
-    """
+    """Set a checkbox and make sure that it is set."""
+    raw = native(locator)
+    limit = {"timeout": options["timeout"]} if "timeout" in options else {}
     for _ in range(ATTEMPTS):
-        await locator.set_checked(checked, **options)
-        if await locator.is_checked() == checked:
+        if await raw.is_checked(**limit) == checked:
+            return
+        try:
+            await click(locator, **options)
+        except Exception:
+            await raw.set_checked(checked, **options)  # a covered box with a label of its own
+        await asyncio.sleep(0.05)
+        if await raw.is_checked(**limit) == checked:
             return
         await asyncio.sleep(0.2)
-        if await locator.is_checked() == checked:  # some pages change it a moment later
-            return
-    raise RuntimeError("The checkbox did not change")
+    if await raw.is_checked(**limit) != checked:  # some pages change it a moment later
+        raise RuntimeError("The checkbox did not change")

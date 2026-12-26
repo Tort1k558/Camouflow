@@ -15,7 +15,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import urlsplit
 
-from app.core.page_actions import click, fill, press, set_checked
+from app.core.page_actions import click, fill, press, select_option, set_checked
 from app.core.typing_text import type_text
 
 LOGGER = logging.getLogger(__name__)
@@ -239,7 +239,7 @@ class Follower:
         elif kind == "edit":
             await fill(element, action["value"], timeout=FIND_MS)
         elif kind == "choose":
-            await element.select_option(value=action["value"], timeout=FIND_MS)
+            await select_option(element, action["value"], timeout=FIND_MS)
         elif kind == "check":
             await set_checked(element, action["value"], timeout=FIND_MS)
         elif kind == "key":
@@ -432,7 +432,9 @@ class WindowSync:
         if item.get("kind") == "file":
             self._note("Chosen files are not copied. Choose them in each profile")
             return
-        if item["kind"] != "scroll":
+        # Firefox may tell about the last action of a page after the next page has come. That action has already
+        # led there; taken for a new one, it would hide the next address that the person types.
+        if item["kind"] != "scroll" and asyncio.current_task() not in self._old:
             self._acted = time.monotonic()
         self._current = frame.page
         places: List[str] = []

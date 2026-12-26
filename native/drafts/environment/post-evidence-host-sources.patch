@@ -1,15 +1,16 @@
 diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 --- a/app/core/browser_interface.py
 +++ b/app/core/browser_interface.py
-@@ -31,6 +31,7 @@ from .browser_lifecycle import BrowserLifecycleManager
+@@ -31,6 +31,8 @@ from .browser_lifecycle import BrowserLifecycleManager
  from .browser_proxy_service import BrowserProxyService
  from .locale_mapping import country_to_locale
  from .proxy_utils import LocalHttpProxyServer, LocalSocksProxyServer, parse_proxy
-+from .typing_text import type_text
++from .page_actions import fill, moves_by_itself, native
++from .typing_text import press_keys, type_text
  
  
  AsyncCamoufox = Any
-@@ -42,6 +43,13 @@ def _import_camoufox():
+@@ -42,6 +44,13 @@ def _import_camoufox():
      return imported
  
  
@@ -23,7 +24,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  BROWSER_ENGINE_CAMOUFOX = "camoufox"
  BROWSER_ENGINE_CLOAKBROWSER = "cloakbrowser"
  BROWSER_ENGINE_NATIVE = "native"
-@@ -58,6 +66,11 @@ def cloakbrowser_profile_dir(profile_dir: Path) -> Path:
+@@ -58,6 +67,11 @@ def cloakbrowser_profile_dir(profile_dir: Path) -> Path:
      return Path(profile_dir) / BROWSER_ENGINE_CLOAKBROWSER
  
  
@@ -35,7 +36,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  class BrowserInterface:
      """Browser/proxy interface that starts Camoufox or CloakBrowser and exposes a Playwright page."""
  
-@@ -74,8 +87,12 @@ class BrowserInterface:
+@@ -74,8 +88,12 @@ class BrowserInterface:
          browser_engine: Optional[str] = None,
          browser_settings: Optional[Dict[str, object]] = None,
          storage_scope: Optional[Dict[str, str]] = None,
@@ -48,7 +49,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.proxy = proxy
          self.keep_browser_open = keep_browser_open
          self.profile_root = (checked_profile_storage(self.profile_name, storage_scope)
-@@ -285,6 +302,13 @@ class BrowserInterface:
+@@ -285,6 +303,13 @@ class BrowserInterface:
          if not self.context or not self._storage_state_payload or self._storage_state_native:
              return
          payload = self._storage_state_payload
@@ -62,7 +63,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          cookies = payload.get("cookies")
          if isinstance(cookies, list) and cookies:
              try:
-@@ -312,6 +336,36 @@ class BrowserInterface:
+@@ -312,6 +337,36 @@ class BrowserInterface:
              finally:
                  if restore_page is not None:
                      await restore_page.close()
@@ -99,7 +100,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
      def _probe_proxy_endpoint(self) -> bool:
          return self._proxy_service.probe_endpoint()
-@@ -326,6 +380,10 @@ class BrowserInterface:
+@@ -326,6 +381,10 @@ class BrowserInterface:
          """Type text into an element character by character with small random delays."""
          if element is None:
              return
@@ -110,7 +111,16 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          humanize_raw = self._browser_settings.get("humanize", True)
          humanize_enabled = (
              humanize_raw
-@@ -341,10 +399,11 @@ class BrowserInterface:
+@@ -334,17 +393,19 @@ class BrowserInterface:
+         )
+         if not humanize_enabled:
+             if clear:
+-                await element.fill(text)
++                await fill(element, text)
+             else:
+-                await element.type(text)
++                await native(element).type(text)
+             return
          if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER and humanize_enabled:
              if not self.page.viewport_size:
                  raise RuntimeError("CloakBrowser humanization requires a fixed viewport. Set both window width and height in the profile/browser settings, or explicitly disable humanization.")
@@ -121,12 +131,13 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        if clear and hasattr(element, "page"):
 +            await type_text(element, text)
 +            return
-+        if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER:
-+            await (element.fill(text) if clear else element.type(text))
++        if hasattr(element, "page"):
++            await native(element).focus()
++            await press_keys(element.page, text, (0.05, 0.25))
              return
          if clear:
              try:
-@@ -389,7 +448,31 @@ class BrowserInterface:
+@@ -389,7 +450,31 @@ class BrowserInterface:
      def _detect_browser_timezone(self) -> Optional[str]:
          return self._proxy_service.detect_timezone()
  
@@ -158,7 +169,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self._last_native_close_report = None
          self._lifecycle.reset_for_start()
          self._storage_state_payload = self._load_storage_state_payload()
-@@ -402,7 +485,7 @@ class BrowserInterface:
+@@ -402,7 +487,7 @@ class BrowserInterface:
  
          if self._proxy_config:
              if not self._verify_proxy_connection():
@@ -167,7 +178,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
              if not self._detect_proxy_locale():
                  msg = f"Proxy locale detection failed for {self.profile_name}; browser launch aborted."
                  self.logger.error(msg)
-@@ -417,6 +500,8 @@ class BrowserInterface:
+@@ -417,6 +502,8 @@ class BrowserInterface:
              else:
                  await self._start_camoufox()
              await self._restore_storage_state()
@@ -176,13 +187,15 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -424,23 +509,87 @@ class BrowserInterface:
+@@ -424,23 +511,89 @@ class BrowserInterface:
              self.page = self.context.pages[0]
          else:
              self.page = await self.context.new_page()
 +        if self.browser_engine == BROWSER_ENGINE_CAMOUFOX:
 +            from .ordinary_defaults import CAMOUFOX_SCRIPT
 +            await self.context.add_init_script(CAMOUFOX_SCRIPT)  # before any site is opened
++            if str(self._browser_settings.get("humanize", True)).lower() not in {"0", "false", "no", "off"}:
++                moves_by_itself(self.context)
          await self._apply_context_runtime_settings()
          self._attach_close_listeners()
 +        self._keep_downloads()
@@ -266,7 +279,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -458,8 +607,13 @@ class BrowserInterface:
+@@ -458,8 +611,13 @@ class BrowserInterface:
      async def _start_cloakbrowser(self) -> None:
          try:
              from cloakbrowser import launch_context_async, launch_persistent_context_async
@@ -280,7 +293,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,6 +632,7 @@ class BrowserInterface:
+@@ -478,6 +636,7 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -288,7 +301,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  persistent_kwargs.update(context_kwargs)
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
-@@ -494,15 +649,18 @@ class BrowserInterface:
+@@ -494,15 +653,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -309,7 +322,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +676,38 @@ class BrowserInterface:
+@@ -518,8 +680,38 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -350,7 +363,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +718,20 @@ class BrowserInterface:
+@@ -530,6 +722,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -371,7 +384,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +789,13 @@ class BrowserInterface:
+@@ -587,6 +793,13 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -873,7 +886,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
  import re
  from typing import Any, Dict, List, Optional, Tuple
  
-+from app.core.page_actions import click, press, set_checked
++from app.core.page_actions import click, press, select_option, set_checked
 +from app.core.typing_text import type_text
 +
  TEXT_IS_RE = re.compile(r"^([a-zA-Z][\w-]*):text-is\((.*)\)$", re.DOTALL)
@@ -932,7 +945,7 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
          await _settle(page)
          if _normalized_url(page.url) != _normalized_url(url_before):
              steps.append({"action": "wait_for_load_state", "state": "domcontentloaded"})
-@@ -224,15 +235,15 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
+@@ -224,23 +235,23 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
          sensitive = element.get("type") == "password"
          text = action["text"]
          if sensitive:
@@ -951,7 +964,8 @@ diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
              steps.append({"action": "press", "selector": selector, "value": "Enter"})
      elif name == "select_option":
          element = elements[action["index"]]
-@@ -240,7 +251,7 @@ async def execute_action(page, action: Dict[str, Any], elements: List[Dict[str,
+-        await page.locator(element["selector"]).select_option(action["value"], timeout=10000)
++        await select_option(page.locator(element["selector"]), action["value"], timeout=10000)
          steps.append({"action": "select_option", "selector": element["selector"], "value": action["value"]})
      elif name == "set_checked":
          element = elements[action["index"]]
@@ -1611,7 +1625,7 @@ diff --git a/app/services/steps/interaction.py b/app/services/steps/interaction.
 @@ -1,5 +1,7 @@
  from typing import Dict
  
-+from app.core.page_actions import click, press, set_checked
++from app.core.page_actions import click, press, select_option, set_checked
 +
  from .base import StepResult
  
@@ -1634,6 +1648,15 @@ diff --git a/app/services/steps/interaction.py b/app/services/steps/interaction.
          except Exception:
              pass
          await self._human_type(element, text, clear=bool(clear))
+@@ -36,7 +38,7 @@ class InteractionSteps:
+         element = await self._locate_element(step, wait=True)
+         if element is None:
+             return StepResult.stop("Element not found for selection")
+-        await element.select_option(value=self._apply_template(step.get("value", "")))
++        await select_option(element, self._apply_template(step.get("value", "")))
+         return StepResult.next()
+ 
+     async def _action_set_checked(self, step: Dict) -> StepResult:
 @@ -46,7 +48,7 @@ class InteractionSteps:
          element = await self._locate_element(step, wait=True)
          if element is None:
@@ -4250,4 +4273,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.9.0"
++APP_VERSION = "0.9.1"

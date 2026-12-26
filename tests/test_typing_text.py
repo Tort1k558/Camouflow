@@ -40,7 +40,11 @@ class Field:
         self.log.append(("paste", text))
         self.add(text)
 
-    async def press(self, key):
+    async def press(self, key, delay):
+        assert 45 <= delay <= 170
+        if len(key) == 1:
+            await self.plain(key)
+            return
         self.log.append(("press", key))
         if key == "Backspace":
             self.value, self.all = "" if self.all else self.value[:-1], False
@@ -54,7 +58,7 @@ class Field:
     async def evaluate(self, *_, **__):
         return {"editable": self.editable, "type": self.kind, "value": self.value, "focused": self.focused, "end": self.end}
 
-    async def click(self, **_):
+    async def click(self, delay, **_):
         self.log.append(("click",))
         self.focused = True
 

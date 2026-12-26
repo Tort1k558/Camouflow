@@ -6,6 +6,16 @@ build attached.
 
 ## Unreleased
 
+## 0.9.1 - 2026-12-26
+
+Scenarios move like people, and frames are safe.
+
+- **Scenarios use the mouse and keyboard as a person does, in all three browsers.** In Glint the mouse jumped to a button and pressed
+  it for 0 ms; keys were held for 1-3 ms everywhere. Now the mouse travels, and buttons and keys are held down.
+- **Clicks inside frames go to the right place in CloakBrowser.** A click meant for a button in a frame could press another button
+  on the main page, and the step was reported as successful. The same was true for fields, lists and checkboxes.
+- Synchronizing windows with Camoufox in the lead: an address typed right after Enter opens in the other windows, too.
+
 ## 0.9.0 - 2026-12-26
 
 Closer to ordinary browsers, and scenarios can answer questions of sites.

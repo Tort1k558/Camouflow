@@ -31,7 +31,8 @@ from .browser_lifecycle import BrowserLifecycleManager
 from .browser_proxy_service import BrowserProxyService
 from .locale_mapping import country_to_locale
 from .proxy_utils import LocalHttpProxyServer, LocalSocksProxyServer, parse_proxy
-from .typing_text import type_text
+from .page_actions import fill, moves_by_itself, native
+from .typing_text import press_keys, type_text
 
 
 AsyncCamoufox = Any
@@ -392,9 +393,9 @@ class BrowserInterface:
         )
         if not humanize_enabled:
             if clear:
-                await element.fill(text)
+                await fill(element, text)
             else:
-                await element.type(text)
+                await native(element).type(text)
             return
         if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER and humanize_enabled:
             if not self.page.viewport_size:
@@ -402,8 +403,9 @@ class BrowserInterface:
         if clear and hasattr(element, "page"):
             await type_text(element, text)
             return
-        if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER:
-            await (element.fill(text) if clear else element.type(text))
+        if hasattr(element, "page"):
+            await native(element).focus()
+            await press_keys(element.page, text, (0.05, 0.25))
             return
         if clear:
             try:
@@ -512,6 +514,8 @@ class BrowserInterface:
         if self.browser_engine == BROWSER_ENGINE_CAMOUFOX:
             from .ordinary_defaults import CAMOUFOX_SCRIPT
             await self.context.add_init_script(CAMOUFOX_SCRIPT)  # before any site is opened
+            if str(self._browser_settings.get("humanize", True)).lower() not in {"0", "false", "no", "off"}:
+                moves_by_itself(self.context)
         await self._apply_context_runtime_settings()
         self._attach_close_listeners()
         self._keep_downloads()

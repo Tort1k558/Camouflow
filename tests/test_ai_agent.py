@@ -121,7 +121,7 @@ class FakeLocator:
         self.page = page
         self.selector = selector
 
-    async def click(self, timeout=None):
+    async def click(self, timeout=None, delay=0):
         self.page.performed.append(("click", self.selector))
 
     async def evaluate(self, *_, **__):

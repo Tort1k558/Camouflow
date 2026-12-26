@@ -1,6 +1,6 @@
 from typing import Dict
 
-from app.core.page_actions import click, press, set_checked
+from app.core.page_actions import click, press, select_option, set_checked
 
 from .base import StepResult
 
@@ -38,7 +38,7 @@ class InteractionSteps:
         element = await self._locate_element(step, wait=True)
         if element is None:
             return StepResult.stop("Element not found for selection")
-        await element.select_option(value=self._apply_template(step.get("value", "")))
+        await select_option(element, self._apply_template(step.get("value", "")))
         return StepResult.next()
 
     async def _action_set_checked(self, step: Dict) -> StepResult:
