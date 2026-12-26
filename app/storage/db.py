@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.storage import profile_history
+
 LOGGER = logging.getLogger(__name__)
 _STORAGE_LOCK = RLock()
 
@@ -580,6 +582,8 @@ def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
         if renamed:
             new_profile.rename(old_profile)
         raise
+    if profile_history.changes(current, normalized):
+        profile_history.record_changes(profile_dir_for_email(str(normalized.get("name") or "")), current, normalized)
 
 
 @_serialized_write

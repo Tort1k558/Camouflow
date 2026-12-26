@@ -8,7 +8,7 @@ import threading
 
 from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
-from app.core import start_pages
+from app.core import shared_bookmarks, start_pages
 from app.services.server_client import (
     get_server_session,
     normalize_server_url,
@@ -25,6 +25,13 @@ def common_start_pages() -> list:
     """For every profile without pages of its own."""
     try:
         return start_pages.stored(json.loads(db_get_setting(start_pages.KEY) or "[]"))
+    except ValueError:
+        return []
+
+
+def common_bookmarks() -> list:
+    try:
+        return shared_bookmarks.parse(db_get_setting(shared_bookmarks.KEY) or "")
     except ValueError:
         return []
 
@@ -62,6 +69,21 @@ class SettingsBridge(QObject):
     @pyqtProperty(bool, notify=changed)
     def restoreTabs(self) -> bool:  # noqa: N802
         return restore_tabs_enabled()
+
+    @pyqtProperty(str, notify=changed)
+    def bookmarks(self) -> str:
+        return shared_bookmarks.text_of(common_bookmarks())
+
+    @pyqtSlot(str)
+    def setBookmarks(self, text: str) -> None:  # noqa: N802
+        try:
+            found = shared_bookmarks.parse(text)
+        except ValueError as error:
+            self.message.emit(str(error))
+            return
+        if self._persist({shared_bookmarks.KEY: shared_bookmarks.text_of(found)}):
+            self.message.emit("Bookmarks saved")
+            self.changed.emit()
 
     @pyqtProperty(str, notify=changed)
     def startPages(self) -> str:  # noqa: N802

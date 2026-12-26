@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.7 - 2026-12-26
+
+Shared bookmarks and the history of a profile.
+
+- **History of a profile.** Its menu shows when it was open and for how long, which addresses sites saw, and changes of proxy, tag, browser,
+  note and settings. An address that another of your profiles has used, too, is marked. Passwords are never written.
+- **Shared bookmarks.** One list in Settings appears on the bookmarks bar of every profile. A bookmark that you delete in a browser does not
+  come back, and your own ones are never touched.
+
 ## 0.10.6 - 2026-12-26
 
 Start pages and copies of profiles.

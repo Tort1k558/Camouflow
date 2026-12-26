@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import urlsplit
 
+from app.storage import profile_history
 from app.storage.db import (
     DATA_ROOT,
     db_get_browser_engine,
@@ -494,6 +495,9 @@ class BrowserInterface:
                 self._proxy_logger.error(msg)
                 raise RuntimeError("Proxy locale detection failed; see logs/proxy.log for details.")
 
+        if self.person_present and self.bookmarks:
+            from .shared_bookmarks import add
+            await asyncio.to_thread(add, self.browser_engine, Path(self.user_data_dir), Path(self.profile_root), self.bookmarks)
         try:
             if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER:
                 await self._start_cloakbrowser()
@@ -534,10 +538,15 @@ class BrowserInterface:
             await self._session_keeper.start(self.context, self.page)
         self.automation_url = self._read_automation_url()
         self.ready = True
+        self._opened_at = time.monotonic()
+        profile_history.write(self.profile_root, "open", engine=self.browser_engine, by="person" if self.person_present else "program",
+                              exit=self._proxy_service.exit_seen(), proxy=bool(self._proxy_config))
         self._notify_browser_ready()
 
     # Set before start when a person works in the window and nothing else answers for them.
     person_present = False
+    _opened_at: Optional[float] = None
+    bookmarks: list = []
     start_pages: list = []  # opened only for a person: a scenario begins with one clean tab
 
     def _leave_dialogs_to_person(self) -> None:
@@ -805,6 +814,9 @@ class BrowserInterface:
             return
 
         self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
+        if self._opened_at is not None:
+            opened, self._opened_at = self._opened_at, None
+            profile_history.write(self.profile_root, "close", seconds=int(time.monotonic() - opened))
         downloads, self._downloads = getattr(self, "_downloads", None), None
         if downloads is not None:
             await downloads.finish()

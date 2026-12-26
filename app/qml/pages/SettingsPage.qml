@@ -65,6 +65,20 @@ Flickable {
                     PlainCheckBox { objectName: "typedPaste"; checked: typedPasteBridge.enabled; onToggled: typedPasteBridge.setEnabled(checked) }
                 }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Sites see whether a password was pasted. In the browser of a profile this shortcut types the copied text key by key, as a person does. Press it again to stop.") }
+            }
+        }
+
+        SettingsSection {
+            width: parent.width
+            height: sitesBody.implicitHeight + 96
+            title: qsTr("Sites in every profile")
+            subtitle: qsTr("What a person finds in a browser at once")
+            icon: "globe"
+            accent: Theme.primary
+            Column {
+                id: sitesBody
+                anchors.fill: parent
+                spacing: 8
                 Text { text: qsTr("Start pages"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12 }
                 Rectangle {
                     radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border;
@@ -76,9 +90,19 @@ Flickable {
                 }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Open with every profile that has no start pages of its own, one address in a line. A site that is already open is not opened twice; scenarios are not affected.") }
                 PrimaryButton { text: qsTr("Save"); secondary: true; enabled: commonStartPages.text !== settingsBridge.startPages; onClicked: settingsBridge.setStartPages(commonStartPages.text) }
+                Text { text: qsTr("Bookmarks"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12 }
+                Rectangle {
+                    radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border;
+                    width: parent.width; height: 74
+                    ScrollView {
+                        anchors.fill: parent; anchors.margins: 4; clip: true
+                        TextArea { id: commonBookmarks; objectName: "commonBookmarks"; text: settingsBridge ? settingsBridge.bookmarks : ""; color: Theme.text; placeholderText: qsTr("Google::google.com"); placeholderTextColor: Theme.dim; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.pixelSize: 13; background: Item {} }
+                    }
+                }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Appear on the bookmarks bar of every profile, one in a line: Name::address or only an address. A new profile of Camoufox or Glint gets them at its second start. A bookmark that you delete in a browser does not come back.") }
+                PrimaryButton { objectName: "saveBookmarks"; text: qsTr("Save"); secondary: true; enabled: commonBookmarks.text !== settingsBridge.bookmarks; onClicked: settingsBridge.setBookmarks(commonBookmarks.text) }
             }
         }
-
         SettingsSection {
             width: parent.width
             height: updateBody.implicitHeight + 96

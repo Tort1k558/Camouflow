@@ -211,6 +211,7 @@ Item {
         MenuItem { text: qsTr("Tag presets"); enabled: importButtonState.allowed; onTriggered: root.openTagsModal() }
     }
     TrashDialog { id: trashDialog }
+    HistoryDialog { id: historyDialog }
     BulkEditDialog { id: bulkEditDialog }
     SyncDialog { id: syncDialog }
     MoveInDialog { id: moveInDialog }
@@ -914,6 +915,7 @@ Item {
         MenuItem { text: qsTr("Run scenario..."); enabled: !!root.contextActions.startAllowed; onTriggered: operationsBridge.prepareRun(root.contextProfile) }
         MenuSeparator {}
         MenuItem { text: qsTr("Profile settings"); enabled: !!root.contextActions.editAllowed; onTriggered: root.openProfileModal(root.contextProfile) }
+        MenuItem { objectName: "historyItem"; text: qsTr("History"); onTriggered: historyDialog.openFor(root.contextProfile) }
         MenuItem { objectName: "copyProfileItem"; text: qsTr("Copy profile"); enabled: importButtonState.allowed; onTriggered: batchDialog.openLike(root.contextProfile) }
         MenuItem { text: qsTr("Profile health check"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.runHealthCheck(root.contextProfile) }
         MenuItem {

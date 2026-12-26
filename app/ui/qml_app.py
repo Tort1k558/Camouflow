@@ -33,6 +33,7 @@ from app.ui.bridge.extensions import ExtensionsBridge
 from app.ui.bridge.glint import GlintBridge
 from app.ui.bridge.profiles import ProfilesBridge
 from app.ui.bridge.computer_move import ComputerMoveBridge
+from app.ui.bridge.history import HistoryBridge
 from app.ui.bridge.ip_change import IpChangeBridge
 from app.ui.bridge.two_factor import TwoFactorBridge
 from app.ui.bridge.typed_paste import TypedPasteBridge
@@ -172,6 +173,8 @@ class QmlApplication:
         context.setContextProperty("ProxiesBridge", self.proxies)
         context.setContextProperty("proxiesBridge", self.proxies)
         context.setContextProperty("ipChangeBridge", self.ip_change)
+        self.history = HistoryBridge(self.profiles)
+        context.setContextProperty("historyBridge", self.history)
         self.computer_move = ComputerMoveBridge(self.state, self.operations)
         context.setContextProperty("computerMoveBridge", self.computer_move)
         context.setContextProperty("twoFactorBridge", self.two_factor)

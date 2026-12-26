@@ -47,7 +47,8 @@ from app.ui.bridge.background import BackgroundRead
 from app.ui.bridge.cloud_permissions import allows, deny_message
 from app.ui.bridge.models import DictListModel
 from app.core import start_pages
-from app.ui.bridge.settings import common_start_pages, restore_tabs_enabled
+from app.storage import profile_history
+from app.ui.bridge.settings import common_bookmarks, common_start_pages, restore_tabs_enabled
 from app.ui.profile_resources import resource_presentation
 from app.utils.parsing import DEFAULT_ACCOUNT_TEMPLATE, parse_account_line
 
@@ -282,6 +283,8 @@ class ProfilesBridge(QObject):
         for name, browser in list(self._live_browsers.items()):
             if same_proxy(self._proxy_for(self._cached_account(name) or {})):
                 browser.exit_changed_to = address
+                if hasattr(browser, "profile_root"):
+                    profile_history.write(browser.profile_root, "exit", exit=address)
         self._render_accounts()
 
     def _proxy_label(self, acc: Dict[str, Any]) -> str:
@@ -1644,6 +1647,7 @@ class ProfilesBridge(QObject):
             return
         browser.allow_automation = requested is not None
         browser.start_pages = start_pages.stored((settings or {}).get(start_pages.KEY)) or common_start_pages()
+        browser.bookmarks = common_bookmarks()
         browser.person_present = requested is None  # an agent would wait forever for an answer
         stopped = threading.Event()
         self._browser_stops[name] = stopped
