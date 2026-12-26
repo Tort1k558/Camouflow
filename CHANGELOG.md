@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.10.9 - 2026-12-26
+
+Teams learn about a shared IP on every computer.
+
+- **In a team the question about a shared IP covers all computers.** It names the profile and the colleague who opened it from the same
+  address. A profile that you may not see is mentioned without its name.
+
 ## 0.10.8 - 2026-12-26
 
 A question about a shared IP, the history of a profile, copies, start pages and bookmarks.

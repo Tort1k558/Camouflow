@@ -70,6 +70,7 @@ def storage_files(tmp_path, monkeypatch):
     accounts = tmp_path / "accounts.json"
     settings = tmp_path / "settings.json"
     monkeypatch.setattr(db, "ACCOUNTS_FILE", accounts)
+    monkeypatch.setattr(db, "PROFILES_DIR", tmp_path / "profiles")
     monkeypatch.setattr(db, "SETTINGS_FILE", settings)
     return accounts, settings
 

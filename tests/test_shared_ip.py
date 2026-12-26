@@ -22,7 +22,7 @@ def desk(tmp_path, monkeypatch):
     H.write(tmp_path / "Fox", "open", exit=HERE)
     H.write(tmp_path / "Far", "open", exit="PL \u00b7 203.0.113.9")
     H.write(tmp_path / "Shop", "open", exit=HERE)
-    profiles = SimpleNamespace(_accounts_cache=[{"name": name} for name in ("Shop", "Fox", "Far")], _live_browsers={}, _render_accounts=lambda: None)
+    profiles = SimpleNamespace(_accounts_cache=[{"name": name} for name in ("Shop", "Fox", "Far")], _live_browsers={}, _render_accounts=lambda: None, _live_server_clients={}, _live_server_profile_ids={})
     bridge = SharedIpBridge(SimpleNamespace(notify=told.append), profiles)
     return SimpleNamespace(bridge=bridge, settings=settings, told=told, folder=tmp_path)
 
@@ -99,3 +99,33 @@ def test_a_changed_ip_is_looked_at_again(desk):
         return asyncio.run(run()), seen, browser.exit_shared_with
     assert during("PL \u00b7 198.51.100.7") == (True, [HERE], "") and desk.bridge.question == {}  # clean: it opens by itself
     assert during("PL \u00b7 203.0.113.9") == (False, [HERE, "PL \u00b7 203.0.113.9"], "Far")  # taken, too: it asks about the new one
+
+
+def in_a_team(desk, client, seen="DE \u00b7 198.51.100.20"):
+    ready = []
+    browser = SimpleNamespace(add_ready_callback=ready.append, _proxy_service=SimpleNamespace(exit_seen=lambda: seen))
+    desk.bridge.watch("Shop", browser, threading.Event(), True, client, "id1")
+    assert asyncio.run(browser.before_opening(seen))
+    ready[0]()
+    time.sleep(0.05)
+    return browser.exit_shared_with
+
+
+def test_colleagues_on_other_computers(desk):
+    told, now = [], __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+    rows = [{"name": "Market", "by": "ivan@studio.test", "last": now.isoformat()}, {"name": "Own", "by": "Anna@studio.test", "last": now.replace(tzinfo=None).isoformat()}, {"name": "", "by": "", "last": now.isoformat()}]
+    client = SimpleNamespace(session=SimpleNamespace(email="anna@studio.test"), exit_used_by=lambda profile, ip: rows, tell_exit=lambda *values: told.append(values))
+    assert in_a_team(desk, client) == "Market (ivan@studio.test), Own, a profile that you do not see"
+    assert told == [("id1", "198.51.100.20", "DE")]
+    rows[:] = [{"name": "Fox", "by": "ivan@studio.test", "last": now.isoformat()}]
+    assert in_a_team(desk, client, HERE) == "Fox"  # known here, too: named once
+
+
+def test_an_older_or_slow_server_does_not_stop_the_start(desk, monkeypatch):
+    def fail(*_):
+        raise RuntimeError("404")
+    client = SimpleNamespace(session=None, exit_used_by=fail, tell_exit=fail)
+    assert in_a_team(desk, client) == "" and in_a_team(desk, client, HERE) == "Fox"
+    monkeypatch.setattr(module, "TEAM_SECONDS", 0.05)
+    started = time.monotonic()
+    assert in_a_team(desk, SimpleNamespace(session=None, exit_used_by=lambda *_: time.sleep(0.4) or [], tell_exit=fail)) == "" and time.monotonic() - started < 2

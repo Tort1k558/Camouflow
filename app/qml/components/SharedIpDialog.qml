@@ -24,7 +24,7 @@ WorkspaceDialog {
             width: parent.width; spacing: 4
             Repeater {
                 model: root.asked.others || []
-                Text { required property var modelData; width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 13; text: modelData.name + ", " + language.shown(modelData.when, language.current) }
+                Text { required property var modelData; width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 13; text: language.shown(modelData.name, language.current) + ", " + language.shown(modelData.when, language.current) }
             }
         }
         Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; text: qsTr("If both are accounts of one site, it can link them. Nothing has been opened yet.") }

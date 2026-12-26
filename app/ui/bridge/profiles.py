@@ -1662,7 +1662,7 @@ class ProfilesBridge(QObject):
         stopped = threading.Event()
         self._browser_stops[name] = stopped
         if requested is None and getattr(self, "shared_ip", None):
-            self.shared_ip.watch(name, browser, stopped, many)
+            self.shared_ip.watch(name, browser, stopped, many, self._live_server_clients.get(name), self._live_server_profile_ids.get(name, ""))
         browser.add_ready_callback(lambda: self.uiCall.emit(self._render_accounts))
         browser.on_file_saved = lambda path: self.uiCall.emit(lambda: self._emit_message(f"File saved in Downloads, CamouFlow, {path.parent.name}: {path.name}"))
         browser.on_file_lost = lambda text: self.uiCall.emit(lambda: self._emit_message(text))

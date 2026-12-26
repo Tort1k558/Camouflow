@@ -31,6 +31,7 @@ docs-site/retype.manifest
 /.playwright-cli/
 /AUTONOMOUS_DEVELOPMENT.md
 /profiles/
+/trash/
 /settings/
 
 # Local databases / browser profile artifacts

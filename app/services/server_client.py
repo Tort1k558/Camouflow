@@ -350,6 +350,14 @@ class ServerClient:
     def start_profile(self, profile_id: str) -> Dict[str, Any]:
         return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/start", {}) or {})
 
+    def tell_exit(self, profile_id: str, ip: str, country: str) -> None:
+        """From which address sites see the profile that is open here."""
+        self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/exit", {"ip": ip, "country": country})
+
+    def exit_used_by(self, profile_id: str, ip: str) -> List[Dict[str, Any]]:
+        """Other profiles of the team that were seen from this address on any computer."""
+        return list(self.request("GET", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/exit?ip={urllib.parse.quote(ip)}") or [])
+
     def stop_profile(self, profile_id: str) -> Dict[str, Any]:
         return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/stop", {}) or {})
 

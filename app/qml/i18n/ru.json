@@ -2236,5 +2236,6 @@
  "{} days ago": "{} дн. назад",
  "{} has the same IP as: {}": "{}: тот же IP, что у профилей: {}",
  "You chose not to open it": "Вы решили не открывать",
- "Change IP and open": "Сменить IP и открыть"
+ "Change IP and open": "Сменить IP и открыть",
+ "a profile that you do not see": "профиль, которого вы не видите"
 }

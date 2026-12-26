@@ -1737,7 +1737,7 @@ diff --git a/app/services/server_client.py b/app/services/server_client.py
      def delete_profile(self, profile_id: str) -> None:
          self.request("DELETE", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}")
  
-@@ -302,6 +327,23 @@ class ServerClient:
+@@ -302,12 +327,37 @@ class ServerClient:
      def heartbeat_profile_lock(self, profile_id: str, *, ttl_minutes: int = 3) -> Dict[str, Any]:
          return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/heartbeat", {"ttl_minutes": int(ttl_minutes)}) or {})
  
@@ -1760,6 +1760,20 @@ diff --git a/app/services/server_client.py b/app/services/server_client.py
 +
      def unlock_profile(self, profile_id: str) -> None:
          self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/unlock", {})
+ 
+     def start_profile(self, profile_id: str) -> Dict[str, Any]:
+         return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/start", {}) or {})
+ 
++    def tell_exit(self, profile_id: str, ip: str, country: str) -> None:
++        """From which address sites see the profile that is open here."""
++        self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/exit", {"ip": ip, "country": country})
++
++    def exit_used_by(self, profile_id: str, ip: str) -> List[Dict[str, Any]]:
++        """Other profiles of the team that were seen from this address on any computer."""
++        return list(self.request("GET", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/exit?ip={urllib.parse.quote(ip)}") or [])
++
+     def stop_profile(self, profile_id: str) -> Dict[str, Any]:
+         return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/stop", {}) or {})
  
 diff --git a/app/services/steps/data.py b/app/services/steps/data.py
 --- a/app/services/steps/data.py
@@ -3505,7 +3519,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          stopped = threading.Event()
          self._browser_stops[name] = stopped
 +        if requested is None and getattr(self, "shared_ip", None):
-+            self.shared_ip.watch(name, browser, stopped, many)
++            self.shared_ip.watch(name, browser, stopped, many, self._live_server_clients.get(name), self._live_server_profile_ids.get(name, ""))
          browser.add_ready_callback(lambda: self.uiCall.emit(self._render_accounts))
 +        browser.on_file_saved = lambda path: self.uiCall.emit(lambda: self._emit_message(f"File saved in Downloads, CamouFlow, {path.parent.name}: {path.name}"))
 +        browser.on_file_lost = lambda text: self.uiCall.emit(lambda: self._emit_message(text))
@@ -4764,4 +4778,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.8"
++APP_VERSION = "0.10.9"

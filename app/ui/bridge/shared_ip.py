@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import threading
 import time
 from collections import deque
+from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
@@ -20,6 +22,8 @@ from app.storage.db import db_get_setting, db_set_setting
 
 ENABLED, ALLOWED = "shared_ip_question", "shared_ip_allowed"
 DAYS = 30
+TEAM_SECONDS = 6  # the start does not wait longer for the server of the team
+LOGGER = logging.getLogger(__name__)
 
 
 def ago(seconds: float) -> str:
@@ -78,8 +82,48 @@ class SharedIpBridge(QObject):
         now = time.time()
         return [{"name": name, "when": ago(now - last)} for name, last in profile_history.used_by_others(ip, folders, int(now - DAYS * 86400))]
 
-    def watch(self, name: str, browser: Any, stopped: threading.Event, many: bool) -> None:
+    @staticmethod
+    def _team(client: Any, profile_id: str, ip: str, mine: str) -> List[Dict[str, str]]:
+        """What colleagues did on their computers. An older server does not know it, then there is nothing to say."""
+        rows = []
+        for row in client.exit_used_by(profile_id, ip):
+            last = datetime.fromisoformat(str(row["last"]).replace("Z", "+00:00"))
+            last = last if last.tzinfo else last.replace(tzinfo=timezone.utc)
+            by = str(row.get("by") or "")
+            name = str(row.get("name") or "") or "a profile that you do not see"
+            rows.append({"name": f"{name} ({by})" if by and by.casefold() != mine.casefold() else name, "when": ago(time.time() - last.timestamp())})
+        return rows
+
+    def _tell(self, client: Any, profile_id: str, exit_seen: str) -> None:
+        ip = profile_history.address(exit_seen)
+
+        def work() -> None:
+            try:
+                client.tell_exit(profile_id, ip, exit_seen.partition(" · ")[0] if " · " in exit_seen else "")
+            except Exception as error:
+                LOGGER.info("The address was not told to the team: %s", type(error).__name__)
+        if client and profile_id and ip:
+            threading.Thread(target=work, daemon=True, name="tell-exit").start()
+
+    def watch(self, name: str, browser: Any, stopped: threading.Event, many: bool, client: Any = None, profile_id: str = "") -> None:
         folders = self._folders(name)  # here, in the thread of the window
+        if client:
+            def opened() -> None:
+                service = getattr(browser, "_proxy_service", None)
+                self._tell(client, profile_id, getattr(browser, "exit_changed_to", "") or (service.exit_seen() if service else ""))
+            browser.add_ready_callback(opened)
+
+        async def find(ip: str) -> List[Dict[str, str]]:
+            others = await asyncio.to_thread(self._find, ip, folders)
+            if client:
+                try:
+                    session = getattr(client, "session", None)
+                    team = await asyncio.wait_for(asyncio.to_thread(self._team, client, profile_id, ip, str(getattr(session, "email", ""))), TEAM_SECONDS)
+                    here = {row["name"] for row in others}
+                    others += [row for row in team if row["name"].partition(" (")[0] not in here]
+                except Exception as error:
+                    LOGGER.info("The team was not asked about the address: %s", type(error).__name__)
+            return others
 
         async def before(exit_seen: str) -> bool:
             answer = None
@@ -90,7 +134,7 @@ class SharedIpBridge(QObject):
 
         async def look(exit_seen: str) -> bool | None:
             ip = profile_history.address(exit_seen)
-            others = await asyncio.to_thread(self._find, ip, folders) if ip else []
+            others = await find(ip) if ip else []
             browser.exit_shared_with = ""
             if not others:
                 return True
@@ -114,6 +158,7 @@ class SharedIpBridge(QObject):
     def moved(self, name: str, browser: Any, exit_seen: str) -> None:
         """The address has changed while the profile is open."""
         folders, ip = self._folders(name), profile_history.address(exit_seen)
+        self._tell(self._profiles._live_server_clients.get(name), self._profiles._live_server_profile_ids.get(name, ""), exit_seen)
 
         def work() -> None:
             browser.exit_shared_with = ", ".join(row["name"] for row in self._find(ip, folders)[:5]) if ip else ""
