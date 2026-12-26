@@ -33,6 +33,7 @@ from app.ui.bridge.extensions import ExtensionsBridge
 from app.ui.bridge.glint import GlintBridge
 from app.ui.bridge.profiles import ProfilesBridge
 from app.ui.bridge.ip_change import IpChangeBridge
+from app.ui.bridge.two_factor import TwoFactorBridge
 from app.ui.bridge.proxies import ProxiesBridge
 from app.ui.bridge.scenarios import ScenariosBridge
 from app.ui.bridge.settings import SettingsBridge
@@ -84,6 +85,7 @@ class QmlApplication:
         self.scenarios.operations = self.operations
         self.app.aboutToQuit.connect(self.operations.shutdown)
         self.proxies = ProxiesBridge(self.state)
+        self.two_factor = TwoFactorBridge(self.state, self.profiles)
         self.ip_change = IpChangeBridge(self.state, self.profiles, self.proxies)
         self.app.aboutToQuit.connect(self.ip_change.shutdown)
         self.profiles.proxies = self.proxies
@@ -166,6 +168,7 @@ class QmlApplication:
         context.setContextProperty("ProxiesBridge", self.proxies)
         context.setContextProperty("proxiesBridge", self.proxies)
         context.setContextProperty("ipChangeBridge", self.ip_change)
+        context.setContextProperty("twoFactorBridge", self.two_factor)
         context.setContextProperty("BrowserSettingsBridge", self.browser_settings)
         context.setContextProperty("browserSettingsBridge", self.browser_settings)
         context.setContextProperty("LogsBridge", self.logs)

@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.10.0 - 2026-12-26
+
+Two-factor codes in the program.
+
+- **Two-factor codes without another site or phone.** Put the secret into the profile settings (tab Variables) or import it with the
+  account list; the menu of the profile copies the current code, and a scenario types it with `{{2fa_code}}`. The code is counted on
+  this computer.
+
 ## 0.9.9 - 2026-12-26
 
 Mobile proxies get a new IP, browsers remember passwords.

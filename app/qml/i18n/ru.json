@@ -2129,5 +2129,16 @@
  "Changing the IP. It can take a minute or two": "Меняю IP. Это может занять минуту или две",
  "New IP: {} ({})": "Новый IP: {} ({})",
  "New IP: {}": "Новый IP: {}",
- "The IP was not changed: {}": "IP не сменился: {}"
+ "The IP was not changed: {}": "IP не сменился: {}",
+ "Copy 2FA code": "Скопировать код 2FA",
+ "Two-factor secret (2FA)": "Секрет двухфакторного входа (2FA)",
+ "Code now: ": "Код сейчас: ",
+ ", changes in ": ", сменится через ",
+ " s": " с",
+ "This is not a two-factor secret": "Это не секрет двухфакторного входа",
+ "The letters that a site shows next to the QR code. The code is then in the menu of the profile and in scenarios as {{2fa_code}}.": "Буквы, которые сайт показывает рядом с QR-кодом. Код появится в меню профиля, а в сценариях его подставит {{2fa_code}}.",
+ "Code {} copied, it works for {} s more": "Код {} скопирован, действует ещё {} с",
+ "This profile has no two-factor secret. Add it in the profile settings, tab Variables": "У этого профиля нет секрета двухфакторного входа. Добавьте его в настройках профиля, вкладка «Переменные»",
+ "Only time-based two-factor codes are supported": "Поддерживаются только коды, которые меняются по времени",
+ "JBSW Y3DP EHPK 3PXP": "JBSW Y3DP EHPK 3PXP"
 }

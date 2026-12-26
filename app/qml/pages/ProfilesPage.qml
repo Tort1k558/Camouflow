@@ -74,7 +74,7 @@ Item {
         profileFlick.contentY = 0
         if (loadedTabs[tab]) return
         loadedTabs[tab] = true
-        if (tab === "variables") profileVarsJson.text = profilesBridge.getProfileVariables(editingProfile)
+        if (tab === "variables") { profileVarsJson.text = profilesBridge.getProfileVariables(editingProfile); twoFactorSecret.text = twoFactorBridge.secretIn(profileVarsJson.text) }
         if (tab === "cookies") { profileCookiesJson.text = ""; cookiesLoading = true; profilesBridge.loadCookies(editingProfile) }
         if (tab === "browser") profileBrowserSettingsJson.text = profilesBridge.getProfileBrowserSettingsJson(editingProfile, root.editingEngine)
     }
@@ -748,8 +748,21 @@ Item {
                             Layout.fillWidth: true; spacing: 12
                             visible: root.profileSettingsTab === "variables"
                             SectionTitle { text: qsTr("Variables") }
+                            FormField {
+                                id: twoFactorSecret; objectName: "twoFactorSecret"; Layout.fillWidth: true
+                                property var found: ({ state: "empty" })
+                                label: qsTr("Two-factor secret (2FA)"); placeholder: qsTr("JBSW Y3DP EHPK 3PXP")
+                                onTextChanged: found = twoFactorBridge.look(text)
+                                onEditingFinished: if (found.state !== "wrong") profileVarsJson.text = twoFactorBridge.withSecret(profileVarsJson.text, text)
+                                Timer { interval: 1000; repeat: true; running: twoFactorSecret.visible && twoFactorSecret.found.state === "ok"; onTriggered: twoFactorSecret.found = twoFactorBridge.look(twoFactorSecret.text) }
+                            }
+                            Text {
+                                objectName: "twoFactorCode"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
+                                text: twoFactorSecret.found.state === "ok" ? qsTr("Code now: ") + twoFactorSecret.found.code + qsTr(", changes in ") + twoFactorSecret.found.seconds + qsTr(" s") : twoFactorSecret.found.state === "wrong" ? qsTr("This is not a two-factor secret") : qsTr("The letters that a site shows next to the QR code. The code is then in the menu of the profile and in scenarios as {{2fa_code}}.")
+                                color: twoFactorSecret.found.state === "ok" ? Theme.success : twoFactorSecret.found.state === "wrong" ? Theme.danger : Theme.muted
+                            }
                             Hint { Layout.fillWidth: true; text: qsTr("Values this profile passes to scenarios, as a JSON object. Use them in steps as {{name}}.") }
-                            CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 380
+                            CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 300
                                 ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileVarsJson; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} } }
                             }
                         }
@@ -865,6 +878,7 @@ Item {
         id: profileMenu
         MenuItem { text: qsTr("Open browser"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.startProfile(root.contextProfile) }
         MenuItem { text: qsTr("Stop browser"); visible: !!root.contextActions.stopAllowed; onTriggered: profilesBridge.stopProfile(root.contextProfile) }
+        MenuItem { objectName: "twoFactorItem"; visible: root.contextProfile !== "" && twoFactorBridge.hasSecret(root.contextProfile); height: visible ? implicitHeight : 0; text: qsTr("Copy 2FA code"); onTriggered: twoFactorBridge.copyCode(root.contextProfile) }
         MenuItem { objectName: "changeIpItem"; readonly property string proxy: ipChangeBridge.revision >= 0 && root.contextProfile ? ipChangeBridge.proxyOf(root.contextProfile) : ""; visible: proxy !== ""; height: visible ? implicitHeight : 0; text: qsTr("Change IP"); enabled: profilesBridge.canRun && !ipChangeBridge.isRunning(proxy); onTriggered: ipChangeBridge.change(proxy) }
         MenuItem { objectName: "downloadsItem"; text: qsTr("Downloaded files"); onTriggered: profilesBridge.openDownloads(root.contextProfile) }
         MenuItem { text: qsTr("Run scenario..."); enabled: !!root.contextActions.startAllowed; onTriggered: operationsBridge.prepareRun(root.contextProfile) }

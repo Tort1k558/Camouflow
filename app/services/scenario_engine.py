@@ -28,6 +28,7 @@ from app.services.steps.data import DataSteps
 from app.services.steps.dialogs import DialogSteps
 from app.services.steps.files import FileSteps
 from app.services.steps.tabs import TabSteps
+from app.services.steps.two_factor import TwoFactorSteps
 from app.services.steps.flow import FlowSteps
 from app.services.steps.helpers import LocatorSteps, TemplateSteps
 from app.services.steps.interaction import InteractionSteps
@@ -44,7 +45,7 @@ class ScenarioExecutor(
     DataSteps,
     SharedSteps,
     FlowSteps,
-    TemplateSteps,
+    TwoFactorSteps, TemplateSteps,
     LocatorSteps,
     BrowserInterface,
 ):

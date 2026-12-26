@@ -1472,13 +1472,14 @@ diff --git a/app/services/run_queue.py b/app/services/run_queue.py
 diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
 --- a/app/services/scenario_engine.py
 +++ b/app/services/scenario_engine.py
-@@ -25,15 +25,21 @@ from app.storage.db import (
+@@ -25,20 +25,27 @@ from app.storage.db import (
  from app.services.scenario_debug import ScenarioDebugSession
  from app.services.steps.base import StepResult
  from app.services.steps.data import DataSteps
 +from app.services.steps.dialogs import DialogSteps
 +from app.services.steps.files import FileSteps
 +from app.services.steps.tabs import TabSteps
++from app.services.steps.two_factor import TwoFactorSteps
  from app.services.steps.flow import FlowSteps
  from app.services.steps.helpers import LocatorSteps, TemplateSteps
  from app.services.steps.interaction import InteractionSteps
@@ -1495,7 +1496,13 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
      InteractionSteps,
      DataSteps,
      SharedSteps,
-@@ -93,6 +99,8 @@ class ScenarioExecutor(
+     FlowSteps,
+-    TemplateSteps,
++    TwoFactorSteps, TemplateSteps,
+     LocatorSteps,
+     BrowserInterface,
+ ):
+@@ -93,6 +100,8 @@ class ScenarioExecutor(
          payload = dict(account_payload or {})
          self.account_payload = payload
          for key, val in payload.items():
@@ -1504,7 +1511,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if key == "extra_fields" and isinstance(val, dict):
                  for ek, ev in val.items():
                      self.variables[str(ek)] = "" if ev is None else str(ev)
-@@ -653,6 +661,10 @@ class ScenarioExecutor(
+@@ -653,6 +662,10 @@ class ScenarioExecutor(
                  return await execute_script(self, step)
              if action == "goto":
                  return await self._action_goto(step)
@@ -4204,7 +4211,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  from app.ui.bridge.app_state import AppState
  from app.ui.bridge.ai import AIBridge
  from app.ui.bridge.browser_settings import BrowserSettingsBridge
-@@ -23,12 +25,22 @@ from app.version import APP_VERSION
+@@ -23,12 +25,23 @@ from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
  from app.ui.bridge.recorder import RecorderBridge
@@ -4216,6 +4223,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +from app.ui.bridge.glint import GlintBridge
  from app.ui.bridge.profiles import ProfilesBridge
 +from app.ui.bridge.ip_change import IpChangeBridge
++from app.ui.bridge.two_factor import TwoFactorBridge
  from app.ui.bridge.proxies import ProxiesBridge
  from app.ui.bridge.scenarios import ScenariosBridge
  from app.ui.bridge.settings import SettingsBridge
@@ -4227,7 +4235,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  
  LOGGER = logging.getLogger(__name__)
  
-@@ -52,8 +64,15 @@ class QmlApplication:
+@@ -52,8 +65,15 @@ class QmlApplication:
          self._workspace_lock = acquire_workspace_lock()
          self.engine = QQmlApplicationEngine()
          self.root_dir = self._resource_path("app/qml")
@@ -4243,10 +4251,11 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -65,11 +84,13 @@ class QmlApplication:
+@@ -65,11 +85,14 @@ class QmlApplication:
          self.scenarios.operations = self.operations
          self.app.aboutToQuit.connect(self.operations.shutdown)
          self.proxies = ProxiesBridge(self.state)
++        self.two_factor = TwoFactorBridge(self.state, self.profiles)
 +        self.ip_change = IpChangeBridge(self.state, self.profiles, self.proxies)
 +        self.app.aboutToQuit.connect(self.ip_change.shutdown)
          self.profiles.proxies = self.proxies
@@ -4258,7 +4267,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +98,34 @@ class QmlApplication:
+@@ -77,12 +100,34 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
@@ -4293,7 +4302,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,11 +145,12 @@ class QmlApplication:
+@@ -102,11 +147,12 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -4307,11 +4316,12 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("operationsBridge", self.operations)
          context.setContextProperty("recorderBridge", self.recorder)
          context.setContextProperty("tasksBridge", self.tasks)
-@@ -121,10 +165,21 @@ class QmlApplication:
+@@ -121,10 +167,22 @@ class QmlApplication:
          context.setContextProperty("scenariosBridge", self.scenarios)
          context.setContextProperty("ProxiesBridge", self.proxies)
          context.setContextProperty("proxiesBridge", self.proxies)
 +        context.setContextProperty("ipChangeBridge", self.ip_change)
++        context.setContextProperty("twoFactorBridge", self.two_factor)
          context.setContextProperty("BrowserSettingsBridge", self.browser_settings)
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
          context.setContextProperty("LogsBridge", self.logs)
@@ -4337,4 +4347,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.9.9"
++APP_VERSION = "0.10.0"
