@@ -120,7 +120,7 @@ Item {
                 id: header
                 x: 1; y: 1; width: parent.width - 2; height: 38
                 visible: proxyList.count > 0
-                readonly property bool wide: width >= 980
+                readonly property bool wide: width >= 1050
                 component Heading: Text { color: Theme.dim; font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 12; spacing: 14
@@ -138,12 +138,12 @@ Item {
                             checkState = Qt.binding(function() { return wanted })
                         }
                     }
-                    Heading { Layout.preferredWidth: 190; text: qsTr("Name") }
+                    Heading { Layout.preferredWidth: 170; text: qsTr("Name") }
                     Heading { Layout.fillWidth: true; Layout.minimumWidth: 130; text: qsTr("Address") }
-                    Heading { visible: header.wide; Layout.preferredWidth: 160; text: qsTr("Location") }
+                    Heading { visible: header.wide; Layout.preferredWidth: 140; text: qsTr("Location") }
                     Heading { Layout.preferredWidth: 60; text: qsTr("Speed"); horizontalAlignment: Text.AlignRight }
-                    Heading { Layout.preferredWidth: header.wide ? 210 : 150; text: qsTr("Status") }
-                    Heading { Layout.preferredWidth: 152; text: proxyList.count + (proxyList.count === 1 ? qsTr(" proxy") : qsTr(" proxies")); horizontalAlignment: Text.AlignRight }
+                    Heading { Layout.preferredWidth: header.wide ? 190 : 150; text: qsTr("Status") }
+                    Heading { Layout.preferredWidth: 220; text: proxyList.count + (proxyList.count === 1 ? qsTr(" proxy") : qsTr(" proxies")); horizontalAlignment: Text.AlignRight }
                 }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
             }
@@ -174,6 +174,10 @@ Item {
                     canRun: root.bridge.canRun
                     canManage: root.bridge.canManage
                     canAdmin: root.bridge.canAdmin
+                    readonly property string proxyValue: root.bridge.getProxy(model.pool, model.index).value || ""
+                    changesIp: ipChangeBridge.revision >= 0 && ipChangeBridge.linkFor(proxyValue) !== ""
+                    changingIp: ipChangeBridge.revision >= 0 && ipChangeBridge.isRunning(proxyValue)
+                    onChangeIpClicked: ipChangeBridge.change(proxyValue)
                     onSelectionToggled: function(pool, index, selected) {
                         if (root.bridge) root.bridge.setProxySelected(pool, index, selected)
                     }
@@ -186,6 +190,8 @@ Item {
                         proxyEditIndex.text = String(payload.index !== undefined ? payload.index : index)
                         proxyEditName.text = payload.name || ""
                         proxyEditValue.text = payload.value || ""
+                        proxyEditDialog.valueBefore = payload.value || ""
+                        proxyEditLink.text = ipChangeBridge.linkFor(proxyEditDialog.valueBefore)
                         proxyEditDialog.open()
                     }
                     onCheckClicked: function(pool, index) {
@@ -233,7 +239,7 @@ Item {
                 Layout.fillWidth: true; spacing: 8
                 Item { Layout.fillWidth: true }
                 PrimaryButton { text: qsTr("Cancel"); secondary: true; onClicked: proxyImportDialog.close() }
-                PrimaryButton { objectName: "confirmImport"; text: qsTr("Add and check"); enabled: root.bridge && root.bridge.canManage && proxyInput.text.trim() !== ""; onClicked: { root.bridge.addProxies(proxyInput.text); proxyInput.text = ""; proxyImportDialog.close(); root.bridge.checkUnchecked() } }
+                PrimaryButton { objectName: "confirmImport"; text: qsTr("Add and check"); enabled: root.bridge && root.bridge.canManage && proxyInput.text.trim() !== ""; onClicked: { root.bridge.addProxies(ipChangeBridge.takeLinks(proxyInput.text)); proxyInput.text = ""; proxyImportDialog.close(); root.bridge.checkUnchecked() } }
             }
         }
     }
@@ -259,10 +265,11 @@ Item {
     WorkspaceDialog {
         id: proxyEditDialog
         property string proxyId: ""
+        property string valueBefore: ""
         objectName: "proxyEditDialog"
         modal: true
         width: 560
-        height: 330
+        height: 404
         anchors.centerIn: Overlay.overlay
         padding: 0
         background: Rectangle { color: Theme.elevated; radius: 18; border.color: Theme.border }
@@ -275,14 +282,17 @@ Item {
             FormField { id: proxyEditIndex; visible: false; width: parent.width; label: qsTr("Index") }
             FormField { id: proxyEditName; width: parent.width; label: qsTr("Name"); placeholder: qsTr("Optional display name") }
             FormField { id: proxyEditValue; width: parent.width; label: qsTr("Proxy"); placeholder: "socks5://host:port:user:password" }
+            FormField { id: proxyEditLink; objectName: "proxyEditLink"; width: parent.width; label: qsTr("Link to change IP (mobile proxies)"); placeholder: "https://provider.example/change?key=..." }
+            Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 11; text: qsTr("Your provider gives it. It stays on this computer. A button to change the IP appears next to the proxy and in the menu of its profiles.") }
             Row {
                 spacing: 10
-                PrimaryButton {
+                PrimaryButton { objectName: "proxyEditSave"
                     width: 130
                     text: qsTr("Save")
                     icon: "save"
                     enabled: root.bridge && root.bridge.canManage
                     onClicked: {
+                        if (!ipChangeBridge.saveLink(proxyEditDialog.valueBefore, proxyEditValue.text, proxyEditLink.text)) return
                         if (root.bridge) root.bridge.saveProxy(proxyEditPool.text, parseInt(proxyEditIndex.text), proxyEditName.text, proxyEditValue.text, proxyEditDialog.proxyId)
                         proxyEditDialog.close()
                     }

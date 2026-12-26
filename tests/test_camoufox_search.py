@@ -5,7 +5,7 @@ import pytest
 
 from app.core import camoufox_search as search
 
-STUB = {"policies": {"DisableTelemetry": True, "SearchEngines": {"Default": "None", "Remove": ["Google"]}}}
+STUB = {"policies": {"DisableTelemetry": True, "PasswordManagerEnabled": False, "OfferToSaveLogins": False, "SearchEngines": {"Default": "None", "Remove": ["Google"]}}}
 
 
 @pytest.fixture
@@ -27,6 +27,7 @@ def test_turning_on_is_done_once(folder):
     assert search.enable(folder) and content(folder) == first and not [name for name in first if name.endswith(".tmp")]
     text = first["camoufox.cfg"].decode("utf-8")
     assert text.startswith("// first line\n") and text.count(search.START) == 1 and "search-config-v2.json" in text
+    assert 'defaultPref("signon.rememberSignons", true)' in text  # a default: the settings of the browser can change it
     assert json.loads(first["distribution/policies.json"]) == {"policies": {"DisableTelemetry": True, "3rdparty": {"Extensions": {search.UBLOCK: search.UBLOCK_RULE}}}}
     assert json.loads(first["distribution/policies.before-camouflow.json"]) == STUB and b"sandbox_enabled" in first["defaults/pref/camouflow.js"]
 
@@ -40,7 +41,7 @@ def test_an_older_addition_is_replaced(folder):
 
 
 def test_engines_chosen_by_the_person_stay(folder):
-    own = {"policies": {"SearchEngines": {"Default": "Mine"}, "3rdparty": {"Extensions": {search.UBLOCK: {"userSettings": []}}}}}
+    own = {"policies": {"PasswordManagerEnabled": True, "SearchEngines": {"Default": "Mine"}, "3rdparty": {"Extensions": {search.UBLOCK: {"userSettings": []}}}}}
     (folder / "distribution/policies.json").write_text(json.dumps(own), encoding="utf-8")
     assert search.enable(folder) and json.loads((folder / "distribution/policies.json").read_text(encoding="utf-8")) == own
 

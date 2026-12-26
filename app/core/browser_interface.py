@@ -645,6 +645,8 @@ class BrowserInterface:
                 persistent_kwargs = dict(launch_kwargs)
                 persistent_kwargs["args"] = [*(persistent_kwargs.get("args") or []), *self._automation_arguments()]
                 persistent_kwargs.update(context_kwargs)
+                from .cloak_search import offer_passwords
+                await asyncio.to_thread(offer_passwords, Path(self.user_data_dir))
                 self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                 self._cloakbrowser_context = self.context
                 self.browser = getattr(self.context, "browser", None)

@@ -6,6 +6,18 @@ build attached.
 
 ## Unreleased
 
+## 0.9.9 - 2026-12-26
+
+Mobile proxies get a new IP, browsers remember passwords.
+
+- **Change the IP of a mobile proxy from the program.** Add the link of your provider in the proxy settings, and a button appears next
+  to the proxy and in the menu of its profiles. The program waits until the address has really changed and shows the new one.
+  Lists can carry the link too: `host:port:user:password[https://link]`.
+- **Camoufox and CloakBrowser offer to save passwords and fill them in.** Only Glint did. Passwords stay in the profile on this
+  computer; the offer can be turned off in the settings of the browser.
+- **A scenario can download a file by its address.** The step "Open page" waits for the file and goes on. Before, the file was
+  downloaded twice and the scenario stopped with an error.
+
 ## 0.9.8 - 2026-12-26
 
 Slow Camoufox profiles get well.

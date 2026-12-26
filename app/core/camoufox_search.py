@@ -1,4 +1,4 @@
-"""Search from the address bar of Camoufox.
+"""Search from the address bar and saved passwords in Camoufox.
 
 Its authors removed all search engines: right for robots, but a person types words, presses Enter and nothing
 happens. The list that belongs to this Firefox is inside Camoufox; three small files next to the program turn it
@@ -14,14 +14,19 @@ import threading
 from pathlib import Path
 
 LOGGER = logging.getLogger(__name__)
-START, END = "// ===== CamouFlow: search from the address bar, 1 =====", "// ===== CamouFlow: end ====="
+START, END = "// ===== CamouFlow: search from the address bar, 3 =====", "// ===== CamouFlow: end ====="
 _MARK = "// ===== CamouFlow: search"
 _lock = threading.Lock()
 # At every start uBlock downloaded its lists again, through the proxy of the profile and from a random mirror. One mirror
 # has a list 15 times larger; a profile that got it froze all pages for 12 seconds at every start from then on.
 UBLOCK = "uBlock0@raymondhill.net"
 UBLOCK_RULE = {"userSettings": [["autoUpdate", "false"]]}
-SCRIPT = r'''// Camoufox replaces the list of search engines by a stub that its own Firefox can no longer read, so the search
+SCRIPT = r'''
+// Offer to save passwords and fill them in, as Firefox does. Defaults only: a choice in the settings wins.
+defaultPref("signon.rememberSignons", true);
+defaultPref("signon.autofillForms", true);
+defaultPref("signon.formlessCapture.enabled", true);
+// Camoufox replaces the list of search engines by a stub that its own Firefox can no longer read, so the search
 // service fails and words typed into the address bar go nowhere. The real list is a part of Camoufox; use it.
 try {
   const readBundledEngines = () => {
@@ -88,6 +93,9 @@ def enable(folder: Path) -> bool:
             engines = rules.get("policies", {}).get("SearchEngines")
             if engines is not None and engines.get("Default") == "None":  # the stub of Camoufox, not a choice of the person
                 del rules["policies"]["SearchEngines"]
+            for name in ("PasswordManagerEnabled", "OfferToSaveLogins"):  # forbidden by the authors of Camoufox for robots
+                if rules.get("policies", {}).get(name) is False:
+                    del rules["policies"][name]
             add_ons = rules.setdefault("policies", {}).setdefault("3rdparty", {}).setdefault("Extensions", {})
             add_ons.setdefault(UBLOCK, UBLOCK_RULE)
             if json.dumps(rules) != before:

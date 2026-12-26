@@ -300,15 +300,18 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,6 +643,7 @@ class BrowserInterface:
+@@ -478,7 +643,10 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
 +                persistent_kwargs["args"] = [*(persistent_kwargs.get("args") or []), *self._automation_arguments()]
                  persistent_kwargs.update(context_kwargs)
++                from .cloak_search import offer_passwords
++                await asyncio.to_thread(offer_passwords, Path(self.user_data_dir))
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
-@@ -494,15 +660,18 @@ class BrowserInterface:
+                 self.browser = getattr(self.context, "browser", None)
+@@ -494,15 +662,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -329,7 +332,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +687,38 @@ class BrowserInterface:
+@@ -518,8 +689,38 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -370,7 +373,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +729,20 @@ class BrowserInterface:
+@@ -530,6 +731,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -391,7 +394,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +800,13 @@ class BrowserInterface:
+@@ -587,6 +802,13 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -1469,11 +1472,12 @@ diff --git a/app/services/run_queue.py b/app/services/run_queue.py
 diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
 --- a/app/services/scenario_engine.py
 +++ b/app/services/scenario_engine.py
-@@ -25,15 +25,20 @@ from app.storage.db import (
+@@ -25,15 +25,21 @@ from app.storage.db import (
  from app.services.scenario_debug import ScenarioDebugSession
  from app.services.steps.base import StepResult
  from app.services.steps.data import DataSteps
 +from app.services.steps.dialogs import DialogSteps
++from app.services.steps.files import FileSteps
 +from app.services.steps.tabs import TabSteps
  from app.services.steps.flow import FlowSteps
  from app.services.steps.helpers import LocatorSteps, TemplateSteps
@@ -1485,13 +1489,13 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
  
  class ScenarioExecutor(
 -    NavigationSteps,
-+    TabSteps, NavigationSteps,
++    FileSteps, TabSteps, NavigationSteps,
 +    VisitSteps,
 +    DialogSteps,
      InteractionSteps,
      DataSteps,
      SharedSteps,
-@@ -93,6 +98,8 @@ class ScenarioExecutor(
+@@ -93,6 +99,8 @@ class ScenarioExecutor(
          payload = dict(account_payload or {})
          self.account_payload = payload
          for key, val in payload.items():
@@ -1500,7 +1504,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if key == "extra_fields" and isinstance(val, dict):
                  for ek, ev in val.items():
                      self.variables[str(ek)] = "" if ev is None else str(ev)
-@@ -653,6 +660,10 @@ class ScenarioExecutor(
+@@ -653,6 +661,10 @@ class ScenarioExecutor(
                  return await execute_script(self, step)
              if action == "goto":
                  return await self._action_goto(step)
@@ -4200,7 +4204,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  from app.ui.bridge.app_state import AppState
  from app.ui.bridge.ai import AIBridge
  from app.ui.bridge.browser_settings import BrowserSettingsBridge
-@@ -23,12 +25,21 @@ from app.version import APP_VERSION
+@@ -23,12 +25,22 @@ from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
  from app.ui.bridge.recorder import RecorderBridge
@@ -4211,6 +4215,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +from app.ui.bridge.extensions import ExtensionsBridge
 +from app.ui.bridge.glint import GlintBridge
  from app.ui.bridge.profiles import ProfilesBridge
++from app.ui.bridge.ip_change import IpChangeBridge
  from app.ui.bridge.proxies import ProxiesBridge
  from app.ui.bridge.scenarios import ScenariosBridge
  from app.ui.bridge.settings import SettingsBridge
@@ -4222,7 +4227,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  
  LOGGER = logging.getLogger(__name__)
  
-@@ -52,8 +63,15 @@ class QmlApplication:
+@@ -52,8 +64,15 @@ class QmlApplication:
          self._workspace_lock = acquire_workspace_lock()
          self.engine = QQmlApplicationEngine()
          self.root_dir = self._resource_path("app/qml")
@@ -4238,7 +4243,13 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -69,7 +87,7 @@ class QmlApplication:
+@@ -65,11 +84,13 @@ class QmlApplication:
+         self.scenarios.operations = self.operations
+         self.app.aboutToQuit.connect(self.operations.shutdown)
+         self.proxies = ProxiesBridge(self.state)
++        self.ip_change = IpChangeBridge(self.state, self.profiles, self.proxies)
++        self.app.aboutToQuit.connect(self.ip_change.shutdown)
+         self.profiles.proxies = self.proxies
          self.browser_settings = BrowserSettingsBridge(self.state)
          self.logs = LogsBridge(self.state)
          self.ai = AIBridge(self.operations, self.scenarios, self.state)
@@ -4247,7 +4258,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +95,34 @@ class QmlApplication:
+@@ -77,12 +98,34 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
@@ -4282,7 +4293,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,11 +142,12 @@ class QmlApplication:
+@@ -102,11 +145,12 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -4296,7 +4307,12 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("operationsBridge", self.operations)
          context.setContextProperty("recorderBridge", self.recorder)
          context.setContextProperty("tasksBridge", self.tasks)
-@@ -125,6 +166,16 @@ class QmlApplication:
+@@ -121,10 +165,21 @@ class QmlApplication:
+         context.setContextProperty("scenariosBridge", self.scenarios)
+         context.setContextProperty("ProxiesBridge", self.proxies)
+         context.setContextProperty("proxiesBridge", self.proxies)
++        context.setContextProperty("ipChangeBridge", self.ip_change)
+         context.setContextProperty("BrowserSettingsBridge", self.browser_settings)
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
          context.setContextProperty("LogsBridge", self.logs)
          context.setContextProperty("logsBridge", self.logs)
@@ -4321,4 +4337,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.9.8"
++APP_VERSION = "0.9.9"

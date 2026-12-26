@@ -2113,5 +2113,21 @@
  "For example: button.next": "Например: button.next",
  "For example: href": "Например: href",
  "Block ads (uBlock Origin)": "Блокировать рекламу (uBlock Origin)",
- "Sites can notice it, and YouTube opens more slowly. Applies when a profile is opened again.": "Сайты могут это заметить, а YouTube открывается медленнее. Действует со следующего открытия профиля."
+ "Sites can notice it, and YouTube opens more slowly. Applies when a profile is opened again.": "Сайты могут это заметить, а YouTube открывается медленнее. Действует со следующего открытия профиля.",
+ "The file took too long to download": "Файл скачивался слишком долго",
+ "The file was not downloaded": "Файл не скачался",
+ "Changing IP...": "Меняю IP...",
+ "Change IP": "Сменить IP",
+ "Link to change IP (mobile proxies)": "Ссылка для смены IP (мобильные прокси)",
+ "Your provider gives it. It stays on this computer. A button to change the IP appears next to the proxy and in the menu of its profiles.": "Её даёт продавец прокси. Ссылка хранится только на этом компьютере. Кнопка смены IP появится рядом с прокси и в меню его профилей.",
+ "The link to change IP must start with http:// or https://": "Ссылка для смены IP должна начинаться с http:// или https://",
+ "This proxy has no link to change IP. Add it in the proxy settings": "У этого прокси нет ссылки для смены IP. Добавьте её в настройках прокси",
+ "The provider's link did not open: {}": "Ссылка продавца не открылась: {}",
+ "The provider refused to change the IP: {}": "Продавец отказался сменить IP: {}",
+ "The provider answered, but the IP is still {}. Try again later": "Продавец ответил, но IP прежний: {}. Попробуйте позже",
+ "The provider answered, but the proxy has not come back yet. Check it in a minute": "Продавец ответил, но прокси ещё не вернулся. Проверьте его через минуту",
+ "Changing the IP. It can take a minute or two": "Меняю IP. Это может занять минуту или две",
+ "New IP: {} ({})": "Новый IP: {} ({})",
+ "New IP: {}": "Новый IP: {}",
+ "The IP was not changed: {}": "IP не сменился: {}"
 }

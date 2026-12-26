@@ -865,6 +865,7 @@ Item {
         id: profileMenu
         MenuItem { text: qsTr("Open browser"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.startProfile(root.contextProfile) }
         MenuItem { text: qsTr("Stop browser"); visible: !!root.contextActions.stopAllowed; onTriggered: profilesBridge.stopProfile(root.contextProfile) }
+        MenuItem { objectName: "changeIpItem"; readonly property string proxy: ipChangeBridge.revision >= 0 && root.contextProfile ? ipChangeBridge.proxyOf(root.contextProfile) : ""; visible: proxy !== ""; height: visible ? implicitHeight : 0; text: qsTr("Change IP"); enabled: profilesBridge.canRun && !ipChangeBridge.isRunning(proxy); onTriggered: ipChangeBridge.change(proxy) }
         MenuItem { objectName: "downloadsItem"; text: qsTr("Downloaded files"); onTriggered: profilesBridge.openDownloads(root.contextProfile) }
         MenuItem { text: qsTr("Run scenario..."); enabled: !!root.contextActions.startAllowed; onTriggered: operationsBridge.prepareRun(root.contextProfile) }
         MenuSeparator {}

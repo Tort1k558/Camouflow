@@ -1,4 +1,4 @@
-"""Search from the address bar of CloakBrowser.
+"""Search from the address bar and saved passwords in CloakBrowser.
 
 In place of Google it has an engine called "No Search", which turns the words into the address of a site that does
 not exist. The browser guards this setting against changes from outside, so it is chosen where a person would do
@@ -8,7 +8,9 @@ it: on the settings page, once for every profile. A later choice of the person s
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +36,28 @@ CHOOSE = """async () => {
   }
   return 'failed';
 }"""
+
+
+def offer_passwords(profile: Path) -> bool:
+    """Before the start: this build does not offer to save passwords unless told to. A choice of the person stays; never raises."""
+    path = Path(profile) / "Default" / "Preferences"
+    temporary = path.with_name("Preferences.camouflow.tmp")
+    try:
+        settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        if "credentials_enable_service" in settings:
+            return False
+        settings["credentials_enable_service"] = True
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary.write_text(json.dumps(settings, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        os.replace(temporary, path)
+        return True
+    except (OSError, ValueError, TypeError):
+        LOGGER.warning("Saving of passwords was not turned on in CloakBrowser", exc_info=True)
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return False
 
 
 async def choose(context: Any, profile: Path) -> bool:

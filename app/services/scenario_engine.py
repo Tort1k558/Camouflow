@@ -26,6 +26,7 @@ from app.services.scenario_debug import ScenarioDebugSession
 from app.services.steps.base import StepResult
 from app.services.steps.data import DataSteps
 from app.services.steps.dialogs import DialogSteps
+from app.services.steps.files import FileSteps
 from app.services.steps.tabs import TabSteps
 from app.services.steps.flow import FlowSteps
 from app.services.steps.helpers import LocatorSteps, TemplateSteps
@@ -36,7 +37,7 @@ from app.services.steps.visits import VisitSteps
 
 
 class ScenarioExecutor(
-    TabSteps, NavigationSteps,
+    FileSteps, TabSteps, NavigationSteps,
     VisitSteps,
     DialogSteps,
     InteractionSteps,
