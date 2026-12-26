@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.9.2 - 2026-12-26
+
+The same Camoufox profile in every mode.
+
+- **Camoufox has the same screen with a window and without one.** A site could see one monitor when you opened a profile and
+  another when a scenario worked in it without a window.
+- Profiles of Camoufox with a SOCKS proxy open 3 seconds faster: the program waited for no reason.
+
 ## 0.9.1 - 2026-12-26
 
 Scenarios move like people, and frames are safe.

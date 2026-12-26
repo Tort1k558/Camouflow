@@ -401,7 +401,10 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
 --- a/app/core/browser_launchers.py
 +++ b/app/core/browser_launchers.py
-@@ -4,6 +4,8 @@ import time
+@@ -1,9 +1,10 @@
+ import json
+ import random
+-import time
  from pathlib import Path
  from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
  
@@ -410,7 +413,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
  from .browser_proxy_service import BrowserProxyService
  from .proxy_utils import LocalSocksProxyServer, ProxyDetails
  
-@@ -246,6 +248,18 @@ class CamoufoxLaunchBuilder:
+@@ -246,6 +247,18 @@ class CamoufoxLaunchBuilder:
          self.detect_browser_locale = detect_browser_locale
          self.local_proxy: Optional[LocalSocksProxyServer] = None
  
@@ -429,7 +432,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
      def build(self) -> Dict[str, object]:
          proxy_for_launch = self._build_proxy_for_launch()
          config_overrides: Dict[str, object] = {}
-@@ -256,17 +270,10 @@ class CamoufoxLaunchBuilder:
+@@ -256,17 +269,10 @@ class CamoufoxLaunchBuilder:
          locale_raw = str(merged.get("locale") or "").strip() or self.detect_browser_locale()
          locale_value = normalize_locale_token(locale_raw) or "en-US"
          timezone_value = str(merged.get("timezone") or "").strip()
@@ -449,7 +452,15 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          exclude_list = self._normalize_exclude_addons(split_setting_list(merged.get("exclude_addons")))
          window_tuple = self._window_tuple(merged.get("window_width"), merged.get("window_height"))
  
-@@ -531,15 +538,9 @@ class CamoufoxLaunchBuilder:
+@@ -392,7 +398,6 @@ class CamoufoxLaunchBuilder:
+                 self.local_proxy = LocalSocksProxyServer(self.proxy_details, profile_name=self.profile_name)
+                 proxy_url = self.local_proxy.start()
+                 self.proxy_service.set_local_proxy(self.local_proxy)
+-                time.sleep(3)
+                 proxy_for_launch = {"server": proxy_url}
+                 msg = (
+                     f"Using local SOCKS bridge for {self.profile_name} via upstream "
+@@ -531,15 +536,9 @@ class CamoufoxLaunchBuilder:
  
      @staticmethod
      def _webgl_pair_matches_user_agent(user_agent: str, renderer: str) -> bool:
@@ -468,7 +479,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
  
      def _valid_webgl_pair(
          self,
-@@ -627,7 +628,9 @@ class CloakBrowserLaunchBuilder:
+@@ -627,7 +626,9 @@ class CloakBrowserLaunchBuilder:
          if device_memory:
              args.append(f"--fingerprint-device-memory={device_memory}")
  
@@ -479,7 +490,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          if storage_quota:
              args.append(f"--fingerprint-storage-quota={storage_quota}")
  
-@@ -638,7 +641,7 @@ class CloakBrowserLaunchBuilder:
+@@ -638,7 +639,7 @@ class CloakBrowserLaunchBuilder:
          if webrtc_ip:
              args.append(f"--fingerprint-webrtc-ip={webrtc_ip}")
  
@@ -488,7 +499,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          if extension_paths:
              extension_arg = ",".join(extension_paths)
              args.extend(
-@@ -697,7 +700,7 @@ class CloakBrowserLaunchBuilder:
+@@ -697,7 +698,7 @@ class CloakBrowserLaunchBuilder:
          kwargs: Dict[str, object] = {
              "headless": chromium_headless_value(merged.get("headless", False)),
              "proxy": proxy_config,
@@ -4273,4 +4284,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.9.1"
++APP_VERSION = "0.9.2"

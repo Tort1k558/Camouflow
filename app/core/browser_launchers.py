@@ -1,6 +1,5 @@
 import json
 import random
-import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 
@@ -399,7 +398,6 @@ class CamoufoxLaunchBuilder:
                 self.local_proxy = LocalSocksProxyServer(self.proxy_details, profile_name=self.profile_name)
                 proxy_url = self.local_proxy.start()
                 self.proxy_service.set_local_proxy(self.local_proxy)
-                time.sleep(3)
                 proxy_for_launch = {"server": proxy_url}
                 msg = (
                     f"Using local SOCKS bridge for {self.profile_name} via upstream "

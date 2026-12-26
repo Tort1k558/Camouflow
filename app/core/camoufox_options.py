@@ -57,5 +57,13 @@ def finalize(kwargs: Dict[str, Any]) -> Dict[str, Any]:
         return kwargs
     from camoufox.utils import launch_options
 
-    options = launch_options(**{key: value for key, value in kwargs.items() if key != "persistent_context"})
+    given = {key: value for key, value in kwargs.items() if key != "persistent_context"}
+    hidden = given.get("headless") is True
+    if hidden:
+        # The wrapper fits the screen of a profile to the monitor only for visible windows. Without this a profile
+        # had one screen when a person opened it and another when a scenario worked in it without a window.
+        given["headless"] = False
+    options = launch_options(**given)
+    if hidden:
+        options = {**options, "headless": True}
     return {"from_options": with_own_fonts(options), "persistent_context": bool(kwargs.get("persistent_context", False))}
