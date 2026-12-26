@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.10.21 - 2026-12-27
+
+An installer.
+
+- **An installer for Windows.** Started from inside the archive, the program only showed an error about python312.dll. The installer needs no administrator,
+  is smaller than the archive and puts a shortcut in the Start menu. Over an older copy, and when the program is removed, profiles stay.
+- Scenarios of the market ask for a price or an element on the page, not for a CSS selector.
+
 ## 0.10.20 - 2026-12-27
 
 A clearer market and scenario editor, and many profiles with proxies of a group.

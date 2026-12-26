@@ -28,23 +28,23 @@ HOW = " Install it, open Tasks, fill in the fields and press Queue task. Results
 def scenarios():
     return [
         _scenario("Save a table from a page",
-                  "Opens a page, reads its first table and saves the rows as JSON." + HOW.format("tables.jsonl"),
-                  "Scraping", ["table", "json", "data"], {"page_url": "Page address"}, [
+                  "Opens a page, reads its first table and saves it as a table that opens in Excel." + HOW.format("tables.csv") + " Needs CamouFlow 0.10.19 or newer.",
+                  "Scraping", ["table", "excel", "data"], {"page_url": "Page address"}, [
                       _open(),
                       {"action": "wait_element", "tag": "Wait", "selector": "table >> nth=0", "selector_type": "css", "state": "visible", "timeout_ms": 20000},
                       {"action": "extract_text", "tag": "Read table", "selector": "table >> nth=0", "selector_type": "css", "format": "table", "to_var": "rows"},
-                      _write("Save", "tables.jsonl", "{{rows}}"), dict(END)]),
+                      _write("Save", "tables.csv", "{{rows}}"), dict(END)]),
         _scenario("Watch a price",
                   "Reads a price and writes down the ones below your limit. Understands currency signs and separators, for example 1 299,50 zl."
                   + HOW.format("prices.csv") + " Needs CamouFlow 0.4.14 or newer.",
-                  "E-commerce", ["price", "monitoring"], {"page_url": "Product page address", "price_selector": "CSS selector of the price", "limit": "Save when the price is below"}, [
+                  "E-commerce", ["price", "monitoring"], {"page_url": "Product page address", "price_selector": "Price on the page", "limit": "Save when the price is below"}, [
                       _open(),
                       {"action": "extract_text", "tag": "Read price", "selector": "{{price_selector}}", "selector_type": "css", "to_var": "price", "timeout_ms": 20000},
                       {"action": "compare", "tag": "Is it low enough?", "left_var": "price", "op": "lt", "value": "{{limit}}", "next_success_step": "Save", "next_error_step": "Finish"},
                       _write("Save", "prices.csv", "{{timestamp}};{{price}};{{page_url}}"), dict(END)]),
         _scenario("Check that a site works",
                   "Opens a page, waits for an element that must be there and writes OK or PROBLEM with the time." + HOW.format("site-checks.csv"),
-                  "QA", ["uptime", "monitoring"], {"page_url": "Page address", "element": "CSS selector that must appear"}, [
+                  "QA", ["uptime", "monitoring"], {"page_url": "Page address", "element": "Element that must be on the page"}, [
                       _open(next_error_step="Write problem"),
                       {"action": "wait_element", "tag": "Look for element", "selector": "{{element}}", "selector_type": "css", "state": "visible", "timeout_ms": 20000,
                        "next_success_step": "Write OK", "next_error_step": "Write problem"},

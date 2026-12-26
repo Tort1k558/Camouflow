@@ -30,6 +30,8 @@ then run it on as many profiles as you need. The model is needed once, not on ev
 No CSS selectors to write: press **Show on the page** and click the element you need.
 Tables from a page are saved as files that open in Excel.
 
+![Click a price in the browser, and CamouFlow watches it](images/demo-price-en.gif)
+
 ## Profiles that never mix
 
 ![Profiles with tags, browsers, proxies and status](images/profiles.webp)
@@ -57,8 +59,8 @@ Choose a browser for every profile. It downloads by itself at the first start:
 
 ## Start in three minutes
 
-1. [Download the archive](https://github.com/Tort1k558/Camouflow/releases/latest) and unpack it into any folder except Program Files.
-2. Start `CamouFlow.exe`. Windows may warn that the program is not signed: **More info → Run anyway**.
+1. [Download](https://github.com/Tort1k558/Camouflow/releases/latest) the file that ends with `-setup.exe` and run it. Windows may warn that the program is not signed: **More info → Run anyway**.
+2. Press **Next**. No administrator rights are needed. Prefer an archive? Take `-windows.zip` and unpack it before the start.
 3. Choose what you want to do: keep several accounts apart or automate a task. The browser downloads once.
 
 Not sure what to automate? Install a [ready scenario](https://camouflow.site/scenarios):

@@ -2571,5 +2571,9 @@
  "A request without a page": "Запрос без страницы",
  "Goes on in another tab": "Дальше работа в ней",
  "Every scenario has it": "Есть в каждом сценарии",
- "NO ACCOUNT": "БЕЗ АККАУНТА"
+ "NO ACCOUNT": "БЕЗ АККАУНТА",
+ "scenario:Price on the page": "Цена на странице",
+ "scenario:Element that must be on the page": "Элемент, который должен быть на странице",
+ "scenario:Opens a page, reads its first table and saves it as a table that opens in Excel. Install it, open Tasks, fill in the fields and press Queue task. Results are added to tables.csv in the outputs folder. Needs CamouFlow 0.10.19 or newer.": "Открывает страницу, читает первую таблицу и сохраняет её таблицей, которую открывает Excel. Установите сценарий, откройте «Задачи», заполните поля и поставьте задачу в очередь. Результаты добавляются в tables.csv в папке outputs. Нужен CamouFlow 0.10.19 или новее.",
+ "429: Too many attempts to sign in to this account. Try again in 15 minutes": "Слишком много попыток войти в этот аккаунт. Попробуйте через 15 минут"
 }
