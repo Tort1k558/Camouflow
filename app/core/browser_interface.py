@@ -529,6 +529,8 @@ class BrowserInterface:
         self.page.set_default_navigation_timeout(60000)
         self.page.set_default_timeout(60000)
         if self._session_keeper is not None:
+            if self.person_present:
+                self._session_keeper.start_pages = self.start_pages
             await self._session_keeper.start(self.context, self.page)
         self.automation_url = self._read_automation_url()
         self.ready = True
@@ -536,6 +538,7 @@ class BrowserInterface:
 
     # Set before start when a person works in the window and nothing else answers for them.
     person_present = False
+    start_pages: list = []  # opened only for a person: a scenario begins with one clean tab
 
     def _leave_dialogs_to_person(self) -> None:
         """Without a listener the driver cancels every question of a site ("Delete?") at once, before anybody sees it."""

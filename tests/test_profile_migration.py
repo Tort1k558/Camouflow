@@ -115,3 +115,46 @@ def test_too_small_pool_changes_nothing(workspace):
 
 def test_mistake_is_returned_to_the_form(workspace):
     assert create(workspace, count="x") == [] and "how many" in workspace.done[-1]
+
+
+SOURCE = {"name": "Shop 03", "stage": "eu", "_browser_engine": "cloakbrowser", "extra_fields": {"password": "SECRET", "secret_key": "SECRET"}, "proxy_host": "10.9.9.9", "proxy_port": 1080,
+          "_notes": "SECRET", "cloakbrowser_settings": {"start_pages": ["https://shop.test"], "extension_choice": ["a"], "humanize": False, "variables": {"password": "SECRET"},
+                                                        "fingerprint_seed": 42, "user_agent": "SECRET", "gpu_renderer": "SECRET", "extra_http_headers": {"Authorization": "SECRET"}}}
+
+
+def test_a_copy_has_the_settings_and_nothing_of_the_account(workspace):
+    from app.services.profile_batch import base_name
+    workspace._cached_account, workspace._settings_dict = (lambda name: SOURCE if name == "Shop 03" else None), ProfilesBridge._settings_dict
+    assert ProfilesBridge.copyForm(workspace, "Shop 03") == {"name": "Shop", "tag": "eu", "engine": "cloakbrowser"}
+    rows = create(workspace, like="Shop 03", engine="cloakbrowser", count="2")
+    assert [row["cloakbrowser_settings"] for row in rows] == [{"start_pages": ["https://shop.test"], "extension_choice": ["a"], "humanize": False}] * 2
+    assert "SECRET" not in json.dumps(rows) and not any(row.get("proxy_host") for row in rows)
+    assert create(workspace, like="Shop 03", engine="cloakbrowser", count="1")[-1]["name"] == "Shop 03"
+    rows = db.db_get_accounts()
+    assert create(workspace, like="gone") == rows and "no longer exists" in workspace.done[-1]
+    assert [base_name(name) for name in ("Shop 03", "Shop", "2024", "Shop3", " A  7 ")] == ["Shop", "Shop", "2024", "Shop3", "A"]
+
+
+def test_several_profiles_in_a_team(workspace):
+    made, given = [], []
+    client = SimpleNamespace(profiles=lambda: [{"name": "Shop 01"}], create_profile=lambda row: made.append(row) or {"id": f"id{len(made)}"},
+                             create_proxy=lambda row: {"id": "proxy:" + row["value"]}, update_proxy=lambda proxy, change: given.append((proxy, change["assigned_profile_id"])))
+    workspace._mutate = lambda work: workspace.notes.append(work(client))
+    workspace._cached_account, workspace._settings_dict = (lambda name: SOURCE), ProfilesBridge._settings_dict
+    create(workspace, like="Shop 03", engine="cloakbrowser", source="list", proxies="10.1.0.1:1080:u:p\n10.1.0.2:1080:u:p")
+    assert [row["name"] for row in made] == ["Shop 02", "Shop 03"] and all(row["settings"]["start_pages"] for row in made) and "SECRET" not in json.dumps(made)
+    assert given == [("proxy:socks5://u:p@10.1.0.1:1080", "id1"), ("proxy:socks5://u:p@10.1.0.2:1080", "id2")] and workspace.done == [""] and db.db_get_accounts() == []
+
+
+def test_a_team_is_told_how_many_were_made(workspace):
+    from app.services.server_client import ServerClientError
+    made = []
+
+    def make(row):
+        if made:
+            raise ServerClientError("Limit")
+        made.append(row)
+        return {"id": "1"}
+    workspace._mutate = lambda work: workspace.notes.append(work(SimpleNamespace(profiles=lambda: [], create_profile=make)))
+    create(workspace)
+    assert workspace.done == ["Created 1 of 3 profiles. Limit"]

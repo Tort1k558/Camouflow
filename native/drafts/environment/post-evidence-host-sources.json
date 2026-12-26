@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "e6eeef2cd1654b6d57677106eecda633dad70ea59a37397769f6330d88133182",
+  "patch_sha256": "a5380fe249247562aa8a6f9a3a2dff06e77714c727de32e293042059c6831fc5",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -54,6 +54,7 @@
     "app/core/page_actions.py",
     "app/core/proxy_failure.py",
     "app/core/session_snapshot.py",
+    "app/core/start_pages.py",
     "app/core/typing_text.py",
     "app/core/ublock_cache.py",
     "app/core/waiting_cookies.py",

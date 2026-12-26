@@ -19,6 +19,8 @@ import weakref
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from .start_pages import missing
+
 FILE_NAME = "camouflow-session.bin"
 SCHEMA = 1
 INTERVAL_SECONDS = 15.0
@@ -128,6 +130,7 @@ class SessionKeeper:
         self.directory = Path(directory)
         self.logger = logger
         self.restore_tabs = restore_tabs
+        self.start_pages: list[str] = []
         self._context = None
         self._saved_tabs: list[str] = []
         self._written: Optional[tuple] = None
@@ -167,6 +170,7 @@ class SessionKeeper:
         self._context = context
         self._dirty, self._save_lock = asyncio.Event(), asyncio.Lock()
         tabs = list(self._saved_tabs) if self.restore_tabs else []
+        tabs += missing(self.start_pages, tabs)
         pages = []
         for index, url in enumerate(tabs):
             page = first_page if index == 0 else await context.new_page()

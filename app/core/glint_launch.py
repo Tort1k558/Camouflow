@@ -49,6 +49,21 @@ class GlintDevice:
                 and self.text_gamma in _GAMMA and self.text_contrast in _CONTRAST and (self.threads, self.memory) in _HARDWARE)
 
 
+def _text_settings(profile_root: Path) -> tuple[int, int]:
+    """Gamma and contrast far from those of the other profiles here: close ones can draw the same canvas."""
+    taken = []
+    for path in Path(profile_root).parent.glob(f"*/{DEVICE_FILE}"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            taken.append((int(data["text_gamma"]), int(data["text_contrast"])))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    free = [(gamma, contrast) for gamma in _GAMMA for contrast in _CONTRAST]
+    random.shuffle(free)
+    # A few at random and then the farthest: always taking the farthest would give every computer the same corners.
+    return max(free[:40], key=lambda pair: min((abs(pair[0] - gamma) + abs(pair[1] - contrast) for gamma, contrast in taken), default=0))
+
+
 def profile_device(profile_root: Path, host_threads: int | None = None, whole: bool = False, chrome: bool = False) -> GlintDevice:
     """The device of one profile, chosen once.
 
@@ -68,7 +83,7 @@ def profile_device(profile_root: Path, host_threads: int | None = None, whole: b
         pass
     available = host_threads or os.cpu_count() or 4
     threads, memory = random.choice([pair for pair in _HARDWARE if pair[0] <= available] or [_HARDWARE[0]])
-    device = GlintDevice(random.choice(_GAMMA), random.choice(_CONTRAST), threads, memory, chrome=chrome)
+    device = GlintDevice(*_text_settings(profile_root), threads, memory, chrome=chrome)
     if whole:
         cards = [f"{identifier}:{name}" for identifier, name in gpu_choices(host_gpu())]
         device = replace(device, gpu=random.choice(cards or [""]), scale=random.choice(scale_choices(host_screen())))

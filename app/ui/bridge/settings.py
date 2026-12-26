@@ -8,6 +8,7 @@ import threading
 
 from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
+from app.core import start_pages
 from app.services.server_client import (
     get_server_session,
     normalize_server_url,
@@ -18,6 +19,14 @@ from app.ui.bridge.models import DictListModel
 
 ONBOARDING_COMPLETED_KEY = "onboarding_completed"
 RESTORE_TABS_KEY = "restore_tabs"
+
+
+def common_start_pages() -> list:
+    """For every profile without pages of its own."""
+    try:
+        return start_pages.stored(json.loads(db_get_setting(start_pages.KEY) or "[]"))
+    except ValueError:
+        return []
 
 
 def restore_tabs_enabled() -> bool:
@@ -53,6 +62,21 @@ class SettingsBridge(QObject):
     @pyqtProperty(bool, notify=changed)
     def restoreTabs(self) -> bool:  # noqa: N802
         return restore_tabs_enabled()
+
+    @pyqtProperty(str, notify=changed)
+    def startPages(self) -> str:  # noqa: N802
+        return "\n".join(common_start_pages())
+
+    @pyqtSlot(str)
+    def setStartPages(self, text: str) -> None:  # noqa: N802
+        try:
+            pages = start_pages.parse(text)
+        except ValueError as error:
+            self.message.emit(str(error))
+            return
+        if self._persist({start_pages.KEY: json.dumps(pages)}):
+            self.message.emit("Start pages saved")
+            self.changed.emit()
 
     @pyqtSlot(bool)
     def setRestoreTabs(self, enabled: bool) -> None:  # noqa: N802

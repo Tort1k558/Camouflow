@@ -65,6 +65,17 @@ Flickable {
                     PlainCheckBox { objectName: "typedPaste"; checked: typedPasteBridge.enabled; onToggled: typedPasteBridge.setEnabled(checked) }
                 }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Sites see whether a password was pasted. In the browser of a profile this shortcut types the copied text key by key, as a person does. Press it again to stop.") }
+                Text { text: qsTr("Start pages"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12 }
+                Rectangle {
+                    radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border;
+                    width: parent.width; height: 74
+                    ScrollView {
+                        anchors.fill: parent; anchors.margins: 4; clip: true
+                        TextArea { id: commonStartPages; objectName: "commonStartPages"; text: settingsBridge ? settingsBridge.startPages : ""; color: Theme.text; placeholderText: "google.com"; placeholderTextColor: Theme.dim; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.pixelSize: 13; background: Item {} }
+                    }
+                }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Open with every profile that has no start pages of its own, one address in a line. A site that is already open is not opened twice; scenarios are not affected.") }
+                PrimaryButton { text: qsTr("Save"); secondary: true; enabled: commonStartPages.text !== settingsBridge.startPages; onClicked: settingsBridge.setStartPages(commonStartPages.text) }
             }
         }
 

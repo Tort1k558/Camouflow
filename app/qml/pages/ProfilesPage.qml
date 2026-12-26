@@ -44,7 +44,7 @@ Item {
         editingProfile = profileName
         editName.text = data.name || profileName
         editStage.text = data.stage || ""
-        editNote.text = data.note || ""
+        editNote.text = data.note || ""; editStartPages.text = data.start_pages || ""
         teamNotes = data.team_notes === true
         editLabel.currentIndex = Math.max(0, labelValues.indexOf(data.label || ""))
         loadedTabs = ({})
@@ -133,7 +133,7 @@ Item {
         var form = JSON.stringify({
             name: editName.text, stage: editStage.text, note: editNote.text, label: labelValues[editLabel.currentIndex], engine: editingEngine,
             pool: choice.pool || "", proxy: editProxyChoice.currentIndex > 0 ? choice.value : editProxy.text,
-            locale: editLocale.text, timezone: editTimezone.text, user_agent: editUserAgent.text,
+            start_pages: editStartPages.text, locale: editLocale.text, timezone: editTimezone.text, user_agent: editUserAgent.text,
             webgl_vendor: editWebgl.text, hardware_concurrency: editCpu.text,
             extension_choice: ownExtensions ? extensionRows.filter(function(row) { return row.used }).map(function(row) { return row.id }) : null
         })
@@ -201,7 +201,7 @@ Item {
         id: moreMenu
         parent: moreButton; y: moreButton.height
         MenuItem { objectName: "moveInItem"; text: qsTr("Move from another browser"); enabled: importButtonState.allowed; onTriggered: moveInDialog.openNew() }
-        MenuItem { text: qsTr("Create several profiles"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: batchDialog.openNew() }
+        MenuItem { text: qsTr("Create several profiles"); enabled: importButtonState.allowed; onTriggered: batchDialog.openNew() }
         MenuItem { text: qsTr("Import account list"); enabled: importButtonState.allowed; onTriggered: importDialog.open() }
         MenuItem { text: appState.cloudEnabled ? qsTr("Restore archive (local workspace only)") : qsTr("Restore archive"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
         MenuItem { objectName: "moveBackItem"; text: qsTr("Restore from a folder"); visible: !appState.cloudEnabled; height: visible ? implicitHeight : 0; enabled: importButtonState.allowed && !operationsBridge.busy; onTriggered: moveBackFolder.open() }
@@ -407,7 +407,15 @@ Item {
         readonly property var sources: ["none", "list", "pool"]
         readonly property int pasted: batchProxies.text.split("\n").filter(function(line) { return line.trim() !== "" }).length
         readonly property int total: source === 1 ? pasted : parseInt(batchCount.text) || 0
-        function openNew() { error = ""; open() }
+        property string like: ""
+        function openNew() { error = ""; like = ""; open() }
+        function openLike(name) {
+            var form = profilesBridge.copyForm(name)
+            error = ""; like = name; source = 0
+            batchName.text = form.name; batchTag.text = form.tag; batchCount.text = "1"
+            batchEngine.currentIndex = Math.max(0, ["camoufox", "cloakbrowser", "native"].indexOf(form.engine))
+            open()
+        }
         Connections {
             target: profilesBridge
             function onProfilesCreated(problem) {
@@ -419,7 +427,8 @@ Item {
         contentItem: ColumnLayout {
             id: batchForm
             anchors.fill: parent; anchors.margins: 22; spacing: 14
-            Text { text: qsTr("Create several profiles"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            Text { objectName: "batchTitle"; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText; text: batchDialog.like ? qsTr("Copy of ") + batchDialog.like : qsTr("Create several profiles"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            Text { visible: batchDialog.like !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12; text: qsTr("Browser settings, start pages and extensions are copied. Cookies, passwords, 2FA, proxy and fingerprint are not: with them sites would link the accounts.") }
             RowLayout {
                 Layout.fillWidth: true; spacing: 14
                 FormField { id: batchName; objectName: "batchName"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Name"); placeholder: qsTr("Shop: becomes Shop 01, Shop 02") }
@@ -430,7 +439,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
                     Text { text: qsTr("Browser"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                    PlainComboBox { id: batchEngine; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Camoufox", "CloakBrowser", "Glint (preview)"]; Accessible.name: qsTr("Browser") }
+                    PlainComboBox { id: batchEngine; enabled: batchDialog.like === ""; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Camoufox", "CloakBrowser", "Glint (preview)"]; Accessible.name: qsTr("Browser") }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
@@ -468,7 +477,7 @@ Item {
                     icon: "plus"
                     enabled: importButtonState.allowed
                     onClicked: profilesBridge.createProfiles(JSON.stringify({
-                        name: batchName.text, tag: batchTag.text, count: batchCount.text, engine: ["camoufox", "cloakbrowser", "native"][batchEngine.currentIndex],
+                        like: batchDialog.like, name: batchName.text, tag: batchTag.text, count: batchCount.text, engine: ["camoufox", "cloakbrowser", "native"][batchEngine.currentIndex],
                         source: batchDialog.sources[batchDialog.source], proxies: batchProxies.text, pool: batchPool.currentText === "All pools" ? "" : batchPool.currentText
                     }))
                 }
@@ -671,6 +680,17 @@ Item {
                                     ScrollView {
                                         anchors.fill: parent; anchors.margins: 4; clip: true
                                         TextArea { id: editNote; objectName: "profileNote"; color: Theme.text; placeholderText: root.teamNotes ? qsTr("Everyone with access to the profile sees it. No passwords here.") : qsTr("Anything to remember. Shown in the list, stays on this computer."); placeholderTextColor: Theme.dim; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.pixelSize: 13; background: Item {} Accessible.name: qsTr("Note") }
+                                    }
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 7
+                                Text { text: qsTr("Start pages"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                                CodeEditor {
+                                    Layout.fillWidth: true; Layout.preferredHeight: 74
+                                    ScrollView {
+                                        anchors.fill: parent; anchors.margins: 4; clip: true
+                                        TextArea { id: editStartPages; objectName: "profileStartPages"; color: Theme.text; placeholderText: qsTr("Sites that open with the profile, one in a line. Empty: those from Settings."); placeholderTextColor: Theme.dim; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.pixelSize: 13; background: Item {} }
                                     }
                                 }
                             }
@@ -894,6 +914,7 @@ Item {
         MenuItem { text: qsTr("Run scenario..."); enabled: !!root.contextActions.startAllowed; onTriggered: operationsBridge.prepareRun(root.contextProfile) }
         MenuSeparator {}
         MenuItem { text: qsTr("Profile settings"); enabled: !!root.contextActions.editAllowed; onTriggered: root.openProfileModal(root.contextProfile) }
+        MenuItem { objectName: "copyProfileItem"; text: qsTr("Copy profile"); enabled: importButtonState.allowed; onTriggered: batchDialog.openLike(root.contextProfile) }
         MenuItem { text: qsTr("Profile health check"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.runHealthCheck(root.contextProfile) }
         MenuItem {
             text: qsTr("Unlock profile")

@@ -6,6 +6,18 @@ build attached.
 
 ## Unreleased
 
+## 0.10.6 - 2026-12-26
+
+Start pages and copies of profiles.
+
+- **Copy a profile.** One or many new profiles with its browser settings, tag, start pages and extensions. Cookies, passwords, 2FA, proxy
+  and fingerprint are not copied, because sites would link the accounts by them.
+- Creating several profiles at once works in a team, too.
+- New Glint profiles choose text settings far from those of the other profiles on the computer, so that their canvas does not coincide
+  by chance. Existing profiles do not change.
+- **Start pages.** A profile opens the sites you need by itself: a list in its settings, or one for all profiles in Settings. A site that
+  comes back with the previous tabs is not opened twice, and scenarios still begin with one clean tab.
+
 ## 0.10.5 - 2026-12-26
 
 Passwords typed, not pasted.

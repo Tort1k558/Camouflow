@@ -1484,7 +1484,6 @@
  "Processor cores must be a number from 1 to 128.": "Укажите число ядер процессора от 1 до 128.",
  "The profile form is invalid.": "Не удалось прочитать данные профиля. Откройте его настройки заново.",
  "Cookies JSON is empty; use [] only to explicitly clear cookies": "Поле с JSON пустое. Чтобы удалить все cookies, введите []",
- "Creating several profiles is available in the local workspace": "Создать сразу несколько профилей можно только в локальном режиме",
  "Choose a browser": "Выберите браузер",
  "Choose a proxy group": "Выберите группу прокси",
  "Glint settings draft must be text up to 1,048,576 characters": "Настройки Glint должны быть текстом не длиннее 1 048 576 символов",
@@ -2171,5 +2170,17 @@
  "The clipboard has no text to type": "В буфере нет текста для печати",
  "The text is too long to type: more than {} characters": "Текст слишком длинный для печати: больше {} знаков",
  "Typing was stopped": "Печать остановлена",
- "Windows did not accept a key press": "Windows не приняла нажатие клавиши"
+ "Windows did not accept a key press": "Windows не приняла нажатие клавиши",
+ "Start pages": "Стартовые страницы",
+ "Sites that open with the profile, one in a line. Empty: those from Settings.": "Сайты, которые откроются вместе с профилем, по одному в строке. Пусто: те, что в Настройках.",
+ "Open with every profile that has no start pages of its own, one address in a line. A site that is already open is not opened twice; scenarios are not affected.": "Открываются с каждым профилем, у которого нет своих стартовых страниц, по одному адресу в строке. Уже открытый сайт второй раз не откроется; сценариев это не касается.",
+ "Start page in line {} is not an address": "Стартовая страница в строке {} не похожа на адрес",
+ "Up to {} start pages": "Не больше {} стартовых страниц",
+ "Start pages saved": "Стартовые страницы сохранены",
+ "google.com": "google.com",
+ "Copy profile": "Копировать профиль",
+ "Copy of ": "Копия профиля ",
+ "Browser settings, start pages and extensions are copied. Cookies, passwords, 2FA, proxy and fingerprint are not: with them sites would link the accounts.": "Копируются настройки браузера, стартовые страницы и расширения. Cookies, пароли, 2FA, прокси и отпечаток не копируются: по ним сайты связали бы аккаунты.",
+ "The profile to copy no longer exists": "Профиля, который нужно скопировать, больше нет",
+ "Created {} of {} profiles. {}": "Создано профилей: {} из {}. {}"
 }

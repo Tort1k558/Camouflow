@@ -46,7 +46,8 @@ from app.storage.db import (
 from app.ui.bridge.background import BackgroundRead
 from app.ui.bridge.cloud_permissions import allows, deny_message
 from app.ui.bridge.models import DictListModel
-from app.ui.bridge.settings import restore_tabs_enabled
+from app.core import start_pages
+from app.ui.bridge.settings import common_start_pages, restore_tabs_enabled
 from app.ui.profile_resources import resource_presentation
 from app.utils.parsing import DEFAULT_ACCOUNT_TEMPLATE, parse_account_line
 
@@ -567,12 +568,10 @@ class ProfilesBridge(QObject):
         """Create several local profiles; either all of them appear or none."""
         if not self._ensure_allowed("manager"):
             return
-        from app.services.profile_batch import plan
+        from app.services.profile_batch import plan, settings_for_copy
         from app.storage import db
 
         try:
-            if server_enabled():
-                raise ValueError("Creating several profiles is available in the local workspace")
             form = json.loads(payload)
             if str(form.get("engine") or "") not in BROWSER_ENGINES:
                 raise ValueError("Choose a browser")
@@ -580,17 +579,46 @@ class ProfilesBridge(QObject):
             if form.get("source") == "pool" and not pool:
                 raise ValueError("Choose a proxy group")
             plan(form, [], self._parse_proxy_value)
+            like = self._cached_account(str(form["like"])) if form.get("like") else None
+            if form.get("like") and not like:
+                raise ValueError("The profile to copy no longer exists")
         except ValueError as exc:
             self.profilesCreated.emit(str(exc))
             return
+        settings = settings_for_copy(self._settings_dict(like.get(browser_settings_key(form["engine"])))) if like else {}
 
-        def work(_client):
+        def in_team(client):
+            accounts = plan(form, [str(row.get("name") or "") for row in client.profiles()], self._parse_proxy_value)
+            created = 0
+            try:
+                for account in accounts:
+                    proxy_id = ""
+                    if pool:
+                        proxy_id = self._take_server_proxy_from_pool(client, pool)
+                    elif account.get("proxy_host"):
+                        proxy_id = str(client.create_proxy({"value": account_proxy(account), "group_name": "Default"})["id"])
+                    row = client.create_profile({"name": account["name"], "group_name": account["stage"] or "Default", "browser_engine": form["engine"], "settings": settings,
+                                                 **({"proxy_id": proxy_id} if proxy_id else {})})
+                    created += 1
+                    if proxy_id:
+                        client.update_proxy(proxy_id, {"assigned_profile_id": str(row["id"])})
+            except (ServerClientError, ValueError) as exc:
+                self.profilesCreated.emit(f"Created {created} of {len(accounts)} profiles. {exc}")
+                return f"Created {created} profiles"
+            self.profilesCreated.emit("")
+            return f"Created {created} profiles"
+
+        def work(client):
+            if client:
+                return in_team(client)
             created = []
             with db._STORAGE_LOCK:
                 accounts = plan(form, [str(row.get("name") or "") for row in db_get_accounts()], self._parse_proxy_value)
                 previous = db_get_setting("proxy_pools") if pool else None
                 try:
                     for account in accounts:
+                        if settings:
+                            account[browser_settings_key(form["engine"])] = dict(settings)
                         if pool:
                             account.update(self._take_proxy_from_pool(pool, account["name"]))
                         profile_trash.make_room(account["name"])
@@ -605,6 +633,14 @@ class ProfilesBridge(QObject):
             self.profilesCreated.emit("")
             return f"Created {len(created)} profiles"
         self._mutate(work)
+
+    @pyqtSlot(str, result="QVariant")
+    def copyForm(self, name: str) -> Dict[str, Any]:  # noqa: N802
+        """What the window for new profiles is filled with to copy one."""
+        from app.services.profile_batch import base_name
+
+        account = self._cached_account(name) or {}
+        return {"name": base_name(name), "tag": str(account.get("stage") or ""), "engine": str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox")}
 
     def _take_server_proxy_from_pool(self, client, pool_name: str) -> str:
         """Resolve an available pool connection or fail without a direct fallback."""
@@ -732,6 +768,7 @@ class ProfilesBridge(QObject):
             "user_agent": str(settings.get("user_agent") or ""),
             "webgl_vendor": str(settings.get("webgl_vendor") or settings.get("gpu_vendor") or ""),
             "hardware_concurrency": "" if settings.get("hardware_concurrency") in (None, "", 0) else str(settings.get("hardware_concurrency")),
+            "start_pages": "\n".join(start_pages.stored(settings.get(start_pages.KEY))),
             "own_extensions": isinstance(settings.get("extension_choice"), list),
             "extensions": [{"id": item["id"], "name": item["name"], "used": extensions.is_used(item, settings.get("extension_choice"))}
                            for item in extensions.items() if engine in item.get("engines", [])],
@@ -1034,6 +1071,10 @@ class ProfilesBridge(QObject):
 
         if not value("name"):
             return "Enter a profile name."
+        try:
+            start_pages.parse(form.get(start_pages.KEY) or "")
+        except ValueError as error:
+            return str(error)
         if len(str(form.get("note") or "")) > 5000:
             return "The note is longer than 5000 characters."
         if value("proxy") and not value("pool"):
@@ -1116,6 +1157,11 @@ class ProfilesBridge(QObject):
                 settings.pop(field, None)
                 if value:
                     settings[field] = int(value) if field == "hardware_concurrency" else value
+            if start_pages.KEY in form:
+                settings.pop(start_pages.KEY, None)
+                pages = start_pages.parse(form[start_pages.KEY])
+                if pages:
+                    settings[start_pages.KEY] = pages
             if "extension_choice" in form:
                 settings.pop("extension_choice", None)
                 if isinstance(form["extension_choice"], list):
@@ -1597,6 +1643,7 @@ class ProfilesBridge(QObject):
             self._on_browser_failed(name, None, exc)
             return
         browser.allow_automation = requested is not None
+        browser.start_pages = start_pages.stored((settings or {}).get(start_pages.KEY)) or common_start_pages()
         browser.person_present = requested is None  # an agent would wait forever for an answer
         stopped = threading.Event()
         self._browser_stops[name] = stopped
