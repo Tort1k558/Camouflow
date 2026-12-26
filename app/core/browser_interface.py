@@ -516,6 +516,9 @@ class BrowserInterface:
             await self.context.add_init_script(CAMOUFOX_SCRIPT)  # before any site is opened
             if str(self._browser_settings.get("humanize", True)).lower() not in {"0", "false", "no", "off"}:
                 moves_by_itself(self.context)
+        elif self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER and self.person_present:  # a scenario does not type into the address bar
+            from .cloak_search import choose
+            await choose(self.context, Path(self.user_data_dir))
         await self._apply_context_runtime_settings()
         self._attach_close_listeners()
         self._keep_downloads()
@@ -567,6 +570,8 @@ class BrowserInterface:
 
     async def _start_camoufox(self) -> None:
         await self._prepare_engine(_ensure_camoufox_browser)
+        from .camoufox_search import enable_installed
+        await asyncio.to_thread(enable_installed)
         launch_kwargs = self._build_launch_kwargs()
         self.logger.info("Launching Camoufox for %s with kwargs keys: %s", self.profile_name, sorted(launch_kwargs))
         Camoufox = _import_camoufox()

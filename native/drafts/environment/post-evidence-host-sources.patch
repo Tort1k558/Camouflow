@@ -187,7 +187,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -424,23 +511,89 @@ class BrowserInterface:
+@@ -424,23 +511,94 @@ class BrowserInterface:
              self.page = self.context.pages[0]
          else:
              self.page = await self.context.new_page()
@@ -196,6 +196,9 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +            await self.context.add_init_script(CAMOUFOX_SCRIPT)  # before any site is opened
 +            if str(self._browser_settings.get("humanize", True)).lower() not in {"0", "false", "no", "off"}:
 +                moves_by_itself(self.context)
++        elif self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER and self.person_present:  # a scenario does not type into the address bar
++            from .cloak_search import choose
++            await choose(self.context, Path(self.user_data_dir))
          await self._apply_context_runtime_settings()
          self._attach_close_listeners()
 +        self._keep_downloads()
@@ -247,6 +250,8 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +
      async def _start_camoufox(self) -> None:
 +        await self._prepare_engine(_ensure_camoufox_browser)
++        from .camoufox_search import enable_installed
++        await asyncio.to_thread(enable_installed)
          launch_kwargs = self._build_launch_kwargs()
          self.logger.info("Launching Camoufox for %s with kwargs keys: %s", self.profile_name, sorted(launch_kwargs))
          Camoufox = _import_camoufox()
@@ -279,7 +284,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -458,8 +611,13 @@ class BrowserInterface:
+@@ -458,8 +616,13 @@ class BrowserInterface:
      async def _start_cloakbrowser(self) -> None:
          try:
              from cloakbrowser import launch_context_async, launch_persistent_context_async
@@ -293,7 +298,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,6 +636,7 @@ class BrowserInterface:
+@@ -478,6 +641,7 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -301,7 +306,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  persistent_kwargs.update(context_kwargs)
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
-@@ -494,15 +653,18 @@ class BrowserInterface:
+@@ -494,15 +658,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -322,7 +327,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +680,38 @@ class BrowserInterface:
+@@ -518,8 +685,38 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -363,7 +368,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +722,20 @@ class BrowserInterface:
+@@ -530,6 +727,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -384,7 +389,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +793,13 @@ class BrowserInterface:
+@@ -587,6 +798,13 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -452,6 +457,17 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          exclude_list = self._normalize_exclude_addons(split_setting_list(merged.get("exclude_addons")))
          window_tuple = self._window_tuple(merged.get("window_width"), merged.get("window_height"))
  
+@@ -379,8 +385,8 @@ class CamoufoxLaunchBuilder:
+                 prefix = "window.history" if section == "history" else section
+                 for field, value in values.items():
+                     config_overrides[f"{prefix}.{field}"] = value
+-        if config_overrides:
+-            kwargs["config"] = config_overrides
++        config_overrides.setdefault("showcursor", False)  # a red dot that follows the mouse, made for debugging
++        kwargs["config"] = config_overrides
+         return kwargs
+ 
+     def _build_proxy_for_launch(self):
 @@ -392,7 +398,6 @@ class CamoufoxLaunchBuilder:
                  self.local_proxy = LocalSocksProxyServer(self.proxy_details, profile_name=self.profile_name)
                  proxy_url = self.local_proxy.start()
@@ -4284,4 +4300,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.9.2"
++APP_VERSION = "0.9.3"

@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.9.3 - 2026-12-26
+
+Type words, get answers.
+
+- **You can search from the address bar in Camoufox and CloakBrowser.** Neither had a search engine: words typed there led nowhere.
+- Camoufox no longer shows a red dot that follows the mouse.
+
 ## 0.9.2 - 2026-12-26
 
 The same Camoufox profile in every mode.

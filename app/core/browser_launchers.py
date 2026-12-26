@@ -385,8 +385,8 @@ class CamoufoxLaunchBuilder:
                 prefix = "window.history" if section == "history" else section
                 for field, value in values.items():
                     config_overrides[f"{prefix}.{field}"] = value
-        if config_overrides:
-            kwargs["config"] = config_overrides
+        config_overrides.setdefault("showcursor", False)  # a red dot that follows the mouse, made for debugging
+        kwargs["config"] = config_overrides
         return kwargs
 
     def _build_proxy_for_launch(self):
