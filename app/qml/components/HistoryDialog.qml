@@ -39,7 +39,7 @@ WorkspaceDialog {
             }
         }
         PlainComboBox { id: filter; objectName: "historyFilter"; Layout.preferredWidth: 220; model: ["Everything", "Proxy and IP", "Openings", "Changes"]; Accessible.name: qsTr("Filter") }
-        Text { visible: !root.shown.loading && root.rows.length === 0; Layout.fillWidth: true; Layout.topMargin: 20; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: qsTr("Nothing here yet. The history is kept since version 0.10.7."); color: Theme.dim; font.pixelSize: 13 }
+        Text { visible: !root.shown.loading && root.rows.length === 0; Layout.fillWidth: true; Layout.topMargin: 20; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: qsTr("Nothing here yet. The history is kept since version 0.10.8."); color: Theme.dim; font.pixelSize: 13 }
         ListView {
             objectName: "historyRows"
             Layout.fillWidth: true; Layout.fillHeight: true

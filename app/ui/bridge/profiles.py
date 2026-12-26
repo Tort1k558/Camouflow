@@ -87,7 +87,7 @@ class ProfilesBridge(QObject):
     def __init__(self, app_state=None, parent=None) -> None:
         super().__init__(parent)
         self._model = DictListModel([
-            "name", "note", "label", "labelTone", "id", "browser", "proxy", "exit", "health", "healthTooltip", "lastActive", "status", "stage", "tags", "running", "lockedBy", "lockExpires", "startAllowed", "stopAllowed", "editAllowed", "deleteAllowed", "unlockAllowed"
+            "name", "note", "label", "labelTone", "id", "browser", "proxy", "exit", "exitShared", "health", "healthTooltip", "lastActive", "status", "stage", "tags", "running", "lockedBy", "lockExpires", "startAllowed", "stopAllowed", "editAllowed", "deleteAllowed", "unlockAllowed"
         ], parent=self)
         self._selection_model = DictListModel(["name"], parent=self)
         self._stages_model = DictListModel(["name", "count", "selected"], parent=self)
@@ -109,6 +109,7 @@ class ProfilesBridge(QObject):
         self.automation_requests: Dict[str, bool] = {}
         self._pending_starts = {}
         self._start_waiting: List[str] = []  # selected together; opened a few at a time
+        self._many_names: set[str] = set()
         self._start_total = 0
         self._start_timer = QTimer(self)
         self._start_timer.setInterval(400)
@@ -280,11 +281,14 @@ class ProfilesBridge(QObject):
         return str(created.get("id") or "") or None
 
     def exit_changed(self, same_proxy, address: str) -> None:
-        for name, browser in list(self._live_browsers.items()):
-            if same_proxy(self._proxy_for(self._cached_account(name) or {})):
-                browser.exit_changed_to = address
-                if hasattr(browser, "profile_root"):
-                    profile_history.write(browser.profile_root, "exit", exit=address)
+        moved = [(name, browser) for name, browser in list(self._live_browsers.items()) if same_proxy(self._proxy_for(self._cached_account(name) or {}))]
+        for name, browser in moved:
+            browser.exit_changed_to = address
+            if getattr(browser, "_opened_at", None) is not None:  # sites have not seen a profile that is only about to open
+                profile_history.write(browser.profile_root, "exit", exit=address)
+        for name, browser in moved:  # when all have written, so that they find each other
+            if getattr(self, "shared_ip", None) and getattr(browser, "_opened_at", None) is not None:
+                self.shared_ip.moved(name, browser, address)
         self._render_accounts()
 
     def _proxy_label(self, acc: Dict[str, Any]) -> str:
@@ -464,6 +468,7 @@ class ProfilesBridge(QObject):
                 "browser": browser_label,
                 "proxy": self._proxy_label(acc),
                 "exit": exit_of(self._live_browsers.get(name)),
+                "exitShared": str(getattr(self._live_browsers.get(name), "exit_shared_with", "") or ""),
                 "health": health_status,
                 "healthTooltip": resource_tooltip,
                 "lastActive": str(acc.get("last_active") or "now" if running else acc.get("last_active") or "idle"),
@@ -1550,6 +1555,8 @@ class ProfilesBridge(QObject):
                 return
             name = self._start_waiting.pop(0)
             if self.actionState(name).get("startAllowed"):
+                if self._start_total > 1:
+                    self._many_names.add(name)
                 self.startProfile(name)
         self._start_timer.stop()
 
@@ -1648,9 +1655,14 @@ class ProfilesBridge(QObject):
         browser.allow_automation = requested is not None
         browser.start_pages = start_pages.stored((settings or {}).get(start_pages.KEY)) or common_start_pages()
         browser.bookmarks = common_bookmarks()
+        many = name in getattr(self, "_many_names", ())
+        if many:
+            self._many_names.discard(name)
         browser.person_present = requested is None  # an agent would wait forever for an answer
         stopped = threading.Event()
         self._browser_stops[name] = stopped
+        if requested is None and getattr(self, "shared_ip", None):
+            self.shared_ip.watch(name, browser, stopped, many)
         browser.add_ready_callback(lambda: self.uiCall.emit(self._render_accounts))
         browser.on_file_saved = lambda path: self.uiCall.emit(lambda: self._emit_message(f"File saved in Downloads, CamouFlow, {path.parent.name}: {path.name}"))
         browser.on_file_lost = lambda text: self.uiCall.emit(lambda: self._emit_message(text))

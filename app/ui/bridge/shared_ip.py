@@ -1,0 +1,152 @@
+"""Before a profile opens: has another profile been seen from the same address?
+
+Sites link accounts that come from one address, and the history shows it only afterwards. The question comes while the
+browser has not opened anything. Many profiles opened at once are not asked about, only marked.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import threading
+import time
+from collections import deque
+from typing import Any, Dict, List
+
+from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+
+from app.storage import db, profile_history
+from app.storage.db import db_get_setting, db_set_setting
+
+ENABLED, ALLOWED = "shared_ip_question", "shared_ip_allowed"
+DAYS = 30
+
+
+def ago(seconds: float) -> str:
+    hours = int(seconds // 3600)
+    return "less than an hour ago" if hours < 1 else f"{hours} h ago" if hours < 48 else f"{hours // 24} days ago"
+
+
+class SharedIpBridge(QObject):
+    changed = pyqtSignal()
+    _ask = pyqtSignal(object)
+    _drop = pyqtSignal(object)
+    _render = pyqtSignal(str)
+
+    def __init__(self, state, profiles, parent=None):
+        super().__init__(parent)
+        self._state, self._profiles = state, profiles
+        self._waiting: deque = deque()
+        self._ask.connect(self._add)
+        self._drop.connect(self._remove)
+        self._render.connect(self._marked)
+
+    @pyqtProperty(bool, notify=changed)
+    def enabled(self) -> bool:
+        return (db_get_setting(ENABLED) or "true") == "true"
+
+    @pyqtSlot(bool)
+    def setEnabled(self, enabled: bool) -> None:  # noqa: N802
+        db_set_setting(ENABLED, "true" if enabled else "false")
+        self.changed.emit()
+
+    @pyqtProperty("QVariant", notify=changed)
+    def question(self) -> Dict[str, Any]:
+        return {key: self._waiting[0][key] for key in ("name", "exit", "others")} if self._waiting else {}
+
+    @staticmethod
+    def _allowed() -> List[str]:
+        try:
+            rows = json.loads(db_get_setting(ALLOWED) or "[]")
+            return rows if isinstance(rows, list) else []
+        except ValueError:
+            return []
+
+    def _folders(self, name: str) -> Dict[str, Any]:
+        folders = {}
+        for row in self._profiles._accounts_cache:
+            other = str(row.get("name") or "")
+            if other and other != name:
+                try:
+                    folders[other] = db.checked_profile_storage(other, row.get("_storage_scope"))
+                except (OSError, ValueError):
+                    continue
+        return folders
+
+    @staticmethod
+    def _find(ip: str, folders: Dict[str, Any]) -> List[Dict[str, str]]:
+        now = time.time()
+        return [{"name": name, "when": ago(now - last)} for name, last in profile_history.used_by_others(ip, folders, int(now - DAYS * 86400))]
+
+    def watch(self, name: str, browser: Any, stopped: threading.Event, many: bool) -> None:
+        folders = self._folders(name)  # here, in the thread of the window
+
+        async def before(exit_seen: str) -> bool:
+            answer = None
+            while answer is None:  # a person may change the IP instead of answering: then the new one is looked at
+                exit_seen = getattr(browser, "exit_changed_to", "") or exit_seen
+                answer = await look(exit_seen)
+            return answer
+
+        async def look(exit_seen: str) -> bool | None:
+            ip = profile_history.address(exit_seen)
+            others = await asyncio.to_thread(self._find, ip, folders) if ip else []
+            browser.exit_shared_with = ""
+            if not others:
+                return True
+            browser.exit_shared_with = ", ".join(row["name"] for row in others[:5])
+            if many or not self.enabled or ip in self._allowed():
+                self._render.emit(name if many else "")
+                return True
+            asked = {"name": name, "exit": exit_seen, "ip": ip, "others": others[:6], "answer": None}
+            self._ask.emit(asked)
+            while asked["answer"] is None:
+                if stopped.is_set():
+                    self._drop.emit(asked)
+                    return False
+                if (getattr(browser, "exit_changed_to", "") or exit_seen) != exit_seen:
+                    self._drop.emit(asked)
+                    return None
+                await asyncio.sleep(0.1)
+            return asked["answer"]
+        browser.before_opening = before
+
+    def moved(self, name: str, browser: Any, exit_seen: str) -> None:
+        """The address has changed while the profile is open."""
+        folders, ip = self._folders(name), profile_history.address(exit_seen)
+
+        def work() -> None:
+            browser.exit_shared_with = ", ".join(row["name"] for row in self._find(ip, folders)[:5]) if ip else ""
+            try:
+                self._render.emit(name if browser.exit_shared_with else "")
+            except RuntimeError:
+                pass  # the program is gone
+        threading.Thread(target=work, daemon=True, name="shared-ip").start()
+
+    def _marked(self, name: str) -> None:
+        self._profiles._render_accounts()
+        shared = getattr(self._profiles._live_browsers.get(name), "exit_shared_with", "") if name else ""
+        if shared:
+            self._state.notify(f"{name} has the same IP as: {shared}")
+
+    def _add(self, asked: Dict[str, Any]) -> None:
+        self._waiting.append(asked)
+        self.changed.emit()
+
+    def _remove(self, asked: Dict[str, Any]) -> None:
+        if asked in self._waiting:
+            self._waiting.remove(asked)
+            self.changed.emit()
+
+    @pyqtSlot(bool, bool)
+    def answer(self, opens: bool, remember: bool) -> None:
+        if not self._waiting:
+            return
+        asked = self._waiting.popleft()
+        if opens and remember:
+            db_set_setting(ALLOWED, json.dumps([*[ip for ip in self._allowed() if ip != asked["ip"]], asked["ip"]][-500:]))
+            for other in [row for row in self._waiting if row["ip"] == asked["ip"]]:
+                self._waiting.remove(other)
+                other["answer"] = True
+        asked["answer"] = opens
+        self.changed.emit()

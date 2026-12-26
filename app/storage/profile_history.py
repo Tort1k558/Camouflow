@@ -103,6 +103,16 @@ def record_changes(folder: Path, before: Mapping[str, Any], after: Mapping[str, 
         write(folder, kind, **values)
 
 
+def used_by_others(ip: str, histories: Mapping[str, Path], since: int) -> List[Tuple[str, int]]:
+    """Profiles that sites saw from this address after `since`, the latest first."""
+    found = []
+    for name, folder in histories.items():
+        row = addresses([event for event in read(folder) if event["time"] >= since]).get(ip)
+        if row:
+            found.append((name, row["last"]))
+    return sorted(found, key=lambda item: -item[1])
+
+
 def summary(events: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {"openings": sum(event["kind"] == "open" for event in events), "seconds": sum(int(event.get("seconds") or 0) for event in events if event["kind"] == "close")}
 

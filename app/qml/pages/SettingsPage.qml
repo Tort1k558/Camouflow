@@ -65,6 +65,12 @@ Flickable {
                     PlainCheckBox { objectName: "typedPaste"; checked: typedPasteBridge.enabled; onToggled: typedPasteBridge.setEnabled(checked) }
                 }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Sites see whether a password was pasted. In the browser of a profile this shortcut types the copied text key by key, as a person does. Press it again to stop.") }
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    Text { text: qsTr("Ask when another profile had the same IP"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    PlainCheckBox { objectName: "sharedIpEnabled"; checked: sharedIpBridge.enabled; onToggled: sharedIpBridge.setEnabled(checked) }
+                }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Before a profile opens, CamouFlow looks whether sites have seen its IP from another of your profiles in the last 30 days. Only for profiles with a proxy.") }
             }
         }
 

@@ -368,6 +368,7 @@ Item {
                     browser: model.browser
                     proxy: model.proxy
                     exitAddress: model.exit
+                    exitShared: model.exitShared
                     health: model.health
                     healthTooltip: model.healthTooltip
                     lastActive: model.lastActive

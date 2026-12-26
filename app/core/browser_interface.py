@@ -73,6 +73,10 @@ CAMOUFOX_START_MS = (40_000, 45_000, 180_000)  # the second start can hang, too;
 WITHOUT_GRAPHICS_PROCESS = {"layers.gpu-process.enabled": False}
 
 
+class OpeningDeclined(RuntimeError):
+    """A person has looked at the address and does not want to open the profile."""
+
+
 class BrowserInterface:
     """Browser/proxy interface that starts Camoufox or CloakBrowser and exposes a Playwright page."""
 
@@ -495,6 +499,8 @@ class BrowserInterface:
                 self._proxy_logger.error(msg)
                 raise RuntimeError("Proxy locale detection failed; see logs/proxy.log for details.")
 
+        if self.before_opening is not None and not await self.before_opening(self._proxy_service.exit_seen()):
+            raise OpeningDeclined("You chose not to open it")
         if self.person_present and self.bookmarks:
             from .shared_bookmarks import add
             await asyncio.to_thread(add, self.browser_engine, Path(self.user_data_dir), Path(self.profile_root), self.bookmarks)
@@ -537,14 +543,16 @@ class BrowserInterface:
                 self._session_keeper.start_pages = self.start_pages
             await self._session_keeper.start(self.context, self.page)
         self.automation_url = self._read_automation_url()
-        self.ready = True
         self._opened_at = time.monotonic()
         profile_history.write(self.profile_root, "open", engine=self.browser_engine, by="person" if self.person_present else "program",
-                              exit=self._proxy_service.exit_seen(), proxy=bool(self._proxy_config))
+                              exit=getattr(self, "exit_changed_to", "") or self._proxy_service.exit_seen(), proxy=bool(self._proxy_config))
+        self.ready = True
         self._notify_browser_ready()
 
     # Set before start when a person works in the window and nothing else answers for them.
     person_present = False
+    # Asked when the address is known and nothing has been opened yet; False stops the start.
+    before_opening: Optional[Callable] = None
     _opened_at: Optional[float] = None
     bookmarks: list = []
     start_pages: list = []  # opened only for a person: a scenario begins with one clean tab
