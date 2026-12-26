@@ -111,7 +111,7 @@ class TasksBridge(QObject):
     def review(self):
         warnings = self._steps[0].get("_recording_warnings", []) if self._steps else []
         notes = [str(warning) for warning in warnings] if isinstance(warnings, list) else ["Invalid recording warnings"]
-        notes.append("This task may change website data. Review its steps before running. Inputs are stored in the local queue; do not enter credentials.")
+        notes.append("The task may change something on the site: look at its steps before the first run. What you enter here stays in the queue on this computer, so no passwords.")
         return "\n".join(notes)
 
     @pyqtSlot()

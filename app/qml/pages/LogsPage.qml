@@ -46,8 +46,8 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            PageHeader { Layout.fillWidth: true; height: 72; title: qsTr("Activity log"); subtitle: qsTr("What happened on this computer. Save diagnostics packs versions and redacted logs for support, without profiles or settings.") }
-            PrimaryButton { objectName: "diagnosticsButton"; text: qsTr("Save diagnostics"); icon: "logs"; secondary: true; enabled: root.bridge; onClicked: diagnosticsDialog.open(); }
+            PageHeader { Layout.fillWidth: true; height: 72; title: qsTr("Activity log"); subtitle: qsTr("What happened on this computer") }
+            PrimaryButton { objectName: "diagnosticsButton"; tooltip: qsTr("Packs versions and redacted logs for support, without profiles or settings"); text: qsTr("Save diagnostics"); icon: "logs"; secondary: true; enabled: root.bridge; onClicked: diagnosticsDialog.open(); }
             PrimaryButton { text: qsTr("Reload"); icon: "refresh"; secondary: true; enabled: root.bridge; onClicked: root.bridge.refresh() }
             PrimaryButton { text: qsTr("Clear view"); icon: "trash"; danger: true; enabled: root.bridge && root.bridge.totalCount > 0; onClicked: confirmDialog.ask(qsTr("Clear this view? The log file is kept; Reload shows it again."), function() { root.bridge.clear() }, qsTr("Clear")) }
         }

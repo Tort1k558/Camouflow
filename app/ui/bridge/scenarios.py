@@ -107,7 +107,7 @@ class ScenariosBridge(QObject):
         self._app_state = app_state
         self._model = DictListModel(["name", "description", "steps"], parent=self)
         self._steps_model = DictListModel([
-            "row", "index", "title", "subtitle", "action", "tag", "nextOk", "nextErr", "x", "y", "accent", "selected"
+            "row", "index", "title", "subtitle", "action", "tag", "nextOk", "nextErr", "follows", "x", "y", "accent", "selected"
         ], parent=self)
         self._categories_model = DictListModel(["name", "count", "selected"], parent=self)
         self._templates_model = DictListModel(["title", "subtitle", "action", "category"], parent=self)
@@ -562,9 +562,7 @@ class ScenariosBridge(QObject):
         rows = []
         for index, step in enumerate(self._current_steps):
             action = str(step.get("action") or "start")
-            pos = step.get("_pos") if isinstance(step.get("_pos"), dict) else {}
-            x = self._float_or(pos.get("x"), 48 + index * 290)
-            y = self._float_or(pos.get("y"), 170 + (1 if self._is_error_target(index) else 0) * 110)
+            x, y = self._place(index)
             rows.append({
                 "row": index,
                 "index": index + 1,
@@ -574,6 +572,7 @@ class ScenariosBridge(QObject):
                 "tag": str(step.get("tag") or ""),
                 "nextOk": str(step.get("next_success_step") or ""),
                 "nextErr": str(step.get("next_error_step") or ""),
+                "follows": self._follows(index),
                 "x": x,
                 "y": y,
                 "accent": "#3f714a" if index == 0 else "#b33d47" if self._is_error_target(index) else "#4c682b",
@@ -581,6 +580,32 @@ class ScenariosBridge(QObject):
             })
         self._steps_model.set_rows(rows)
         self.selectedStepChanged.emit()
+
+    _columns = 3
+
+    def _place(self, index: int) -> tuple[float, float]:
+        """Where a card stands. Cards that nobody has moved stand in rows as wide as the window."""
+        pos = self._current_steps[index].get("_pos")
+        pos = pos if isinstance(pos, dict) else {}
+        if any(isinstance(step.get("_pos"), dict) for step in self._current_steps):
+            x, y = 48 + index * 290, 170 + (110 if self._is_error_target(index) else 0)
+        else:
+            x, y = 48 + index % self._columns * 290, 60 + index // self._columns * 150
+        return self._float_or(pos.get("x"), x), self._float_or(pos.get("y"), y)
+
+    @pyqtSlot(int)
+    def setColumns(self, columns: int) -> None:  # noqa: N802
+        columns = max(1, min(6, int(columns)))
+        if columns != self._columns:
+            self._columns = columns
+            self._rebuild_steps_model()
+
+    def _follows(self, index: int) -> str:
+        """The step that comes next without a link of its own, by the rule of the engine."""
+        step, tags = self._current_steps[index], {str(row.get("tag") or "") for row in self._current_steps}
+        if step.get("action") == "end" or step.get("_no_default_links") or step.get("next_success_step") in tags - {""} or index + 1 >= len(self._current_steps):
+            return ""
+        return str(self._current_steps[index + 1].get("tag") or "")
 
     @staticmethod
     def _float_or(value: Any, default: float) -> float:
@@ -823,6 +848,8 @@ class ScenariosBridge(QObject):
             return
         row = int(row)
         if 0 <= row < len(self._current_steps):
+            for step, (left, top) in zip(self._current_steps, [self._place(index) for index in range(len(self._current_steps))]):
+                step.setdefault("_pos", {"x": left, "y": top})  # the others stay where the person sees them
             self._current_steps[row]["_pos"] = {"x": round(float(x), 2), "y": round(float(y), 2)}
             self._save_current()
 

@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import json
+import time
 
 from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
 from app.core.proxy_utils import proxy_display_address
-from app.storage.db import db_get_accounts, db_get_scenarios, db_get_setting
+from app.storage import profile_history
+from app.storage.db import checked_profile_storage, db_get_accounts, db_get_scenarios, db_get_setting
 from app.services.server_client import ServerClient, ServerClientError, server_enabled, get_server_session
 from app.ui.bridge.models import DictListModel
 from app.ui.bridge.background import BackgroundRead
+from app.ui.bridge.shared_ip import DAYS, SharedIpBridge
 from app.ui.dashboard_data import build_dashboard_metrics
 
 
@@ -131,7 +134,20 @@ class DashboardBridge(QObject):
                 scenario_runs = []
                 audit_rows = []
                 proxy_pools = {}
+        self._shared = self._shared_addresses(accounts)
         return accounts, scenarios, proxy_pools, scenario_runs, audit_rows
+
+    @staticmethod
+    def _shared_addresses(accounts) -> list[dict]:
+        folders = {}
+        for account in accounts:
+            name = str(account.get("name") or "")
+            try:
+                folders[name] = checked_profile_storage(name, account.get("_storage_scope"))
+            except (OSError, ValueError):
+                continue
+        allowed = set(SharedIpBridge._allowed())
+        return [row for row in profile_history.shared(folders, int(time.time()) - DAYS * 86400) if row["ip"] not in allowed]
 
     def _accept_refresh(self, result):
         self._snapshot_session = get_server_session()
@@ -211,7 +227,8 @@ class DashboardBridge(QObject):
         return rows[:14]
 
     def _issue_rows(self, accounts, proxy_pools, scenario_runs) -> list[dict]:
-        rows = []
+        rows = [{"type": "address", "title": f"One IP for {len(row['names'])} profiles", "desc": ", ".join(row["names"][:8]), "meta": row["exit"], "accent": "#b33d47"}
+                for row in getattr(self, "_shared", [])[:4]]
         for run in scenario_runs:
             if str(run.get("status") or "").lower() == "failed":
                 rows.append({

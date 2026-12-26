@@ -2187,7 +2187,26 @@ diff --git a/app/ui/bridge/ai.py b/app/ui/bridge/ai.py
 diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
 --- a/app/ui/bridge/dashboard.py
 +++ b/app/ui/bridge/dashboard.py
-@@ -21,7 +21,7 @@ class DashboardBridge(QObject):
+@@ -3,14 +3,17 @@
+ from __future__ import annotations
+ 
+ import json
++import time
+ 
+ from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+ 
+ from app.core.proxy_utils import proxy_display_address
+-from app.storage.db import db_get_accounts, db_get_scenarios, db_get_setting
++from app.storage import profile_history
++from app.storage.db import checked_profile_storage, db_get_accounts, db_get_scenarios, db_get_setting
+ from app.services.server_client import ServerClient, ServerClientError, server_enabled, get_server_session
+ from app.ui.bridge.models import DictListModel
+ from app.ui.bridge.background import BackgroundRead
++from app.ui.bridge.shared_ip import DAYS, SharedIpBridge
+ from app.ui.dashboard_data import build_dashboard_metrics
+ 
+ 
+@@ -21,7 +24,7 @@ class DashboardBridge(QObject):
          super().__init__(parent)
          self._profiles_bridge = profiles_bridge
          self._app_state = app_state
@@ -2196,7 +2215,29 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          self._running = DictListModel(["name", "browser", "proxy", "uptime", "color"], parent=self)
          self._operator = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
          self._issues = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
-@@ -145,7 +145,8 @@ class DashboardBridge(QObject):
+@@ -131,8 +134,21 @@ class DashboardBridge(QObject):
+                 scenario_runs = []
+                 audit_rows = []
+                 proxy_pools = {}
++        self._shared = self._shared_addresses(accounts)
+         return accounts, scenarios, proxy_pools, scenario_runs, audit_rows
+ 
++    @staticmethod
++    def _shared_addresses(accounts) -> list[dict]:
++        folders = {}
++        for account in accounts:
++            name = str(account.get("name") or "")
++            try:
++                folders[name] = checked_profile_storage(name, account.get("_storage_scope"))
++            except (OSError, ValueError):
++                continue
++        allowed = set(SharedIpBridge._allowed())
++        return [row for row in profile_history.shared(folders, int(time.time()) - DAYS * 86400) if row["ip"] not in allowed]
++
+     def _accept_refresh(self, result):
+         self._snapshot_session = get_server_session()
+         self._apply_refresh(result)
+@@ -145,7 +161,8 @@ class DashboardBridge(QObject):
          self._last_snapshot = result
          accounts, scenarios, proxy_pools, scenario_runs, audit_rows = result
          operations = getattr(self._profiles_bridge, "operations", None)
@@ -2206,7 +2247,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          if not server_enabled():
              scenario_runs = [{**job, "scenario_name": job["scenario"], "profile_name": job["profile"],
                                "duration_ms": int(max(0, (job.get("finished") or job.get("started") or 0) - (job.get("started") or 0)) * 1000)}
-@@ -203,7 +204,7 @@ class DashboardBridge(QObject):
+@@ -203,14 +220,15 @@ class DashboardBridge(QObject):
              rows.append({
                  "type": "run",
                  "title": str(run.get("scenario_name") or "Scenario"),
@@ -2215,7 +2256,16 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
                  "meta": self._duration(run),
                  "accent": "#3f714a" if status == "success" else "#b33d47" if status == "failed" else "#94671c",
              })
-@@ -235,8 +236,6 @@ class DashboardBridge(QObject):
+         return rows[:14]
+ 
+     def _issue_rows(self, accounts, proxy_pools, scenario_runs) -> list[dict]:
+-        rows = []
++        rows = [{"type": "address", "title": f"One IP for {len(row['names'])} profiles", "desc": ", ".join(row["names"][:8]), "meta": row["exit"], "accent": "#b33d47"}
++                for row in getattr(self, "_shared", [])[:4]]
+         for run in scenario_runs:
+             if str(run.get("status") or "").lower() == "failed":
+                 rows.append({
+@@ -235,8 +253,6 @@ class DashboardBridge(QObject):
                          "meta": str(pool_name),
                          "accent": "#b33d47",
                      })
@@ -2224,7 +2274,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          return rows[:12]
  
      def _activity_rows(self, audit_rows, scenario_runs) -> list[dict]:
-@@ -246,15 +245,9 @@ class DashboardBridge(QObject):
+@@ -246,15 +262,9 @@ class DashboardBridge(QObject):
                  "type": "info",
                  "title": str(row.get("action") or "Activity"),
                  "desc": " ".join(part for part in [str(row.get("entity_type") or ""), str(row.get("entity_id") or "")[:8]] if part),
@@ -2242,7 +2292,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          return rows
  
      @staticmethod
-@@ -264,4 +257,4 @@ class DashboardBridge(QObject):
+@@ -264,4 +274,4 @@ class DashboardBridge(QObject):
              return f"{ms / 1000:.1f}s"
          if ms > 0:
              return f"{ms}ms"
@@ -4039,7 +4089,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
      runProfileChanged = pyqtSignal()
      runsChanged = pyqtSignal()
      marketChanged = pyqtSignal()
-@@ -95,6 +100,8 @@ class ScenariosBridge(QObject):
+@@ -95,12 +100,14 @@ class ScenariosBridge(QObject):
  
      def __init__(self, profiles_bridge=None, app_state=None, parent=None) -> None:
          super().__init__(parent)
@@ -4048,6 +4098,13 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          self.uiCall.connect(self._invoke_ui)
          self._profiles_bridge = profiles_bridge
          self._app_state = app_state
+         self._model = DictListModel(["name", "description", "steps"], parent=self)
+         self._steps_model = DictListModel([
+-            "row", "index", "title", "subtitle", "action", "tag", "nextOk", "nextErr", "x", "y", "accent", "selected"
++            "row", "index", "title", "subtitle", "action", "tag", "nextOk", "nextErr", "follows", "x", "y", "accent", "selected"
+         ], parent=self)
+         self._categories_model = DictListModel(["name", "count", "selected"], parent=self)
+         self._templates_model = DictListModel(["title", "subtitle", "action", "category"], parent=self)
 @@ -119,7 +126,7 @@ class ScenariosBridge(QObject):
          self._read.busyChanged.connect(self.modelChanged.emit)
          self._selected_name = ""
@@ -4080,7 +4137,59 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
      @pyqtProperty(str, notify=marketChanged)
      def selectedMarketStepsJson(self) -> str:  # noqa: N802
          steps = self._market_steps(self._selected_market)
-@@ -575,6 +598,13 @@ class ScenariosBridge(QObject):
+@@ -539,9 +562,7 @@ class ScenariosBridge(QObject):
+         rows = []
+         for index, step in enumerate(self._current_steps):
+             action = str(step.get("action") or "start")
+-            pos = step.get("_pos") if isinstance(step.get("_pos"), dict) else {}
+-            x = self._float_or(pos.get("x"), 48 + index * 290)
+-            y = self._float_or(pos.get("y"), 170 + (1 if self._is_error_target(index) else 0) * 110)
++            x, y = self._place(index)
+             rows.append({
+                 "row": index,
+                 "index": index + 1,
+@@ -551,6 +572,7 @@ class ScenariosBridge(QObject):
+                 "tag": str(step.get("tag") or ""),
+                 "nextOk": str(step.get("next_success_step") or ""),
+                 "nextErr": str(step.get("next_error_step") or ""),
++                "follows": self._follows(index),
+                 "x": x,
+                 "y": y,
+                 "accent": "#3f714a" if index == 0 else "#b33d47" if self._is_error_target(index) else "#4c682b",
+@@ -559,6 +581,32 @@ class ScenariosBridge(QObject):
+         self._steps_model.set_rows(rows)
+         self.selectedStepChanged.emit()
+ 
++    _columns = 3
++
++    def _place(self, index: int) -> tuple[float, float]:
++        """Where a card stands. Cards that nobody has moved stand in rows as wide as the window."""
++        pos = self._current_steps[index].get("_pos")
++        pos = pos if isinstance(pos, dict) else {}
++        if any(isinstance(step.get("_pos"), dict) for step in self._current_steps):
++            x, y = 48 + index * 290, 170 + (110 if self._is_error_target(index) else 0)
++        else:
++            x, y = 48 + index % self._columns * 290, 60 + index // self._columns * 150
++        return self._float_or(pos.get("x"), x), self._float_or(pos.get("y"), y)
++
++    @pyqtSlot(int)
++    def setColumns(self, columns: int) -> None:  # noqa: N802
++        columns = max(1, min(6, int(columns)))
++        if columns != self._columns:
++            self._columns = columns
++            self._rebuild_steps_model()
++
++    def _follows(self, index: int) -> str:
++        """The step that comes next without a link of its own, by the rule of the engine."""
++        step, tags = self._current_steps[index], {str(row.get("tag") or "") for row in self._current_steps}
++        if step.get("action") == "end" or step.get("_no_default_links") or step.get("next_success_step") in tags - {""} or index + 1 >= len(self._current_steps):
++            return ""
++        return str(self._current_steps[index + 1].get("tag") or "")
++
+     @staticmethod
+     def _float_or(value: Any, default: float) -> float:
+         try:
+@@ -575,6 +623,13 @@ class ScenariosBridge(QObject):
          return ACTION_LABELS.get(action, str(step.get("label") or step.get("description") or action.replace("_", " ").title() or f"Step {index + 1}"))
  
      def _subtitle_for_step(self, step: Dict[str, Any]) -> str:
@@ -4094,7 +4203,16 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          for key in ("url", "value", "selector", "text", "message", "name", "to_var", "scenario", "pattern"):
              value = step.get(key)
              if value not in (None, ""):
-@@ -863,7 +893,11 @@ class ScenariosBridge(QObject):
+@@ -793,6 +848,8 @@ class ScenariosBridge(QObject):
+             return
+         row = int(row)
+         if 0 <= row < len(self._current_steps):
++            for step, (left, top) in zip(self._current_steps, [self._place(index) for index in range(len(self._current_steps))]):
++                step.setdefault("_pos", {"x": left, "y": top})  # the others stay where the person sees them
+             self._current_steps[row]["_pos"] = {"x": round(float(x), 2), "y": round(float(y), 2)}
+             self._save_current()
+ 
+@@ -863,7 +920,11 @@ class ScenariosBridge(QObject):
          def load() -> None:
              rows, error = [], ""
              try:
@@ -4107,7 +4225,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
              except Exception as exc:
                  error = str(exc)
              self.marketLoaded.emit(key, rows, error)
-@@ -997,91 +1031,103 @@ class ScenariosBridge(QObject):
+@@ -997,91 +1058,103 @@ class ScenariosBridge(QObject):
      def selectedStep(self) -> Dict[str, Any]:  # noqa: N802
          return dict(self._selected_step() or {})
  
@@ -4292,7 +4410,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtSlot(QQuickTextDocument)
      def highlightPython(self, document):
-@@ -1168,6 +1214,8 @@ class ScenariosBridge(QObject):
+@@ -1168,6 +1241,8 @@ class ScenariosBridge(QObject):
              return {"action": action, "selector": "button", "selector_type": "css"}
          if action == "type":
              return {"action": action, "selector": "input", "selector_type": "css", "text": "text", "value": "text", "clear": True}
@@ -4404,6 +4522,18 @@ diff --git a/app/ui/bridge/settings.py b/app/ui/bridge/settings.py
          self.refresh()
          if self._app_state is not None:
              self._app_state.refreshAll()
+diff --git a/app/ui/bridge/tasks.py b/app/ui/bridge/tasks.py
+--- a/app/ui/bridge/tasks.py
++++ b/app/ui/bridge/tasks.py
+@@ -111,7 +111,7 @@ class TasksBridge(QObject):
+     def review(self):
+         warnings = self._steps[0].get("_recording_warnings", []) if self._steps else []
+         notes = [str(warning) for warning in warnings] if isinstance(warnings, list) else ["Invalid recording warnings"]
+-        notes.append("This task may change website data. Review its steps before running. Inputs are stored in the local queue; do not enter credentials.")
++        notes.append("The task may change something on the site: look at its steps before the first run. What you enter here stays in the queue on this computer, so no passwords.")
+         return "\n".join(notes)
+ 
+     @pyqtSlot()
 diff --git a/app/ui/bridge/user.py b/app/ui/bridge/user.py
 --- a/app/ui/bridge/user.py
 +++ b/app/ui/bridge/user.py
@@ -4778,4 +4908,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.9"
++APP_VERSION = "0.10.10"

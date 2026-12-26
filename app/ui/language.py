@@ -173,6 +173,11 @@ class LanguageBridge(QObject):
         return self.message("" if text is None else str(text))
 
     @pyqtSlot("QVariant", str, result=str)
+    def lines(self, text, language: str) -> str:
+        """Several messages, one in a line."""
+        return "\n".join(self.shown(line, language) for line in ("" if text is None else str(text)).split("\n"))
+
+    @pyqtSlot("QVariant", str, result=str)
     def scenario(self, text, language: str) -> str:  # noqa: ARG002
         """Texts of the ready scenarios. They have their own keys: a scenario that a person called Profiles keeps its name."""
         text = "" if text is None else str(text)

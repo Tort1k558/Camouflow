@@ -62,3 +62,16 @@ def test_it_does_not_grow_forever_and_never_stops_a_browser(tmp_path, monkeypatc
 @pytest.mark.parametrize("text, expected", [("PL · 203.0.113.2", "203.0.113.2"), ("PL", ""), ("", ""), ("2001:db8::1", "2001:db8::1")])
 def test_an_address(text, expected):
     assert H.address(text) == expected
+
+
+def test_addresses_of_several_profiles(tmp_path, monkeypatch):
+    reads, real = [], H.read
+    monkeypatch.setattr(H, "read", lambda folder: reads.append(folder) or real(folder))
+    for name, ip in (("A", "203.0.113.2"), ("B", "203.0.113.2"), ("C", "203.0.113.2"), ("C", "203.0.113.9"), ("D", "203.0.113.9"), ("E", "198.51.100.1")):
+        H.write(tmp_path / name, "open", exit="PL \u00b7 " + ip)
+    folders = {name: tmp_path / name for name in "ABCDEX"}
+    found = H.shared(folders, 0)
+    assert [(row["ip"], sorted(row["names"])) for row in found] == [("203.0.113.2", ["A", "B", "C"]), ("203.0.113.9", ["C", "D"])]
+    assert len(reads) == 5 and H.shared(folders, 0) == found and len(reads) == 5  # unchanged files are not read again
+    H.write(tmp_path / "E", "open", exit="PL \u00b7 203.0.113.9")
+    assert len(H.shared(folders, 0)[1]["names"]) == 3 and len(reads) == 6 and H.shared(folders, 2 ** 40) == []

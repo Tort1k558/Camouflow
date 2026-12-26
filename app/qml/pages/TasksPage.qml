@@ -79,7 +79,7 @@ Item {
                     contentWidth: availableWidth
                     ColumnLayout {
                         width: parent.width; spacing: 18
-                        Text { Layout.fillWidth: true; text: tasksBridge.selectedName; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+                        Text { Layout.fillWidth: true; text: language.scenario(tasksBridge.selectedName, language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
                         RowLayout {
                             Layout.fillWidth: true; visible: tasksBridge.lastRun.id !== ""
                             Text { Layout.fillWidth: true; text: qsTr("Last run: ") + language.shown(tasksBridge.lastRun.status, language.current) + " · " + tasksBridge.lastRun.profile; textFormat: Text.PlainText; color: Theme.muted; wrapMode: Text.WordWrap }
@@ -105,7 +105,7 @@ Item {
                             }
                         }
                         Text { Layout.fillWidth: true; visible: fields.count === 0; text: qsTr("No changing inputs. This task uses its saved steps and profile variables."); color: Theme.muted; wrapMode: Text.WordWrap }
-                        Text { Layout.fillWidth: true; text: language.shown(tasksBridge.review, language.current); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                        Text { Layout.fillWidth: true; text: language.lines(tasksBridge.review, language.current); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
                         Text { Layout.fillWidth: true; visible: tasksBridge.problem !== ""; text: language.shown(tasksBridge.problem, language.current); textFormat: Text.PlainText; color: Theme.warning; wrapMode: Text.WordWrap }
                         RowLayout {
                             visible: !batch.expanded

@@ -90,7 +90,7 @@ Item {
                 orientation: ListView.Horizontal; spacing: 6; clip: true
                 model: root.bridge ? root.bridge.poolsModel : null
                 delegate: Chip {
-                    label: model.name === "All pools" ? qsTr("All groups") : model.name
+                    label: model.name === "All pools" ? qsTr("All groups") : model.name === "Default" ? qsTr("Default") : model.name
                     count: model.total
                     badge: model.source === "shared" ? "shared" : model.source === "global" ? "global" : ""
                     selected: model.selected
@@ -110,7 +110,7 @@ Item {
                 PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Unassign from profiles"); secondary: true; enabled: root.bridge && root.bridge.canManage; onClicked: root.bridge.releaseSelected() }
                 PrimaryButton { objectName: "quarantineRelease"; Layout.preferredHeight: 32; text: qsTr("Remove quarantine"); secondary: true; visible: root.bridge && root.bridge.canReleaseQuarantine; enabled: visible; onClicked: root.bridge.releaseQuarantineSelected() }
                 PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Delete"); danger: true; enabled: root.bridge && root.bridge.canAdmin; onClicked: confirmDialog.ask(qsTr("Delete the selected proxies? This action cannot be undone."), function() { root.bridge.removeSelected() }) }
-                PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Clear"); secondary: true; onClicked: root.bridge.clearSelection() }
+                PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Clear selection"); secondary: true; onClicked: root.bridge.clearSelection() }
             }
         }
         Rectangle {
@@ -208,14 +208,14 @@ Item {
             }
         }
     }
-    Menu {
+    PlainMenu {
         id: groupMenu
-        MenuItem { text: qsTr("New group"); enabled: root.bridge && root.bridge.canManage; onTriggered: { poolNameInput.text = ""; poolDialog.mode = "new"; poolDialog.open() } }
-        MenuSeparator {}
-        MenuItem { text: qsTr("Share with another team"); enabled: root.bridge && root.bridge.selectedPool && root.bridge.canManage; onTriggered: { shareSlug.text = ""; shareDialog.open() } }
-        MenuItem { text: qsTr("Rename group"); enabled: root.bridge && root.bridge.selectedPool && root.bridge.canManage; onTriggered: { poolNameInput.text = root.bridge.selectedPool; poolDialog.mode = "rename"; poolDialog.open() } }
-        MenuSeparator {}
-        MenuItem { text: qsTr("Delete group"); enabled: root.bridge && root.bridge.selectedPool && root.bridge.canAdmin; onTriggered: confirmDialog.ask(qsTr('Delete group "') + root.bridge.selectedPool + qsTr('" and its proxies?'), function() { root.bridge.deleteSelectedPool() }) }
+        PlainMenuItem { text: qsTr("New group"); enabled: root.bridge && root.bridge.canManage; onTriggered: { poolNameInput.text = ""; poolDialog.mode = "new"; poolDialog.open() } }
+        PlainMenuSeparator {}
+        PlainMenuItem { text: qsTr("Share with another team"); enabled: root.bridge && root.bridge.selectedPool && root.bridge.canManage; onTriggered: { shareSlug.text = ""; shareDialog.open() } }
+        PlainMenuItem { text: qsTr("Rename group"); enabled: root.bridge && root.bridge.selectedPool && root.bridge.canManage; onTriggered: { poolNameInput.text = root.bridge.selectedPool; poolDialog.mode = "rename"; poolDialog.open() } }
+        PlainMenuSeparator {}
+        PlainMenuItem { danger: true; text: qsTr("Delete group"); enabled: root.bridge && root.bridge.selectedPool && root.bridge.canAdmin; onTriggered: confirmDialog.ask(qsTr('Delete group "') + root.bridge.selectedPool + qsTr('" and its proxies?'), function() { root.bridge.deleteSelectedPool() }) }
     }
     WorkspaceDialog {
         id: proxyImportDialog

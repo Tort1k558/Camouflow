@@ -6,6 +6,20 @@ build attached.
 
 ## Unreleased
 
+## 0.10.10 - 2026-12-26
+
+Clearer scenarios, menus and overview.
+
+- **The scenario editor shows in which order the steps run.** Only special links were drawn, so a simple scenario looked like loose cards.
+  The steps stand in rows that fit into the window; scenarios that you have arranged yourself stay as they are.
+- **Overview lists profiles that share an IP** under "Needs attention".
+- The buttons above selected profiles fit into a narrow window.
+- Menus are easier to read: as wide as their longest item, without gaps, with what deletes in red. "Clear" next to "Delete" is now called
+  "Clear selection", because this is all it does.
+- The page for recording said that other tabs are not recorded. They are; the hint is corrected, and the buttons for saving appear when there
+  is something to save.
+- The warning on the page Tasks was shown in English.
+
 ## 0.10.9 - 2026-12-26
 
 Teams learn about a shared IP on every computer.

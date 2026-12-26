@@ -107,8 +107,8 @@ def used_by_others(ip: str, histories: Mapping[str, Path], since: int) -> List[T
     """Profiles that sites saw from this address after `since`, the latest first."""
     found = []
     for name, folder in histories.items():
-        row = addresses([event for event in read(folder) if event["time"] >= since]).get(ip)
-        if row:
+        row = known_addresses(folder).get(ip)
+        if row and row["last"] >= since:
             found.append((name, row["last"]))
     return sorted(found, key=lambda item: -item[1])
 
@@ -132,3 +132,30 @@ def addresses(events: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
             row = found.setdefault(ip, {"exit": event["exit"], "first": event["time"], "last": event["time"], "times": 0})
             row.update(last=event["time"], times=row["times"] + 1)
     return found
+
+
+_known: Dict[str, Tuple[Tuple[int, int], Dict[str, Dict[str, Any]]]] = {}
+
+
+def known_addresses(folder: Path) -> Dict[str, Dict[str, Any]]:
+    """The addresses of a profile. Hundreds of files are asked again and again, so only changed ones are read."""
+    path = Path(folder) / FILE
+    try:
+        state = path.stat()
+    except OSError:
+        return {}
+    stamp, known = (state.st_mtime_ns, state.st_size), _known.get(str(path))
+    if known is None or known[0] != stamp:
+        known = _known[str(path)] = (stamp, addresses(read(folder)))
+    return known[1]
+
+
+def shared(histories: Mapping[str, Path], since: int) -> List[Dict[str, Any]]:
+    """Addresses that several profiles have used, those of most profiles first."""
+    users: Dict[str, List[Tuple[int, str, str]]] = {}
+    for name, folder in histories.items():
+        for ip, row in known_addresses(folder).items():
+            if row["last"] >= since:
+                users.setdefault(ip, []).append((row["last"], name, row["exit"]))
+    found = [{"ip": ip, "exit": max(rows)[2], "names": [name for _, name, _ in sorted(rows, reverse=True)]} for ip, rows in users.items() if len(rows) > 1]
+    return sorted(found, key=lambda row: (-len(row["names"]), row["ip"]))

@@ -97,12 +97,12 @@ Flickable {
             PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Cancel"); secondary: true; readonly property bool possible: runRow.status === "queued" || runRow.status === "running"; visible: possible || runRow.inQueue; opacity: possible ? 1 : 0; enabled: possible; onClicked: operationsBridge.cancel(runRow.jobId) }
         }
     }
-    Menu {
+    PlainMenu {
         id: queueMenu
         parent: queueMenuButton; y: queueMenuButton.height
-        MenuItem { text: qsTr("Cancel all jobs"); onTriggered: confirmation.ask(qsTr("Cancel waiting jobs and ask running jobs to stop?"), function() { operationsBridge.cancel("") }, qsTr("Cancel jobs")) }
-        MenuItem { text: qsTr("Clear finished jobs"); onTriggered: confirmation.ask(qsTr("Remove finished jobs from the queue? Result files are kept."), function() { operationsBridge.clearFinished() }, qsTr("Clear")) }
-        MenuItem { text: qsTr("Clear history"); onTriggered: confirmation.ask(qsTr("Clear the run history of this workspace? Result files are kept."), function() { operationsBridge.clearHistory() }, qsTr("Clear history")) }
+        PlainMenuItem { text: qsTr("Cancel all jobs"); onTriggered: confirmation.ask(qsTr("Cancel waiting jobs and ask running jobs to stop?"), function() { operationsBridge.cancel("") }, qsTr("Cancel jobs")) }
+        PlainMenuItem { text: qsTr("Clear finished jobs"); onTriggered: confirmation.ask(qsTr("Remove finished jobs from the queue? Result files are kept."), function() { operationsBridge.clearFinished() }, qsTr("Clear")) }
+        PlainMenuItem { text: qsTr("Clear history"); onTriggered: confirmation.ask(qsTr("Clear the run history of this workspace? Result files are kept."), function() { operationsBridge.clearHistory() }, qsTr("Clear history")) }
     }
     ColumnLayout {
         id: body

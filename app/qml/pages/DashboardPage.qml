@@ -89,11 +89,11 @@ Flickable {
                 Rectangle { width: parent.width; height: 1; color: Theme.borderSubtle }
                 Rectangle { x: 18; width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: model.accent }
                 Column {
-                    x: 38; width: parent.width - 38 - 110; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    x: 38; width: parent.width - 38 - Math.max(110, meta.implicitWidth + 30); anchors.verticalCenter: parent.verticalCenter; spacing: 2
                     Text { width: parent.width; textFormat: Text.PlainText; text: language.shown(model.title, language.current); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Text { width: parent.width; textFormat: Text.PlainText; text: language.shown(model.desc, language.current); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
                 }
-                Text { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: model.meta; color: Theme.dim; font.pixelSize: 12 }
+                Text { id: meta; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: model.meta; color: Theme.dim; font.pixelSize: 12 }
             }
         }
     }
@@ -135,7 +135,7 @@ Flickable {
 
         RowLayout {
             Layout.fillWidth: true; spacing: 12
-            Panel { objectName: "overviewIssues"; title: qsTr("Needs attention"); model: root.bridge ? root.bridge.issuesModel : null; empty: qsTr("Nothing. No failed runs and no failed proxy checks.") }
+            Panel { objectName: "overviewIssues"; title: qsTr("Needs attention"); model: root.bridge ? root.bridge.issuesModel : null; empty: qsTr("Nothing. No failed runs, no failed proxy checks and no profiles with a common IP.") }
             Panel { objectName: "overviewRuns"; title: qsTr("Recent runs"); action: "All runs"; page: "ScenarioRuns"; model: root.bridge ? root.bridge.operatorModel : null; empty: qsTr("Runs of your scenarios will appear here.") }
         }
         Panel { objectName: "overviewTeam"; visible: root.cloud; title: qsTr("Team activity"); model: root.bridge ? root.bridge.activityModel : null; empty: qsTr("No team activity yet.") }

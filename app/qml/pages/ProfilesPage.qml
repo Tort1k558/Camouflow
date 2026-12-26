@@ -170,15 +170,19 @@ Item {
     ConfirmDialog { id: confirmDialog }
     MoveOutDialog { id: moveOutDialog }
     FolderDialog { id: moveBackFolder; title: qsTr("Folder with the archives"); onAccepted: computerMoveBridge.restore(selectedFolder.toString()) }
-    Menu {
+    PlainMenu {
         id: selectedActionsMenu
         parent: selectedActionsButton; y: selectedActionsButton.height
-        MenuItem { objectName: "cacheItem"; text: qsTr("Clear cache"); enabled: profilesBridge.canRun && !profilesBridge.busy; onTriggered: root.confirmClearCache(root.chosen) }
-        MenuItem { objectName: "moveOutItem"; text: qsTr("Move to another computer"); visible: !appState.cloudEnabled; height: visible ? implicitHeight : 0; enabled: !operationsBridge.busy; onTriggered: moveOutDialog.openFor(root.chosen) }
-        MenuItem { objectName: "visitItem"; text: qsTr("Visit sites"); enabled: scenariosBridge.canRun; onTriggered: visitDialog.openFor(root.chosen) }
-        MenuItem { text: qsTr("Schedule scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
-        MenuItem { text: appState.cloudEnabled ? qsTr("Bulk edit / export (local only)") : qsTr("Bulk edit / export"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "bulk"; profileActionsDialog.open() } }
-        MenuItem { text: appState.cloudEnabled ? qsTr("Profile archive (local only)") : qsTr("Full profile archive"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "backup"; profileActionsDialog.open() } }
+        PlainMenuItem { objectName: "syncItem"; visible: !selectionBar.wide && root.chosen.length > 1; text: qsTr("Synchronize"); enabled: profilesBridge.canRun && !syncBridge.active; onTriggered: syncDialog.openFor(root.chosen) }
+        PlainMenuItem { objectName: "runItem"; visible: !selectionBar.wide; text: qsTr("Run scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
+        PlainMenuItem { objectName: "visitItem"; text: qsTr("Visit sites"); enabled: scenariosBridge.canRun; onTriggered: visitDialog.openFor(root.chosen) }
+        PlainMenuItem { text: qsTr("Schedule scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
+        PlainMenuSeparator {}
+        PlainMenuItem { text: appState.cloudEnabled ? qsTr("Bulk edit / export (local only)") : qsTr("Bulk edit / export"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "bulk"; profileActionsDialog.open() } }
+        PlainMenuItem { objectName: "cacheItem"; text: qsTr("Clear cache"); enabled: profilesBridge.canRun && !profilesBridge.busy; onTriggered: root.confirmClearCache(root.chosen) }
+        PlainMenuSeparator {}
+        PlainMenuItem { objectName: "moveOutItem"; text: qsTr("Move to another computer"); visible: !appState.cloudEnabled; enabled: !operationsBridge.busy; onTriggered: moveOutDialog.openFor(root.chosen) }
+        PlainMenuItem { text: appState.cloudEnabled ? qsTr("Profile archive (local only)") : qsTr("Full profile archive"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "backup"; profileActionsDialog.open() } }
     }
     WorkspaceDialog {
         id: profileActionsDialog
@@ -197,18 +201,18 @@ Item {
     function toggleAll(selected) {
         operationsBridge.selectProfiles(profilesBridge.visibleNames(), selected)
     }
-    Menu {
+    PlainMenu {
         id: moreMenu
         parent: moreButton; y: moreButton.height
-        MenuItem { objectName: "moveInItem"; text: qsTr("Move from another browser"); enabled: importButtonState.allowed; onTriggered: moveInDialog.openNew() }
-        MenuItem { text: qsTr("Create several profiles"); enabled: importButtonState.allowed; onTriggered: batchDialog.openNew() }
-        MenuItem { text: qsTr("Import account list"); enabled: importButtonState.allowed; onTriggered: importDialog.open() }
-        MenuItem { text: appState.cloudEnabled ? qsTr("Restore archive (local workspace only)") : qsTr("Restore archive"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
-        MenuItem { objectName: "moveBackItem"; text: qsTr("Restore from a folder"); visible: !appState.cloudEnabled; height: visible ? implicitHeight : 0; enabled: importButtonState.allowed && !operationsBridge.busy; onTriggered: moveBackFolder.open() }
-        MenuItem { text: qsTr("Deleted profiles"); visible: !appState.cloudEnabled; height: visible ? implicitHeight : 0; onTriggered: trashDialog.open() }
-        MenuSeparator {}
-        MenuItem { text: qsTr("Shared variables"); onTriggered: variablesDialog.open() }
-        MenuItem { text: qsTr("Tag presets"); enabled: importButtonState.allowed; onTriggered: root.openTagsModal() }
+        PlainMenuItem { objectName: "moveInItem"; text: qsTr("Move from another browser"); enabled: importButtonState.allowed; onTriggered: moveInDialog.openNew() }
+        PlainMenuItem { text: qsTr("Create several profiles"); enabled: importButtonState.allowed; onTriggered: batchDialog.openNew() }
+        PlainMenuItem { text: qsTr("Import account list"); enabled: importButtonState.allowed; onTriggered: importDialog.open() }
+        PlainMenuItem { text: appState.cloudEnabled ? qsTr("Restore archive (local workspace only)") : qsTr("Restore archive"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
+        PlainMenuItem { objectName: "moveBackItem"; text: qsTr("Restore from a folder"); visible: !appState.cloudEnabled; enabled: importButtonState.allowed && !operationsBridge.busy; onTriggered: moveBackFolder.open() }
+        PlainMenuItem { text: qsTr("Deleted profiles"); visible: !appState.cloudEnabled; onTriggered: trashDialog.open() }
+        PlainMenuSeparator {}
+        PlainMenuItem { text: qsTr("Shared variables"); onTriggered: variablesDialog.open() }
+        PlainMenuItem { text: qsTr("Tag presets"); enabled: importButtonState.allowed; onTriggered: root.openTagsModal() }
     }
     TrashDialog { id: trashDialog }
     HistoryDialog { id: historyDialog }
@@ -287,7 +291,9 @@ Item {
             }
         }
         Rectangle {
+            id: selectionBar
             objectName: "profileSelectionBar"
+            readonly property bool wide: width >= 1040  // otherwise two long buttons wait in the menu More
             Layout.fillWidth: true; Layout.preferredHeight: 42
             visible: root.chosen.length > 0
             radius: Theme.radiusSm; color: Theme.sidebar
@@ -296,13 +302,13 @@ Item {
                 Text { Layout.fillWidth: true; text: qsTr("Selected: ") + root.chosen.length; color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
                 PrimaryButton { objectName: "openSelected"; Layout.preferredHeight: 32; text: qsTr("Open"); icon: "play"; enabled: profilesBridge.canRun; onClicked: profilesBridge.startProfiles(root.chosen) }
                 PrimaryButton { objectName: "stopSelected"; Layout.preferredHeight: 32; text: qsTr("Stop"); icon: "stop"; secondary: true; onClicked: profilesBridge.stopProfiles(root.chosen) }
-                PrimaryButton { objectName: "syncSelected"; visible: root.chosen.length > 1; Layout.preferredHeight: 32; text: qsTr("Synchronize"); secondary: true; enabled: profilesBridge.canRun && !syncBridge.active; onClicked: syncDialog.openFor(root.chosen) }
-                PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Run scenario"); secondary: true; enabled: scenariosBridge.canRun; onClicked: appState.setPage("ScenarioRuns") }
+                PrimaryButton { objectName: "syncSelected"; visible: selectionBar.wide && root.chosen.length > 1; Layout.preferredHeight: 32; text: qsTr("Synchronize"); secondary: true; enabled: profilesBridge.canRun && !syncBridge.active; onClicked: syncDialog.openFor(root.chosen) }
+                PrimaryButton { objectName: "runSelected"; visible: selectionBar.wide; Layout.preferredHeight: 32; text: qsTr("Run scenario"); secondary: true; enabled: scenariosBridge.canRun; onClicked: appState.setPage("ScenarioRuns") }
                 PrimaryButton { objectName: "tagSelected"; Layout.preferredHeight: 32; text: qsTr("Tag"); secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: bulkEditDialog.openFor("tag", root.chosen) }
                 PrimaryButton { objectName: "proxySelected"; Layout.preferredHeight: 32; text: qsTr("Proxy"); secondary: true; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: bulkEditDialog.openFor("proxy", root.chosen) }
                 PrimaryButton { objectName: "deleteSelected"; Layout.preferredHeight: 32; text: qsTr("Delete"); secondary: true; enabled: (appState.cloudEnabled ? profilesBridge.canAdmin : profilesBridge.canManage) && !profilesBridge.busy; onClicked: root.confirmDeleteMany(root.chosen.slice()) }
                 PrimaryButton { id: selectedActionsButton; Layout.preferredHeight: 32; text: qsTr("More"); secondary: true; onClicked: selectedActionsMenu.open() }
-                PrimaryButton { objectName: "clearSelection"; Layout.preferredHeight: 32; text: qsTr("Clear"); secondary: true; onClicked: operationsBridge.clearSelection() }
+                PrimaryButton { objectName: "clearSelection"; Layout.preferredHeight: 32; text: qsTr("Clear selection"); secondary: true; onClicked: operationsBridge.clearSelection() }
             }
         }
         Rectangle {
@@ -906,20 +912,20 @@ Item {
         }
     }
 
-    Menu {
+    PlainMenu {
         id: profileMenu
-        MenuItem { text: qsTr("Open browser"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.startProfile(root.contextProfile) }
-        MenuItem { text: qsTr("Stop browser"); visible: !!root.contextActions.stopAllowed; onTriggered: profilesBridge.stopProfile(root.contextProfile) }
-        MenuItem { objectName: "twoFactorItem"; visible: root.contextProfile !== "" && twoFactorBridge.hasSecret(root.contextProfile); height: visible ? implicitHeight : 0; text: qsTr("Copy 2FA code"); onTriggered: twoFactorBridge.copyCode(root.contextProfile) }
-        MenuItem { objectName: "changeIpItem"; readonly property string proxy: ipChangeBridge.revision >= 0 && root.contextProfile ? ipChangeBridge.proxyOf(root.contextProfile) : ""; visible: proxy !== ""; height: visible ? implicitHeight : 0; text: qsTr("Change IP"); enabled: profilesBridge.canRun && !ipChangeBridge.isRunning(proxy); onTriggered: ipChangeBridge.change(proxy) }
-        MenuItem { objectName: "downloadsItem"; text: qsTr("Downloaded files"); onTriggered: profilesBridge.openDownloads(root.contextProfile) }
-        MenuItem { text: qsTr("Run scenario..."); enabled: !!root.contextActions.startAllowed; onTriggered: operationsBridge.prepareRun(root.contextProfile) }
-        MenuSeparator {}
-        MenuItem { text: qsTr("Profile settings"); enabled: !!root.contextActions.editAllowed; onTriggered: root.openProfileModal(root.contextProfile) }
-        MenuItem { objectName: "historyItem"; text: qsTr("History"); onTriggered: historyDialog.openFor(root.contextProfile) }
-        MenuItem { objectName: "copyProfileItem"; text: qsTr("Copy profile"); enabled: importButtonState.allowed; onTriggered: batchDialog.openLike(root.contextProfile) }
-        MenuItem { text: qsTr("Profile health check"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.runHealthCheck(root.contextProfile) }
-        MenuItem {
+        PlainMenuItem { text: qsTr("Open browser"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.startProfile(root.contextProfile) }
+        PlainMenuItem { text: qsTr("Stop browser"); visible: !!root.contextActions.stopAllowed; onTriggered: profilesBridge.stopProfile(root.contextProfile) }
+        PlainMenuItem { objectName: "twoFactorItem"; visible: root.contextProfile !== "" && twoFactorBridge.hasSecret(root.contextProfile); text: qsTr("Copy 2FA code"); onTriggered: twoFactorBridge.copyCode(root.contextProfile) }
+        PlainMenuItem { objectName: "changeIpItem"; readonly property string proxy: ipChangeBridge.revision >= 0 && root.contextProfile ? ipChangeBridge.proxyOf(root.contextProfile) : ""; visible: proxy !== ""; text: qsTr("Change IP"); enabled: profilesBridge.canRun && !ipChangeBridge.isRunning(proxy); onTriggered: ipChangeBridge.change(proxy) }
+        PlainMenuItem { objectName: "downloadsItem"; text: qsTr("Downloaded files"); onTriggered: profilesBridge.openDownloads(root.contextProfile) }
+        PlainMenuItem { text: qsTr("Run scenario..."); enabled: !!root.contextActions.startAllowed; onTriggered: operationsBridge.prepareRun(root.contextProfile) }
+        PlainMenuSeparator {}
+        PlainMenuItem { text: qsTr("Profile settings"); enabled: !!root.contextActions.editAllowed; onTriggered: root.openProfileModal(root.contextProfile) }
+        PlainMenuItem { objectName: "historyItem"; text: qsTr("History"); onTriggered: historyDialog.openFor(root.contextProfile) }
+        PlainMenuItem { objectName: "copyProfileItem"; text: qsTr("Copy profile"); enabled: importButtonState.allowed; onTriggered: batchDialog.openLike(root.contextProfile) }
+        PlainMenuItem { text: qsTr("Profile health check"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.runHealthCheck(root.contextProfile) }
+        PlainMenuItem {
             text: qsTr("Unlock profile")
             visible: root.contextActions.status === "Locked"
             enabled: !!root.contextActions.unlockAllowed
@@ -929,7 +935,7 @@ Item {
                                   function() { profilesBridge.forceUnlockProfile(name) }, qsTr("Unlock"))
             }
         }
-        MenuSeparator {}
-        MenuItem { text: qsTr("Delete profile"); enabled: !!root.contextActions.deleteAllowed; onTriggered: root.confirmDelete(root.contextProfile) }
+        PlainMenuSeparator {}
+        PlainMenuItem { danger: true; text: qsTr("Delete profile"); enabled: !!root.contextActions.deleteAllowed; onTriggered: root.confirmDelete(root.contextProfile) }
     }
 }

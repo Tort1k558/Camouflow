@@ -46,7 +46,7 @@ Rectangle {
         Column {
             Layout.preferredWidth: 170; spacing: 2
             Text { width: parent.width; textFormat: Text.PlainText; text: root.name; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
-            Text { width: parent.width; textFormat: Text.PlainText; text: root.pool; color: Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
+            Text { width: parent.width; textFormat: Text.PlainText; text: root.pool === "Default" ? qsTr("Default") : root.pool; color: Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
         }
         Text { Layout.fillWidth: true; Layout.minimumWidth: 130; textFormat: Text.PlainText; text: root.address; color: Theme.text; font.pixelSize: 13; elide: Text.ElideMiddle }
         Text { visible: root.wide; Layout.preferredWidth: 140; textFormat: Text.PlainText; text: root.location || qsTr("Unknown"); color: root.location ? Theme.text : Theme.dim; font.pixelSize: 13; elide: Text.ElideRight }

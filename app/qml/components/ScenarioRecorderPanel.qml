@@ -40,13 +40,13 @@ Flickable {
         PageHeader { title: qsTr("Record a task"); subtitle: qsTr("1. Show the actions   →   2. Choose changing inputs   →   3. Save your task"); Layout.fillWidth: true }
         Text {
             Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted
-            text: qsTr("A browser opens, you do the task once, and your clicks and typing become steps. Close the profile before starting and work in one tab: file uploads and actions in other tabs are not recorded.")
+            text: qsTr("A browser opens, you do the task once, and your clicks and typing become steps. Several tabs and answers to questions of the site are recorded, too; files that you upload are not. Close the profile before starting.")
         }
         RowLayout {
             Layout.fillWidth: true; spacing: 12
             ColumnLayout {
                 Layout.preferredWidth: 220
-                Text { text: qsTr("Profile"); color: Theme.muted }
+                Text { text: qsTr("Profile"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
                 PlainComboBox { plain: true; id: profile; onCurrentTextChanged: root.recordingProblem = recorderBridge.recordingIssue(currentText); Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name"; visible: !recorderBridge.active && !recorderBridge.hasDraft }
                 Text { textFormat: Text.PlainText; text: recorderBridge.profileName; visible: recorderBridge.active || recorderBridge.hasDraft; Layout.fillWidth: true; Layout.preferredHeight: 38; color: Theme.text; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
             }
@@ -59,10 +59,10 @@ Flickable {
             Text { textFormat: Text.PlainText; text: language.shown(recorderBridge.status, language.current); color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         }
         Text {
-            Layout.fillWidth: true; color: Theme.muted; wrapMode: Text.WordWrap
-            text: qsTr("Password fields become {{password}}; other recognized sensitive fields use recorded_secret_N profile variables. Other typed text and URLs are recorded as entered: review them before sharing. Cloud saves require manager access. Stopping closes the recording browser. Unsaved drafts remain only until the application exits.")
+            Layout.fillWidth: true; color: Theme.dim; font.pixelSize: 12; wrapMode: Text.WordWrap
+            text: qsTr("Passwords are not recorded: {{password}} and other secrets are taken from the variables of the profile. Everything else you type is recorded as it is, so look at it before you share the task. Stop closes the browser. A recording that is not saved is lost when you close CamouFlow.")
         }
-        Text { Layout.fillWidth: true; visible: text !== ""; textFormat: Text.PlainText; text: language.shown(recorderBridge.warnings, language.current); color: Theme.warning; wrapMode: Text.WordWrap }
+        Text { Layout.fillWidth: true; visible: text !== ""; textFormat: Text.PlainText; text: language.lines(recorderBridge.warnings, language.current); color: Theme.warning; wrapMode: Text.WordWrap }
         Text { text: qsTr("Recorded actions"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold; visible: recorderBridge.hasDraft }
         ListView {
             objectName: "recordedActionsList"
@@ -103,7 +103,7 @@ Flickable {
             }
         }
         RowLayout {
-            Layout.fillWidth: true
+            Layout.fillWidth: true; visible: recorderBridge.hasDraft && !recorderBridge.active
             FormField { id: recordingName; Layout.fillWidth: true; label: qsTr("Task name"); placeholder: qsTr("Download monthly report") }
             PrimaryButton { objectName: "saveRecordedTask"; text: qsTr("Save task"); icon: "save"; enabled: !recorderBridge.active && !recorderBridge.saving && recorderBridge.hasDraft && recordingName.text.trim() !== "" && scenariosBridge.canManage; onClicked: recorderBridge.saveTask(recordingName.text, root.selectedInputs()) }
             PrimaryButton { text: qsTr("Save & edit"); secondary: true; icon: "save"; enabled: !recorderBridge.active && !recorderBridge.saving && recorderBridge.hasDraft && recordingName.text.trim() !== "" && scenariosBridge.canManage; onClicked: recorderBridge.save(recordingName.text) }

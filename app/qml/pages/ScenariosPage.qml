@@ -85,7 +85,7 @@ Item {
         function onSelectedChanged() {
             if (root.lastCanvasScenarioName !== scenariosBridge.selectedName) {
                 root.lastCanvasScenarioName = scenariosBridge.selectedName
-                actionCanvas.resetView()
+                fitTimer.restart()
             }
         }
     }
@@ -117,8 +117,8 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.margins: 14
                         spacing: 4
-                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedName || qsTr("Select scenario"); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                        Text { textFormat: Text.PlainText; text: scenariosBridge.selectedDescription || qsTr("Click to choose/create"); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width }
+                        Text { textFormat: Text.PlainText; text: language.scenario(scenariosBridge.selectedName, language.current) || qsTr("Select scenario"); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+                        Text { textFormat: Text.PlainText; text: language.scenario(scenariosBridge.selectedDescription, language.current) || qsTr("Click to choose/create"); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width }
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: scenarioDialog.open() }
                 }
@@ -222,7 +222,7 @@ Item {
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.borderSubtle }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 18; anchors.rightMargin: 12; spacing: 8
-                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: scenariosBridge.selectedName || qsTr("Scenario"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: language.scenario(scenariosBridge.selectedName, language.current) || qsTr("Scenario"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         PrimaryButton { text: qsTr("Shared variables"); secondary: true; enabled: scenariosBridge.canManage; onClicked: { root.openVariableEditor(""); variablesDialog.open() } }
                         PrimaryButton { text: root.scenarioSaved ? qsTr("Saved") : qsTr("Save"); icon: "save"; secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.saveSelected(scenarioNameEdit.text, scenarioDescEdit.text) }
                         PrimaryButton { text: qsTr("Run"); icon: "play"; enabled: scenariosBridge.canRun && scenariosBridge.selectedName !== ""; onClicked: operationsBridge.prepareRun(operationsBridge.selectedProfiles) }
@@ -656,26 +656,27 @@ Item {
         }
     }
 
-    Menu {
+    PlainMenu {
         id: stepMenu
-        MenuItem { text: qsTr("Edit step"); onTriggered: root.reloadStepEditor() }
-        MenuItem { text: qsTr("Duplicate step"); enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.duplicateStep() }
-        MenuSeparator {}
-        MenuItem { text: qsTr("Move before"); enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.moveStep(-1) }
-        MenuItem { text: qsTr("Move after"); enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.moveStep(1) }
-        MenuSeparator {}
-        MenuItem { text: qsTr("Delete step"); enabled: scenariosBridge.canManage; onTriggered: root.confirmDeleteStep() }
+        PlainMenuItem { text: qsTr("Edit step"); onTriggered: root.reloadStepEditor() }
+        PlainMenuItem { text: qsTr("Duplicate step"); enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.duplicateStep() }
+        PlainMenuSeparator {}
+        PlainMenuItem { text: qsTr("Move before"); enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.moveStep(-1) }
+        PlainMenuItem { text: qsTr("Move after"); enabled: scenariosBridge.canManage; onTriggered: scenariosBridge.moveStep(1) }
+        PlainMenuSeparator {}
+        PlainMenuItem { danger: true; text: qsTr("Delete step"); enabled: scenariosBridge.canManage; onTriggered: root.confirmDeleteStep() }
     }
-    Menu {
+    PlainMenu {
         id: linkMenu
         property int sourceRow: -1
         property int targetRow: -1
         property string kind: "ok"
-        MenuItem {
+        PlainMenuItem {
             text: linkMenu.kind === "err" ? qsTr("Delete error link") : qsTr("Delete success link")
             enabled: scenariosBridge.canManage
             onTriggered: scenariosBridge.deleteLink(linkMenu.sourceRow, linkMenu.targetRow, linkMenu.kind)
         }
     }
-    Component.onCompleted: root.reloadStepEditor()
+    Timer { id: fitTimer; interval: 50; onTriggered: { scenariosBridge.setColumns(Math.floor((actionCanvas.width - 20) / 270)); Qt.callLater(actionCanvas.fitView) } }  // when the cards have their size
+    Component.onCompleted: { root.lastCanvasScenarioName = scenariosBridge.selectedName; root.reloadStepEditor(); fitTimer.start() }
 }

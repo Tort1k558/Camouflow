@@ -71,3 +71,21 @@ def test_run_details_keep_names_and_output():
     assert [line.split() for line in lines[:3]] == [["Сценарий:", "Profile"], ["Профиль:", "Queued"], ["Результат:", "Ошибка"]]
     assert lines[3].endswith("a: b") and lines[4].endswith("C:\\x") and lines[6:] == ["Вывод Python:", "Error: mine", "", "Result: mine"]
     assert translated_details("Error:     Element not found for click", words) == "Ошибка: Не найден элемент, на который нужно нажать"
+
+
+def test_several_messages_in_one_text_are_translated_one_by_one():
+    from types import SimpleNamespace
+
+    from app.ui import language
+    owner = next(value for value in vars(language).values() if isinstance(value, type) and "lines" in vars(value))
+    words = {"Opened": "Открыт", "Closed": "Закрыт"}
+    screen = SimpleNamespace(shown=lambda text, _: words.get(text, text))
+    assert owner.lines(screen, "Opened\nmy own note\nClosed", "ru") == "Открыт\nmy own note\nЗакрыт" and owner.lines(screen, None, "ru") == ""
+
+
+def test_the_warning_of_a_task_is_translated():
+    from types import SimpleNamespace
+
+    from app.ui.bridge.tasks import TasksBridge
+    review = TasksBridge.review.fget(SimpleNamespace(_steps=[]))
+    assert load_catalog("ru", ROOT / "app/qml/i18n").exact[review]
