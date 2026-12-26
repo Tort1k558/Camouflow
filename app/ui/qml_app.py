@@ -35,6 +35,7 @@ from app.ui.bridge.profiles import ProfilesBridge
 from app.ui.bridge.computer_move import ComputerMoveBridge
 from app.ui.bridge.ip_change import IpChangeBridge
 from app.ui.bridge.two_factor import TwoFactorBridge
+from app.ui.bridge.typed_paste import TypedPasteBridge
 from app.ui.bridge.proxies import ProxiesBridge
 from app.ui.bridge.scenarios import ScenariosBridge
 from app.ui.bridge.settings import SettingsBridge
@@ -87,6 +88,8 @@ class QmlApplication:
         self.app.aboutToQuit.connect(self.operations.shutdown)
         self.proxies = ProxiesBridge(self.state)
         self.two_factor = TwoFactorBridge(self.state, self.profiles)
+        self.typed_paste = TypedPasteBridge(self.state, self.profiles)
+        self.app.aboutToQuit.connect(self.typed_paste.shutdown)
         self.ip_change = IpChangeBridge(self.state, self.profiles, self.proxies)
         self.app.aboutToQuit.connect(self.ip_change.shutdown)
         self.profiles.proxies = self.proxies
@@ -172,6 +175,7 @@ class QmlApplication:
         self.computer_move = ComputerMoveBridge(self.state, self.operations)
         context.setContextProperty("computerMoveBridge", self.computer_move)
         context.setContextProperty("twoFactorBridge", self.two_factor)
+        context.setContextProperty("typedPasteBridge", self.typed_paste)
         context.setContextProperty("BrowserSettingsBridge", self.browser_settings)
         context.setContextProperty("browserSettingsBridge", self.browser_settings)
         context.setContextProperty("LogsBridge", self.logs)

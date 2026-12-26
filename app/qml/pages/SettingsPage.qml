@@ -40,12 +40,13 @@ Flickable {
 
         SettingsSection {
             width: parent.width
-            height: 178
+            height: sessionBody.implicitHeight + 96
             title: qsTr("Browser sessions")
             subtitle: qsTr("What a profile keeps between launches")
             icon: "globe"
             accent: Theme.primary
             Column {
+                id: sessionBody
                 anchors.fill: parent
                 spacing: 8
                 RowLayout {
@@ -58,6 +59,12 @@ Flickable {
                     }
                 }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Cookies, including login sessions, are always kept. Scenario and AI runs use the same cookies but start with one clean tab. Unsaved form text is not restored.") }
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    Text { text: qsTr("Type the clipboard by Ctrl+Shift+B"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    PlainCheckBox { objectName: "typedPaste"; checked: typedPasteBridge.enabled; onToggled: typedPasteBridge.setEnabled(checked) }
+                }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Sites see whether a password was pasted. In the browser of a profile this shortcut types the copied text key by key, as a person does. Press it again to stop.") }
             }
         }
 

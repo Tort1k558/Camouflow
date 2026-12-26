@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.10.5 - 2026-12-26
+
+Passwords typed, not pasted.
+
+- **Ctrl+Shift+B types the copied text key by key.** Sites see whether a password was pasted. In the browser of a profile the shortcut
+  presses real keys with the pauses of a person, switches the layout for other alphabets and stops when another window comes to the front.
+
 ## 0.10.4 - 2026-12-26
 
 Move all your profiles at once.

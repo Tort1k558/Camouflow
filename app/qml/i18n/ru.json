@@ -2165,5 +2165,11 @@
  "Turn it on only for your own computer, not for a colleague.": "Включайте только для своего компьютера, не для коллеги.",
  "The files are not encrypted: whoever has them can sign in to the accounts. Delete them after the move.": "Файлы не зашифрованы: любой, у кого они есть, сможет войти в аккаунты. Удалите их после переноса.",
  "Restored profiles: {}. Added scenarios: {}, proxies: {}, variables: {}": "Восстановлено профилей: {}. Добавлено сценариев: {}, прокси: {}, переменных: {}",
- "The file {} cannot be read": "Файл {} не читается"
+ "The file {} cannot be read": "Файл {} не читается",
+ "Type the clipboard by Ctrl+Shift+B": "Печатать текст из буфера по Ctrl+Shift+B",
+ "Sites see whether a password was pasted. In the browser of a profile this shortcut types the copied text key by key, as a person does. Press it again to stop.": "Сайты видят, что пароль вставлен, а не набран. В браузере профиля это сочетание печатает скопированный текст по клавишам, как человек. Нажмите ещё раз, чтобы остановить.",
+ "The clipboard has no text to type": "В буфере нет текста для печати",
+ "The text is too long to type: more than {} characters": "Текст слишком длинный для печати: больше {} знаков",
+ "Typing was stopped": "Печать остановлена",
+ "Windows did not accept a key press": "Windows не приняла нажатие клавиши"
 }
