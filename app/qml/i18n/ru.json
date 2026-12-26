@@ -2141,5 +2141,7 @@
  "This profile has no two-factor secret. Add it in the profile settings, tab Variables": "У этого профиля нет секрета двухфакторного входа. Добавьте его в настройках профиля, вкладка «Переменные»",
  "Only time-based two-factor codes are supported": "Поддерживаются только коды, которые меняются по времени",
  "JBSW Y3DP EHPK 3PXP": "JBSW Y3DP EHPK 3PXP",
- "The proxy of this profile is not recognized, so the browser was not opened. Check it on the Proxies page": "Прокси этого профиля не распознан, поэтому браузер не открыт. Проверьте его на странице «Прокси»"
+ "The proxy of this profile is not recognized, so the browser was not opened. Check it on the Proxies page": "Прокси этого профиля не распознан, поэтому браузер не открыт. Проверьте его на странице «Прокси»",
+ "Sites see this address: ": "Сайты видят этот адрес: ",
+ "Proxy: ": "Прокси: "
 }

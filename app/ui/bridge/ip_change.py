@@ -13,6 +13,7 @@ from app.services.proxy_policy import account_proxy
 class IpChangeBridge(QObject):
     changed = pyqtSignal()
     finished = pyqtSignal(str, str)
+    moved = pyqtSignal(str, str)
 
     def __init__(self, state, profiles, proxies, parent=None):
         super().__init__(parent)
@@ -21,6 +22,7 @@ class IpChangeBridge(QObject):
         self._running: set[str] = set()
         self._closing = False
         self.finished.connect(self._done)
+        self.moved.connect(lambda name, address: profiles.exit_changed(lambda proxy: bool(proxy) and ip_change.key(proxy) == name, address))
 
     def _touch(self) -> None:
         self._revision += 1
@@ -80,6 +82,7 @@ class IpChangeBridge(QObject):
         def work() -> None:
             try:
                 found = ip_change.change(proxy, lambda: self._closing)
+                self.moved.emit(name, " · ".join(str(part) for part in (found.get("country_code") or found.get("country"), found["ip"]) if part))
                 place = ", ".join(str(found[part]) for part in ("city", "country") if found.get(part))
                 text = f"New IP: {found['ip']} ({place})" if place else f"New IP: {found['ip']}"
             except RuntimeError as error:

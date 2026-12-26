@@ -357,6 +357,7 @@ Item {
                     ident: model.id
                     browser: model.browser
                     proxy: model.proxy
+                    exitAddress: model.exit
                     health: model.health
                     healthTooltip: model.healthTooltip
                     lastActive: model.lastActive

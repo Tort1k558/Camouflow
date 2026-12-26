@@ -62,6 +62,13 @@ LABELS = {"new": ("New", "calm"), "warming": ("Warming up", "busy"), "ready": ("
 UNREADABLE_PROXY = "proxy-not-recognized.invalid"
 
 
+def exit_of(browser) -> str:
+    """The address that sites see now. A changed IP of a mobile proxy replaces the one from the start."""
+    changed = getattr(browser, "exit_changed_to", "")
+    service = getattr(browser, "_proxy_service", None)
+    return changed or (service.exit_seen() if hasattr(service, "exit_seen") else "")
+
+
 class ProfilesBridge(QObject):
     busyChanged = pyqtSignal()
     profileSaved = pyqtSignal(str)
@@ -78,7 +85,7 @@ class ProfilesBridge(QObject):
     def __init__(self, app_state=None, parent=None) -> None:
         super().__init__(parent)
         self._model = DictListModel([
-            "name", "note", "label", "labelTone", "id", "browser", "proxy", "health", "healthTooltip", "lastActive", "status", "stage", "tags", "running", "lockedBy", "lockExpires", "startAllowed", "stopAllowed", "editAllowed", "deleteAllowed", "unlockAllowed"
+            "name", "note", "label", "labelTone", "id", "browser", "proxy", "exit", "health", "healthTooltip", "lastActive", "status", "stage", "tags", "running", "lockedBy", "lockExpires", "startAllowed", "stopAllowed", "editAllowed", "deleteAllowed", "unlockAllowed"
         ], parent=self)
         self._selection_model = DictListModel(["name"], parent=self)
         self._stages_model = DictListModel(["name", "count", "selected"], parent=self)
@@ -270,6 +277,12 @@ class ProfilesBridge(QObject):
         created = client.create_proxy({"value": value, "group_name": group_name})
         return str(created.get("id") or "") or None
 
+    def exit_changed(self, same_proxy, address: str) -> None:
+        for name, browser in list(self._live_browsers.items()):
+            if same_proxy(self._proxy_for(self._cached_account(name) or {})):
+                browser.exit_changed_to = address
+        self._render_accounts()
+
     def _proxy_label(self, acc: Dict[str, Any]) -> str:
         host = str(acc.get("proxy_host") or "")
         port = acc.get("proxy_port")
@@ -446,6 +459,7 @@ class ProfilesBridge(QObject):
                 "id": str(acc.get("id") or f"#{index:04d}"),
                 "browser": browser_label,
                 "proxy": self._proxy_label(acc),
+                "exit": exit_of(self._live_browsers.get(name)),
                 "health": health_status,
                 "healthTooltip": resource_tooltip,
                 "lastActive": str(acc.get("last_active") or "now" if running else acc.get("last_active") or "idle"),

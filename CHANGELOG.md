@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.10.2 - 2026-12-26
+
+See where sites see you.
+
+- **An open profile shows the address that sites see**, for example `PL · 203.0.113.2`, in place of the address of its proxy. It is
+  learned through the proxy at the start and changes when you change the IP.
+
 ## 0.10.1 - 2026-12-26
 
 Teams: a proxy is never lost.

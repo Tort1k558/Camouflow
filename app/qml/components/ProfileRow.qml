@@ -13,6 +13,7 @@ Rectangle {
     property string ident: "#0000"
     property string browser: "Camoufox"
     property string proxy: "None"
+    property string exitAddress: ""
     property string health: "Not checked"
     property string healthTooltip: ""
     property string lastActive: "idle"
@@ -93,11 +94,11 @@ Rectangle {
         }
         Text {
             Layout.preferredWidth: columns.proxy
-            textFormat: Text.PlainText; text: root.direct ? qsTr("No proxy") : root.proxy
+            textFormat: Text.PlainText; text: root.direct ? qsTr("No proxy") : root.exitAddress || root.proxy
             color: root.direct ? Theme.dim : Theme.text; font.pixelSize: 13; elide: Text.ElideRight
             HoverHandler { id: proxyHover }
-            ToolTip.visible: proxyHover.hovered && truncated
-            ToolTip.text: root.proxy
+            ToolTip.visible: proxyHover.hovered && (truncated || root.exitAddress !== "")
+            ToolTip.text: root.exitAddress ? qsTr("Sites see this address: ") + root.exitAddress + "\n" + qsTr("Proxy: ") + root.proxy : root.proxy
             ToolTip.delay: 500
         }
         Text {

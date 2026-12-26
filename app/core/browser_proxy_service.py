@@ -210,6 +210,14 @@ class BrowserProxyService:
 
     PLACE_SECONDS = 60
 
+    def exit_seen(self) -> str:
+        """Where sites see the browser, as it was learned at the start through its own proxy; empty when it was not."""
+        if not self.proxy_details or not self._place:
+            return ""
+        found = self._place[1]
+        address = found.get("ip") or found.get("query")
+        return " · ".join(part for part in (str(found.get("country_code") or ""), address if isinstance(address, str) else "") if part)
+
     def fetch_country(self, timeout: int = 10) -> dict:
         """The country of the address. One launch asks three times, for the check, the language and the time zone:
         one answer is quicker, and a rotating proxy cannot give three different countries."""
@@ -233,7 +241,7 @@ class BrowserProxyService:
         # A service may answer politely that its limit has ended: only an answer with a country counts.
         services = (
             ("https://ipwho.is/", "country_code"),
-            ("http://ip-api.com/json/?fields=countryCode,status,message,timezone", "countryCode"),
+            ("http://ip-api.com/json/?fields=countryCode,status,message,timezone,query", "countryCode"),
             ("https://ipinfo.io/json", "country"),
         )
         last_error, silent = "", 0
