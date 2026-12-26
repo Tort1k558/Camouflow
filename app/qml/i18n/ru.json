@@ -2111,5 +2111,7 @@
  "Text or {{variable}}": "Текст или {{variable}}",
  "Empty = blank tab": "Пусто = чистая вкладка",
  "For example: button.next": "Например: button.next",
- "For example: href": "Например: href"
+ "For example: href": "Например: href",
+ "Block ads (uBlock Origin)": "Блокировать рекламу (uBlock Origin)",
+ "Sites can notice it, and YouTube opens more slowly. Applies when a profile is opened again.": "Сайты могут это заметить, а YouTube открывается медленнее. Действует со следующего открытия профиля."
 }

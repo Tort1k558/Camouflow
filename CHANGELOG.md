@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.9.4 - 2026-12-26
+
+You decide about ads in Camoufox.
+
+- **A switch for the ad blocker of Camoufox** (Browsers page). Camoufox always came with uBlock Origin. Without it a YouTube video
+  opens faster, and sites cannot tell that you block ads. It stays on until you turn it off.
+
 ## 0.9.3 - 2026-12-26
 
 Type words, get answers.

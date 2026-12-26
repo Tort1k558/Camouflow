@@ -4300,4 +4300,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.9.3"
++APP_VERSION = "0.9.4"

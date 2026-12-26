@@ -12,6 +12,9 @@ Item {
     objectName: "browserPage"
     property string tab: "Runtime"
     onTabChanged: settingsScroll.contentY = 0
+    // Camoufox comes with uBlock Origin; its name in the list of excluded add-ons is UBO.
+    function excludedAddons() { return browserSettingsBridge.excludeAddonsText.split(/[\n,;]+/).map(function(name) { return name.trim() }).filter(function(name) { return name !== "" }) }
+    function isAdBlocker(name) { return name.split(".").pop().toUpperCase() === "UBO" }
     readonly property bool isCamoufox: browserSettingsBridge.engine === "camoufox"
     readonly property bool isNative: browserSettingsBridge.engine === "native"
 
@@ -397,6 +400,7 @@ Item {
                             ModeButton { width: parent.part; label: qsTr("Headless"); active: browserSettingsBridge.headlessMode === "headless"; onClicked: browserSettingsBridge.setHeadlessMode("headless") }
                             ModeButton { width: parent.part; label: qsTr("Virtual"); visible: parent.offersVirtual; active: browserSettingsBridge.headlessMode === "virtual"; onClicked: browserSettingsBridge.setHeadlessMode("virtual") }
                         }
+                        ToggleRow { objectName: "adsToggle"; visible: root.isCamoufox; label: qsTr("Block ads (uBlock Origin)"); hint: qsTr("Sites can notice it, and YouTube opens more slowly. Applies when a profile is opened again."); checked: !root.excludedAddons().some(root.isAdBlocker); onToggled: function(value) { var others = root.excludedAddons().filter(function(name) { return !root.isAdBlocker(name) }); browserSettingsBridge.setValue("exclude_addons", (value ? others : others.concat("UBO")).join("\n")) } }
                         ToggleRow { label: qsTr("Human-like cursor"); hint: qsTr("Enable natural mouse movement"); checked: browserSettingsBridge.humanize; onToggled: function(value) { browserSettingsBridge.setHumanizeEnabled(value) } }
                         FormField { visible: root.isCamoufox; width: parent.width; label: qsTr("Cursor duration"); placeholder: qsTr("Auto"); text: browserSettingsBridge.humanizeDuration; onEditingFinished: browserSettingsBridge.setValue("humanize", text) }
                         Text { visible: !root.isCamoufox; text: qsTr("Human preset"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
