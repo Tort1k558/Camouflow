@@ -12,7 +12,6 @@ import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from urllib.parse import unquote, urlparse
 
 from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
@@ -22,6 +21,7 @@ from app.core import engine_download, extensions
 from app.services import profile_bulk, profile_cache, profile_trash
 from app.core.browser_interface import BrowserInterface
 from app.services.proxy_policy import account_proxy, is_proxy_quarantined
+from app.services.proxy_text import proxy_fields
 from app.services.server_client import (
     ServerClient,
     ServerClientError,
@@ -57,6 +57,9 @@ LOCK_HEARTBEAT_MS = 45_000
 
 # States of team profiles: text and the colour of its dot. The same list is in the console.
 LABELS = {"new": ("New", "calm"), "warming": ("Warming up", "busy"), "ready": ("Ready", "good"), "check": ("Needs a check", "warn"), "blocked": ("Blocked", "bad")}
+
+
+UNREADABLE_PROXY = "proxy-not-recognized.invalid"
 
 
 class ProfilesBridge(QObject):
@@ -230,6 +233,9 @@ class ProfilesBridge(QObject):
                 acc.update(self._parse_proxy_value(str(proxy.get("value") or "")))
                 acc["proxy_pool"] = str(proxy.get("group_name") or "")
                 acc["_server_proxy"] = proxy
+            if profile.get("proxy_id") and not account_proxy(acc):
+                # Without this the profile would open directly and show the real address. This name never resolves.
+                acc.update({"proxy_scheme": "socks5", "proxy_host": UNREADABLE_PROXY, "proxy_port": 1, "proxy_user": "", "proxy_password": ""})
             accounts.append(acc)
         return accounts
 
@@ -285,60 +291,7 @@ class ProfilesBridge(QObject):
 
     @staticmethod
     def _parse_proxy_value(value: str) -> Dict[str, Any]:
-        raw = str(value or "").strip()
-        if not raw:
-            return {}
-        scheme = "socks5"
-        host = ""
-        port: Any = None
-        user = ""
-        password = ""
-        if "://" in raw:
-            try:
-                parsed = urlparse(raw)
-                parsed.port
-            except ValueError:
-                return {}
-            scheme = parsed.scheme or scheme
-            if parsed.hostname and parsed.port:
-                host = parsed.hostname
-                port = parsed.port
-                user = unquote(parsed.username or "")
-                password = unquote(parsed.password or "")
-            else:
-                tail = raw.split("://", 1)[1]
-                parts = [p.strip() for p in tail.split(":")]
-                if len(parts) >= 2:
-                    host, port = parts[0], parts[1]
-                if len(parts) >= 4:
-                    user, password = parts[2], parts[3]
-        elif "@" in raw:
-            creds, address = raw.rsplit("@", 1)
-            if ":" in creds:
-                user, password = creds.split(":", 1)
-            if ":" in address:
-                host, port = address.rsplit(":", 1)
-        else:
-            parts = [p.strip() for p in raw.split(":")]
-            if len(parts) >= 2:
-                host, port = parts[0], parts[1]
-            if len(parts) >= 4:
-                user, password = parts[2], parts[3]
-        if not host or not port:
-            return {}
-        try:
-            port = int(port)
-        except Exception:
-            return {}
-        if not 1 <= port <= 65535 or scheme not in {"http", "https", "socks4", "socks5"}:
-            return {}
-        return {
-            "proxy_scheme": scheme,
-            "proxy_host": host,
-            "proxy_port": port,
-            "proxy_user": user,
-            "proxy_password": password,
-        }
+        return proxy_fields(value)
 
     def _take_proxy_from_pool(self, pool_name: str, profile_name: str) -> Dict[str, Any]:
         pool_name = str(pool_name or "").strip()

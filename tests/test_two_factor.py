@@ -1,4 +1,5 @@
 """Codes agree with RFC 6238; secrets are found where the import of accounts puts them."""
+import asyncio
 import base64
 import json
 from types import SimpleNamespace
@@ -69,3 +70,35 @@ def test_the_field_in_the_settings_edits_only_the_secret():
     assert bridge.secretIn(text) == RFC and json.loads(bridge.withSecret(text, other)) == {"email": "a@b.c", "totp": other}
     assert json.loads(bridge.withSecret(text, "")) == {"email": "a@b.c"} and json.loads(bridge.withSecret("", RFC)) == {"secret_key": RFC}
     assert json.loads(bridge.withSecret('{"secret_key": "my dog"}', "")) == {"secret_key": "my dog"} and bridge.withSecret("{broken", RFC) == "{broken"
+
+
+def test_a_code_that_is_about_to_end_is_not_typed(monkeypatch):
+    from app.services.steps import two_factor as steps
+    waited = []
+
+    async def sleep(seconds):
+        waited.append(seconds)
+
+    class Typing(TwoFactorSteps):
+        variables = {"secret_key": RFC}
+
+    class Last:
+        async def _action_type(self, step):
+            return "typed"
+
+    class Both(Typing, Last):
+        pass
+    monkeypatch.setattr(steps.asyncio, "sleep", sleep)
+    for left, value, expected in ((3, "{{2fa_code}}", [3.5]), (20, "{{2fa_code}}", []), (3, "hello", [])):
+        waited.clear()
+        monkeypatch.setattr(steps.two_factor, "code", lambda *_: ("123456", left))
+        assert asyncio.run(Both()._action_type({"value": value})) == "typed" and waited == expected
+
+
+def test_a_viewer_of_a_team_gets_no_code(monkeypatch):
+    from app.ui.bridge import two_factor as module
+    told = []
+    bridge = TwoFactorBridge(SimpleNamespace(notify=told.append), SimpleNamespace(_cached_account=lambda _: {"extra_fields": {"secret_key": RFC}}))
+    monkeypatch.setattr(module, "allows", lambda _, role: False)
+    bridge.copyCode("Shop")
+    assert not bridge.hasSecret("Shop") and len(told) == 1 and "no two-factor secret" in told[0]

@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from functools import wraps
 from threading import Lock
 from typing import Any, Callable
-from urllib.parse import unquote, urlsplit
 
+from app.services.proxy_text import proxy_fields
 from app.services.server_client import ServerClient, ServerClientError
 from app.storage.db import (
     browser_settings_key,
@@ -268,6 +268,8 @@ class CloudWorkspaceSync:
         }
         if account["_browser_engine"] == "cloakbrowser":
             account["cloakbrowser_settings"] = settings
+        elif account["_browser_engine"] == "native":
+            account["native_settings"] = settings
         else:
             account["camoufox_settings"] = settings
         account.update({"proxy_scheme": "", "proxy_host": "", "proxy_port": "", "proxy_user": "", "proxy_password": ""})
@@ -276,21 +278,7 @@ class CloudWorkspaceSync:
 
     @staticmethod
     def _proxy_fields(value: str) -> dict[str, Any]:
-        if not value:
-            return {}
-        try:
-            parsed = urlsplit(value if "://" in value else f"socks5://{value}")
-            if not parsed.hostname or not parsed.port:
-                return {}
-            return {
-                "proxy_scheme": parsed.scheme or "socks5",
-                "proxy_host": parsed.hostname,
-                "proxy_port": parsed.port,
-                "proxy_user": unquote(parsed.username or ""),
-                "proxy_password": unquote(parsed.password or ""),
-            }
-        except ValueError:
-            return {}
+        return proxy_fields(value)
 
     @staticmethod
     def _proxy_value(account: dict[str, Any]) -> str:

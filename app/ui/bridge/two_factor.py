@@ -8,6 +8,7 @@ from PyQt6.QtCore import QObject, pyqtSlot
 from PyQt6.QtGui import QGuiApplication
 
 from app.services import two_factor
+from app.ui.bridge.cloud_permissions import allows
 
 
 class TwoFactorBridge(QObject):
@@ -20,11 +21,11 @@ class TwoFactorBridge(QObject):
 
     @pyqtSlot(str, result=bool)
     def hasSecret(self, profile: str) -> bool:  # noqa: N802
-        return bool(profile and self._secret(profile))
+        return bool(profile and allows(self._state, "operator") and self._secret(profile))
 
     @pyqtSlot(str)
     def copyCode(self, profile: str) -> None:  # noqa: N802
-        secret = self._secret(profile)
+        secret = self._secret(profile) if allows(self._state, "operator") else ""  # a viewer of a team may not sign in
         if not secret:
             self._state.notify("This profile has no two-factor secret. Add it in the profile settings, tab Variables")
             return

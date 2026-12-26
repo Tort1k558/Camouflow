@@ -6,6 +6,16 @@ build attached.
 
 ## Unreleased
 
+## 0.10.1 - 2026-12-26
+
+Teams: a proxy is never lost.
+
+- **Security: a team profile no longer opens without its proxy.** A proxy written as `socks5://host:port:user:password` passed the check,
+  but the browser opened directly and showed the real address. The server has been fixed for all versions, too. If a proxy cannot be
+  understood, the profile now does not connect at all. In a local workspace such a proxy could not be assigned; now it can.
+- The item "Change IP" and two-factor codes work in team profiles. Viewers of a team get neither codes nor passwords.
+- A scenario waits for the next two-factor code when the current one is about to end.
+
 ## 0.10.0 - 2026-12-26
 
 Two-factor codes in the program.
