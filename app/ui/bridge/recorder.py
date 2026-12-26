@@ -13,14 +13,15 @@ from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
 from app.core.browser_interface import BrowserInterface
 from app.services.proxy_policy import account_proxy
-from app.services.scenario_recorder import RECORDING_ENGINES, ScenarioRecorder
+from app.services.question_recorder import QuestionRecorder
+from app.services.scenario_recorder import RECORDING_ENGINES
 from app.services.waiting_recorder import WaitingRecorder
 from app.services.task_inputs import prepare_recording, recording_candidates
 from app.services.server_client import ServerClient, get_server_session, role_allows
 from app.storage import db
 
 # CloakBrowser hides the channel through which a page reports actions, so it has its own recorder.
-RECORDERS = {**dict.fromkeys(RECORDING_ENGINES, ScenarioRecorder), "cloakbrowser": WaitingRecorder}
+RECORDERS = {**dict.fromkeys(RECORDING_ENGINES, QuestionRecorder), "cloakbrowser": WaitingRecorder}
 NOT_RECORDED = "This browser engine does not support recording"
 
 
@@ -102,9 +103,10 @@ class RecorderBridge(QObject):
     def recordedActions(self):  # noqa: N802
         labels = {"goto": "Open website", "click": "Click", "type": "Fill field",
                   "select_option": "Choose option", "set_checked": "Set checkbox",
-                  "press": "Press key", "wait_for_load_state": "Wait for page"}
+                  "press": "Press key", "wait_for_load_state": "Wait for page", "answer_dialog": "Answer the site's question"}
         return [{"number": index, "title": labels.get(step.get("action"), step.get("action", "")),
                  "detail": "Profile variable required" if step.get("required_variable") else
+                 {"accept": "OK", "dismiss": "Cancel"}.get(step.get("answer"), "") if step.get("action") == "answer_dialog" else
                  str(step.get("field_label") or step.get("url") or step.get("value") or step.get("selector") or "")[:200]}
                 for index, step in enumerate(self._steps[1:], 1)]
 
@@ -248,6 +250,7 @@ class RecorderBridge(QObject):
         browser = BrowserInterface(account["name"], proxy=account_proxy(account), browser_engine=engine,
                                    browser_settings={**settings, "headless": False}, keep_browser_open=False,
                                    storage_scope=account.get("_storage_scope"))
+        browser.person_present = True
         recorder = RECORDERS[engine]()
         recorder._on_change = lambda: self.updated.emit(*recorder.snapshot())
         try:

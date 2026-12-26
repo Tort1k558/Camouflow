@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import asyncio
 
-from app.services.scenario_recorder import RECORDER_SCRIPT, ScenarioRecorder
+from app.services.question_recorder import QuestionRecorder
+from app.services.scenario_recorder import RECORDER_SCRIPT
 
 QUEUE_SCRIPT = r"""
 (() => {
@@ -32,7 +33,7 @@ REST_SCRIPT = "() => window.__camouflowQueue ? window.__camouflowQueue.items.spl
 SETTLE = 0.15
 
 
-class WaitingRecorder(ScenarioRecorder):
+class WaitingRecorder(QuestionRecorder):
     def __init__(self, on_change=None):
         super().__init__(on_change)
         self._listeners = {}
@@ -40,6 +41,7 @@ class WaitingRecorder(ScenarioRecorder):
     async def attach(self, page):
         self.page = page
         self.active = True
+        await self._watch_questions(page)
         await page.context.add_init_script(QUEUE_SCRIPT + RECORDER_SCRIPT)
         for frame in page.frames:
             try:

@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.9.5 - 2026-12-26
+
+Recording listens to your answers.
+
+- **Recording: questions of a site wait for you, and your answer is recorded.** While recording in Camoufox and Glint, "Delete this?"
+  was cancelled at once. Now you answer it, and the scenario repeats the same answer.
+
 ## 0.9.4 - 2026-12-26
 
 You decide about ads in Camoufox.
