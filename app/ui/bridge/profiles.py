@@ -1127,17 +1127,21 @@ class ProfilesBridge(QObject):
             try:
                 config, details = parse_proxy(account_proxy(parsed), profile_name="proxy-check")
                 quiet = logging.getLogger("proxy_check")
-                data = BrowserProxyService("proxy-check", config, details, quiet, quiet).fetch_country()
+                service = BrowserProxyService("proxy-check", config, details, quiet, quiet)
+                service.prepare()
+                data = service.fetch_country()
             except Exception as exc:
                 data = {"error": str(exc)}
             zone = data.get("timezone")
             zone = str(zone.get("id") or "") if isinstance(zone, dict) else str(zone or "")
             if data.get("country_code"):
-                parts = [str(data.get("country") or data["country_code"]), str(data.get("city") or ""), zone, str(data.get("ip") or ""),
+                kind = service.proxy_details.scheme if service.proxy_details else ""
+                parts = [str(data.get("country") or data["country_code"]), str(data.get("city") or ""), zone, str(data.get("ip") or ""), "" if kind == parsed["proxy_scheme"] else kind.upper(),
                          f"{(time.monotonic() - started) * 1000:.0f} ms"]
                 report = {"ok": True, "message": "Works: " + " \u00b7 ".join(part for part in parts if part)}
             else:
-                report = {"ok": False, "message": "No connection. Check the address, login and whether the proxy is still paid."}
+                from app.core.proxy_failure import reason
+                report = {"ok": False, "message": f"{reason(str(data.get('error') or '')) or 'No connection'}. Check the address, login and whether the proxy is still paid."}
             self.uiCall.emit(lambda: self.proxyChecked.emit(value, report))
         threading.Thread(target=work, daemon=True, name="proxy-check").start()
 

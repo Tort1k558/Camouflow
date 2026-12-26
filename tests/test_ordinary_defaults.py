@@ -58,3 +58,8 @@ def test_cloakbrowser_has_the_storage_of_an_ordinary_profile(tmp_path, monkeypat
         browser = BrowserInterface("P", browser_engine="cloakbrowser", browser_settings=settings)
         return [a.split("=")[1] for a in browser._build_cloakbrowser_launch_kwargs()["args"] if a.startswith("--fingerprint-storage-quota=")]
     assert quota() == ["10240"] and quota(storage_quota=500) == ["500"] and quota(persistent_context=False) == []
+
+
+def test_a_scenario_is_not_asked_about_sites_without_https():
+    usual, alone = (set(switch.partition("=")[2].split(",")) for switch in (defaults.CHROMIUM_WITH, defaults.GLINT_UNATTENDED))
+    assert alone - usual == {"HttpsFirstBalancedMode", "HttpsFirstBalancedModeAutoEnable"} and usual - alone == {"HttpsUpgrades"}

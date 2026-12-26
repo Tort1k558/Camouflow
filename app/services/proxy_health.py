@@ -10,6 +10,7 @@ import time
 from typing import Dict, Optional, Tuple
 from urllib.parse import urlparse
 
+from app.core.https_proxy import usable
 from app.core.proxy_utils import parse_proxy
 
 PROXY_INTERNET_CHECK_URL = "https://ipwho.is/"
@@ -219,10 +220,12 @@ def _probe(proxy_value: str, timeout_s: float, check_url: str) -> Tuple[bool, Op
     _, details = parse_proxy(raw)
     if details is None:
         return False, None, "invalid proxy format", {"mode": "internet", "target": check_url}
+    try:
+        details = usable(details)
+    except OSError as error:
+        return False, None, str(error), {"mode": "internet", "target": check_url}
     scheme, host, port = details.scheme, details.host, details.port
     user, password = details.username or "", details.password or ""
-    if scheme == "https":
-        return False, None, "TLS-to-proxy health checks are not supported; no plaintext fallback", {"mode": "internet", "target": check_url}
 
     parsed = urlparse(check_url)
     if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:

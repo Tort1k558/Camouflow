@@ -259,7 +259,12 @@ class RecorderBridge(QObject):
             if self._stop.is_set():
                 return
             await recorder.attach(browser.page)
-            await browser.page.goto(url, wait_until="domcontentloaded")
+            try:
+                await browser.page.goto(url, wait_until="domcontentloaded")
+            except Exception as error:
+                # Chrome 159 asks the person, in a window of its own, about a site without HTTPS. The answer opens it.
+                if "ERR_BLOCKED_BY_CLIENT" not in str(error):
+                    raise
             self._ready = True
             while not self._stop.is_set() and not browser.page.is_closed() and recorder.active:
                 await asyncio.sleep(0.1)

@@ -1319,3 +1319,10 @@ def _keep_qt_application():
     application = core.QCoreApplication.instance() if core is not None else None
     if application is not None and not any(kept is application for kept in _QT_APPLICATIONS):
         _QT_APPLICATIONS.append(application)
+
+
+@pytest.fixture(autouse=True)
+def _proxies_are_what_is_written(request, monkeypatch):
+    """The question about the type of a proxy opens connections of its own; test_https_proxy.py is about it."""
+    if request.module.__name__.rpartition(".")[2] != "test_https_proxy":
+        monkeypatch.setattr("app.core.https_proxy._plain_kind", lambda place, written: written)

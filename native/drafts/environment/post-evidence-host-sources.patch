@@ -181,12 +181,14 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self._last_native_close_report = None
          self._lifecycle.reset_for_start()
          self._storage_state_payload = self._load_storage_state_payload()
-@@ -402,21 +492,37 @@ class BrowserInterface:
+@@ -402,21 +492,39 @@ class BrowserInterface:
  
          if self._proxy_config:
              if not self._verify_proxy_connection():
 -                raise RuntimeError("Proxy verification failed; see logs/proxy.log for details.")
 +                raise RuntimeError(f"Proxy verification failed: {self._proxy_service.failure}")
++            self._proxy_config = getattr(self._proxy_service, "proxy_config", self._proxy_config)  # what the proxy really is
++            self._proxy_details = getattr(self._proxy_service, "proxy_details", self._proxy_details)
              if not self._detect_proxy_locale():
                  msg = f"Proxy locale detection failed for {self.profile_name}; browser launch aborted."
                  self.logger.error(msg)
@@ -221,7 +223,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -424,23 +530,110 @@ class BrowserInterface:
+@@ -424,23 +532,110 @@ class BrowserInterface:
              self.page = self.context.pages[0]
          else:
              self.page = await self.context.new_page()
@@ -334,7 +336,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -455,11 +648,34 @@ class BrowserInterface:
+@@ -455,11 +650,34 @@ class BrowserInterface:
              # new_context applies storage_state natively; skip the manual restore.
              self._storage_state_native = True
  
@@ -369,7 +371,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,7 +694,10 @@ class BrowserInterface:
+@@ -478,7 +696,10 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -380,7 +382,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
                  self.browser = getattr(self.context, "browser", None)
-@@ -494,15 +713,18 @@ class BrowserInterface:
+@@ -494,15 +715,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -401,7 +403,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +740,38 @@ class BrowserInterface:
+@@ -518,8 +742,40 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -419,13 +421,15 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +            except asyncio.TimeoutError:
 +                self.logger.warning("The time zone of %s was not learned in time; the one of the computer is used", self.profile_name)
 +            timezone = timezone or computer_timezone()
++        from .ordinary_defaults import GLINT_UNATTENDED
 +        whole = await asyncio.to_thread(supports_whole_device, executable)
 +        device = await asyncio.to_thread(profile_device, self.profile_root, None, whole, supports_chrome_name(executable))
 +        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, local_timezone=timezone,
 +                                   device=device,
 +                                   screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,
 +                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
-+                                   extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *self._automation_arguments()))
++                                   extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *(() if self.person_present else (GLINT_UNATTENDED,)),
++                                                    *self._automation_arguments()))
 +        proxy = self._prepare_chromium_proxy()
 +        for attempt in (1, 2):
 +            await self._forget_unfinished_start(set_aside_unfinished)
@@ -442,7 +446,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +782,20 @@ class BrowserInterface:
+@@ -530,6 +786,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -463,7 +467,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +853,16 @@ class BrowserInterface:
+@@ -587,6 +857,16 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -781,15 +785,16 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
  import urllib.error
  import urllib.request
  from contextlib import contextmanager
-@@ -10,6 +11,7 @@ from typing import Dict, Optional
+@@ -10,6 +11,8 @@ from typing import Dict, Optional
  
  import socks
  
++from .https_proxy import usable
 +from .proxy_failure import reason
  from .locale_mapping import country_to_locale
  from .proxy_utils import LocalSocksProxyServer, ProxyDetails
  
-@@ -83,6 +85,8 @@ class BrowserProxyService:
+@@ -83,10 +86,20 @@ class BrowserProxyService:
          self.proxy_logger = proxy_logger
          self.logger = logger
          self.local_proxy: Optional[LocalSocksProxyServer] = None
@@ -798,7 +803,19 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
  
      def set_local_proxy(self, local_proxy: Optional[LocalSocksProxyServer]) -> None:
          self.local_proxy = local_proxy
-@@ -106,6 +110,7 @@ class BrowserProxyService:
+ 
++    def prepare(self) -> None:
++        """Replace what was written by what the proxy really is; raises OSError when nobody answers there."""
++        found = usable(self.proxy_details) if self.proxy_details and self.proxy_config else self.proxy_details
++        if found is not self.proxy_details:
++            self.proxy_details = found
++            host = f"[{self.proxy_details.host}]" if ":" in self.proxy_details.host else self.proxy_details.host
++            self.proxy_config = {**self.proxy_config, "server": f"{found.scheme}://{host}:{found.port}"}
++
+     def current_host_label(self) -> Optional[str]:
+         """Return the active proxy host:port (respecting local bridge) for logging."""
+         if not self.proxy_details or not self.proxy_details.host:
+@@ -106,6 +119,7 @@ class BrowserProxyService:
              with socket.create_connection((self.proxy_details.host, int(self.proxy_details.port)), timeout=8):
                  return True
          except Exception as exc:
@@ -806,7 +823,20 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
              self.proxy_logger.error(
                  "Proxy TCP probe failed for %s: %s:%s - %s",
                  self.profile_name,
-@@ -138,6 +143,7 @@ class BrowserProxyService:
+@@ -124,6 +138,12 @@ class BrowserProxyService:
+             return False
+ 
+         host_label = f"{self.proxy_details.host}:{self.proxy_details.port}"
++        try:
++            self.prepare()
++        except OSError as error:
++            self.failure = reason(str(error))
++            self.proxy_logger.error("Proxy verification failed for %s (%s): %s", self.profile_name, host_label, error)
++            return False
+         if not self.probe_endpoint():
+             self.proxy_logger.error("Proxy verification failed for %s (unreachable %s).", self.profile_name, host_label)
+             return False
+@@ -138,6 +158,7 @@ class BrowserProxyService:
              )
              return True
  
@@ -814,7 +844,7 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
          self.proxy_logger.error(
              "Proxy verification failed for %s (%s). Details: %s",
              self.profile_name,
-@@ -202,7 +208,31 @@ class BrowserProxyService:
+@@ -202,7 +223,31 @@ class BrowserProxyService:
                  return tz_candidate
          return None
  
@@ -846,7 +876,7 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
          """Try multiple public geo APIs (over the current proxy) to get country code."""
  
          def _open_with_proxy(opener, url: str):
-@@ -212,26 +242,29 @@ class BrowserProxyService:
+@@ -212,26 +257,29 @@ class BrowserProxyService:
              with urllib.request.urlopen(url, timeout=timeout) as resp:
                  return json.load(resp)
  
@@ -890,7 +920,7 @@ diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.
 +                    if why == "No answer in time":
 +                        silent += 1
 +                        timeout = min(timeout, 4)  # the next service will hardly be luckier through a silent proxy
-+                    if silent == 2 or why in ("Wrong login or password", "Access refused: check login and payment"):
++                    if silent == 2 or why in ("Wrong login or password", "Access refused: check login and payment", "The proxy is not paid") or opener and why in ("Address not found", "Connection refused"):
 +                        break
          return {"success": False, "error": last_error or "unknown"}
  
@@ -1609,7 +1639,11 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
 diff --git a/app/services/proxy_health.py b/app/services/proxy_health.py
 --- a/app/services/proxy_health.py
 +++ b/app/services/proxy_health.py
-@@ -13,12 +13,32 @@ from urllib.parse import urlparse
+@@ -10,15 +10,36 @@ import time
+ from typing import Dict, Optional, Tuple
+ from urllib.parse import urlparse
+ 
++from app.core.https_proxy import usable
  from app.core.proxy_utils import parse_proxy
  
  PROXY_INTERNET_CHECK_URL = "https://ipwho.is/"
@@ -1624,7 +1658,9 @@ diff --git a/app/services/proxy_health.py b/app/services/proxy_health.py
 +    When the proxy itself fails, there is nothing more to ask.
 +
 +    Returns: (ok, latency_ms, error_text, meta).
-+    """
+     """
+-    Checks that the proxy can actually reach the internet by querying a geo-IP JSON endpoint
+-    (default: https://ipwho.is/).
 +    first = None
 +    for check_url in (PROXY_INTERNET_CHECK_URL, *MORE_CHECK_URLS):
 +        result = _probe(proxy_value, timeout_s, check_url)
@@ -1637,14 +1673,12 @@ diff --git a/app/services/proxy_health.py b/app/services/proxy_health.py
 +
 +
 +def _probe(proxy_value: str, timeout_s: float, check_url: str) -> Tuple[bool, Optional[int], str, Dict[str, object]]:
-     """
--    Checks that the proxy can actually reach the internet by querying a geo-IP JSON endpoint
--    (default: https://ipwho.is/).
++    """
 +    Checks that the proxy can actually reach the internet by querying one geo-IP JSON endpoint.
  
      Returns: (ok, latency_ms, error_text, meta).
      """
-@@ -143,7 +163,8 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
+@@ -143,7 +164,8 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
          status = payload.get("status")
          if isinstance(status, str):
              return status.lower() == "success"
@@ -1654,7 +1688,7 @@ diff --git a/app/services/proxy_health.py b/app/services/proxy_health.py
  
      def _open_tls(sock_obj: socket.socket, server_hostname: str) -> ssl.SSLSocket:
          ctx = ssl.create_default_context()
-@@ -193,17 +214,16 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
+@@ -193,17 +215,18 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
  
      raw = str(proxy_value or "").strip()
      if not raw:
@@ -1665,17 +1699,20 @@ diff --git a/app/services/proxy_health.py b/app/services/proxy_health.py
      if details is None:
 -        return False, None, "invalid proxy format", {"mode": "internet", "target": PROXY_INTERNET_CHECK_URL}
 +        return False, None, "invalid proxy format", {"mode": "internet", "target": check_url}
++    try:
++        details = usable(details)
++    except OSError as error:
++        return False, None, str(error), {"mode": "internet", "target": check_url}
      scheme, host, port = details.scheme, details.host, details.port
      user, password = details.username or "", details.password or ""
-     if scheme == "https":
+-    if scheme == "https":
 -        return False, None, "TLS-to-proxy health checks are not supported; no plaintext fallback", {"mode": "internet", "target": PROXY_INTERNET_CHECK_URL}
-+        return False, None, "TLS-to-proxy health checks are not supported; no plaintext fallback", {"mode": "internet", "target": check_url}
  
 -    check_url = PROXY_INTERNET_CHECK_URL
      parsed = urlparse(check_url)
      if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
          return False, None, f"unsupported check url: {check_url}", {"mode": "internet", "target": check_url}
-@@ -309,7 +329,7 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
+@@ -309,7 +332,7 @@ def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool
              False,
              ms,
              str(exc),
@@ -3495,7 +3532,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
  
      @pyqtSlot(str)
      def loadCookies(self, name):
-@@ -970,6 +1073,74 @@ class ProfilesBridge(QObject):
+@@ -970,6 +1073,78 @@ class ProfilesBridge(QObject):
                      options.append({"label": pool + " / " + self._proxy_label(parsed), "pool": pool, "value": value})
          return options
  
@@ -3553,24 +3590,28 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +            try:
 +                config, details = parse_proxy(account_proxy(parsed), profile_name="proxy-check")
 +                quiet = logging.getLogger("proxy_check")
-+                data = BrowserProxyService("proxy-check", config, details, quiet, quiet).fetch_country()
++                service = BrowserProxyService("proxy-check", config, details, quiet, quiet)
++                service.prepare()
++                data = service.fetch_country()
 +            except Exception as exc:
 +                data = {"error": str(exc)}
 +            zone = data.get("timezone")
 +            zone = str(zone.get("id") or "") if isinstance(zone, dict) else str(zone or "")
 +            if data.get("country_code"):
-+                parts = [str(data.get("country") or data["country_code"]), str(data.get("city") or ""), zone, str(data.get("ip") or ""),
++                kind = service.proxy_details.scheme if service.proxy_details else ""
++                parts = [str(data.get("country") or data["country_code"]), str(data.get("city") or ""), zone, str(data.get("ip") or ""), "" if kind == parsed["proxy_scheme"] else kind.upper(),
 +                         f"{(time.monotonic() - started) * 1000:.0f} ms"]
 +                report = {"ok": True, "message": "Works: " + " \u00b7 ".join(part for part in parts if part)}
 +            else:
-+                report = {"ok": False, "message": "No connection. Check the address, login and whether the proxy is still paid."}
++                from app.core.proxy_failure import reason
++                report = {"ok": False, "message": f"{reason(str(data.get('error') or '')) or 'No connection'}. Check the address, login and whether the proxy is still paid."}
 +            self.uiCall.emit(lambda: self.proxyChecked.emit(value, report))
 +        threading.Thread(target=work, daemon=True, name="proxy-check").start()
 +
      @pyqtSlot(str, str)
      def saveProfileForm(self, original, payload):
          if not self._ensure_allowed("manager"):
-@@ -977,8 +1148,9 @@ class ProfilesBridge(QObject):
+@@ -977,8 +1152,9 @@ class ProfilesBridge(QObject):
          try:
              form = json.loads(payload)
              name = str(form["name"]).strip()
@@ -3582,7 +3623,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          except (ValueError, KeyError, TypeError) as exc:
              self._emit_message(str(exc))
              return
-@@ -992,11 +1164,22 @@ class ProfilesBridge(QObject):
+@@ -992,11 +1168,22 @@ class ProfilesBridge(QObject):
              engine = str(form.get("engine") or "camoufox")
              key = browser_settings_key(engine)
              settings = dict(self._settings_dict(account.get(key)) or {})
@@ -3606,7 +3647,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              if settings.get("hardware_concurrency", 1) < 1:
                  raise ValueError("CPU cores must be positive")
              settings.pop("gpu_vendor", None)
-@@ -1030,8 +1213,11 @@ class ProfilesBridge(QObject):
+@@ -1030,8 +1217,11 @@ class ProfilesBridge(QObject):
                      url = account_proxy(parsed)
                      match = next((p for p in client.proxies() if p.get("value") == url), None)
                      proxy_id = (match or client.create_proxy({"value": url, "group_name": "Default"}))["id"]
@@ -3619,7 +3660,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              else:
                  with db._STORAGE_LOCK:
                      pools = json.loads(db_get_setting("proxy_pools") or "{}")
-@@ -1039,6 +1225,8 @@ class ProfilesBridge(QObject):
+@@ -1039,6 +1229,8 @@ class ProfilesBridge(QObject):
                      updates = {"name": name, "stage": form.get("stage") or "", "_browser_engine": engine,
                                 key: settings, "proxy_host": "", "proxy_port": None, "proxy_user": "",
                                 "proxy_password": "", "proxy_scheme": "socks5", "proxy_pool": pool, **parsed}
@@ -3628,7 +3669,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      db_update_account(original, updates)
                      for details in pools.values():
                          for entry in details.get("proxies", []):
-@@ -1064,12 +1252,9 @@ class ProfilesBridge(QObject):
+@@ -1064,12 +1256,9 @@ class ProfilesBridge(QObject):
      def _cookie_draft(raw: str) -> List[Dict[str, Any]]:
          if not str(raw or "").strip():
              raise ValueError("Cookies JSON is empty; use [] only to explicitly clear cookies")
@@ -3644,7 +3685,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          clean = []
          for index, cookie in enumerate(cookies, start=1):
              if not isinstance(cookie, dict) or any(not isinstance(cookie.get(key), str) for key in ("name", "domain", "value")):
-@@ -1276,16 +1461,117 @@ class ProfilesBridge(QObject):
+@@ -1276,16 +1465,117 @@ class ProfilesBridge(QObject):
              else:
                  from app.storage import db
                  with db._STORAGE_LOCK:
@@ -3764,7 +3805,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str)
      def startProfile(self, name: str) -> None:  # noqa: N802
          if getattr(self, "operations", None) and self.operations.isReserved(name):
-@@ -1313,6 +1599,7 @@ class ProfilesBridge(QObject):
+@@ -1313,6 +1603,7 @@ class ProfilesBridge(QObject):
          def worker():
              client = ServerClient(session) if session.enabled else None
              profile_id = ""
@@ -3772,7 +3813,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              try:
                  accounts = self._server_accounts(client) if client else db_get_accounts()
                  acc = next((a for a in accounts if a.get("name") == name), None)
-@@ -1325,6 +1612,8 @@ class ProfilesBridge(QObject):
+@@ -1325,6 +1616,8 @@ class ProfilesBridge(QObject):
                  if client:
                      client.lock_profile(acc["id"], ttl_minutes=LOCK_TTL_MINUTES)
                      profile_id = acc["id"]
@@ -3781,7 +3822,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      client.start_profile(profile_id)
                  error = ""
              except Exception as exc:
-@@ -1334,6 +1623,7 @@ class ProfilesBridge(QObject):
+@@ -1334,6 +1627,7 @@ class ProfilesBridge(QObject):
                  if operations:
                      operations._release([name])
                  if error or canceled.is_set() or session != get_server_session():
@@ -3789,7 +3830,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      if profile_id:
                          threading.Thread(target=lambda: self._release_server_lock(client, profile_id), daemon=True).start()
                      if error:
-@@ -1342,6 +1632,7 @@ class ProfilesBridge(QObject):
+@@ -1342,6 +1636,7 @@ class ProfilesBridge(QObject):
                  if client:
                      self._live_server_profile_ids[name] = profile_id
                      self._live_server_clients[name] = client
@@ -3797,7 +3838,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      self._ensure_heartbeat_timer()
                  self._start_prepared(name, acc)
              self.uiCall.emit(finish)
-@@ -1349,8 +1640,11 @@ class ProfilesBridge(QObject):
+@@ -1349,8 +1644,11 @@ class ProfilesBridge(QObject):
  
      def _start_prepared(self, name, acc):
          proxy = self._proxy_for(acc)
@@ -3809,7 +3850,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              browser = BrowserInterface(
                  profile_name=name,
-@@ -1359,13 +1653,25 @@ class ProfilesBridge(QObject):
+@@ -1359,13 +1657,25 @@ class ProfilesBridge(QObject):
                  browser_engine=engine,
                  browser_settings=settings,
                  storage_scope=acc.get("_storage_scope"),
@@ -3835,7 +3876,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          browser.add_close_callback(stopped.set)
          browser.add_process_exit_callback(stopped.set)
          browser.add_resource_callback(lambda resource: self.browserResourceUpdated.emit(name, (browser, resource)))
-@@ -1376,8 +1682,13 @@ class ProfilesBridge(QObject):
+@@ -1376,8 +1686,13 @@ class ProfilesBridge(QObject):
          def worker() -> None:
              async def run():
                  try:
@@ -3851,7 +3892,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      while not stopped.is_set():
                          await asyncio.sleep(0.1)
                  finally:
-@@ -1390,13 +1701,40 @@ class ProfilesBridge(QObject):
+@@ -1390,13 +1705,40 @@ class ProfilesBridge(QObject):
              else:
                  self.uiCall.emit(lambda: self._on_browser_closed(name, browser))
  
@@ -3893,7 +3934,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1406,6 +1744,7 @@ class ProfilesBridge(QObject):
+@@ -1406,6 +1748,7 @@ class ProfilesBridge(QObject):
  
      def _on_browser_closed(self, name: str, browser: BrowserInterface) -> None:
          self._browser_stops.pop(name, None)
@@ -3901,7 +3942,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1448,12 +1787,15 @@ class ProfilesBridge(QObject):
+@@ -1448,12 +1791,15 @@ class ProfilesBridge(QObject):
          profile_id = self._live_server_profile_ids.pop(str(name or ""), "")
          self._ensure_heartbeat_timer()
          client = self._live_server_clients.pop(name, None)
@@ -3919,7 +3960,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              try:
                  client.stop_profile(profile_id)
-@@ -1473,16 +1815,13 @@ class ProfilesBridge(QObject):
+@@ -1473,16 +1819,13 @@ class ProfilesBridge(QObject):
          if self._heartbeat_in_flight or not self._live_server_profile_ids:
              self._ensure_heartbeat_timer()
              return
@@ -3939,7 +3980,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  try:
                      client.heartbeat_profile_lock(profile_id, ttl_minutes=LOCK_TTL_MINUTES)
                  except Exception:
-@@ -1530,11 +1869,11 @@ class ProfilesBridge(QObject):
+@@ -1530,11 +1873,11 @@ class ProfilesBridge(QObject):
                              webgl: (() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); return gl ? { vendor: gl.getParameter(gl.VENDOR), renderer: gl.getParameter(gl.RENDERER) } : null; })()
                          })""")
                          if engine == "native":
@@ -3954,7 +3995,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                              signals["native"]["native_patch_capabilities"] = browser._native_runtime.native_policy_capabilities
                          webrtc_candidates = await browser.page.evaluate("""async () => {
                              if (!window.RTCPeerConnection) return [];
-@@ -1672,6 +2011,11 @@ class ProfilesBridge(QObject):
+@@ -1672,6 +2015,11 @@ class ProfilesBridge(QObject):
      @pyqtSlot(str)
      def stopProfile(self, name: str) -> None:  # noqa: N802
          name = str(name or "").strip()
@@ -4293,7 +4334,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
                  try:
                      client.unlock_profile(profile_id)
                  except Exception:
-@@ -224,7 +251,8 @@ class RecorderBridge(QObject):
+@@ -224,14 +251,20 @@ class RecorderBridge(QObject):
          browser = BrowserInterface(account["name"], proxy=account_proxy(account), browser_engine=engine,
                                     browser_settings={**settings, "headless": False}, keep_browser_open=False,
                                     storage_scope=account.get("_storage_scope"))
@@ -4303,6 +4344,19 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
          recorder._on_change = lambda: self.updated.emit(*recorder.snapshot())
          try:
              await browser.start()
+             if self._stop.is_set():
+                 return
+             await recorder.attach(browser.page)
+-            await browser.page.goto(url, wait_until="domcontentloaded")
++            try:
++                await browser.page.goto(url, wait_until="domcontentloaded")
++            except Exception as error:
++                # Chrome 159 asks the person, in a window of its own, about a site without HTTPS. The answer opens it.
++                if "ERR_BLOCKED_BY_CLIENT" not in str(error):
++                    raise
+             self._ready = True
+             while not self._stop.is_set() and not browser.page.is_closed() and recorder.active:
+                 await asyncio.sleep(0.1)
 diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
 --- a/app/ui/bridge/scenarios.py
 +++ b/app/ui/bridge/scenarios.py
@@ -5225,4 +5279,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.14"
++APP_VERSION = "0.10.15"

@@ -744,7 +744,6 @@
  "Share with another team": "Поделиться с другой командой",
  "Rename group": "Переименовать группу",
  "Delete group": "Удалить группу",
- "One per line, in the format your provider gives. Without a scheme, SOCKS5 is assumed; for HTTP proxies add http:// in front. They go to ": "По одному в строке, в том формате, который даёт провайдер. Если схема не указана, используется SOCKS5; для HTTP-прокси добавьте в начало http://. Прокси попадут в ",
  "the group \"": "группу \"",
  "the Default group.": "группу Default.",
  "Add and check": "Добавить и проверить",
@@ -1740,7 +1739,6 @@
  "Stop the browser before running a health check": "Перед проверкой профиля остановите браузер",
  "Downloading": "Скачивание",
  "The proxy address is not recognized.": "Не удалось распознать адрес прокси.",
- "No connection. Check the address, login and whether the proxy is still paid.": "Нет соединения. Проверьте адрес, логин и оплачен ли прокси.",
  "Starting": "Запускается",
  "Proxy port must be a number": "Порт прокси должен быть числом",
  "CPU cores must be a number": "Количество ядер процессора должно быть числом",
@@ -2454,5 +2452,13 @@
  "The profile has no proxy, so sites see the address of this computer. For accounts of one site give each profile its own proxy. Nothing has been opened yet.": "У профиля нет прокси, поэтому сайты видят адрес этого компьютера. Если это аккаунты одного сайта, дайте каждому профилю свой прокси. Пока ничего не открыто.",
  "Sites see the address of this computer": "Сайты видят адрес этого компьютера",
  "{}, without a proxy": "{}, без прокси",
- "Choose a proxy": "Выбрать прокси"
+ "Choose a proxy": "Выбрать прокси",
+ "The browser did not open the site: it has no HTTPS and waits for your answer, or an extension blocks it. {}": "Браузер не открыл сайт: у сайта нет HTTPS и браузер ждёт вашего ответа, или его блокирует расширение. {}",
+ "The certificate of the proxy is not valid": "Сертификат прокси недействителен",
+ "The proxy answers neither as HTTPS nor as HTTP": "Прокси не отвечает ни как HTTPS, ни как HTTP",
+ "One per line, in the format your provider gives. HTTP or SOCKS5 is recognized by itself. They go to ": "По одному в строке, в том формате, который даёт провайдер. HTTP или SOCKS5 программа определит сама. Прокси попадут в ",
+ "The proxy is not paid": "Прокси не оплачен",
+ "No connection": "Нет соединения",
+ "{}. Check the address, login and whether the proxy is still paid.": "{}. Проверьте адрес, логин и оплачен ли прокси.",
+ "Works: {}": "Работает: {}"
 }

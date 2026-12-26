@@ -493,6 +493,8 @@ class BrowserInterface:
         if self._proxy_config:
             if not self._verify_proxy_connection():
                 raise RuntimeError(f"Proxy verification failed: {self._proxy_service.failure}")
+            self._proxy_config = getattr(self._proxy_service, "proxy_config", self._proxy_config)  # what the proxy really is
+            self._proxy_details = getattr(self._proxy_service, "proxy_details", self._proxy_details)
             if not self._detect_proxy_locale():
                 msg = f"Proxy locale detection failed for {self.profile_name}; browser launch aborted."
                 self.logger.error(msg)
@@ -752,13 +754,15 @@ class BrowserInterface:
             except asyncio.TimeoutError:
                 self.logger.warning("The time zone of %s was not learned in time; the one of the computer is used", self.profile_name)
             timezone = timezone or computer_timezone()
+        from .ordinary_defaults import GLINT_UNATTENDED
         whole = await asyncio.to_thread(supports_whole_device, executable)
         device = await asyncio.to_thread(profile_device, self.profile_root, None, whole, supports_chrome_name(executable))
         configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, local_timezone=timezone,
                                    device=device,
                                    screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,
                                    extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
-                                   extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *self._automation_arguments()))
+                                   extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *(() if self.person_present else (GLINT_UNATTENDED,)),
+                                                    *self._automation_arguments()))
         proxy = self._prepare_chromium_proxy()
         for attempt in (1, 2):
             await self._forget_unfinished_start(set_aside_unfinished)

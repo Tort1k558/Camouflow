@@ -17,6 +17,10 @@ CHROMIUM_WITH = PARTITIONED_DISABLED_FEATURES
 # Removes the bar "You are using an unsupported command-line flag" above every page: it worried people,
 # and a page could measure that it is lower than in Chrome. On Windows the switch does nothing to pages.
 GLINT_WITH = (CHROMIUM_WITH, "--test-type")
+# Chrome 159 asks in a window of its own before it opens a site without HTTPS. A person answers it; a scenario cannot,
+# because the window is not a part of the page. HTTPS is still tried first, otherwise http://shop.com in a scenario would
+# come without the secure cookies of the shop. The last of two equal switches counts.
+GLINT_UNATTENDED = CHROMIUM_WITH.replace("HttpsUpgrades,", "") + ",HttpsFirstBalancedMode,HttpsFirstBalancedModeAutoEnable"
 FIREFOX_PREFS = {
     "dom.disable_open_during_load": True, "network.cookie.cookieBehavior": 5,
     "dom.webserial.enabled": True,  # present in Firefox 152

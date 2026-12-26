@@ -702,18 +702,6 @@ def test_internet_probe_decodes_auth_and_does_not_wait_for_connect_body(monkeypa
             worker.join(2)
 
 
-def test_https_proxy_probe_does_not_send_credentials_over_plaintext(monkeypatch):
-    from app.services import proxy_health
-
-    connect = Mock()
-    monkeypatch.setattr(proxy_health.socket, "create_connection", connect)
-    ok, _, error, _ = proxy_health.probe_proxy_endpoint("https://synthetic-user:synthetic-secret@proxy.invalid:443")
-    assert not ok
-    assert "no plaintext fallback" in error
-    assert "synthetic-secret" not in error
-    connect.assert_not_called()
-
-
 @pytest.mark.parametrize("payload, status, expected", [
     ([], 200, False), ({}, 200, False), ({"ip": "192.0.2.1"}, 200, False), ({"success": True}, 200, False),
     ({"success": True, "ip": "invalid"}, 200, False),

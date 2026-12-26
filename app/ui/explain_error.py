@@ -16,6 +16,7 @@ _CODES = (
      "The proxy does not answer or did not accept the login. Check it on the page Proxies"),
     (r"ERR_HTTP_RESPONSE_CODE_FAILURE", "The site or the proxy answered with an error. Check the login and password of the proxy"),
     (r"ERR_INTERNET_DISCONNECTED|NS_ERROR_OFFLINE", "There is no internet connection"),
+    (r"ERR_BLOCKED_BY_CLIENT", "The browser did not open the site: it has no HTTPS and waits for your answer, or an extension blocks it. {}"),
     (r"ERR_NAME_NOT_RESOLVED|NS_ERROR_UNKNOWN_HOST", "The site was not found: {}"),
     (r"ERR_CERT_\w+|ERR_SSL_\w+|SSL_ERROR_\w+|SEC_ERROR_\w+|NS_ERROR_NET_INADEQUATE_SECURITY", "The secure connection to the site failed: {}"),
     (r"ERR_CONNECTION_\w+|ERR_EMPTY_RESPONSE|ERR_TIMED_OUT|ERR_ADDRESS_UNREACHABLE|NS_ERROR_CONNECTION_REFUSED|NS_ERROR_NET_\w+", "The site does not answer: {}"),

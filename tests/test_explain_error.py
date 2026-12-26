@@ -32,6 +32,7 @@ def test_other_messages_stay(text):
 
 def test_errors_that_were_not_collected():
     assert explain("Page.goto: net::ERR_NAME_NOT_RESOLVED at https://shop.test/a?b=1") == "The site was not found: shop.test"
+    assert explain("Page.goto: net::ERR_BLOCKED_BY_CLIENT at http://shop.test/").startswith("The browser did not open the site: it has no HTTPS") and explain("Page.goto: net::ERR_BLOCKED_BY_CLIENT at http://shop.test/").endswith("shop.test")
     assert explain("407 Proxy Authentication Required") == "The proxy did not accept the login or password"
     assert explain("Page.click: Timeout 500ms exceeded.") == "The page did not react in 0.5 seconds"
 

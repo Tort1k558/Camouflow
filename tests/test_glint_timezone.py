@@ -44,7 +44,7 @@ def test_the_clock_fits_the_address(monkeypatch, tmp_path, found, settings, expe
     def detect():
         calls.append(1)
         return found()
-    fake = SimpleNamespace(_native_runtime=None, _native_process_monitor=None, _browser_settings=settings, _proxy_config=None, profile_root=tmp_path, user_data_dir=tmp_path,
+    fake = SimpleNamespace(person_present=True, _native_runtime=None, _native_process_monitor=None, _browser_settings=settings, _proxy_config=None, profile_root=tmp_path, user_data_dir=tmp_path,
                            profile_name="P", logger=logging.getLogger("test"), _detect_browser_timezone=detect, _automation_arguments=lambda: (), _prepare_chromium_proxy=lambda: None,
                            _forget_unfinished_start=nothing)
     with pytest.raises(Stop):

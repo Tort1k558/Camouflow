@@ -227,7 +227,7 @@ Item {
             anchors.fill: parent; anchors.margins: 22; spacing: 12
             Text { text: qsTr("Add proxies"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12
-                text: qsTr("One per line, in the format your provider gives. Without a scheme, SOCKS5 is assumed; for HTTP proxies add http:// in front. They go to ") + (root.bridge && root.bridge.selectedPool ? qsTr("the group \"") + root.bridge.selectedPool + "\"." : qsTr("the Default group.")) }
+                text: qsTr("One per line, in the format your provider gives. HTTP or SOCKS5 is recognized by itself. They go to ") + (root.bridge && root.bridge.selectedPool ? qsTr("the group \"") + root.bridge.selectedPool + "\"." : qsTr("the Default group.")) }
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true; radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
                 ScrollView {

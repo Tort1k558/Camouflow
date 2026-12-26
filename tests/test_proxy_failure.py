@@ -11,7 +11,7 @@ LOG = logging.getLogger("test")
 
 
 def service(monkeypatch, *answers, reachable=True):
-    proxy = BrowserProxyService("P", {"server": "x"}, SimpleNamespace(host="h", port=1), LOG, LOG)
+    proxy = BrowserProxyService("P", {"server": "x"}, SimpleNamespace(scheme="socks5", host="h", port=1), LOG, LOG)
     asked, answers = [], list(answers)
     if reachable:
         monkeypatch.setattr(proxy, "probe_endpoint", lambda: True)
@@ -65,7 +65,7 @@ def test_a_silent_proxy_is_not_waited_for_twice(monkeypatch, error, expected):
     @contextmanager
     def through():
         yield Opener()
-    proxy = BrowserProxyService("P", {"server": "x"}, SimpleNamespace(host="h", port=1), LOG, LOG)
+    proxy = BrowserProxyService("P", {"server": "x"}, SimpleNamespace(scheme="socks5", host="h", port=1), LOG, LOG)
     monkeypatch.setattr(proxy, "geo_proxy_context", through)
     assert proxy.fetch_country()["error"] == error and waits == expected
 
@@ -84,7 +84,7 @@ def answers(monkeypatch, *payloads):
     @contextmanager
     def through():
         yield Opener()
-    proxy = BrowserProxyService("P", {"server": "x"}, SimpleNamespace(host="h", port=1), LOG, LOG)
+    proxy = BrowserProxyService("P", {"server": "x"}, SimpleNamespace(scheme="socks5", host="h", port=1), LOG, LOG)
     monkeypatch.setattr(proxy, "geo_proxy_context", through)
     return proxy, asked
 

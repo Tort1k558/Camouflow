@@ -11,6 +11,7 @@ from typing import Dict, Optional
 
 import socks
 
+from .https_proxy import usable
 from .proxy_failure import reason
 from .locale_mapping import country_to_locale
 from .proxy_utils import LocalSocksProxyServer, ProxyDetails
@@ -91,6 +92,14 @@ class BrowserProxyService:
     def set_local_proxy(self, local_proxy: Optional[LocalSocksProxyServer]) -> None:
         self.local_proxy = local_proxy
 
+    def prepare(self) -> None:
+        """Replace what was written by what the proxy really is; raises OSError when nobody answers there."""
+        found = usable(self.proxy_details) if self.proxy_details and self.proxy_config else self.proxy_details
+        if found is not self.proxy_details:
+            self.proxy_details = found
+            host = f"[{self.proxy_details.host}]" if ":" in self.proxy_details.host else self.proxy_details.host
+            self.proxy_config = {**self.proxy_config, "server": f"{found.scheme}://{host}:{found.port}"}
+
     def current_host_label(self) -> Optional[str]:
         """Return the active proxy host:port (respecting local bridge) for logging."""
         if not self.proxy_details or not self.proxy_details.host:
@@ -129,6 +138,12 @@ class BrowserProxyService:
             return False
 
         host_label = f"{self.proxy_details.host}:{self.proxy_details.port}"
+        try:
+            self.prepare()
+        except OSError as error:
+            self.failure = reason(str(error))
+            self.proxy_logger.error("Proxy verification failed for %s (%s): %s", self.profile_name, host_label, error)
+            return False
         if not self.probe_endpoint():
             self.proxy_logger.error("Proxy verification failed for %s (unreachable %s).", self.profile_name, host_label)
             return False
@@ -263,7 +278,7 @@ class BrowserProxyService:
                     if why == "No answer in time":
                         silent += 1
                         timeout = min(timeout, 4)  # the next service will hardly be luckier through a silent proxy
-                    if silent == 2 or why in ("Wrong login or password", "Access refused: check login and payment"):
+                    if silent == 2 or why in ("Wrong login or password", "Access refused: check login and payment", "The proxy is not paid") or opener and why in ("Address not found", "Connection refused"):
                         break
         return {"success": False, "error": last_error or "unknown"}
 

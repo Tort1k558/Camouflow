@@ -6,6 +6,17 @@ build attached.
 
 ## Unreleased
 
+## 0.10.15 - 2026-12-26
+
+Proxies work however their seller writes them.
+
+- **Proxies written as https:// work.** The program refused all of them. An ordinary HTTP proxy that its seller calls HTTPS is recognized, and
+  a proxy with an encrypted connection works in all three browsers.
+- **The type of a proxy is recognized.** Lists without a type were taken for SOCKS5, and an HTTP proxy looked as if it did not answer.
+- The check of a proxy in a profile says why it failed: a wrong password, an unknown address, no payment.
+- Scenarios and agents open sites without HTTPS in Glint. Chrome 159 asks a person about them first, and a scenario could not answer.
+- A recording on a site without HTTPS waits for your answer to this question. It stopped with an error.
+
 ## 0.10.14 - 2026-12-26
 
 Browsers speak the language of their profile.
