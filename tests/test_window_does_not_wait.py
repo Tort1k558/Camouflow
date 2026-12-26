@@ -44,7 +44,7 @@ def desk(monkeypatch):
     change = SimpleNamespace(session="s", steps=[1], description="d")
     bridge = SimpleNamespace(uiCall=window, window=window, change=change, _ensure_allowed=lambda role: True, _selected_name="Old", _selected_description="", _selected_step_index=0, _current_steps=[1],
                              _team_saves=SimpleNamespace(forget=lambda name: change, remember=Mock(), lock=threading.Lock()), _steps_model=Mock(), _emit_message=Mock(), refresh=Mock(),
-                             _server_scenario_ids={"Old": "1"}, _scenario_cache=[SimpleNamespace(name="Old"), SimpleNamespace(name="New")], _delete_scenario=Mock())
+                             _server_scenario_ids={"Old": "1"}, _scenario_cache=[SimpleNamespace(name="Old"), SimpleNamespace(name="New")], _delete_scenario=Mock(), _market_installed={("", "7"): "Old", ("", "8"): "New"}, _market_place=lambda identity: ("", identity))
     bridge._deleted = lambda name: ScenariosBridge._deleted(bridge, name)
     return bridge
 
@@ -62,12 +62,14 @@ def test_another_scenario_opened_meanwhile_stays_open(desk):
     desk._selected_name, desk._current_steps = "New", [2]
     desk.window.run()
     assert desk._selected_name == "New" and desk._current_steps == [2] and [item.name for item in desk._scenario_cache] == ["New"]
+    assert desk._market_installed == {("", "8"): "New"}  # the market offers to install the deleted one again
 
 
 def test_install_pressed_twice_installs_once(desk):
     gate = threading.Event()
     public = SimpleNamespace(download_market_scenario=Mock(side_effect=lambda identity: gate.wait(5) and {}))
     desk._installing, desk._selected_market = False, {}
+    desk.marketChanged = Mock()
     desk._server_client, desk._public_client, desk._list_scenarios = lambda: Mock(), lambda: public, lambda: []
     desk._valid_market_definition = lambda row: False
     for _ in range(2):

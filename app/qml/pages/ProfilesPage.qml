@@ -466,7 +466,7 @@ Item {
                 visible: batchDialog.source !== 1
                 FormField { id: batchCount; objectName: "batchCount"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("How many"); text: "10" }
                 ColumnLayout {
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
+                    Layout.fillWidth: true; Layout.minimumWidth: 180; Layout.preferredWidth: 1; spacing: 7
                     opacity: batchDialog.source === 2 ? 1 : 0; enabled: batchDialog.source === 2
                     Text { text: qsTr("Proxy group"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
                     PlainComboBox { id: batchPool; Layout.fillWidth: true; Layout.preferredHeight: 40; model: proxiesBridge.poolsModel; textRole: "name"; displayText: currentText === "All pools" ? qsTr("Choose a group") : currentText; Accessible.name: qsTr("Proxy group") }

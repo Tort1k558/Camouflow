@@ -62,13 +62,41 @@ ACTION_OPTIONS: List[Tuple[str, str]] = [
     ("Log / message", "log"),
 ]
 ACTION_LABELS = {value: label for label, value in ACTION_OPTIONS}
+ACTION_HINTS = {  # what it does, for a person who does not write code
+    "python": "When steps are not enough",
+    "start": "Every scenario has it",
+    "goto": "Goes to a page",
+    "http_request": "A request without a page",
+    "wait_element": "Until it appears",
+    "wait_for_load_state": "Until the page is ready",
+    "sleep": "Waits some seconds",
+    "click": "A button, a link, a picture",
+    "type": "Fills in a field",
+    "select_option": "In a drop-down list",
+    "set_checked": "Turns it on or off",
+    "press": "Enter, Tab, Escape",
+    "answer_dialog": "OK or Cancel in its window",
+    "set_var": "Keeps a value for later",
+    "parse_var": "Splits a text into parts",
+    "pop_shared": "A new line for every run",
+    "extract_text": "Text or a table",
+    "write_file": "A line or a table",
+    "compare": "Two ways: yes and no",
+    "new_tab": "With an address, if needed",
+    "switch_tab": "Goes on in another tab",
+    "close_tab": "The current one",
+    "set_tag": "Marks the profile",
+    "end": "Finishes the scenario",
+    "run_scenario": "As a part of this one",
+    "log": "A note to see in the log",
+}
 ACTION_CATEGORY_PRESETS: List[Tuple[str, List[str]]] = [
     ("Scripting", ["python"]),
     ("Navigation & interaction", ["goto", "wait_for_load_state", "wait_element", "sleep", "click", "type", "select_option", "set_checked", "press", "answer_dialog"]),
     ("Variables", ["set_var", "parse_var", "pop_shared", "extract_text", "write_file"]),
     ("Network", ["http_request"]),
     ("Browser tabs", ["new_tab", "switch_tab", "close_tab"]),
-    ("Flow & logging", ["start", "end", "run_scenario", "log", "set_tag", "compare"]),
+    ("Flow & logging", ["compare", "run_scenario", "log", "set_tag", "end", "start"]),
 ]
 ACTION_TO_CATEGORY = {action: category for category, actions in ACTION_CATEGORY_PRESETS for action in actions}
 MARKET_CATEGORIES = ["All", "Social", "Ads", "E-commerce", "Scraping", "Warm-up", "QA", "Utility"]
@@ -140,6 +168,8 @@ class ScenariosBridge(QObject):
         self._market_sort = "popular"
         self._selected_market: Dict[str, Any] = {}
         self._market_rows: List[Dict[str, Any]] = []
+        self._market_filled: set = set()  # categories that have something in them
+        self._market_installed: Dict[tuple, str] = {}  # what was installed here since the start: where and which -> its name
         self._server_scenario_ids: Dict[str, str] = {}
         self._current_steps: List[Dict[str, Any]] = []
         self._run_cancel_event: Optional[threading.Event] = None
@@ -245,6 +275,19 @@ class ScenariosBridge(QObject):
     @pyqtProperty(str, notify=marketChanged)
     def selectedMarketCategory(self) -> str:  # noqa: N802
         return str(self._selected_market.get("category") or "")
+
+    @pyqtProperty(bool, notify=marketChanged)
+    def marketInstalling(self) -> bool:  # noqa: N802
+        return self._installing
+
+    def _market_place(self, scenario_id: Any) -> tuple:
+        session = get_server_session()
+        return (session.team_id if session.enabled else "", str(scenario_id or ""))
+
+    @pyqtProperty(str, notify=marketChanged)
+    def selectedMarketInstalled(self) -> str:  # noqa: N802
+        """The name under which the selected scenario was just installed, to open it at once."""
+        return self._market_installed.get(self._market_place(self._selected_market.get("id")), "")
 
     @pyqtProperty(str, notify=marketChanged)
     def selectedMarketMeta(self) -> str:  # noqa: N802
@@ -363,19 +406,19 @@ class ScenariosBridge(QObject):
 
     def _refresh_static_models(self) -> None:
         self._categories_model.set_rows([
-            {"name": name, "count": len(actions), "selected": name == self._selected_category}
+            {"name": name, "count": len([action for action in actions if action != "start"]), "selected": name == self._selected_category}
             for name, actions in ACTION_CATEGORY_PRESETS
         ])
         self._templates_model.set_rows([
             {
                 "title": ACTION_LABELS.get(action, action),
-                "subtitle": f"{action}()",
+                "subtitle": ACTION_HINTS.get(action, ""),
                 "action": action,
                 "category": self._selected_category,
             }
             for category, actions in ACTION_CATEGORY_PRESETS
             if category == self._selected_category
-            for action in actions
+            for action in actions if action != "start"  # every scenario has one already
         ])
         self._actions_model.set_rows([
             {"label": label, "value": value, "category": ACTION_TO_CATEGORY.get(value, "Other")}
@@ -387,6 +430,7 @@ class ScenariosBridge(QObject):
         self._market_categories_model.set_rows([
             {"name": name, "selected": name == self._market_category}
             for name in MARKET_CATEGORIES
+            if name in ("All", self._market_category) or not self._market_filled or name in self._market_filled
         ])
 
     @pyqtSlot()
@@ -833,6 +877,7 @@ class ScenariosBridge(QObject):
         self._deleted(old)
 
     def _deleted(self, old: str) -> None:
+        self._market_installed = {place: name for place, name in self._market_installed.items() if name != old}
         self._server_scenario_ids.pop(old, None)
         self._scenario_cache = [item for item in self._scenario_cache if item.name != old]
         if self._selected_name != old:  # another one was opened while the server was answering
@@ -1016,6 +1061,8 @@ class ScenariosBridge(QObject):
             return
         self._market_loaded_key = key
         self._market_rows = [row for row in rows if isinstance(row, dict)]
+        if not key[1] and not key[2]:
+            self._market_filled = {str(row.get("category") or "") for row in self._market_rows}
         selected_id = str(self._selected_market.get("id") or "")
         self._selected_market = next((row for row in self._market_rows if str(row.get("id") or "") == selected_id), {})
         if not self._selected_market and self._market_rows:
@@ -1064,7 +1111,7 @@ class ScenariosBridge(QObject):
         if self._installing:
             return  # the button was pressed twice
         self._installing = True
-        self._emit_message("Installing the scenario")
+        self.marketChanged.emit()  # the button tells the rest: a message would lie on top of it
         client, public = self._server_client() if server_enabled() else None, self._public_client()
         taken = {str(item.name or "").lower() for item in self._list_scenarios()}
 
@@ -1081,15 +1128,18 @@ class ScenariosBridge(QObject):
                 db_save_scenario(name, steps, description)
             return name, steps, description
 
+        place = self._market_place(scenario_id)
+
         def installed(result: tuple) -> None:
             self._installing = False
             self._set_selected(Scenario(*result))
+            self._market_installed[place] = result[0]
             self.refresh()
             self.refreshMarket()
-            self._emit_message(f"Installed scenario: {result[0]}")
 
         def failed(text: str) -> None:
             self._installing = False
+            self.marketChanged.emit()
             self._emit_message(f"Install failed: {text}")
         later(self.uiCall.emit, work, installed, failed)
 

@@ -6,6 +6,17 @@ build attached.
 
 ## Unreleased
 
+## 0.10.20 - 2026-12-27
+
+A clearer market and scenario editor, and many profiles with proxies of a group.
+
+- **A scenario from the market opens at once.** After Install the button says Open the task and leads to its fields. Empty categories are not shown.
+- **The scenario editor shows all groups of actions.** The last one, with conditions, notes to the log and other scenarios, was cut off. Every
+  action says what it does instead of the name of a function.
+- **Create several profiles: the group of proxies can be chosen.** Its list was squeezed and stuck out of the window.
+- Names of actions, search hints and the number of browsers at once are not cut off, also in a small window.
+- Hosted tasks and Team center are shown on the Tasks page only to people with an account.
+
 ## 0.10.19 - 2026-12-27
 
 Point at an element instead of writing a selector.

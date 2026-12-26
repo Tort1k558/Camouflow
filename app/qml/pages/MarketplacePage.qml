@@ -185,10 +185,16 @@ Item {
                         }
                         PrimaryButton {
                             width: 150
-                            text: qsTr("Install")
-                            enabled: !scenariosBridge.marketLoading && scenariosBridge.selectedMarketTitle !== ""
-                            icon: "plus"
-                            onClicked: scenariosBridge.installMarketScenario("")
+                            objectName: "marketInstall"
+                            readonly property string ready: scenariosBridge.selectedMarketInstalled
+                            text: scenariosBridge.marketInstalling ? qsTr("Installing…") : ready ? qsTr("Open the task") : qsTr("Install")
+                            enabled: !scenariosBridge.marketInstalling && (ready !== "" || !scenariosBridge.marketLoading && scenariosBridge.selectedMarketTitle !== "")
+                            icon: ready ? "play" : "plus"
+                            onClicked: {
+                                if (!ready) { scenariosBridge.installMarketScenario(""); return }
+                                tasksBridge.select(ready)
+                                appState.setPage("Tasks")
+                            }
                         }
                     }
                 }

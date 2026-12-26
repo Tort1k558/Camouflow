@@ -120,7 +120,7 @@ Rectangle {
                 }
                 Text {
                     width: parent.width
-                    text: appState && appState.cloudEnabled ? qsTr("CONNECTED · ") + (appState.cloudTeamName || "team") : qsTr("LOCAL WORKSPACE")
+                    text: appState && appState.cloudEnabled ? qsTr("CONNECTED · ") + (appState.cloudTeamName || "team") : qsTr("NO ACCOUNT")
                     textFormat: Text.PlainText
                     color: Theme.sidebarMuted; font.family: Theme.monoFamily; font.pixelSize: 9; font.letterSpacing: 0.4
                     elide: Text.ElideRight

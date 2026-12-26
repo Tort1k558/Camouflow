@@ -27,6 +27,9 @@ then run it on as many profiles as you need. The model is needed once, not on ev
 
 ![A price-watching scenario: open the catalog, read the price, compare it with 100 and write it to a file](images/scenarios.webp)
 
+No CSS selectors to write: press **Show on the page** and click the element you need.
+Tables from a page are saved as files that open in Excel.
+
 ## Profiles that never mix
 
 ![Profiles with tags, browsers, proxies and status](images/profiles.webp)
@@ -37,8 +40,13 @@ then run it on as many profiles as you need. The model is needed once, not on ev
 - **Nothing is lost by accident.** Deleted profiles can be restored for 30 days.
 - **Extensions** from the Chrome and Firefox stores, for all profiles or for one.
 
-Profiles run on [Camoufox](https://github.com/daijro/camoucat) (Firefox) and
-[CloakBrowser](https://github.com/CloakHQ/CloakBrowser) (Chromium).
+Choose a browser for every profile. It downloads by itself at the first start:
+
+| Browser | Inside | Good to know |
+| --- | --- | --- |
+| **Glint** | Chromium 159 | Our own build and the newest of the three. Checked so far on one computer, with AMD graphics |
+| [Camoufox](https://github.com/daijro/camoucat) | Firefox 152 | The default for new profiles |
+| [CloakBrowser](https://github.com/CloakHQ/CloakBrowser) | Chromium 146 | |
 
 <table>
   <tr>

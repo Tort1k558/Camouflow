@@ -169,14 +169,17 @@ Item {
                 Text { text: qsTr("Action Groups"); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
                 ListView {
                     width: parent.width
-                    height: 198
+                    objectName: "actionGroups"
+                    readonly property bool tight: root.height < 760  // a low window needs the room for the actions below
+                    height: contentHeight  // a fixed height hid the last group, the one with conditions
+                    interactive: false
                     model: scenariosBridge.categoriesModel
                     Component.onDestruction: model = null
-                    spacing: 7
+                    spacing: tight ? 4 : 7
                     clip: true
                     delegate: Rectangle {
                         width: ListView.view.width
-                        height: 34
+                        height: ListView.view.tight ? 27 : 34
                         radius: 10
                         color: model.selected ? Theme.selection : Theme.input
                         border.color: model.selected ? Theme.primary : Theme.border
@@ -196,13 +199,13 @@ Item {
                     clip: true
                     delegate: Rectangle {
                         width: ListView.view.width
-                        height: 54
+                        height: words.implicitHeight + 20
                         radius: 13
                         color: Theme.subtle
                         border.color: Theme.border
-                        Row { anchors.fill: parent; anchors.margins: 12; spacing: 12
-                            Rectangle { width: 30; height: 30; radius: 12; color: Theme.primary; Text { anchors.centerIn: parent; text: "+"; color: Theme.primaryText; font.weight: Font.DemiBold } }
-                            Column { width: parent.width - 42; spacing: 2; Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: language.shown(model.title, language.current); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 13 } Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: model.subtitle; color: Theme.dim; font.pixelSize: 12 } }
+                        Row { anchors.fill: parent; anchors.margins: 10; spacing: 10
+                            Rectangle { width: 28; height: 28; radius: 10; anchors.verticalCenter: parent.verticalCenter; color: Theme.primary; Text { anchors.centerIn: parent; text: "+"; color: Theme.primaryText; font.weight: Font.DemiBold } }
+                            Column { id: words; width: parent.width - 38; anchors.verticalCenter: parent.verticalCenter; spacing: 2; Text { width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: language.shown(model.title, language.current); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 13 } Text { width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; text: language.shown(model.subtitle, language.current); color: Theme.dim; font.pixelSize: 12 } }
                         }
                         MouseArea { anchors.fill: parent; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.addAction(model.action) }
                     }

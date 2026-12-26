@@ -39,8 +39,8 @@ Item {
                 Layout.fillWidth: true
                 PrimaryButton { text: qsTr("Record a task"); icon: "plus"; onClicked: appState.setPage("ScenarioRecord") }
                 PrimaryButton { text: qsTr("Runs"); secondary: true; onClicked: appState.setPage("ScenarioRuns") }
-                PrimaryButton { objectName: "openHostedTasks"; text: qsTr("Hosted tasks"); secondary: true; onClicked: tasksBridge.openHostedTasks() }
-                PrimaryButton { objectName: "openTeamCenter"; text: qsTr("Team center"); secondary: true; onClicked: tasksBridge.openTeamCenter() }
+                PrimaryButton { objectName: "openHostedTasks"; visible: appState.cloudEnabled; text: qsTr("Hosted tasks"); secondary: true; onClicked: tasksBridge.openHostedTasks() }
+                PrimaryButton { objectName: "openTeamCenter"; visible: appState.cloudEnabled; text: qsTr("Team center"); secondary: true; onClicked: tasksBridge.openTeamCenter() }
                 Item { Layout.fillWidth: true }
             }
         }

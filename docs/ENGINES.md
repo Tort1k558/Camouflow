@@ -1,6 +1,6 @@
 # Browser engines and Glint status
 
-CamouFlow runs profiles on third-party engines (Camoufox, CloakBrowser) and on Glint, an experimental Chromium fork in development. This page keeps the engine details that used to live in the README. [Back to README](../README.md).
+CamouFlow runs profiles on third-party engines (Camoufox, CloakBrowser) and on Glint, our own Chromium fork, which the program downloads by itself. Glint has been checked on one computer, with AMD graphics; Intel and NVIDIA are not checked yet. This page keeps the engine details that used to live in the README. [Back to README](../README.md).
 
 ## Choose your engine
 
@@ -8,7 +8,7 @@ CamouFlow runs profiles on third-party engines (Camoufox, CloakBrowser) and on G
 | --- | --- | --- |
 | **Camoufox** | Third-party Firefox-based engine | Integrated configurable anti-detect profiles |
 | **CloakBrowser** | Third-party Chromium-based engine | Integrated configurable anti-detect profiles |
-| **Glint** | **Our public Chromium/Blink fork** | **Windows development preview**, native C++/Mojo policies |
+| **Glint** | **Our public Chromium/Blink fork** | Windows, chosen per profile and downloaded by the program; native C++/Mojo policies |
 
 Settings differ by engine. Glint is not a renamed third-party browser and does
 not silently substitute unsupported settings. The desktop release does not
