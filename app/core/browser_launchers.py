@@ -67,6 +67,24 @@ def normalize_locale_token(value: str) -> str:
     return "-".join(normalized)
 
 
+def cloakbrowser_speaks_like_chrome(profile_dir: Path) -> bool:
+    """Whether the profile gets the languages of Chrome, "de-DE,de,en-US,en", and not the single one of the wrapper.
+
+    Only a profile that has never been opened: sites already know the languages of the others.
+    """
+    mark = profile_dir / "cloakbrowser_languages"
+    if mark.is_file():
+        return True
+    if (profile_dir / "cloakbrowser" / "Default").exists():
+        return False
+    try:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text("chrome", encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
 def load_or_create_cloakbrowser_seed(profile_dir: Path) -> int:
     path = Path(profile_dir) / "cloakbrowser_fingerprint.json"
     try:
@@ -695,11 +713,17 @@ class CloakBrowserLaunchBuilder:
         if proxy_config and proxy_bypass:
             proxy_config["bypass"] = proxy_bypass
 
+        # With the locale of the wrapper a page sees one language, whatever else is asked for.
+        languages, spoken = {"locale": locale_value}, []
+        if not merged.get("geoip") and cloakbrowser_speaks_like_chrome(Path(self.profile_root)):
+            from app.core.glint_launch import accept_languages
+
+            languages, spoken = {}, [f"--lang={locale_value}", f"--accept-lang={accept_languages(locale_value)}"]
         kwargs: Dict[str, object] = {
             "headless": chromium_headless_value(merged.get("headless", False)),
             "proxy": proxy_config,
-            "args": [*args, CHROMIUM_WITH],
-            "locale": locale_value,
+            "args": [*spoken, *args, CHROMIUM_WITH],
+            **languages,
             "timezone": timezone_value,
             "humanize": humanize_enabled,
             "human_preset": human_preset,

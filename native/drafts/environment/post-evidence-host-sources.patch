@@ -181,7 +181,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self._last_native_close_report = None
          self._lifecycle.reset_for_start()
          self._storage_state_payload = self._load_storage_state_payload()
-@@ -402,13 +492,23 @@ class BrowserInterface:
+@@ -402,21 +492,37 @@ class BrowserInterface:
  
          if self._proxy_config:
              if not self._verify_proxy_connection():
@@ -206,16 +206,22 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          try:
              if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER:
                  await self._start_cloakbrowser()
-@@ -417,6 +517,8 @@ class BrowserInterface:
+             elif self.browser_engine == BROWSER_ENGINE_NATIVE:
+                 await self._start_native()
              else:
-                 await self._start_camoufox()
+-                await self._start_camoufox()
++                self._lifecycle.starting = True
++                try:
++                    await self._start_camoufox()
++                finally:
++                    self._lifecycle.starting = False
              await self._restore_storage_state()
 +            await self._restore_session_cookies()
 +            await self._take_waiting_cookies()
          except BaseException:
              await self.close(force=True)
              raise
-@@ -424,23 +526,106 @@ class BrowserInterface:
+@@ -424,23 +530,110 @@ class BrowserInterface:
              self.page = self.context.pages[0]
          else:
              self.page = await self.context.new_page()
@@ -303,6 +309,10 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        # Firefox asks "Open in Troubleshoot Mode?" when Shift is down while it starts, and waits for an answer
 +        # instead of opening: a capital letter typed at that moment stopped every profile that was being opened.
 +        os.environ["MOZ_DISABLE_SAFE_MODE_KEY"] = "1"
++        if use_persistent and not launch_kwargs.get("fonts"):
++            spoken = await self._camoufox_language(Camoufox, finalize, launch_kwargs)
++            if spoken:
++                launch_kwargs = {**launch_kwargs, "firefox_user_prefs": {**(launch_kwargs.get("firefox_user_prefs") or {}), **spoken}}
 +        # Rarely Firefox starts without a window and never recovers (its GPU process fails). A new start helps.
 +        for limit in CAMOUFOX_START_MS:
 +            attempt = {**launch_kwargs, "timeout": limit}
@@ -324,7 +334,28 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -458,8 +643,13 @@ class BrowserInterface:
+@@ -455,11 +648,34 @@ class BrowserInterface:
+             # new_context applies storage_state natively; skip the manual restore.
+             self._storage_state_native = True
+ 
++    async def _camoufox_language(self, camoufox, finalize, launch_kwargs) -> dict:
++        from .camoufox_language import prepare
++
++        async def hidden_start(preferences: dict) -> None:
++            given = {**launch_kwargs, "headless": True, "timeout": CAMOUFOX_START_MS[-1],
++                     "firefox_user_prefs": {**(launch_kwargs.get("firefox_user_prefs") or {}), **preferences}}
++            async with camoufox(**await asyncio.to_thread(finalize, given)):
++                await asyncio.sleep(1)  # the pack is registered right after the start
++
++        try:
++            from camoufox.pkgman import launch_path
++
++            executable = str(launch_path())
++        except Exception:
++            return {}
++        locale = launch_kwargs.get("locale")
++        return await prepare(Path(self.user_data_dir), executable, str(locale[0] if isinstance(locale, (list, tuple)) and locale else locale or ""), hidden_start)
++
      async def _start_cloakbrowser(self) -> None:
          try:
              from cloakbrowser import launch_context_async, launch_persistent_context_async
@@ -338,7 +369,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,7 +668,10 @@ class BrowserInterface:
+@@ -478,7 +694,10 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -349,7 +380,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
                  self.browser = getattr(self.context, "browser", None)
-@@ -494,15 +687,18 @@ class BrowserInterface:
+@@ -494,15 +713,18 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -370,7 +401,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +714,38 @@ class BrowserInterface:
+@@ -518,8 +740,38 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -411,7 +442,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +756,20 @@ class BrowserInterface:
+@@ -530,6 +782,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -432,7 +463,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +827,16 @@ class BrowserInterface:
+@@ -587,6 +853,16 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -464,7 +495,32 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
  from .browser_proxy_service import BrowserProxyService
  from .proxy_utils import LocalSocksProxyServer, ProxyDetails
  
-@@ -246,6 +247,18 @@ class CamoufoxLaunchBuilder:
+@@ -66,6 +67,24 @@ def normalize_locale_token(value: str) -> str:
+     return "-".join(normalized)
+ 
+ 
++def cloakbrowser_speaks_like_chrome(profile_dir: Path) -> bool:
++    """Whether the profile gets the languages of Chrome, "de-DE,de,en-US,en", and not the single one of the wrapper.
++
++    Only a profile that has never been opened: sites already know the languages of the others.
++    """
++    mark = profile_dir / "cloakbrowser_languages"
++    if mark.is_file():
++        return True
++    if (profile_dir / "cloakbrowser" / "Default").exists():
++        return False
++    try:
++        mark.parent.mkdir(parents=True, exist_ok=True)
++        mark.write_text("chrome", encoding="utf-8")
++    except OSError:
++        return False
++    return True
++
++
+ def load_or_create_cloakbrowser_seed(profile_dir: Path) -> int:
+     path = Path(profile_dir) / "cloakbrowser_fingerprint.json"
+     try:
+@@ -246,6 +265,18 @@ class CamoufoxLaunchBuilder:
          self.detect_browser_locale = detect_browser_locale
          self.local_proxy: Optional[LocalSocksProxyServer] = None
  
@@ -483,7 +539,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
      def build(self) -> Dict[str, object]:
          proxy_for_launch = self._build_proxy_for_launch()
          config_overrides: Dict[str, object] = {}
-@@ -256,17 +269,10 @@ class CamoufoxLaunchBuilder:
+@@ -256,17 +287,10 @@ class CamoufoxLaunchBuilder:
          locale_raw = str(merged.get("locale") or "").strip() or self.detect_browser_locale()
          locale_value = normalize_locale_token(locale_raw) or "en-US"
          timezone_value = str(merged.get("timezone") or "").strip()
@@ -503,7 +559,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          exclude_list = self._normalize_exclude_addons(split_setting_list(merged.get("exclude_addons")))
          window_tuple = self._window_tuple(merged.get("window_width"), merged.get("window_height"))
  
-@@ -379,8 +385,8 @@ class CamoufoxLaunchBuilder:
+@@ -379,8 +403,8 @@ class CamoufoxLaunchBuilder:
                  prefix = "window.history" if section == "history" else section
                  for field, value in values.items():
                      config_overrides[f"{prefix}.{field}"] = value
@@ -514,7 +570,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          return kwargs
  
      def _build_proxy_for_launch(self):
-@@ -392,7 +398,6 @@ class CamoufoxLaunchBuilder:
+@@ -392,7 +416,6 @@ class CamoufoxLaunchBuilder:
                  self.local_proxy = LocalSocksProxyServer(self.proxy_details, profile_name=self.profile_name)
                  proxy_url = self.local_proxy.start()
                  self.proxy_service.set_local_proxy(self.local_proxy)
@@ -522,7 +578,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
                  proxy_for_launch = {"server": proxy_url}
                  msg = (
                      f"Using local SOCKS bridge for {self.profile_name} via upstream "
-@@ -531,15 +536,9 @@ class CamoufoxLaunchBuilder:
+@@ -531,15 +554,9 @@ class CamoufoxLaunchBuilder:
  
      @staticmethod
      def _webgl_pair_matches_user_agent(user_agent: str, renderer: str) -> bool:
@@ -541,7 +597,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
  
      def _valid_webgl_pair(
          self,
-@@ -627,7 +626,9 @@ class CloakBrowserLaunchBuilder:
+@@ -627,7 +644,9 @@ class CloakBrowserLaunchBuilder:
          if device_memory:
              args.append(f"--fingerprint-device-memory={device_memory}")
  
@@ -552,7 +608,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          if storage_quota:
              args.append(f"--fingerprint-storage-quota={storage_quota}")
  
-@@ -638,7 +639,7 @@ class CloakBrowserLaunchBuilder:
+@@ -638,7 +657,7 @@ class CloakBrowserLaunchBuilder:
          if webrtc_ip:
              args.append(f"--fingerprint-webrtc-ip={webrtc_ip}")
  
@@ -561,19 +617,38 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          if extension_paths:
              extension_arg = ",".join(extension_paths)
              args.extend(
-@@ -697,7 +698,7 @@ class CloakBrowserLaunchBuilder:
+@@ -694,11 +713,17 @@ class CloakBrowserLaunchBuilder:
+         if proxy_config and proxy_bypass:
+             proxy_config["bypass"] = proxy_bypass
+ 
++        # With the locale of the wrapper a page sees one language, whatever else is asked for.
++        languages, spoken = {"locale": locale_value}, []
++        if not merged.get("geoip") and cloakbrowser_speaks_like_chrome(Path(self.profile_root)):
++            from app.core.glint_launch import accept_languages
++
++            languages, spoken = {}, [f"--lang={locale_value}", f"--accept-lang={accept_languages(locale_value)}"]
          kwargs: Dict[str, object] = {
              "headless": chromium_headless_value(merged.get("headless", False)),
              "proxy": proxy_config,
 -            "args": args,
-+            "args": [*args, CHROMIUM_WITH],
-             "locale": locale_value,
+-            "locale": locale_value,
++            "args": [*spoken, *args, CHROMIUM_WITH],
++            **languages,
              "timezone": timezone_value,
              "humanize": humanize_enabled,
+             "human_preset": human_preset,
 diff --git a/app/core/browser_lifecycle.py b/app/core/browser_lifecycle.py
 --- a/app/core/browser_lifecycle.py
 +++ b/app/core/browser_lifecycle.py
-@@ -41,11 +41,17 @@ class BrowserLifecycleManager:
+@@ -36,16 +36,25 @@ class BrowserLifecycleManager:
+         self._ready_callbacks: List[Callable[[], None]] = []
+         self._ready_notified = False
+         self._process_watchdog_started = False
++        # One start may run several processes one after another: a hidden one for the language, a second try after
++        # a failed one. The pause between them is not the end of the browser.
++        self.starting = False
+         self._resource_callbacks: List[Callable[[Dict[str, Any]], None]] = []
+         try:
              self._memory_limit_mb = max(0, int(os.environ.get("CAMOUFLOW_PROFILE_MEMORY_LIMIT_MB", "1536") or 0))
          except ValueError:
              self._memory_limit_mb = 1536
@@ -591,7 +666,7 @@ diff --git a/app/core/browser_lifecycle.py b/app/core/browser_lifecycle.py
  
      def reset_ready(self) -> None:
          self._ready_notified = False
-@@ -150,16 +156,28 @@ class BrowserLifecycleManager:
+@@ -150,16 +159,28 @@ class BrowserLifecycleManager:
  
          _safe_attach(self._browser_provider(), "disconnected")
          _safe_attach(self._context_provider(), "close")
@@ -624,7 +699,7 @@ diff --git a/app/core/browser_lifecycle.py b/app/core/browser_lifecycle.py
  
          Windows-only best effort; returns a list of {'pid': int, 'memory': int} dicts.
          """
-@@ -173,10 +191,19 @@ class BrowserLifecycleManager:
+@@ -173,10 +194,19 @@ class BrowserLifecycleManager:
              "$target=$env:_CAMOUFLOW_PROFILE_DIR; "
              "$rx=[regex]::Escape($target); "
              "$rx='(?:^|\\s)(?:--user-data-dir=|-{1,2}profile\\s+)(?:\"' + $rx + '\"|' + $rx + ')(?=\\s|$)'; "
@@ -646,7 +721,7 @@ diff --git a/app/core/browser_lifecycle.py b/app/core/browser_lifecycle.py
          )
          try:
              out = subprocess.check_output(
-@@ -226,6 +253,22 @@ class BrowserLifecycleManager:
+@@ -226,6 +256,22 @@ class BrowserLifecycleManager:
              except Exception:
                  continue
  
@@ -669,7 +744,15 @@ diff --git a/app/core/browser_lifecycle.py b/app/core/browser_lifecycle.py
      def start_process_watchdog(self) -> None:
          """
          Best-effort watchdog that fires process-exit callbacks when the browser window/process exits.
-@@ -268,11 +311,7 @@ class BrowserLifecycleManager:
+@@ -242,6 +288,7 @@ class BrowserLifecycleManager:
+ 
+             seen = False
+             while not self._process_exited_notified:
++                starting = self.starting  # before the slow look, which may show the pause after it is over
+                 try:
+                     processes = self._lookup_profile_processes()
+                 except Exception:
+@@ -268,15 +315,11 @@ class BrowserLifecycleManager:
                              resource["process_tree"] = {"state": "unavailable", "error_type": type(error).__name__}
                      self.notify_resource(resource)
                      if resource["over_limit"]:
@@ -682,6 +765,11 @@ diff --git a/app/core/browser_lifecycle.py b/app/core/browser_lifecycle.py
  
                  if exists:
                      seen = True
+-                elif seen:
++                elif seen and not starting and not self.starting:
+                     break
+ 
+                 time.sleep(1.0)
 diff --git a/app/core/browser_proxy_service.py b/app/core/browser_proxy_service.py
 --- a/app/core/browser_proxy_service.py
 +++ b/app/core/browser_proxy_service.py
@@ -5137,4 +5225,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.13"
++APP_VERSION = "0.10.14"

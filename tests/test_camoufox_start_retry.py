@@ -36,7 +36,10 @@ def start(monkeypatch, outcomes):
 
     async def ready(_):
         pass
-    fake = SimpleNamespace(_prepare_engine=ready, _build_launch_kwargs=lambda: {"persistent_context": True}, logger=logging.getLogger("test"), profile_name="P", user_data_dir="profile")
+
+    async def english(*_):
+        return {}
+    fake = SimpleNamespace(_prepare_engine=ready, _camoufox_language=english, _build_launch_kwargs=lambda: {"persistent_context": True}, logger=logging.getLogger("test"), profile_name="P", user_data_dir="profile")
     asyncio.run(module.BrowserInterface._start_camoufox(fake))
     assert [str(folder) for folder in shrunk] == ["profile"]
     assert prefs[0] is None and prefs[1:] == [module.WITHOUT_GRAPHICS_PROCESS] * (len(prefs) - 1)

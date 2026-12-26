@@ -113,7 +113,7 @@ def test_cloak_context_uses_native_launcher_and_inherited_defaults(tmp_path, mon
     asyncio.run(browser._start_cloakbrowser())
     assert browser.context is context
     options = launch.call_args.kwargs
-    assert options["locale"] == "de-DE"
+    assert {"--lang=de-DE", "--accept-lang=de-DE,de,en-US,en"} <= set(options["args"]) and "locale" not in options
     assert options["timezone"] == "Europe/Berlin"
     assert options["extra_http_headers"] == {"X-Audit": "global"}
     assert "timezone_id" not in options

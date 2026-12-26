@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "2ffa04432c1b4423bb03c335fe9f70a571e308e5eefe0042238897bab38dceb3",
+  "patch_sha256": "00741e2124ffb58da9198d61a2762337382adceed2be9b5afda8019adcbc20ac",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -41,6 +41,7 @@
   },
   "added": [
     "app/core/camoufox_install.py",
+    "app/core/camoufox_language.py",
     "app/core/camoufox_options.py",
     "app/core/camoufox_own_fonts.py",
     "app/core/camoufox_search.py",

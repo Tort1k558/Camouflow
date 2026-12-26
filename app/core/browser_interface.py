@@ -515,7 +515,11 @@ class BrowserInterface:
             elif self.browser_engine == BROWSER_ENGINE_NATIVE:
                 await self._start_native()
             else:
-                await self._start_camoufox()
+                self._lifecycle.starting = True
+                try:
+                    await self._start_camoufox()
+                finally:
+                    self._lifecycle.starting = False
             await self._restore_storage_state()
             await self._restore_session_cookies()
             await self._take_waiting_cookies()
@@ -608,6 +612,10 @@ class BrowserInterface:
         # Firefox asks "Open in Troubleshoot Mode?" when Shift is down while it starts, and waits for an answer
         # instead of opening: a capital letter typed at that moment stopped every profile that was being opened.
         os.environ["MOZ_DISABLE_SAFE_MODE_KEY"] = "1"
+        if use_persistent and not launch_kwargs.get("fonts"):
+            spoken = await self._camoufox_language(Camoufox, finalize, launch_kwargs)
+            if spoken:
+                launch_kwargs = {**launch_kwargs, "firefox_user_prefs": {**(launch_kwargs.get("firefox_user_prefs") or {}), **spoken}}
         # Rarely Firefox starts without a window and never recovers (its GPU process fails). A new start helps.
         for limit in CAMOUFOX_START_MS:
             attempt = {**launch_kwargs, "timeout": limit}
@@ -639,6 +647,24 @@ class BrowserInterface:
             self.context = await self.browser.new_context(**context_kwargs)
             # new_context applies storage_state natively; skip the manual restore.
             self._storage_state_native = True
+
+    async def _camoufox_language(self, camoufox, finalize, launch_kwargs) -> dict:
+        from .camoufox_language import prepare
+
+        async def hidden_start(preferences: dict) -> None:
+            given = {**launch_kwargs, "headless": True, "timeout": CAMOUFOX_START_MS[-1],
+                     "firefox_user_prefs": {**(launch_kwargs.get("firefox_user_prefs") or {}), **preferences}}
+            async with camoufox(**await asyncio.to_thread(finalize, given)):
+                await asyncio.sleep(1)  # the pack is registered right after the start
+
+        try:
+            from camoufox.pkgman import launch_path
+
+            executable = str(launch_path())
+        except Exception:
+            return {}
+        locale = launch_kwargs.get("locale")
+        return await prepare(Path(self.user_data_dir), executable, str(locale[0] if isinstance(locale, (list, tuple)) and locale else locale or ""), hidden_start)
 
     async def _start_cloakbrowser(self) -> None:
         try:

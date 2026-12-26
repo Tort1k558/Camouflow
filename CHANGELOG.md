@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.14 - 2026-12-26
+
+Browsers speak the language of their profile.
+
+- **Camoufox speaks the language of its profile.** Behind a German proxy the browser told sites that it is German but answered in English.
+  The menus of the browser are in this language, too. The first start of a profile takes a few seconds longer, once.
+- A Camoufox that needed a second try to start could be taken for a closed one, and the profile was put away while it was opening.
+- New CloakBrowser profiles tell sites their languages exactly as Chrome does. Existing profiles do not change.
+
 ## 0.10.13 - 2026-12-26
 
 Camoufox without foreign fonts, and faster with hundreds of profiles.

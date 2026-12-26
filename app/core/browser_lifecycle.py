@@ -36,6 +36,9 @@ class BrowserLifecycleManager:
         self._ready_callbacks: List[Callable[[], None]] = []
         self._ready_notified = False
         self._process_watchdog_started = False
+        # One start may run several processes one after another: a hidden one for the language, a second try after
+        # a failed one. The pause between them is not the end of the browser.
+        self.starting = False
         self._resource_callbacks: List[Callable[[Dict[str, Any]], None]] = []
         try:
             self._memory_limit_mb = max(0, int(os.environ.get("CAMOUFLOW_PROFILE_MEMORY_LIMIT_MB", "1536") or 0))
@@ -285,6 +288,7 @@ class BrowserLifecycleManager:
 
             seen = False
             while not self._process_exited_notified:
+                starting = self.starting  # before the slow look, which may show the pause after it is over
                 try:
                     processes = self._lookup_profile_processes()
                 except Exception:
@@ -315,7 +319,7 @@ class BrowserLifecycleManager:
 
                 if exists:
                     seen = True
-                elif seen:
+                elif seen and not starting and not self.starting:
                     break
 
                 time.sleep(1.0)
