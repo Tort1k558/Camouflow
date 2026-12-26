@@ -30,11 +30,15 @@ def start(monkeypatch, outcomes):
             cleaned.append(True)
     monkeypatch.setattr(module, "_import_camoufox", lambda: Fox)
     monkeypatch.setattr("app.core.camoufox_options.finalize", lambda options: options)
+    monkeypatch.setattr("app.core.camoufox_search.enable_installed", lambda: True)  # not the browser of this computer
+    shrunk = []
+    monkeypatch.setattr("app.core.ublock_cache.shrink", shrunk.append)
 
     async def ready(_):
         pass
-    fake = SimpleNamespace(_prepare_engine=ready, _build_launch_kwargs=lambda: {"persistent_context": True}, logger=logging.getLogger("test"), profile_name="P")
+    fake = SimpleNamespace(_prepare_engine=ready, _build_launch_kwargs=lambda: {"persistent_context": True}, logger=logging.getLogger("test"), profile_name="P", user_data_dir="profile")
     asyncio.run(module.BrowserInterface._start_camoufox(fake))
+    assert [str(folder) for folder in shrunk] == ["profile"]
     assert prefs[0] is None and prefs[1:] == [module.WITHOUT_GRAPHICS_PROCESS] * (len(prefs) - 1)
     return fake.context, limits, len(cleaned)
 

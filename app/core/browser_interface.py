@@ -572,6 +572,8 @@ class BrowserInterface:
         await self._prepare_engine(_ensure_camoufox_browser)
         from .camoufox_search import enable_installed
         await asyncio.to_thread(enable_installed)
+        from .ublock_cache import shrink
+        await asyncio.to_thread(shrink, Path(self.user_data_dir))
         launch_kwargs = self._build_launch_kwargs()
         self.logger.info("Launching Camoufox for %s with kwargs keys: %s", self.profile_name, sorted(launch_kwargs))
         Camoufox = _import_camoufox()

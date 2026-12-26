@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.9.8 - 2026-12-26
+
+Slow Camoufox profiles get well.
+
+- **Camoufox profiles that froze after opening are repaired by themselves.** The oversized list of uBlock is taken out of the profile
+  before the start, which also frees about 70 MB. Settings and own filters of uBlock stay.
+
 ## 0.9.7 - 2026-12-26
 
 New Camoufox profiles do not freeze.
