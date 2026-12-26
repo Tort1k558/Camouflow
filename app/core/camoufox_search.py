@@ -17,6 +17,10 @@ LOGGER = logging.getLogger(__name__)
 START, END = "// ===== CamouFlow: search from the address bar, 1 =====", "// ===== CamouFlow: end ====="
 _MARK = "// ===== CamouFlow: search"
 _lock = threading.Lock()
+# At every start uBlock downloaded its lists again, through the proxy of the profile and from a random mirror. One mirror
+# has a list 15 times larger; a profile that got it froze all pages for 12 seconds at every start from then on.
+UBLOCK = "uBlock0@raymondhill.net"
+UBLOCK_RULE = {"userSettings": [["autoUpdate", "false"]]}
 SCRIPT = r'''// Camoufox replaces the list of search engines by a stub that its own Firefox can no longer read, so the search
 // service fails and words typed into the address bar go nowhere. The real list is a part of Camoufox; use it.
 try {
@@ -80,12 +84,16 @@ def enable(folder: Path) -> bool:
             if not settings.is_file() or not policies.is_file() or not prefs.is_dir():
                 return False
             rules = json.loads(policies.read_text(encoding="utf-8-sig"))
+            before = json.dumps(rules)
             engines = rules.get("policies", {}).get("SearchEngines")
             if engines is not None and engines.get("Default") == "None":  # the stub of Camoufox, not a choice of the person
+                del rules["policies"]["SearchEngines"]
+            add_ons = rules.setdefault("policies", {}).setdefault("3rdparty", {}).setdefault("Extensions", {})
+            add_ons.setdefault(UBLOCK, UBLOCK_RULE)
+            if json.dumps(rules) != before:
                 original = policies.with_name("policies.before-camouflow.json")
                 if not original.exists():
                     _write(original, policies.read_bytes())
-                del rules["policies"]["SearchEngines"]
                 _write(policies, json.dumps(rules, indent=2, ensure_ascii=False).encode("utf-8"))
             text = settings.read_bytes().decode("utf-8")
             if START not in text:

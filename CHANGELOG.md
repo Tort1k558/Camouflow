@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.9.7 - 2026-12-26
+
+New Camoufox profiles do not freeze.
+
+- **New Camoufox profiles no longer freeze after opening, and use less proxy traffic.** uBlock downloaded its lists again at every start.
+  Some profiles got a very large one and froze all pages for up to 12 seconds each time. Lists now come with Camoufox and are not
+  updated by themselves. Profiles that are already slow stay slow until the ad blocker is turned off for them.
+
 ## 0.9.6 - 2026-12-26
 
 Recording follows you from tab to tab.

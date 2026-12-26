@@ -27,7 +27,7 @@ def test_turning_on_is_done_once(folder):
     assert search.enable(folder) and content(folder) == first and not [name for name in first if name.endswith(".tmp")]
     text = first["camoufox.cfg"].decode("utf-8")
     assert text.startswith("// first line\n") and text.count(search.START) == 1 and "search-config-v2.json" in text
-    assert json.loads(first["distribution/policies.json"]) == {"policies": {"DisableTelemetry": True}}
+    assert json.loads(first["distribution/policies.json"]) == {"policies": {"DisableTelemetry": True, "3rdparty": {"Extensions": {search.UBLOCK: search.UBLOCK_RULE}}}}
     assert json.loads(first["distribution/policies.before-camouflow.json"]) == STUB and b"sandbox_enabled" in first["defaults/pref/camouflow.js"]
 
 
@@ -40,7 +40,7 @@ def test_an_older_addition_is_replaced(folder):
 
 
 def test_engines_chosen_by_the_person_stay(folder):
-    own = {"policies": {"SearchEngines": {"Default": "Mine"}}}
+    own = {"policies": {"SearchEngines": {"Default": "Mine"}, "3rdparty": {"Extensions": {search.UBLOCK: {"userSettings": []}}}}}
     (folder / "distribution/policies.json").write_text(json.dumps(own), encoding="utf-8")
     assert search.enable(folder) and json.loads((folder / "distribution/policies.json").read_text(encoding="utf-8")) == own
 
@@ -59,3 +59,11 @@ def test_no_installation(monkeypatch):
         raise FileNotFoundError
     monkeypatch.setattr(camoufox.pkgman, "launch_path", missing)
     assert not search.enable_installed()
+
+
+def test_an_installation_that_already_has_search_gets_the_rule(folder):
+    search.enable(folder)
+    path = folder / "distribution/policies.json"
+    path.write_text('{"policies": {"DisableTelemetry": true}}', encoding="utf-8")  # as versions 0.9.3-0.9.6 left it
+    assert search.enable(folder) and json.loads(path.read_text(encoding="utf-8"))["policies"]["3rdparty"]["Extensions"][search.UBLOCK] == search.UBLOCK_RULE
+    assert json.loads((folder / "distribution/policies.before-camouflow.json").read_text(encoding="utf-8")) == STUB
