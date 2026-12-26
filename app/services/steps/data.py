@@ -6,6 +6,7 @@ from typing import Dict, Optional, Tuple
 
 from app.storage.db import OUTPUTS_DIR, db_update_account
 
+from . import tables
 from .base import StepResult
 
 
@@ -17,8 +18,12 @@ def keep_run_result(run, name: Path, payload: str) -> None:
     try:
         copy = Path(directory) / "results" / name
         copy.parent.mkdir(parents=True, exist_ok=True)
+        fresh, rows = not copy.exists(), tables.rows_of(name.name, payload)
+        if rows is not None:
+            payload = tables.as_lines(name.name, rows, None if fresh else copy)
         with copy.open("a", encoding="utf-8", newline="") as stream:
-            stream.write(payload + "\n")
+            # The person opens this one; the file in outputs has no mark, because programs read it.
+            stream.write((tables.MARK if fresh and copy.suffix.lower() in tables.SPREADSHEETS else "") + payload + "\n")
     except OSError as exc:
         run.logger.warning("The result of this run was not kept separately: %s", type(exc).__name__)
 
@@ -225,7 +230,10 @@ class DataSteps:
         except Exception as exc:
             return StepResult.stop(f"Cannot create folder for file {file_path}: {exc}")
 
-        payload = str(content or "")
+        original = payload = str(content or "")
+        rows = tables.rows_of(file_path.name, payload)
+        if rows is not None:
+            payload = tables.as_lines(file_path.name, rows, file_path if file_path.exists() else None)
         try:
             if file_path.exists():
                 prefix = ""
@@ -248,7 +256,7 @@ class DataSteps:
         except Exception as exc:
             return StepResult.stop(f"Failed to write file {file_path}: {exc}")
 
-        keep_run_result(self, file_path.relative_to(output_directory), payload)
+        keep_run_result(self, file_path.relative_to(output_directory), original)
         return StepResult.next()
 
     async def _action_set_var(self, step: Dict) -> StepResult:

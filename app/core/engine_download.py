@@ -68,7 +68,7 @@ def fetch(engine: str, url: str, output: BinaryIO, sha256: str = "", pause: Call
     """Download into a seekable file, continuing after a broken connection."""
     import httpx
 
-    received = total = failures = 0
+    received = total = failures = most = 0
     validator = ""
     while True:
         headers = {"Accept-Encoding": "identity"}
@@ -91,13 +91,13 @@ def fetch(engine: str, url: str, output: BinaryIO, sha256: str = "", pause: Call
                 for chunk in response.iter_bytes(CHUNK):
                     output.write(chunk)
                     received += len(chunk)
-                    progressed = True
+                    progressed = progressed or received > most  # a server that always starts over would be asked for ever
                     _show(engine, stage="Downloading", percent=min(99, received * 100 // total) if total else 0, megabytes=total // 2**20)
             if total and received != total:
                 raise httpx.TransportError("the connection was closed early")
             break
         except httpx.TransportError as error:
-            failures = 1 if progressed else failures + 1
+            failures, most = 1 if progressed else failures + 1, max(most, received)
             LOGGER.warning("Downloading %s stopped at %d of %d bytes: %s", NAMES[engine], received, total, type(error).__name__)
             if failures >= ATTEMPTS:
                 raise RuntimeError(f"{NAMES[engine]} was not downloaded: no connection to {httpx.URL(url).host}. "
@@ -152,7 +152,7 @@ def prepare_glint(settings: Dict[str, Any]) -> None:
         while missing():
             try:
                 glint_install.install(lambda done, total: _show("native", stage="Downloading", percent=min(99, done * 100 // max(total, 1)), megabytes=megabytes),
-                                      lambda stage: _show("native", stage="Downloading" if stage == "Downloading" else "Unpacking", percent=0 if stage == "Downloading" else 100))
+                                      lambda stage: _show("native", stage=stage) if stage in ("Downloading", "Reconnecting") else _show("native", stage="Unpacking", percent=100))
                 if missing():  # without this it was downloaded again and again
                     raise RuntimeError("Glint was installed, but its files have disappeared. An antivirus may have removed them: allow the folder of CamouFlow there and open the profile again")
             except ValueError as error:

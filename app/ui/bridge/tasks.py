@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QDesktopServices
 
-from app.services.task_inputs import csv_rows, csv_template, input_fields
+from app.services.task_inputs import csv_rows, csv_template, element_inputs, first_address, input_fields
 from app.services.server_client import ServerClientError, get_server_session, normalize_server_url
 from app.storage import db
 from app.ui.bridge.models import DictListModel
@@ -82,7 +82,12 @@ class TasksBridge(QObject):
 
     @pyqtProperty("QVariantList", notify=changed)
     def inputFields(self):
-        return copy.deepcopy(self._fields)
+        elements = element_inputs(self._steps)
+        return [{**field, "element": field["name"] in elements} for field in self._fields]
+
+    @pyqtSlot("QVariantMap", result=str)
+    def firstAddress(self, inputs):
+        return first_address(self._steps, inputs)
 
     @pyqtProperty(str, notify=changed)
     def problem(self):

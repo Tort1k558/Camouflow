@@ -21,7 +21,7 @@ from app.services.server_client import (
 )
 from app.storage import db
 from app.storage.db import db_get_setting, db_set_setting
-from app.ui.bridge.background import BackgroundRead
+from app.ui.bridge.background import BackgroundRead, later
 from app.ui.bridge.cloud_permissions import allows, deny_message
 from app.ui.bridge.models import DictListModel
 
@@ -491,12 +491,12 @@ class ProxiesBridge(QObject):
         if not info or not info.get("id"):
             self._emit_message("Select an owned pool first")
             return
-        try:
-            client.request("POST", f"/api/v1/teams/{client.session.team_id}/pools/{info['id']}/shares", {"team_slug": str(team_slug or "").strip(), "permission": str(permission or "attach")})
+        def shared(_) -> None:
             self._emit_message(f'Pool "{pool_name}" shared with {team_slug} ({permission})')
             self.refresh()
-        except ServerClientError as exc:
-            self._emit_message(f"Share failed: {exc}")
+        later(self.uiCall.emit, lambda: client.request("POST", f"/api/v1/teams/{client.session.team_id}/pools/{info['id']}/shares",
+                                                       {"team_slug": str(team_slug or "").strip(), "permission": str(permission or "attach")}),
+              shared, lambda text: self._emit_message(f"Share failed: {text}"))
 
     @pyqtSlot(str)
     def createPool(self, name: str) -> None:  # noqa: N802
@@ -508,13 +508,12 @@ class ProxiesBridge(QObject):
             return
         client = self._server_client()
         if server_enabled() and client:
-            try:
-                client.request("POST", f"/api/v1/teams/{client.session.team_id}/pools", {"name": name, "type": "proxy"})
+            def created(_) -> None:
                 self._selected_pool = name
                 self._emit_message(f"Server pool {name} created")
-            except ServerClientError as exc:
-                self._emit_message(f"Pool create failed: {exc}")
-            self.refresh()
+                self.refresh()
+            later(self.uiCall.emit, lambda: client.request("POST", f"/api/v1/teams/{client.session.team_id}/pools", {"name": name, "type": "proxy"}),
+                  created, lambda text: self._emit_message(f"Pool create failed: {text}"))
             return
         pools = self._load()
         if name in pools:
@@ -705,13 +704,11 @@ class ProxiesBridge(QObject):
             if not entry or not entry.get("id"):
                 self._emit_message("Proxy not found")
                 return
-            try:
-                client.update_proxy(str(entry["id"]), {"name": str(name or "").strip(), "value": value, "group_name": pool_name})
-            except ServerClientError as exc:
-                self._emit_message(f"Cannot save server proxy: {exc}")
-                return
-            self._emit_message("Server proxy saved")
-            self.refresh()
+            def saved(_) -> None:
+                self._emit_message("Server proxy saved")
+                self.refresh()
+            later(self.uiCall.emit, lambda: client.update_proxy(str(entry["id"]), {"name": str(name or "").strip(), "value": value, "group_name": pool_name}),
+                  saved, lambda text: self._emit_message(f"Cannot save server proxy: {text}"))
             return
         with db._STORAGE_LOCK:
             if server_enabled():
@@ -759,13 +756,10 @@ class ProxiesBridge(QObject):
             entry = self._server_proxy_entry(pool_name, index, expected_id)
             if not entry or not entry.get("id"):
                 return
-            try:
-                client.delete_proxy(str(entry["id"]))
-            except ServerClientError as exc:
-                self._emit_message(f"Cannot delete server proxy: {exc}")
-                return
-            self._emit_message("Server proxy deleted")
-            self.refresh()
+            def deleted(_) -> None:
+                self._emit_message("Server proxy deleted")
+                self.refresh()
+            later(self.uiCall.emit, lambda: client.delete_proxy(str(entry["id"])), deleted, lambda text: self._emit_message(f"Cannot delete server proxy: {text}"))
             return
         with db._STORAGE_LOCK:
             if server_enabled():

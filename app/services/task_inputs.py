@@ -27,6 +27,18 @@ def input_fields(steps):
     return fields
 
 
+def element_inputs(steps):
+    """Inputs that stand for an element of a page: a person can point at it instead of writing a selector."""
+    return {name for step in steps for name in re.findall(r"\{\{(\w+)\}\}", str(step.get("selector") or ""))}
+
+
+def first_address(steps, values):
+    """The page that the task opens first, with what is filled in; empty while something is missing."""
+    step = next((step for step in steps if step.get("action") in ("goto", "new_tab")), {})
+    address = re.sub(r"\{\{(\w+)\}\}", lambda found: str(values.get(found[1]) or found[0]), str(step.get("url") or step.get("value") or ""))
+    return "" if "{{" in address else address.strip()
+
+
 def validate_inputs(steps, values):
     fields = input_fields(steps)
     if not isinstance(values, dict) or set(values) != {field["name"] for field in fields}:

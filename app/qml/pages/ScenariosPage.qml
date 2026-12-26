@@ -48,6 +48,7 @@ Item {
 
     ConfirmDialog { id: confirmDialog }
     PythonScriptDialog { id: pythonEditor }
+    ElementPickDialog { id: elementPick }
 
     function confirmDeleteStep() {
         var step = scenariosBridge.selectedStep()
@@ -327,17 +328,43 @@ Item {
                             id: fieldRow
                             required property var modelData
                             readonly property bool chooses: modelData.kind === "choice" || modelData.kind === "scenario"
+                            readonly property string pickName: "step:" + scenariosBridge.selectedStepIndex  // an answer for another step is not taken
+                            property string shown: ""
                             objectName: "stepField-" + modelData.key
                             width: details.width; spacing: 7
                             visible: modelData.hiddenBy === "" || modelData.hiddenValues.indexOf(root.stepValues[modelData.hiddenBy]) < 0
                             FormField {
+                                id: stepInput
+                                objectName: "stepInput-" + fieldRow.modelData.key
                                 visible: !fieldRow.chooses && fieldRow.modelData.kind !== "boolean" && fieldRow.modelData.kind !== "multiline"
                                 width: parent.width; label: language.shown(fieldRow.modelData.label, language.current); placeholder: language.shown(fieldRow.modelData.hint, language.current)
                                 text: visible ? String(fieldRow.modelData.value) : ""
-                                onTextChanged: if (visible && text !== String(root.stepValues[fieldRow.modelData.key])) root.setStepValue(fieldRow.modelData.key, text)
+                                onTextChanged: if (visible && text !== String(root.stepValues[fieldRow.modelData.key])) { root.setStepValue(fieldRow.modelData.key, text); fieldRow.shown = "" }
+                            }
+                            PrimaryButton {
+                                objectName: "pickStepElement"
+                                readonly property bool choosing: pickerBridge.busyWith === fieldRow.pickName
+                                visible: fieldRow.modelData.key === "selector"
+                                Layout.preferredHeight: 32; height: 32
+                                secondary: true; icon: choosing ? "" : "globe"; text: choosing ? qsTr("Cancel") : qsTr("Show on the page")
+                                enabled: choosing || pickerBridge.busyWith === "" && scenariosBridge.canManage && scenariosBridge.canRun
+                                onClicked: choosing ? pickerBridge.cancel() : elementPick.ask(fieldRow.pickName, scenariosBridge.stepAddress())
+                            }
+                            Text { visible: fieldRow.shown !== ""; width: parent.width; text: qsTr("Chosen: ") + fieldRow.shown; textFormat: Text.PlainText; color: Theme.success; font.pixelSize: 12; elide: Text.ElideRight }
+                            Connections {
+                                target: pickerBridge
+                                function onPicked(name, selector, text) {
+                                    if (name !== fieldRow.pickName) return
+                                    if (fieldRow.modelData.key === "selector") { stepInput.text = selector; fieldRow.shown = text || selector }
+                                    else if (fieldRow.modelData.key === "selector_type") {
+                                        root.setStepValue("selector_type", "css")
+                                        for (var i = 0; i < fieldRow.modelData.choices.length; ++i) if (fieldRow.modelData.choices[i].value === "css") stepChoice.currentIndex = i
+                                    }
+                                }
                             }
                             Caption { visible: fieldRow.chooses || fieldRow.modelData.kind === "multiline"; text: language.shown(fieldRow.modelData.label, language.current) }
                             PlainComboBox {
+                                id: stepChoice
                                 visible: fieldRow.modelData.kind === "choice"
                                 width: parent.width; model: visible ? fieldRow.modelData.choices : []; textRole: "label"
                                 Accessible.name: fieldRow.modelData.label

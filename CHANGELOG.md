@@ -6,6 +6,19 @@ build attached.
 
 ## Unreleased
 
+## 0.10.19 - 2026-12-27
+
+Point at an element instead of writing a selector.
+
+- **Show on the page.** When a task asks for an element, such as a price to watch, press the button and click the element in the browser. The program
+  finds out how to find it again. It had to be written as a CSS selector. The click does not reach the site. The same
+  button is in the scenario editor, next to the element of a step.
+- **The download of Glint goes on after a lost connection.** It began 200 MB again and gave up after three breaks, so on a weak line it
+  never ended. It waits up to a minute for the connection and says Reconnecting.
+- Installing a scenario from the marketplace, signing out and changing one proxy, group or scenario of a team do not stop the window.
+- **A table from a page written into a .csv file is a table,** with columns, and Excel shows it. It was one line of JSON. Results opened from the
+  list of runs keep Cyrillic letters in Excel, and text of a site is never run there as a formula.
+
 ## 0.10.18 - 2026-12-26
 
 An easier first profile.

@@ -35,6 +35,7 @@ from app.ui.bridge.profiles import ProfilesBridge
 from app.ui.bridge.computer_move import ComputerMoveBridge
 from app.ui.bridge.history import HistoryBridge
 from app.ui.bridge.ip_change import IpChangeBridge
+from app.ui.bridge.picker import PickerBridge
 from app.ui.bridge.proxy_trouble import ProxyTroubleBridge
 from app.ui.bridge.shared_ip import SharedIpBridge
 from app.ui.bridge.two_factor import TwoFactorBridge
@@ -93,6 +94,7 @@ class QmlApplication:
         self.proxies = ProxiesBridge(self.state)
         self.two_factor = TwoFactorBridge(self.state, self.profiles)
         self.shared_ip = self.profiles.shared_ip = SharedIpBridge(self.state, self.profiles)
+        self.picker = PickerBridge(self.state, self.profiles)
         self.proxy_trouble = self.profiles.proxy_trouble = ProxyTroubleBridge(self.state, self.profiles, self.proxies)
         self.typed_paste = TypedPasteBridge(self.state, self.profiles)
         self.app.aboutToQuit.connect(self.typed_paste.shutdown)
@@ -185,6 +187,7 @@ class QmlApplication:
         context.setContextProperty("twoFactorBridge", self.two_factor)
         context.setContextProperty("sharedIpBridge", self.shared_ip)
         context.setContextProperty("proxyTroubleBridge", self.proxy_trouble)
+        context.setContextProperty("pickerBridge", self.picker)
         context.setContextProperty("typedPasteBridge", self.typed_paste)
         context.setContextProperty("BrowserSettingsBridge", self.browser_settings)
         context.setContextProperty("browserSettingsBridge", self.browser_settings)

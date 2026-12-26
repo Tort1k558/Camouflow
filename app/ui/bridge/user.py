@@ -793,14 +793,18 @@ class UserBridge(QObject):
         if self._app_state is not None:
             self._app_state.refreshAll()
 
-    @pyqtSlot()
-    def logout(self) -> None:
+    @staticmethod
+    def _tell_logout(client) -> None:
         try:
-            client = ServerClient()
-            if client.configured:
-                client.logout()
+            client.logout()
         except Exception:
             pass
+
+    @pyqtSlot()
+    def logout(self) -> None:
+        client = ServerClient()
+        if client.configured:  # the server hears of it later; without a connection the window waited for it
+            threading.Thread(target=self._tell_logout, args=(client,), daemon=True, name="logout").start()
         try:
             clear_server_session()
         except Exception as exc:

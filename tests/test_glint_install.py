@@ -18,6 +18,9 @@ def server():
     class Handler(BaseHTTPRequestHandler):
         failures = 0
         body = PAYLOAD
+        break_after = 0  # bytes of one answer, then the connection is closed
+        resumes = True
+        asked = []
 
         def do_GET(self):
             if Handler.failures:
@@ -26,10 +29,15 @@ def server():
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-            self.send_response(200)
-            self.send_header("Content-Length", str(len(Handler.body)))
+            wanted = self.headers.get("Range", "")
+            Handler.asked.append(wanted)
+            start = int(wanted[6:-1]) if wanted and Handler.resumes else 0
+            self.send_response(206 if start else 200)
+            if start:
+                self.send_header("Content-Range", f"bytes {start}-{len(Handler.body) - 1}/{len(Handler.body)}")
+            self.send_header("Content-Length", str(len(Handler.body) - start))
             self.end_headers()
-            self.wfile.write(Handler.body)
+            self.wfile.write(Handler.body[start:start + Handler.break_after] if Handler.break_after else Handler.body[start:])
 
         def log_message(self, *args):
             pass
@@ -44,6 +52,7 @@ def server():
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
     monkeypatch.setattr(glint_install, "DATA_ROOT", tmp_path)
+    monkeypatch.setattr(glint_install, "_pause", lambda seconds: None)
     calls = []
 
     def install_archive(self, archive, digest):
@@ -106,7 +115,7 @@ def test_only_https_is_accepted(workspace):
 def test_temporary_server_errors_are_retried(server, workspace):
     server[1].failures = 2
     assert glint_install.install(release=published(server[0]))
-    server[1].failures = 3
+    server[1].failures = glint_install.ATTEMPTS
     with pytest.raises(OSError, match="Cannot download"):
         glint_install.install(release=published(server[0]))
 
@@ -155,3 +164,21 @@ def test_an_antivirus_reading_the_new_files_only_delays_the_installation(tmp_pat
     assert [path.name for path in tmp_path.iterdir()] == ["payload"] and (folder / "chrome.dll").read_bytes() == b"x"
     with (folder / "chrome.dll").open("rb"), pytest.raises(OSError, match="antivirus"):
         glint_install._wait_until_movable(folder, 0.6)
+
+
+def test_a_broken_download_goes_on(server, workspace, monkeypatch):
+    monkeypatch.setattr(glint_install, "CHUNK", 100_000)
+    server[1].break_after = 250_000
+    stages, seen = [], []
+    result = glint_install.install(lambda done, total: seen.append(done), stages.append, release=published(server[0]))
+    assert result and workspace[1][0][0] == PAYLOAD
+    assert len(server[1].asked) > glint_install.ATTEMPTS and server[1].asked[1].startswith("bytes=") and seen == sorted(seen)
+    assert stages[:2] == ["Downloading", "Reconnecting"]
+
+
+def test_a_server_that_cannot_continue_is_not_asked_for_ever(server, workspace, monkeypatch):
+    monkeypatch.setattr(glint_install, "CHUNK", 100_000)
+    server[1].break_after, server[1].resumes = 250_000, False
+    with pytest.raises(OSError, match="Cannot download"):
+        glint_install.install(release=published(server[0]))
+    assert len(server[1].asked) <= glint_install.ATTEMPTS + 1 and leftovers(workspace[0]) == []

@@ -27,7 +27,7 @@ from app.storage.db import (
 from app.ui.bridge.cloud_permissions import allows, deny_message
 from app.services import step_form
 from app.ui.bridge.models import DictListModel
-from app.ui.bridge.background import BackgroundRead
+from app.ui.bridge.background import BackgroundRead, later
 from app.ui.bridge.scenario_saving import CHANGED, BackgroundSave
 from app.services.server_client import get_server_session
 
@@ -132,7 +132,7 @@ class ScenariosBridge(QObject):
         self._selected_category = "Navigation & interaction"
         self._selected_step_index = -1
         self._run_profile = ""
-        self._market_loading = False
+        self._market_loading = self._installing = False
         self._market_loaded_key = None
         self.marketLoaded.connect(self._finish_market_load)
         self._market_query = ""
@@ -528,8 +528,11 @@ class ScenariosBridge(QObject):
         return isinstance(definition, dict) and isinstance(definition.get("steps"), list)
 
     def _unique_scenario_name(self, base_name: str) -> str:
+        return self._free_name(base_name, {str(s.name or "").lower() for s in self._list_scenarios()})
+
+    @staticmethod
+    def _free_name(base_name: str, existing: set) -> str:
         base = str(base_name or "Scenario").strip() or "Scenario"
-        existing = {str(s.name or "").lower() for s in self._list_scenarios()}
         name = base
         index = 2
         while name.lower() in existing:
@@ -814,17 +817,28 @@ class ScenariosBridge(QObject):
             return
         old = self._selected_name
         if server_enabled():
-            self._team_saves.forget(old)
-            try:
+            unsent = self._team_saves.forget(old)
+
+            def delete() -> None:
                 with self._team_saves.lock:
                     self._delete_scenario(old)
-            except ServerClientError as exc:
-                self._emit_message(f"Cannot delete the scenario: {exc}")
-                return
-            self._server_scenario_ids.pop(old, None)
-            self._scenario_cache = [item for item in self._scenario_cache if item.name != old]
-        else:
-            self._delete_scenario(old)
+
+            def failed(text: str) -> None:
+                if unsent is not None:
+                    self._team_saves.remember(unsent.session, old, unsent.steps, unsent.description)
+                self._emit_message(f"Cannot delete the scenario: {text}")
+            later(self.uiCall.emit, delete, lambda _: self._deleted(old), failed)
+            return
+        self._delete_scenario(old)
+        self._deleted(old)
+
+    def _deleted(self, old: str) -> None:
+        self._server_scenario_ids.pop(old, None)
+        self._scenario_cache = [item for item in self._scenario_cache if item.name != old]
+        if self._selected_name != old:  # another one was opened while the server was answering
+            self.refresh()
+            self._emit_message(f"Scenario {old} deleted")
+            return
         self._selected_name = ""
         self._selected_description = ""
         self._selected_step_index = -1
@@ -1047,32 +1061,37 @@ class ScenariosBridge(QObject):
         if not scenario_id:
             self._emit_message("Select marketplace scenario first")
             return
-        try:
-            scenario = self._public_client().download_market_scenario(scenario_id)
-        except ServerClientError as exc:
-            self._emit_message(f"Install failed: {exc}")
-            return
-        if not self._valid_market_definition(scenario):
-            self._emit_message("Invalid marketplace scenario")
-            return
-        name = self._unique_scenario_name(str(scenario.get("title") or "Scenario"))
-        description = str(scenario.get("description") or "")
-        steps = _deepcopy_steps(self._market_steps(scenario))
-        client = self._server_client()
-        try:
-            if server_enabled() and client:
+        if self._installing:
+            return  # the button was pressed twice
+        self._installing = True
+        self._emit_message("Installing the scenario")
+        client, public = self._server_client() if server_enabled() else None, self._public_client()
+        taken = {str(item.name or "").lower() for item in self._list_scenarios()}
+
+        def work() -> tuple:
+            scenario = public.download_market_scenario(scenario_id)
+            if not self._valid_market_definition(scenario):
+                raise ValueError("Invalid marketplace scenario")
+            name = self._free_name(str(scenario.get("title") or "Scenario"), taken)
+            steps, description = _deepcopy_steps(self._market_steps(scenario)), str(scenario.get("description") or "")
+            if client:
                 client.create_scenario({"name": name, "description": description, "definition": {"steps": steps}})
             else:
                 init_db()
                 db_save_scenario(name, steps, description)
-        except ServerClientError as exc:
-            self._emit_message(f"Install failed: {exc}")
-            return
-        self._selected_name = name
-        self.refresh()
-        self.selectScenario(name)
-        self.refreshMarket()
-        self._emit_message(f"Installed scenario: {name}")
+            return name, steps, description
+
+        def installed(result: tuple) -> None:
+            self._installing = False
+            self._set_selected(Scenario(*result))
+            self.refresh()
+            self.refreshMarket()
+            self._emit_message(f"Installed scenario: {result[0]}")
+
+        def failed(text: str) -> None:
+            self._installing = False
+            self._emit_message(f"Install failed: {text}")
+        later(self.uiCall.emit, work, installed, failed)
 
     @pyqtSlot(str, str, str, str)
     def publishSelectedToMarket(self, title: str, description: str, category: str, tags: str) -> None:  # noqa: N802
@@ -1096,13 +1115,10 @@ class ScenariosBridge(QObject):
             "source_scenario_id": self._server_scenario_ids.get(self._selected_name) or None,
             "definition": {"steps": _deepcopy_steps(self._current_steps)},
         }
-        try:
-            client.publish_market_scenario(payload)
-        except ServerClientError as exc:
-            self._emit_message(f"Publish failed: {exc}")
-            return
-        self.refreshMarket()
-        self._emit_message(f"Published to marketplace: {payload['title']}")
+        def published(_) -> None:
+            self.refreshMarket()
+            self._emit_message(f"Published to marketplace: {payload['title']}")
+        later(self.uiCall.emit, lambda: client.publish_market_scenario(payload), published, lambda text: self._emit_message(f"Publish failed: {text}"))
 
     @pyqtSlot(str, result="QVariant")
     def selectedValue(self, key: str) -> Any:  # noqa: N802
@@ -1121,6 +1137,15 @@ class ScenariosBridge(QObject):
     @pyqtProperty("QVariantList", notify=stepDraftChanged)
     def stepForm(self) -> list:  # noqa: N802
         return step_form.describe(self._step_draft)
+
+    @pyqtSlot(result=str)
+    def stepAddress(self) -> str:  # noqa: N802
+        """The page where the selected step most likely works: the last address opened before it."""
+        for step in reversed(self._current_steps[:max(0, self._selected_step_index)]):
+            address = str(step.get("url") or step.get("value") or "") if step.get("action") in ("goto", "new_tab") else ""
+            if address and "{{" not in address:
+                return address
+        return ""
 
     @pyqtProperty(str, notify=stepDraftChanged)
     def stepAction(self) -> str:  # noqa: N802

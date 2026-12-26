@@ -1,6 +1,7 @@
 """Single-flight background reads with GUI-thread delivery."""
 
 import threading
+from typing import Any, Callable
 
 from PyQt6 import sip
 from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
@@ -57,3 +58,23 @@ class BackgroundRead(QObject):
                 self._apply(result)
         if pending is not None:
             self.submit(pending)
+
+
+def later(ui: Callable[[Callable[[], None]], None], work: Callable[[], Any], then: Callable[[Any], None], failed: Callable[[str], None]) -> None:
+    """Ask the server without stopping the window. `then` and `failed` run on the thread of the window; `ui` brings them there."""
+    def worker() -> None:
+        try:
+            result = work()
+        except Exception as error:
+            text = str(error) or type(error).__name__
+            _bring(ui, lambda: failed(text))
+        else:
+            _bring(ui, lambda: then(result))
+    threading.Thread(target=worker, daemon=True, name="window-later").start()
+
+
+def _bring(ui: Callable[[Callable[[], None]], None], call: Callable[[], None]) -> None:
+    try:
+        ui(call)
+    except RuntimeError:
+        pass  # the program is gone

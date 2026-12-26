@@ -23,7 +23,8 @@ from urllib.parse import urlsplit
 from app.storage.db import DATA_ROOT
 
 CHUNK = 1024 * 1024
-ATTEMPTS = 3
+ATTEMPTS = 6  # breaks in a row, about a minute
+_pause = time.sleep
 NOT_INSTALLED = "Glint is not installed. Open Browser engines, choose Glint and press Install."
 ALREADY = "Glint is already being installed"
 _LOCK = threading.Lock()
@@ -115,25 +116,60 @@ def resolve_executable(settings: dict) -> Path:
 
 
 def _download(release: GlintRelease, target: Path, progress: Callable[[int, int], None], cancelled: Callable[[], bool]) -> None:
+    """Continues the part that is already in `target`: 200 MB from the beginning after every break never ended on a weak line."""
     import httpx
 
     address = urlsplit(release.url)
     if address.scheme != "https" and address.hostname != "127.0.0.1":
         raise ValueError("The Glint package must be downloaded over HTTPS")
-    digest, received = hashlib.sha256(), 0
-    with httpx.stream("GET", release.url, follow_redirects=True, timeout=httpx.Timeout(30, read=60)) as response, target.open("wb") as output:
-        response.raise_for_status()
-        for chunk in response.iter_bytes(CHUNK):
+    received = target.stat().st_size if target.exists() else 0
+    headers = {"Accept-Encoding": "identity", **({"Range": f"bytes={received}-"} if 0 < received < release.size else {})}
+    if received != release.size:
+        with httpx.stream("GET", release.url, headers=headers, follow_redirects=True, timeout=httpx.Timeout(30, read=60)) as response:
+            response.raise_for_status()
+            if response.status_code != 206 or not response.headers.get("Content-Range", "").startswith(f"bytes {received}-"):
+                received = 0
+            offered = response.headers.get("Content-Range", "").rpartition("/")[2] if received else response.headers.get("Content-Length", "")
+            if offered.isdigit() and int(offered) != release.size:
+                raise ValueError("The downloaded package differs from the published one")
+            with target.open("r+b" if target.exists() else "wb") as output:
+                output.seek(received)
+                output.truncate()
+                for chunk in response.iter_bytes(CHUNK):
+                    if cancelled():
+                        raise Cancelled("Installation cancelled")
+                    received += len(chunk)
+                    if received > release.size:
+                        raise ValueError("The downloaded package is larger than published")
+                    output.write(chunk)
+                    progress(received, release.size)
+        if received < release.size:
+            raise httpx.RemoteProtocolError("The connection was closed early")
+    with target.open("rb") as package:
+        if hashlib.file_digest(package, "sha256").hexdigest() != release.sha256:
+            raise ValueError("The downloaded package differs from the published one")
+
+
+def _download_patiently(release: GlintRelease, target: Path, progress: Callable[[int, int], None], stage: Callable[[str], None], cancelled: Callable[[], bool]) -> None:
+    """Gives up after several breaks in a row without anything new, not after several breaks."""
+    import httpx
+
+    most = failures = 0
+    while True:
+        try:
+            stage("Reconnecting" if failures else "Downloading")
+            _download(release, target, progress, cancelled)
+            return
+        except (httpx.TransportError, httpx.HTTPStatusError) as error:
+            have = target.stat().st_size if target.exists() else 0
+            failures = 1 if have > most else failures + 1
+            most = max(most, have)
+            if failures >= ATTEMPTS:
+                raise OSError(f"Cannot download Glint: {type(error).__name__}") from error
+        for _ in range(2 ** failures * 4):
             if cancelled():
                 raise Cancelled("Installation cancelled")
-            received += len(chunk)
-            if received > release.size:
-                raise ValueError("The downloaded package is larger than published")
-            digest.update(chunk)
-            output.write(chunk)
-            progress(received, release.size)
-    if received != release.size or digest.hexdigest() != release.sha256:
-        raise ValueError("The downloaded package differs from the published one")
+            _pause(0.25)
 
 
 def _wait_until_movable(folder: Path, seconds: float = MOVE_SECONDS) -> None:
@@ -185,8 +221,6 @@ def _remove_unused(root: Path) -> None:
 def install(progress: Callable[[int, int], None] = lambda done, total: None, stage: Callable[[str], None] = lambda text: None,
             cancelled: Callable[[], bool] = lambda: False, release: Optional[GlintRelease] = None) -> dict:
     """Download, verify, try to start and activate the published browser."""
-    import httpx
-
     from .native.distribution import NativeBinaryStore
 
     release = release or RELEASE
@@ -205,14 +239,7 @@ def install(progress: Callable[[int, int], None] = lambda done, total: None, sta
         os.close(handle)
         package = Path(name)
         try:
-            for attempt in range(1, ATTEMPTS + 1):
-                try:
-                    stage("Downloading")
-                    _download(release, package, progress, cancelled)
-                    break
-                except (httpx.TransportError, httpx.HTTPStatusError) as error:
-                    if attempt == ATTEMPTS:
-                        raise OSError(f"Cannot download Glint: {type(error).__name__}") from error
+            _download_patiently(release, package, progress, stage, cancelled)
             stage("Checking and unpacking")
             store = _patient_store(NativeBinaryStore, root)
             metadata = store.install_archive(package, release.sha256)

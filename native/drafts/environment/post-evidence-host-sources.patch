@@ -1966,7 +1966,11 @@ diff --git a/app/services/server_client.py b/app/services/server_client.py
 diff --git a/app/services/steps/data.py b/app/services/steps/data.py
 --- a/app/services/steps/data.py
 +++ b/app/services/steps/data.py
-@@ -9,6 +9,20 @@ from app.storage.db import OUTPUTS_DIR, db_update_account
+@@ -6,9 +6,28 @@ from typing import Dict, Optional, Tuple
+ 
+ from app.storage.db import OUTPUTS_DIR, db_update_account
+ 
++from . import tables
  from .base import StepResult
  
  
@@ -1978,8 +1982,12 @@ diff --git a/app/services/steps/data.py b/app/services/steps/data.py
 +    try:
 +        copy = Path(directory) / "results" / name
 +        copy.parent.mkdir(parents=True, exist_ok=True)
++        fresh, rows = not copy.exists(), tables.rows_of(name.name, payload)
++        if rows is not None:
++            payload = tables.as_lines(name.name, rows, None if fresh else copy)
 +        with copy.open("a", encoding="utf-8", newline="") as stream:
-+            stream.write(payload + "\n")
++            # The person opens this one; the file in outputs has no mark, because programs read it.
++            stream.write((tables.MARK if fresh and copy.suffix.lower() in tables.SPREADSHEETS else "") + payload + "\n")
 +    except OSError as exc:
 +        run.logger.warning("The result of this run was not kept separately: %s", type(exc).__name__)
 +
@@ -1987,15 +1995,27 @@ diff --git a/app/services/steps/data.py b/app/services/steps/data.py
  class DataSteps:
      async def _action_log(self, step: Dict) -> StepResult:
          message = self._apply_template(step.get("value") or step.get("message") or step.get("text") or "")
-@@ -234,6 +248,7 @@ class DataSteps:
+@@ -211,7 +230,10 @@ class DataSteps:
+         except Exception as exc:
+             return StepResult.stop(f"Cannot create folder for file {file_path}: {exc}")
+ 
+-        payload = str(content or "")
++        original = payload = str(content or "")
++        rows = tables.rows_of(file_path.name, payload)
++        if rows is not None:
++            payload = tables.as_lines(file_path.name, rows, file_path if file_path.exists() else None)
+         try:
+             if file_path.exists():
+                 prefix = ""
+@@ -234,6 +256,7 @@ class DataSteps:
          except Exception as exc:
              return StepResult.stop(f"Failed to write file {file_path}: {exc}")
  
-+        keep_run_result(self, file_path.relative_to(output_directory), payload)
++        keep_run_result(self, file_path.relative_to(output_directory), original)
          return StepResult.next()
  
      async def _action_set_var(self, step: Dict) -> StepResult:
-@@ -358,10 +373,10 @@ class DataSteps:
+@@ -358,10 +381,10 @@ class DataSteps:
                  flags = 0 if case_sensitive else re.IGNORECASE
                  result = re.search(str(right or ""), str(left or ""), flags) is not None
              elif op in {"gt", ">", "gte", ">=", "lt", "<", "lte", "<="}:
@@ -2010,7 +2030,7 @@ diff --git a/app/services/steps/data.py b/app/services/steps/data.py
                  if op in {"gt", ">"}:
                      result = a_num > b_num
                  elif op in {"gte", ">="}:
-@@ -404,8 +419,17 @@ class DataSteps:
+@@ -404,8 +427,17 @@ class DataSteps:
              content = json.dumps(await extract_table(element), ensure_ascii=False)
          elif step.get("exclude_editable"):
              content = await element.evaluate("el => { if (el.matches('input,textarea,[contenteditable]')) throw new Error('Editable extraction is forbidden'); const copy = el.cloneNode(true); copy.querySelectorAll('input,textarea,[contenteditable],script,style').forEach(e => e.remove()); return (copy.textContent || '').trim(); }")
@@ -2099,7 +2119,26 @@ diff --git a/app/services/steps/interaction.py b/app/services/steps/interaction.
 diff --git a/app/services/task_inputs.py b/app/services/task_inputs.py
 --- a/app/services/task_inputs.py
 +++ b/app/services/task_inputs.py
-@@ -101,7 +101,7 @@ def recording_candidates(steps):
+@@ -27,6 +27,18 @@ def input_fields(steps):
+     return fields
+ 
+ 
++def element_inputs(steps):
++    """Inputs that stand for an element of a page: a person can point at it instead of writing a selector."""
++    return {name for step in steps for name in re.findall(r"\{\{(\w+)\}\}", str(step.get("selector") or ""))}
++
++
++def first_address(steps, values):
++    """The page that the task opens first, with what is filled in; empty while something is missing."""
++    step = next((step for step in steps if step.get("action") in ("goto", "new_tab")), {})
++    address = re.sub(r"\{\{(\w+)\}\}", lambda found: str(values.get(found[1]) or found[0]), str(step.get("url") or step.get("value") or ""))
++    return "" if "{{" in address else address.strip()
++
++
+ def validate_inputs(steps, values):
+     fields = input_fields(steps)
+     if not isinstance(values, dict) or set(values) != {field["name"] for field in fields}:
+@@ -101,7 +113,7 @@ def recording_candidates(steps):
              continue
          seen.add(value)
          label = step.get("field_label") or {"goto": "Website URL", "type": "Text field", "select_option": "Selection"}[action]
@@ -2454,6 +2493,41 @@ diff --git a/app/ui/bridge/ai.py b/app/ui/bridge/ai.py
  def _event_status(event, rows):
      kind = event.get("type", "")
      step = event.get("step") or 0
+diff --git a/app/ui/bridge/background.py b/app/ui/bridge/background.py
+--- a/app/ui/bridge/background.py
++++ b/app/ui/bridge/background.py
+@@ -1,6 +1,7 @@
+ """Single-flight background reads with GUI-thread delivery."""
+ 
+ import threading
++from typing import Any, Callable
+ 
+ from PyQt6 import sip
+ from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+@@ -57,3 +58,23 @@ class BackgroundRead(QObject):
+                 self._apply(result)
+         if pending is not None:
+             self.submit(pending)
++
++
++def later(ui: Callable[[Callable[[], None]], None], work: Callable[[], Any], then: Callable[[Any], None], failed: Callable[[str], None]) -> None:
++    """Ask the server without stopping the window. `then` and `failed` run on the thread of the window; `ui` brings them there."""
++    def worker() -> None:
++        try:
++            result = work()
++        except Exception as error:
++            text = str(error) or type(error).__name__
++            _bring(ui, lambda: failed(text))
++        else:
++            _bring(ui, lambda: then(result))
++    threading.Thread(target=worker, daemon=True, name="window-later").start()
++
++
++def _bring(ui: Callable[[Callable[[], None]], None], call: Callable[[], None]) -> None:
++    try:
++        ui(call)
++    except RuntimeError:
++        pass  # the program is gone
 diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
 --- a/app/ui/bridge/dashboard.py
 +++ b/app/ui/bridge/dashboard.py
@@ -4215,6 +4289,15 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
  from app.core.proxy_utils import proxy_display_address
  from app.services.proxy_policy import is_proxy_quarantined
  from app.services.server_client import (
+@@ -20,7 +21,7 @@ from app.services.server_client import (
+ )
+ from app.storage import db
+ from app.storage.db import db_get_setting, db_set_setting
+-from app.ui.bridge.background import BackgroundRead
++from app.ui.bridge.background import BackgroundRead, later
+ from app.ui.bridge.cloud_permissions import allows, deny_message
+ from app.ui.bridge.models import DictListModel
+ 
 @@ -46,7 +47,7 @@ class ProxiesBridge(QObject):
          super().__init__(parent)
          self.uiCall.connect(self._invoke_ui)
@@ -4283,7 +4366,42 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
                      "accent": "#3f714a" if status == "Active" else "#94671c" if status in {"Checking", "Quarantined"} else "#b33d47" if status == "Failed" else "#737e6b",
                      "index": pool_index,
                      "selected": (pool_name, pool_index) in self._selected,
-@@ -509,16 +539,9 @@ class ProxiesBridge(QObject):
+@@ -461,12 +491,12 @@ class ProxiesBridge(QObject):
+         if not info or not info.get("id"):
+             self._emit_message("Select an owned pool first")
+             return
+-        try:
+-            client.request("POST", f"/api/v1/teams/{client.session.team_id}/pools/{info['id']}/shares", {"team_slug": str(team_slug or "").strip(), "permission": str(permission or "attach")})
++        def shared(_) -> None:
+             self._emit_message(f'Pool "{pool_name}" shared with {team_slug} ({permission})')
+             self.refresh()
+-        except ServerClientError as exc:
+-            self._emit_message(f"Share failed: {exc}")
++        later(self.uiCall.emit, lambda: client.request("POST", f"/api/v1/teams/{client.session.team_id}/pools/{info['id']}/shares",
++                                                       {"team_slug": str(team_slug or "").strip(), "permission": str(permission or "attach")}),
++              shared, lambda text: self._emit_message(f"Share failed: {text}"))
+ 
+     @pyqtSlot(str)
+     def createPool(self, name: str) -> None:  # noqa: N802
+@@ -478,13 +508,12 @@ class ProxiesBridge(QObject):
+             return
+         client = self._server_client()
+         if server_enabled() and client:
+-            try:
+-                client.request("POST", f"/api/v1/teams/{client.session.team_id}/pools", {"name": name, "type": "proxy"})
++            def created(_) -> None:
+                 self._selected_pool = name
+                 self._emit_message(f"Server pool {name} created")
+-            except ServerClientError as exc:
+-                self._emit_message(f"Pool create failed: {exc}")
+-            self.refresh()
++                self.refresh()
++            later(self.uiCall.emit, lambda: client.request("POST", f"/api/v1/teams/{client.session.team_id}/pools", {"name": name, "type": "proxy"}),
++                  created, lambda text: self._emit_message(f"Pool create failed: {text}"))
+             return
+         pools = self._load()
+         if name in pools:
+@@ -509,16 +538,9 @@ class ProxiesBridge(QObject):
              return
          client = self._server_client()
          if server_enabled() and client:
@@ -4302,7 +4420,7 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
              return
          pools = self._load()
          if old_name not in pools:
-@@ -543,16 +566,8 @@ class ProxiesBridge(QObject):
+@@ -543,16 +565,8 @@ class ProxiesBridge(QObject):
              return
          client = self._server_client()
          if server_enabled() and client:
@@ -4320,7 +4438,7 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
              return
          pools = self._load()
          if name not in pools:
-@@ -576,20 +591,21 @@ class ProxiesBridge(QObject):
+@@ -576,20 +590,21 @@ class ProxiesBridge(QObject):
              pool_name = self._selected_pool or "Default"
              pool_info = self._server_pools.get(pool_name, {})
              pool_id = pool_info.get("id") if pool_info.get("source") in {"owned", "global", "shared"} and pool_info.get("permission", "attach") == "attach" else None
@@ -4355,7 +4473,44 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
              return
          pools = self._load()
          pool_name = self._selected_pool or "Default"
-@@ -781,7 +797,22 @@ class ProxiesBridge(QObject):
+@@ -689,13 +704,11 @@ class ProxiesBridge(QObject):
+             if not entry or not entry.get("id"):
+                 self._emit_message("Proxy not found")
+                 return
+-            try:
+-                client.update_proxy(str(entry["id"]), {"name": str(name or "").strip(), "value": value, "group_name": pool_name})
+-            except ServerClientError as exc:
+-                self._emit_message(f"Cannot save server proxy: {exc}")
+-                return
+-            self._emit_message("Server proxy saved")
+-            self.refresh()
++            def saved(_) -> None:
++                self._emit_message("Server proxy saved")
++                self.refresh()
++            later(self.uiCall.emit, lambda: client.update_proxy(str(entry["id"]), {"name": str(name or "").strip(), "value": value, "group_name": pool_name}),
++                  saved, lambda text: self._emit_message(f"Cannot save server proxy: {text}"))
+             return
+         with db._STORAGE_LOCK:
+             if server_enabled():
+@@ -743,13 +756,10 @@ class ProxiesBridge(QObject):
+             entry = self._server_proxy_entry(pool_name, index, expected_id)
+             if not entry or not entry.get("id"):
+                 return
+-            try:
+-                client.delete_proxy(str(entry["id"]))
+-            except ServerClientError as exc:
+-                self._emit_message(f"Cannot delete server proxy: {exc}")
+-                return
+-            self._emit_message("Server proxy deleted")
+-            self.refresh()
++            def deleted(_) -> None:
++                self._emit_message("Server proxy deleted")
++                self.refresh()
++            later(self.uiCall.emit, lambda: client.delete_proxy(str(entry["id"])), deleted, lambda text: self._emit_message(f"Cannot delete server proxy: {text}"))
+             return
+         with db._STORAGE_LOCK:
+             if server_enabled():
+@@ -781,7 +791,22 @@ class ProxiesBridge(QObject):
              self._selected.add(key)
          else:
              self._selected.discard(key)
@@ -4379,7 +4534,7 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
  
      @pyqtSlot()
      def clearSelection(self) -> None:  # noqa: N802
-@@ -797,18 +828,8 @@ class ProxiesBridge(QObject):
+@@ -797,18 +822,8 @@ class ProxiesBridge(QObject):
              return
          client = self._server_client()
          if server_enabled() and client:
@@ -4400,7 +4555,7 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
              return
          released = 0
          assigned_names: set[str] = set()
-@@ -854,18 +875,7 @@ class ProxiesBridge(QObject):
+@@ -854,18 +869,7 @@ class ProxiesBridge(QObject):
              return
          client = self._server_client()
          if server_enabled() and client:
@@ -4420,7 +4575,7 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
              return
          removed = 0
          with db._STORAGE_LOCK:
-@@ -884,6 +894,94 @@ class ProxiesBridge(QObject):
+@@ -884,6 +888,94 @@ class ProxiesBridge(QObject):
          self.refresh()
  
  
@@ -4515,7 +4670,7 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
      @pyqtSlot(str, int)
      def checkProxy(self, pool_name: str, index: int) -> None:  # noqa: N802
          if not self._ensure_allowed("operator"):
-@@ -896,12 +994,12 @@ class ProxiesBridge(QObject):
+@@ -896,12 +988,12 @@ class ProxiesBridge(QObject):
              if not entry or not entry.get("id"):
                  self._emit_message("Proxy not found")
                  return
@@ -4531,7 +4686,7 @@ diff --git a/app/ui/bridge/proxies.py b/app/ui/bridge/proxies.py
                  except Exception as exc:
                      self._emit_message(f"Server proxy check failed: {exc}")
                  finally:
-@@ -955,52 +1053,68 @@ class ProxiesBridge(QObject):
+@@ -955,52 +1047,68 @@ class ProxiesBridge(QObject):
              if not entries:
                  self._emit_message("No server proxies to check")
                  return
@@ -4827,7 +4982,8 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  from app.ui.bridge.cloud_permissions import allows, deny_message
 +from app.services import step_form
  from app.ui.bridge.models import DictListModel
- from app.ui.bridge.background import BackgroundRead
+-from app.ui.bridge.background import BackgroundRead
++from app.ui.bridge.background import BackgroundRead, later
 +from app.ui.bridge.scenario_saving import CHANGED, BackgroundSave
  from app.services.server_client import get_server_session
  
@@ -4874,7 +5030,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          ], parent=self)
          self._categories_model = DictListModel(["name", "count", "selected"], parent=self)
          self._templates_model = DictListModel(["title", "subtitle", "action", "category"], parent=self)
-@@ -116,10 +124,12 @@ class ScenariosBridge(QObject):
+@@ -116,13 +124,15 @@ class ScenariosBridge(QObject):
          self._scenario_cache = []
          self._scenario_cache_session = None
          self._read = BackgroundRead(self, self._apply_refresh, self._emit_message)
@@ -4887,7 +5043,11 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
 +        self._selected_category = "Navigation & interaction"
          self._selected_step_index = -1
          self._run_profile = ""
-         self._market_loading = False
+-        self._market_loading = False
++        self._market_loading = self._installing = False
+         self._market_loaded_key = None
+         self.marketLoaded.connect(self._finish_market_load)
+         self._market_query = ""
 @@ -246,6 +256,22 @@ class ScenariosBridge(QObject):
          base = f"{self.selectedMarketCategory} · {steps} steps · {downloads} downloads"
          return f"{base} · {tags}" if tags else base
@@ -4996,7 +5156,20 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
      def _refresh_runs(self) -> None:
          client = self._server_client()
          if not (server_enabled() and client):
-@@ -499,6 +554,7 @@ class ScenariosBridge(QObject):
+@@ -473,8 +528,11 @@ class ScenariosBridge(QObject):
+         return isinstance(definition, dict) and isinstance(definition.get("steps"), list)
+ 
+     def _unique_scenario_name(self, base_name: str) -> str:
++        return self._free_name(base_name, {str(s.name or "").lower() for s in self._list_scenarios()})
++
++    @staticmethod
++    def _free_name(base_name: str, existing: set) -> str:
+         base = str(base_name or "Scenario").strip() or "Scenario"
+-        existing = {str(s.name or "").lower() for s in self._list_scenarios()}
+         name = base
+         index = 2
+         while name.lower() in existing:
+@@ -499,6 +557,7 @@ class ScenariosBridge(QObject):
  
      def _set_selected(self, scenario: Scenario) -> None:
          self._selected_name = scenario.name
@@ -5004,7 +5177,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          self._selected_description = scenario.description or ""
          self._current_steps = _deepcopy_steps(scenario.steps or [])
          self._ensure_start_step()
-@@ -539,9 +595,7 @@ class ScenariosBridge(QObject):
+@@ -539,9 +598,7 @@ class ScenariosBridge(QObject):
          rows = []
          for index, step in enumerate(self._current_steps):
              action = str(step.get("action") or "start")
@@ -5015,7 +5188,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
              rows.append({
                  "row": index,
                  "index": index + 1,
-@@ -551,6 +605,7 @@ class ScenariosBridge(QObject):
+@@ -551,6 +608,7 @@ class ScenariosBridge(QObject):
                  "tag": str(step.get("tag") or ""),
                  "nextOk": str(step.get("next_success_step") or ""),
                  "nextErr": str(step.get("next_error_step") or ""),
@@ -5023,7 +5196,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
                  "x": x,
                  "y": y,
                  "accent": "#3f714a" if index == 0 else "#b33d47" if self._is_error_target(index) else "#4c682b",
-@@ -559,6 +614,32 @@ class ScenariosBridge(QObject):
+@@ -559,6 +617,32 @@ class ScenariosBridge(QObject):
          self._steps_model.set_rows(rows)
          self.selectedStepChanged.emit()
  
@@ -5056,7 +5229,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
      @staticmethod
      def _float_or(value: Any, default: float) -> float:
          try:
-@@ -575,6 +656,13 @@ class ScenariosBridge(QObject):
+@@ -575,6 +659,13 @@ class ScenariosBridge(QObject):
          return ACTION_LABELS.get(action, str(step.get("label") or step.get("description") or action.replace("_", " ").title() or f"Step {index + 1}"))
  
      def _subtitle_for_step(self, step: Dict[str, Any]) -> str:
@@ -5070,7 +5243,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          for key in ("url", "value", "selector", "text", "message", "name", "to_var", "scenario", "pattern"):
              value = step.get(key)
              if value not in (None, ""):
-@@ -597,7 +685,8 @@ class ScenariosBridge(QObject):
+@@ -597,7 +688,8 @@ class ScenariosBridge(QObject):
          self._ensure_step_tags()
          self._save_scenario(self._selected_name, self._current_steps, self._selected_description)
          self._rebuild_steps_model()
@@ -5080,7 +5253,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtSlot(str)
      def setCategory(self, name: str) -> None:  # noqa: N802
-@@ -643,23 +732,27 @@ class ScenariosBridge(QObject):
+@@ -643,23 +735,27 @@ class ScenariosBridge(QObject):
          self._ensure_step_tags()
          steps = _deepcopy_steps(self._current_steps)
          session = get_server_session()
@@ -5120,7 +5293,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
                  else:
                      from app.storage import db
                      with db._STORAGE_LOCK:
-@@ -675,9 +768,15 @@ class ScenariosBridge(QObject):
+@@ -675,9 +771,15 @@ class ScenariosBridge(QObject):
                  self._saving = False
                  self.modelChanged.emit()
                  if error:
@@ -5136,27 +5309,37 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
                      self._set_selected(Scenario(target, steps, description))
                      if scenario_id:
                          self._server_scenario_ids.pop(old, None)
-@@ -714,7 +813,18 @@ class ScenariosBridge(QObject):
+@@ -714,7 +816,29 @@ class ScenariosBridge(QObject):
          if not self._selected_name:
              return
          old = self._selected_name
--        self._delete_scenario(old)
 +        if server_enabled():
-+            self._team_saves.forget(old)
-+            try:
++            unsent = self._team_saves.forget(old)
++
++            def delete() -> None:
 +                with self._team_saves.lock:
 +                    self._delete_scenario(old)
-+            except ServerClientError as exc:
-+                self._emit_message(f"Cannot delete the scenario: {exc}")
-+                return
-+            self._server_scenario_ids.pop(old, None)
-+            self._scenario_cache = [item for item in self._scenario_cache if item.name != old]
-+        else:
-+            self._delete_scenario(old)
++
++            def failed(text: str) -> None:
++                if unsent is not None:
++                    self._team_saves.remember(unsent.session, old, unsent.steps, unsent.description)
++                self._emit_message(f"Cannot delete the scenario: {text}")
++            later(self.uiCall.emit, delete, lambda _: self._deleted(old), failed)
++            return
+         self._delete_scenario(old)
++        self._deleted(old)
++
++    def _deleted(self, old: str) -> None:
++        self._server_scenario_ids.pop(old, None)
++        self._scenario_cache = [item for item in self._scenario_cache if item.name != old]
++        if self._selected_name != old:  # another one was opened while the server was answering
++            self.refresh()
++            self._emit_message(f"Scenario {old} deleted")
++            return
          self._selected_name = ""
          self._selected_description = ""
          self._selected_step_index = -1
-@@ -793,6 +903,8 @@ class ScenariosBridge(QObject):
+@@ -793,6 +917,8 @@ class ScenariosBridge(QObject):
              return
          row = int(row)
          if 0 <= row < len(self._current_steps):
@@ -5165,7 +5348,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
              self._current_steps[row]["_pos"] = {"x": round(float(x), 2), "y": round(float(y), 2)}
              self._save_current()
  
-@@ -863,7 +975,11 @@ class ScenariosBridge(QObject):
+@@ -863,7 +989,11 @@ class ScenariosBridge(QObject):
          def load() -> None:
              rows, error = [], ""
              try:
@@ -5178,7 +5361,85 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
              except Exception as exc:
                  error = str(exc)
              self.marketLoaded.emit(key, rows, error)
-@@ -997,91 +1113,103 @@ class ScenariosBridge(QObject):
+@@ -931,32 +1061,37 @@ class ScenariosBridge(QObject):
+         if not scenario_id:
+             self._emit_message("Select marketplace scenario first")
+             return
+-        try:
+-            scenario = self._public_client().download_market_scenario(scenario_id)
+-        except ServerClientError as exc:
+-            self._emit_message(f"Install failed: {exc}")
+-            return
+-        if not self._valid_market_definition(scenario):
+-            self._emit_message("Invalid marketplace scenario")
+-            return
+-        name = self._unique_scenario_name(str(scenario.get("title") or "Scenario"))
+-        description = str(scenario.get("description") or "")
+-        steps = _deepcopy_steps(self._market_steps(scenario))
+-        client = self._server_client()
+-        try:
+-            if server_enabled() and client:
++        if self._installing:
++            return  # the button was pressed twice
++        self._installing = True
++        self._emit_message("Installing the scenario")
++        client, public = self._server_client() if server_enabled() else None, self._public_client()
++        taken = {str(item.name or "").lower() for item in self._list_scenarios()}
++
++        def work() -> tuple:
++            scenario = public.download_market_scenario(scenario_id)
++            if not self._valid_market_definition(scenario):
++                raise ValueError("Invalid marketplace scenario")
++            name = self._free_name(str(scenario.get("title") or "Scenario"), taken)
++            steps, description = _deepcopy_steps(self._market_steps(scenario)), str(scenario.get("description") or "")
++            if client:
+                 client.create_scenario({"name": name, "description": description, "definition": {"steps": steps}})
+             else:
+                 init_db()
+                 db_save_scenario(name, steps, description)
+-        except ServerClientError as exc:
+-            self._emit_message(f"Install failed: {exc}")
+-            return
+-        self._selected_name = name
+-        self.refresh()
+-        self.selectScenario(name)
+-        self.refreshMarket()
+-        self._emit_message(f"Installed scenario: {name}")
++            return name, steps, description
++
++        def installed(result: tuple) -> None:
++            self._installing = False
++            self._set_selected(Scenario(*result))
++            self.refresh()
++            self.refreshMarket()
++            self._emit_message(f"Installed scenario: {result[0]}")
++
++        def failed(text: str) -> None:
++            self._installing = False
++            self._emit_message(f"Install failed: {text}")
++        later(self.uiCall.emit, work, installed, failed)
+ 
+     @pyqtSlot(str, str, str, str)
+     def publishSelectedToMarket(self, title: str, description: str, category: str, tags: str) -> None:  # noqa: N802
+@@ -980,13 +1115,10 @@ class ScenariosBridge(QObject):
+             "source_scenario_id": self._server_scenario_ids.get(self._selected_name) or None,
+             "definition": {"steps": _deepcopy_steps(self._current_steps)},
+         }
+-        try:
+-            client.publish_market_scenario(payload)
+-        except ServerClientError as exc:
+-            self._emit_message(f"Publish failed: {exc}")
+-            return
+-        self.refreshMarket()
+-        self._emit_message(f"Published to marketplace: {payload['title']}")
++        def published(_) -> None:
++            self.refreshMarket()
++            self._emit_message(f"Published to marketplace: {payload['title']}")
++        later(self.uiCall.emit, lambda: client.publish_market_scenario(payload), published, lambda text: self._emit_message(f"Publish failed: {text}"))
+ 
+     @pyqtSlot(str, result="QVariant")
+     def selectedValue(self, key: str) -> Any:  # noqa: N802
+@@ -997,91 +1129,112 @@ class ScenariosBridge(QObject):
      def selectedStep(self) -> Dict[str, Any]:  # noqa: N802
          return dict(self._selected_step() or {})
  
@@ -5209,6 +5470,15 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
 +    @pyqtProperty("QVariantList", notify=stepDraftChanged)
 +    def stepForm(self) -> list:  # noqa: N802
 +        return step_form.describe(self._step_draft)
++
++    @pyqtSlot(result=str)
++    def stepAddress(self) -> str:  # noqa: N802
++        """The page where the selected step most likely works: the last address opened before it."""
++        for step in reversed(self._current_steps[:max(0, self._selected_step_index)]):
++            address = str(step.get("url") or step.get("value") or "") if step.get("action") in ("goto", "new_tab") else ""
++            if address and "{{" not in address:
++                return address
++        return ""
 +
 +    @pyqtProperty(str, notify=stepDraftChanged)
 +    def stepAction(self) -> str:  # noqa: N802
@@ -5363,7 +5633,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtSlot(QQuickTextDocument)
      def highlightPython(self, document):
-@@ -1168,6 +1296,8 @@ class ScenariosBridge(QObject):
+@@ -1168,6 +1321,8 @@ class ScenariosBridge(QObject):
              return {"action": action, "selector": "button", "selector_type": "css"}
          if action == "type":
              return {"action": action, "selector": "input", "selector_type": "css", "text": "text", "value": "text", "clear": True}
@@ -5478,7 +5748,30 @@ diff --git a/app/ui/bridge/settings.py b/app/ui/bridge/settings.py
 diff --git a/app/ui/bridge/tasks.py b/app/ui/bridge/tasks.py
 --- a/app/ui/bridge/tasks.py
 +++ b/app/ui/bridge/tasks.py
-@@ -111,7 +111,7 @@ class TasksBridge(QObject):
+@@ -6,7 +6,7 @@ from pathlib import Path
+ from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+ from PyQt6.QtGui import QDesktopServices
+ 
+-from app.services.task_inputs import csv_rows, csv_template, input_fields
++from app.services.task_inputs import csv_rows, csv_template, element_inputs, first_address, input_fields
+ from app.services.server_client import ServerClientError, get_server_session, normalize_server_url
+ from app.storage import db
+ from app.ui.bridge.models import DictListModel
+@@ -82,7 +82,12 @@ class TasksBridge(QObject):
+ 
+     @pyqtProperty("QVariantList", notify=changed)
+     def inputFields(self):
+-        return copy.deepcopy(self._fields)
++        elements = element_inputs(self._steps)
++        return [{**field, "element": field["name"] in elements} for field in self._fields]
++
++    @pyqtSlot("QVariantMap", result=str)
++    def firstAddress(self, inputs):
++        return first_address(self._steps, inputs)
+ 
+     @pyqtProperty(str, notify=changed)
+     def problem(self):
+@@ -111,7 +116,7 @@ class TasksBridge(QObject):
      def review(self):
          warnings = self._steps[0].get("_recording_warnings", []) if self._steps else []
          notes = [str(warning) for warning in warnings] if isinstance(warnings, list) else ["Invalid recording warnings"]
@@ -5819,7 +6112,7 @@ diff --git a/app/ui/bridge/user.py b/app/ui/bridge/user.py
      def _after_login(self, result: dict) -> None:
          self._set_auth_status("")
          self.loginSucceeded.emit()
-@@ -657,7 +784,11 @@ class UserBridge(QObject):
+@@ -657,19 +784,27 @@ class UserBridge(QObject):
          except Exception as exc:
              self._notify(f"Cannot save onboarding preference: {exc}")
          team_id = str(result.get("team_id") or "")
@@ -5832,6 +6125,27 @@ diff --git a/app/ui/bridge/user.py b/app/ui/bridge/user.py
          self.refresh()
          if self._app_state is not None:
              self._app_state.refreshAll()
+ 
+-    @pyqtSlot()
+-    def logout(self) -> None:
++    @staticmethod
++    def _tell_logout(client) -> None:
+         try:
+-            client = ServerClient()
+-            if client.configured:
+-                client.logout()
++            client.logout()
+         except Exception:
+             pass
++
++    @pyqtSlot()
++    def logout(self) -> None:
++        client = ServerClient()
++        if client.configured:  # the server hears of it later; without a connection the window waited for it
++            threading.Thread(target=self._tell_logout, args=(client,), daemon=True, name="logout").start()
+         try:
+             clear_server_session()
+         except Exception as exc:
 diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 --- a/app/ui/qml_app.py
 +++ b/app/ui/qml_app.py
@@ -5844,7 +6158,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  from app.ui.bridge.app_state import AppState
  from app.ui.bridge.ai import AIBridge
  from app.ui.bridge.browser_settings import BrowserSettingsBridge
-@@ -23,12 +25,28 @@ from app.version import APP_VERSION
+@@ -23,12 +25,29 @@ from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
  from app.ui.bridge.recorder import RecorderBridge
@@ -5858,6 +6172,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +from app.ui.bridge.computer_move import ComputerMoveBridge
 +from app.ui.bridge.history import HistoryBridge
 +from app.ui.bridge.ip_change import IpChangeBridge
++from app.ui.bridge.picker import PickerBridge
 +from app.ui.bridge.proxy_trouble import ProxyTroubleBridge
 +from app.ui.bridge.shared_ip import SharedIpBridge
 +from app.ui.bridge.two_factor import TwoFactorBridge
@@ -5873,7 +6188,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  
  LOGGER = logging.getLogger(__name__)
  
-@@ -52,8 +70,15 @@ class QmlApplication:
+@@ -52,8 +71,15 @@ class QmlApplication:
          self._workspace_lock = acquire_workspace_lock()
          self.engine = QQmlApplicationEngine()
          self.root_dir = self._resource_path("app/qml")
@@ -5889,7 +6204,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -64,12 +89,20 @@ class QmlApplication:
+@@ -64,12 +90,21 @@ class QmlApplication:
          self.profiles.operations = self.operations
          self.scenarios.operations = self.operations
          self.app.aboutToQuit.connect(self.operations.shutdown)
@@ -5897,6 +6212,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.proxies = ProxiesBridge(self.state)
 +        self.two_factor = TwoFactorBridge(self.state, self.profiles)
 +        self.shared_ip = self.profiles.shared_ip = SharedIpBridge(self.state, self.profiles)
++        self.picker = PickerBridge(self.state, self.profiles)
 +        self.proxy_trouble = self.profiles.proxy_trouble = ProxyTroubleBridge(self.state, self.profiles, self.proxies)
 +        self.typed_paste = TypedPasteBridge(self.state, self.profiles)
 +        self.app.aboutToQuit.connect(self.typed_paste.shutdown)
@@ -5911,7 +6227,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +110,34 @@ class QmlApplication:
+@@ -77,12 +112,34 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
@@ -5946,7 +6262,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,11 +157,12 @@ class QmlApplication:
+@@ -102,11 +159,12 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -5960,7 +6276,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("operationsBridge", self.operations)
          context.setContextProperty("recorderBridge", self.recorder)
          context.setContextProperty("tasksBridge", self.tasks)
-@@ -121,10 +177,29 @@ class QmlApplication:
+@@ -121,10 +179,30 @@ class QmlApplication:
          context.setContextProperty("scenariosBridge", self.scenarios)
          context.setContextProperty("ProxiesBridge", self.proxies)
          context.setContextProperty("proxiesBridge", self.proxies)
@@ -5972,6 +6288,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +        context.setContextProperty("twoFactorBridge", self.two_factor)
 +        context.setContextProperty("sharedIpBridge", self.shared_ip)
 +        context.setContextProperty("proxyTroubleBridge", self.proxy_trouble)
++        context.setContextProperty("pickerBridge", self.picker)
 +        context.setContextProperty("typedPasteBridge", self.typed_paste)
          context.setContextProperty("BrowserSettingsBridge", self.browser_settings)
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
@@ -5998,4 +6315,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.18"
++APP_VERSION = "0.10.19"

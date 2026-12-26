@@ -8,6 +8,14 @@ Item {
     id: root
     objectName: "tasksPage"
     property string inputSignature: ""
+    readonly property var pickWords: ({hint: qsTr("Click the element you need. Esc: cancel. To use the page as usual, hold Ctrl."),
+                                       frame: qsTr("This part of the page is a separate document and cannot be chosen here. Record the task instead."),
+                                       none: qsTr("This element cannot be found again. Click something next to it.")})
+    function inputs() {
+        var filled = {}
+        for (var i = 0; i < fields.count; i++) filled[fields.get(i).name] = fields.get(i).value
+        return filled
+    }
     function syncInputs() {
         var signature = tasksBridge.selectedName + JSON.stringify(tasksBridge.inputFields)
         if (signature === inputSignature) return
@@ -93,16 +101,40 @@ Item {
                         }
                         Repeater {
                             model: fields
-                            FormField {
+                            ColumnLayout {
+                                id: input
                                 required property int index
                                 required property var model
-                                objectName: "taskInput_" + model.name
+                                property string shown: ""  // the text of the chosen element
                                 visible: !batch.expanded
-                                Layout.fillWidth: true
-                                label: language.scenario(model.label, language.current)
-                                text: model.value
-                                placeholder: qsTr("Required")
-                                onTextChanged: fields.setProperty(index, "value", text)
+                                Layout.fillWidth: true; spacing: 6
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 8
+                                    FormField {
+                                        id: inputField
+                                        objectName: "taskInput_" + input.model.name
+                                        Layout.fillWidth: true
+                                        label: language.scenario(input.model.label, language.current)
+                                        text: input.model.value
+                                        placeholder: qsTr("Required")
+                                        onTextChanged: { fields.setProperty(input.index, "value", text); input.shown = "" }
+                                    }
+                                    PrimaryButton {
+                                        objectName: "pick_" + input.model.name
+                                        readonly property bool choosing: pickerBridge.busyWith === input.model.name
+                                        visible: input.model.element
+                                        Layout.alignment: Qt.AlignBottom
+                                        secondary: true; icon: choosing ? "" : "globe"
+                                        text: choosing ? qsTr("Cancel") : qsTr("Show on the page")
+                                        enabled: choosing || pickerBridge.busyWith === "" && scenariosBridge.canRun && profile.currentIndex >= 0
+                                        onClicked: choosing ? pickerBridge.cancel() : pickerBridge.start(input.model.name, profile.currentText, tasksBridge.firstAddress(root.inputs()), root.pickWords)
+                                    }
+                                }
+                                Text { visible: input.shown !== ""; Layout.fillWidth: true; text: qsTr("Chosen: ") + input.shown; textFormat: Text.PlainText; color: Theme.success; font.pixelSize: 12; elide: Text.ElideRight }
+                                Connections {
+                                    target: pickerBridge
+                                    function onPicked(name, selector, text) { if (name === input.model.name) { inputField.text = selector; input.shown = text || selector } }
+                                }
                             }
                         }
                         Text { Layout.fillWidth: true; visible: fields.count === 0; text: qsTr("No changing inputs. This task uses its saved steps and profile variables."); color: Theme.muted; wrapMode: Text.WordWrap }
@@ -115,8 +147,7 @@ Item {
                                 text: qsTr("Queue task"); icon: "play"
                                 enabled: scenariosBridge.canRun && profile.currentIndex >= 0 && tasksBridge.problem === ""
                                 onClicked: {
-                                    var inputs = {}
-                                    for (var i = 0; i < fields.count; i++) inputs[fields.get(i).name] = fields.get(i).value
+                                    var inputs = root.inputs()
                                     var selectedProfile = profile.currentText
                                     confirmation.ask(qsTr("Queue “") + tasksBridge.selectedName + qsTr("” on “") + selectedProfile + qsTr("”? Website changes may be irreversible. The queue must be resumed separately; keep the application open."), function() {
                                         if (tasksBridge.run(selectedProfile, inputs)) appState.setPage("ScenarioRuns")

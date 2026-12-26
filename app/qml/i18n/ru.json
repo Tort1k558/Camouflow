@@ -2530,5 +2530,19 @@
  "403: Registration is closed. Ask a team admin for an invite.": "Регистрация закрыта. Попросите приглашение у администратора команды",
  "Busy": "Занят",
  "Firefox inside, an older version": "Внутри Firefox, версия постарше",
- "Glint was installed, but its files have disappeared. An antivirus may have removed them: allow the folder of CamouFlow there and open the profile again": "Glint установлен, но его файлы исчезли. Возможно, их удалил антивирус: разрешите в нём папку CamouFlow и откройте профиль ещё раз"
+ "Glint was installed, but its files have disappeared. An antivirus may have removed them: allow the folder of CamouFlow there and open the profile again": "Glint установлен, но его файлы исчезли. Возможно, их удалил антивирус: разрешите в нём папку CamouFlow и откройте профиль ещё раз",
+ "Installing the scenario": "Устанавливаем сценарий",
+ "Show on the page": "Показать на странице",
+ "Chosen: ": "Выбрано: ",
+ "Click the element you need. Esc: cancel. To use the page as usual, hold Ctrl.": "Щёлкните по нужному элементу. Esc: отмена. Чтобы пользоваться страницей как обычно, держите Ctrl.",
+ "This part of the page is a separate document and cannot be chosen here. Record the task instead.": "Эта часть страницы сделана отдельным документом, выбрать её здесь нельзя. Запишите задачу.",
+ "This element cannot be found again. Click something next to it.": "Этот элемент программа не сможет найти снова. Щёлкните рядом.",
+ "Enter the address of the page first": "Сначала введите адрес страницы",
+ "The element was not chosen: {}": "Элемент не выбран: {}",
+ "The page was closed before anything was chosen": "Страницу закрыли раньше, чем что-то выбрали",
+ "The browser of the profile opens. Click the element there, and the program finds out how to find it again. The site does not get the click.": "Откроется браузер профиля. Щёлкните в нём по элементу, и программа поймёт, как находить его снова. До сайта щелчок не дойдёт.",
+ "Page address": "Адрес страницы",
+ "The profile is open: choose on the page that it shows now.": "Профиль открыт: выбирайте на странице, которая в нём сейчас.",
+ "If the element comes only after a sign-in, hold Ctrl in the browser and go to it.": "Если элемент появляется только после входа, держите в браузере Ctrl и дойдите до него.",
+ "Choose": "Выбрать"
 }
