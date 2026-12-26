@@ -16,6 +16,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import QCoreApplication, QLocale, QObject, QTranslator, pyqtProperty, pyqtSignal, pyqtSlot
 
+from app.ui.explain_error import explain
+
 LOGGER = logging.getLogger(__name__)
 LANGUAGES = {"en": "English", "ru": "Русский"}
 SETTING = "interface_language"
@@ -160,6 +162,7 @@ class LanguageBridge(QObject):
 
     @pyqtSlot(str, result=str)
     def message(self, text: str) -> str:
+        text = explain(text) if text else text
         return self._catalog.message(text) if self._catalog is not None and text else text
 
     @pyqtSlot(int, str, str, result=str)
@@ -171,6 +174,12 @@ class LanguageBridge(QObject):
     def shown(self, text, language: str) -> str:  # noqa: ARG002
         """A label or message made in Python; never used for names and notes of people."""
         return self.message("" if text is None else str(text))
+
+    @pyqtSlot("QVariant", str, result=str)
+    def role(self, text, language: str) -> str:  # noqa: ARG002
+        """A role in a team. It has its own key: a person called admin keeps the name."""
+        text = "" if text is None else str(text)
+        return self._catalog.exact.get("role:" + text, text) if self._catalog is not None else text
 
     @pyqtSlot("QVariant", str, result=str)
     def lines(self, text, language: str) -> str:

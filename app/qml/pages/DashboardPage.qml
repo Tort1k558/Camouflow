@@ -93,7 +93,7 @@ Flickable {
                     Text { width: parent.width; textFormat: Text.PlainText; text: language.shown(model.title, language.current); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Text { width: parent.width; textFormat: Text.PlainText; text: language.shown(model.desc, language.current); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
                 }
-                Text { id: meta; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: model.meta; color: Theme.dim; font.pixelSize: 12 }
+                Text { id: meta; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: model.seconds ? model.seconds + qsTr(" s") : model.meta; color: Theme.dim; font.pixelSize: 12 }
             }
         }
     }
@@ -104,7 +104,7 @@ Flickable {
 
         RowLayout {
             Layout.fillWidth: true; spacing: 8
-            PageHeader { Layout.fillWidth: true; height: 64; title: qsTr("Overview"); subtitle: root.cloud ? root.bridge.operatorSummary : qsTr("What is running and what needs your attention") }
+            PageHeader { Layout.fillWidth: true; height: 64; title: qsTr("Overview"); subtitle: root.cloud ? (appState.cloudTeamName || qsTr("No team")) + " · " + language.role(appState.cloudRole, language.current) : qsTr("What is running and what needs your attention") }
             PrimaryButton { visible: root.started; text: qsTr("Open profiles"); icon: "user"; secondary: true; onClicked: appState.setPage("Profiles") }
             PrimaryButton { visible: root.started; text: qsTr("New run"); icon: "play"; onClicked: { operationsBridge.clearSelection(); appState.setPage("ScenarioRuns") } }
         }

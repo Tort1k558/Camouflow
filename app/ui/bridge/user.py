@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import threading
 
 from PyQt6.QtCore import QUrl, QObject, pyqtProperty, pyqtSignal, pyqtSlot
@@ -19,6 +18,7 @@ from app.services.server_client import (
     save_server_session,
 )
 from app.storage.db import db_get_accounts, db_get_scenarios, db_get_setting, db_set_setting
+from app.ui.team_words import activity, moment, people_of
 from app.ui.bridge.models import DictListModel
 
 ONBOARDING_COMPLETED_KEY = "onboarding_completed"
@@ -471,7 +471,7 @@ class UserBridge(QObject):
                 "team_slug": str(invite.get("team_slug") or ""),
                 "role": str(invite.get("role") or ""),
                 "invited_by_email": str(invite.get("invited_by_email") or ""),
-                "expires_at": str(invite.get("expires_at") or "")[:19].replace("T", " "),
+                "expires_at": moment(invite.get("expires_at")),
             }
             for invite in list(context.get("pending_invites") or [])
         ])
@@ -482,7 +482,7 @@ class UserBridge(QObject):
                 "id": str(row.get("id") or ""),
                 "email": str(row.get("email") or ""),
                 "role": str(row.get("role") or ""),
-                "expires_at": str(row.get("expires_at") or "")[:16].replace("T", " "),
+                "expires_at": moment(row.get("expires_at")),
                 "status": str(row.get("status") or "active"),
             }
             for row in sent_invites if isinstance(row, dict)
@@ -493,7 +493,7 @@ class UserBridge(QObject):
                 "email": str(member.get("email") or ""),
                 "full_name": str(member.get("full_name") or ""),
                 "role": str(member.get("role") or ""),
-                "last_seen": str(member.get("last_seen") or "")[:16].replace("T", " "),
+                "last_seen": moment(member.get("last_seen")),
                 "is_superadmin": bool(member.get("is_superadmin")),
             }
             for member in members if isinstance(member, dict)
@@ -501,12 +501,9 @@ class UserBridge(QObject):
         audit_rows = data.get("audit") if isinstance(data.get("audit"), list) else []
         self._audit_model.set_rows([
             {
-                "time": str(row.get("created_at") or "")[:19].replace("T", " "),
-                "action": str(row.get("action") or ""),
-                "entity": " ".join(part for part in [str(row.get("entity_type") or ""), str(row.get("entity_id") or "")[:8]] if part),
-                "details": json.dumps(row.get("payload") or {}, ensure_ascii=False),
+                "time": row["time"], "action": row["action"], "entity": row["who"], "details": row["subject"],
             }
-            for row in audit_rows if isinstance(row, dict)
+            for row in activity(audit_rows, people_of(members))
         ])
         self._sync_app_state(bool(selected and self._server_role))
         self.changed.emit()

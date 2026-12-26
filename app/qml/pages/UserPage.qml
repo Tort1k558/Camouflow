@@ -185,7 +185,7 @@ Flickable {
                             Layout.fillWidth: true
                             spacing: 1
                             Text { textFormat: Text.PlainText; text: model.team_name; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                            Text { textFormat: Text.PlainText; text: qsTr("invited as ") + model.role + (model.invited_by_email ? qsTr(" · by ") + model.invited_by_email : ""); color: Theme.dim; font.pixelSize: 10; elide: Text.ElideRight; width: parent.width }
+                            Text { textFormat: Text.PlainText; text: qsTr("invited as ") + language.role(model.role, language.current) + (model.invited_by_email ? qsTr(" · by ") + model.invited_by_email : ""); color: Theme.dim; font.pixelSize: 10; elide: Text.ElideRight; width: parent.width }
                         }
                         PrimaryButton { Layout.preferredHeight: 27; text: qsTr("Accept"); icon: "check"; onClicked: root.bridge.acceptInvite(model.id) }
                     }
@@ -266,10 +266,9 @@ Flickable {
                                 }
                             }
                             Text {
-                                text: model.slug + " · " + model.profiles + "p " + model.proxies + "x " + model.scenarios + "s"
+                                text: qsTr("Profiles: ") + model.profiles + qsTr(", proxies: ") + model.proxies + qsTr(", scenarios: ") + model.scenarios
                                 textFormat: Text.PlainText
                                 color: Theme.dim
-                                font.family: Theme.monoFamily
                                 font.pixelSize: 10
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
@@ -277,11 +276,11 @@ Flickable {
                         }
 
                         Rectangle {
-                            Layout.preferredWidth: 74
+                            Layout.preferredWidth: 100
                             Layout.preferredHeight: 21
                             radius: 7
                             color: model.role === "owner" ? "#496b2c" : Theme.subtle
-                            Text { anchors.centerIn: parent; textFormat: Text.PlainText; text: language.shown(model.role, language.current); color: model.role === "owner" ? "#edf4e6" : Theme.primaryLight; font.pixelSize: 10; font.weight: Font.DemiBold }
+                            Text { anchors.centerIn: parent; textFormat: Text.PlainText; text: language.role(model.role, language.current); color: model.role === "owner" ? "#edf4e6" : Theme.primaryLight; font.pixelSize: 10; font.weight: Font.DemiBold }
                         }
                     }
                 }
@@ -412,8 +411,9 @@ Flickable {
                         }
                         PlainComboBox {
                             id: roleEdit
+                            roles: true
                             objectName: "memberRole"
-                            Layout.preferredWidth: 104
+                            Layout.preferredWidth: 146
                             Layout.preferredHeight: 26
                             font.pixelSize: 11
                             model: ["viewer", "operator", "manager", "admin", "owner"]
@@ -443,11 +443,12 @@ Flickable {
                     spacing: 8
                     FormField { id: inviteEmail; Layout.fillWidth: true; label: qsTr("Email"); placeholder: "user@company.com" }
                     Column {
-                        Layout.preferredWidth: 120
+                        Layout.preferredWidth: 150
                         spacing: 3
                         Text { text: qsTr("Role"); color: Theme.dim; font.pixelSize: 10; font.weight: Font.DemiBold }
                         PlainComboBox {
                             id: inviteRole
+                            roles: true
                             width: parent.width
                             model: ["viewer", "operator", "manager", "admin"]
                             currentIndex: 1
@@ -492,7 +493,7 @@ Flickable {
                             anchors.rightMargin: 6
                             spacing: 8
                             Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: model.email; color: Theme.text; font.pixelSize: 12; elide: Text.ElideRight }
-                            Text { Layout.preferredWidth: 70; textFormat: Text.PlainText; text: language.shown(model.role, language.current); color: Theme.dim; font.pixelSize: 11 }
+                            Text { Layout.preferredWidth: 70; textFormat: Text.PlainText; text: language.role(model.role, language.current); color: Theme.dim; font.pixelSize: 11 }
                             Rectangle {
                                 Layout.preferredWidth: 62; Layout.preferredHeight: 19; radius: 9
                                 color: model.status === "active" ? Theme.selection : model.status === "used" ? Theme.subtle : Theme.dangerSurface
@@ -529,7 +530,7 @@ Flickable {
                         anchors.rightMargin: 9
                         spacing: 8
                         Text { Layout.preferredWidth: 118; textFormat: Text.PlainText; text: model.time; color: Theme.dim; font.pixelSize: 10; font.family: Theme.monoFamily }
-                        Text { Layout.preferredWidth: 132; textFormat: Text.PlainText; text: language.shown(model.action, language.current); color: Theme.primaryInk; font.pixelSize: 10; font.weight: Font.DemiBold; font.family: Theme.monoFamily; elide: Text.ElideRight }
+                        Text { Layout.preferredWidth: 250; textFormat: Text.PlainText; text: language.shown(model.action, language.current); color: Theme.primaryInk; font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         Text { Layout.preferredWidth: 110; textFormat: Text.PlainText; text: model.entity; color: Theme.muted; font.pixelSize: 10; elide: Text.ElideRight }
                         Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: model.details; color: Theme.dim; font.pixelSize: 10; elide: Text.ElideRight }
                     }

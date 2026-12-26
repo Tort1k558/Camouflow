@@ -15,6 +15,7 @@ from app.ui.bridge.models import DictListModel
 from app.ui.bridge.background import BackgroundRead
 from app.ui.bridge.shared_ip import DAYS, SharedIpBridge
 from app.ui.dashboard_data import build_dashboard_metrics
+from app.ui.team_words import activity, people_of
 
 
 class DashboardBridge(QObject):
@@ -26,7 +27,7 @@ class DashboardBridge(QObject):
         self._app_state = app_state
         self._activity = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
         self._running = DictListModel(["name", "browser", "proxy", "uptime", "color"], parent=self)
-        self._operator = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
+        self._operator = DictListModel(["type", "title", "desc", "meta", "accent", "seconds"], parent=self)
         self._issues = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
         self._metrics = {}
         self._last_snapshot = None
@@ -122,6 +123,7 @@ class DashboardBridge(QObject):
                     scenario_runs = client.scenario_runs(limit=30)
                     try:
                         audit_rows = client.audit_log(limit=20)
+                        self._people = people_of(client.team_members()) if audit_rows else {}
                     except ServerClientError:
                         audit_rows = []
                     proxy_pools = {}
@@ -212,7 +214,8 @@ class DashboardBridge(QObject):
                     "type": "lock",
                     "title": str(acc.get("name") or "Profile"),
                     "desc": "Locked by " + str(acc.get("lock_user_email") or "teammate"),
-                    "meta": str(acc.get("lock_expires_at") or "")[:19].replace("T", " "),
+                    "meta": "",
+                    "seconds": "",
                     "accent": "#94671c",
                 })
         for run in scenario_runs[:8]:
@@ -221,7 +224,8 @@ class DashboardBridge(QObject):
                 "type": "run",
                 "title": str(run.get("scenario_name") or "Scenario"),
                 "desc": f"{(status or 'running').capitalize()} \u00b7 {run.get('profile_name') or 'profile'}",
-                "meta": self._duration(run),
+                "meta": "",
+                "seconds": self._duration(run),
                 "accent": "#3f714a" if status == "success" else "#b33d47" if status == "failed" else "#94671c",
             })
         return rows[:14]
@@ -257,12 +261,14 @@ class DashboardBridge(QObject):
 
     def _activity_rows(self, audit_rows, scenario_runs) -> list[dict]:
         rows = []
-        for row in audit_rows[:10]:
+        accounts = self._last_snapshot[0] if self._last_snapshot else []
+        names = {str(account.get("id") or ""): str(account.get("name") or "") for account in accounts}
+        for row in activity(audit_rows[:10], getattr(self, "_people", {}), names):
             rows.append({
                 "type": "info",
-                "title": str(row.get("action") or "Activity"),
-                "desc": " ".join(part for part in [str(row.get("entity_type") or ""), str(row.get("entity_id") or "")[:8]] if part),
-                "meta": str(row.get("created_at") or "")[:16].replace("T", " "),
+                "title": row["action"][:1].upper() + row["action"][1:],
+                "desc": " \u00b7 ".join(part for part in (row["who"], row["subject"]) if part),
+                "meta": row["time"],
                 "accent": "#6f7a68",
             })
         return rows
@@ -271,7 +277,5 @@ class DashboardBridge(QObject):
     def _duration(run: dict) -> str:
         ms = int(run.get("duration_ms") or 0)
         if ms >= 1000:
-            return f"{ms / 1000:.1f}s"
-        if ms > 0:
-            return f"{ms}ms"
-        return "" if str(run.get("status") or "").lower() in {"queued", "canceled", "interrupted"} else "running"
+            return f"{ms / 1000:.1f}"
+        return "0.1" if ms > 0 else ""  # the line below the name tells that it is running

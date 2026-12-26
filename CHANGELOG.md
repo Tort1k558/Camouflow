@@ -6,6 +6,16 @@ build attached.
 
 ## Unreleased
 
+## 0.10.11 - 2026-12-26
+
+Errors and team activity in plain words.
+
+- **Errors in words.** Instead of "net::ERR_PROXY_CONNECTION_FAILED" or "Timeout 15000ms exceeded" the program says what happened: the proxy
+  does not answer, the element is covered or was not found. The technical text stays in the details of the run.
+- "Wait up to" of a step now limits the action, too. A covered button could hold a scenario for a minute.
+- **Teams: who did what, in words.** The overview and the team console showed codes such as "hosted.run" and time in UTC. Now they show the
+  person, the action, the profile and your own time. Roles have names, too.
+
 ## 0.10.10 - 2026-12-26
 
 Clearer scenarios, menus and overview.

@@ -5,6 +5,8 @@ import theme 1.0
 ComboBox {
     id: root
     property bool plain: false  // names given by people are shown as they are
+    property bool roles: false
+    function shownText(text) { return plain ? text : roles ? language.role(text, language.current) : language.shown(text, language.current) }
     implicitHeight: 38
     leftPadding: 12
     rightPadding: 34
@@ -32,7 +34,7 @@ ComboBox {
         }
     }
     contentItem: Text {
-        text: root.plain ? root.displayText : language.shown(root.displayText, language.current)
+        text: root.shownText(root.displayText)
         textFormat: Text.PlainText
         font: root.font
         color: Theme.text
@@ -44,7 +46,7 @@ ComboBox {
         id: entry
         required property int index
         width: ListView.view.width
-        text: root.plain ? root.textAt(index) : language.shown(root.textAt(index), language.current)
+        text: root.shownText(root.textAt(index))
         palette.text: Theme.text
         palette.highlightedText: Theme.primaryText
         font.pixelSize: 13

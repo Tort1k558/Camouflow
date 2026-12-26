@@ -1844,7 +1844,7 @@ diff --git a/app/services/steps/data.py b/app/services/steps/data.py
 diff --git a/app/services/steps/interaction.py b/app/services/steps/interaction.py
 --- a/app/services/steps/interaction.py
 +++ b/app/services/steps/interaction.py
-@@ -1,5 +1,7 @@
+@@ -1,19 +1,27 @@
  from typing import Dict
  
 +from app.core.page_actions import click, press, select_option, set_checked
@@ -1852,7 +1852,20 @@ diff --git a/app/services/steps/interaction.py b/app/services/steps/interaction.
  from .base import StepResult
  
  
-@@ -13,7 +15,7 @@ class InteractionSteps:
++def _limit(step: Dict) -> Dict:
++    """The time a person allowed for the step is for the action, too, not only for finding the element."""
++    timeout = step.get("timeout_ms")
++    return {"timeout": timeout} if isinstance(timeout, (int, float)) and not isinstance(timeout, bool) and timeout > 0 else {}
++
++
+ class InteractionSteps:
+     async def _action_click(self, step: Dict) -> StepResult:
+         element = await self._locate_element(step, wait=True)
+         if element is None:
+             return StepResult.stop("Element not found for click")
+-        options = {}
++        options = _limit(step)
+         if step.get("button"):
              options["button"] = step.get("button")
          if step.get("click_delay_ms") is not None:
              options["delay"] = step.get("click_delay_ms")
@@ -1861,34 +1874,34 @@ diff --git a/app/services/steps/interaction.py b/app/services/steps/interaction.
          return StepResult.next()
  
      async def _action_type(self, step: Dict) -> StepResult:
-@@ -26,7 +28,7 @@ class InteractionSteps:
+@@ -26,7 +34,7 @@ class InteractionSteps:
          text = self._apply_template(step.get("value") or step.get("text") or "")
          clear = step.get("clear", True)
          try:
 -            await element.click()
-+            await click(element)
++            await click(element, **_limit(step))
          except Exception:
              pass
          await self._human_type(element, text, clear=bool(clear))
-@@ -36,7 +38,7 @@ class InteractionSteps:
+@@ -36,7 +44,7 @@ class InteractionSteps:
          element = await self._locate_element(step, wait=True)
          if element is None:
              return StepResult.stop("Element not found for selection")
 -        await element.select_option(value=self._apply_template(step.get("value", "")))
-+        await select_option(element, self._apply_template(step.get("value", "")))
++        await select_option(element, self._apply_template(step.get("value", "")), **_limit(step))
          return StepResult.next()
  
      async def _action_set_checked(self, step: Dict) -> StepResult:
-@@ -46,7 +48,7 @@ class InteractionSteps:
+@@ -46,7 +54,7 @@ class InteractionSteps:
          element = await self._locate_element(step, wait=True)
          if element is None:
              return StepResult.stop("Checkbox not found")
 -        await element.set_checked(value == "true")
-+        await set_checked(element, value == "true")
++        await set_checked(element, value == "true", **_limit(step))
          return StepResult.next()
  
      async def _action_press(self, step: Dict) -> StepResult:
-@@ -56,5 +58,5 @@ class InteractionSteps:
+@@ -56,5 +64,5 @@ class InteractionSteps:
          element = await self._locate_element(step, wait=True)
          if element is None:
              return StepResult.stop("Element not found for key press")
@@ -2187,7 +2200,7 @@ diff --git a/app/ui/bridge/ai.py b/app/ui/bridge/ai.py
 diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
 --- a/app/ui/bridge/dashboard.py
 +++ b/app/ui/bridge/dashboard.py
-@@ -3,14 +3,17 @@
+@@ -3,15 +3,19 @@
  from __future__ import annotations
  
  import json
@@ -2204,18 +2217,31 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
  from app.ui.bridge.background import BackgroundRead
 +from app.ui.bridge.shared_ip import DAYS, SharedIpBridge
  from app.ui.dashboard_data import build_dashboard_metrics
++from app.ui.team_words import activity, people_of
  
  
-@@ -21,7 +24,7 @@ class DashboardBridge(QObject):
+ class DashboardBridge(QObject):
+@@ -21,9 +25,9 @@ class DashboardBridge(QObject):
          super().__init__(parent)
          self._profiles_bridge = profiles_bridge
          self._app_state = app_state
 -        self._activity = DictListModel(["type", "title", "desc", "time"], parent=self)
 +        self._activity = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
          self._running = DictListModel(["name", "browser", "proxy", "uptime", "color"], parent=self)
-         self._operator = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
+-        self._operator = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
++        self._operator = DictListModel(["type", "title", "desc", "meta", "accent", "seconds"], parent=self)
          self._issues = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
-@@ -131,8 +134,21 @@ class DashboardBridge(QObject):
+         self._metrics = {}
+         self._last_snapshot = None
+@@ -119,6 +123,7 @@ class DashboardBridge(QObject):
+                     scenario_runs = client.scenario_runs(limit=30)
+                     try:
+                         audit_rows = client.audit_log(limit=20)
++                        self._people = people_of(client.team_members()) if audit_rows else {}
+                     except ServerClientError:
+                         audit_rows = []
+                     proxy_pools = {}
+@@ -131,8 +136,21 @@ class DashboardBridge(QObject):
                  scenario_runs = []
                  audit_rows = []
                  proxy_pools = {}
@@ -2237,7 +2263,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
      def _accept_refresh(self, result):
          self._snapshot_session = get_server_session()
          self._apply_refresh(result)
-@@ -145,7 +161,8 @@ class DashboardBridge(QObject):
+@@ -145,7 +163,8 @@ class DashboardBridge(QObject):
          self._last_snapshot = result
          accounts, scenarios, proxy_pools, scenario_runs, audit_rows = result
          operations = getattr(self._profiles_bridge, "operations", None)
@@ -2247,13 +2273,25 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          if not server_enabled():
              scenario_runs = [{**job, "scenario_name": job["scenario"], "profile_name": job["profile"],
                                "duration_ms": int(max(0, (job.get("finished") or job.get("started") or 0) - (job.get("started") or 0)) * 1000)}
-@@ -203,14 +220,15 @@ class DashboardBridge(QObject):
+@@ -195,7 +214,8 @@ class DashboardBridge(QObject):
+                     "type": "lock",
+                     "title": str(acc.get("name") or "Profile"),
+                     "desc": "Locked by " + str(acc.get("lock_user_email") or "teammate"),
+-                    "meta": str(acc.get("lock_expires_at") or "")[:19].replace("T", " "),
++                    "meta": "",
++                    "seconds": "",
+                     "accent": "#94671c",
+                 })
+         for run in scenario_runs[:8]:
+@@ -203,14 +223,16 @@ class DashboardBridge(QObject):
              rows.append({
                  "type": "run",
                  "title": str(run.get("scenario_name") or "Scenario"),
 -                "desc": f"{status or 'running'} / {run.get('profile_name') or 'profile'}",
+-                "meta": self._duration(run),
 +                "desc": f"{(status or 'running').capitalize()} \u00b7 {run.get('profile_name') or 'profile'}",
-                 "meta": self._duration(run),
++                "meta": "",
++                "seconds": self._duration(run),
                  "accent": "#3f714a" if status == "success" else "#b33d47" if status == "failed" else "#94671c",
              })
          return rows[:14]
@@ -2265,7 +2303,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          for run in scenario_runs:
              if str(run.get("status") or "").lower() == "failed":
                  rows.append({
-@@ -235,8 +253,6 @@ class DashboardBridge(QObject):
+@@ -235,33 +257,25 @@ class DashboardBridge(QObject):
                          "meta": str(pool_name),
                          "accent": "#b33d47",
                      })
@@ -2274,12 +2312,19 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          return rows[:12]
  
      def _activity_rows(self, audit_rows, scenario_runs) -> list[dict]:
-@@ -246,15 +262,9 @@ class DashboardBridge(QObject):
+         rows = []
+-        for row in audit_rows[:10]:
++        accounts = self._last_snapshot[0] if self._last_snapshot else []
++        names = {str(account.get("id") or ""): str(account.get("name") or "") for account in accounts}
++        for row in activity(audit_rows[:10], getattr(self, "_people", {}), names):
+             rows.append({
                  "type": "info",
-                 "title": str(row.get("action") or "Activity"),
-                 "desc": " ".join(part for part in [str(row.get("entity_type") or ""), str(row.get("entity_id") or "")[:8]] if part),
+-                "title": str(row.get("action") or "Activity"),
+-                "desc": " ".join(part for part in [str(row.get("entity_type") or ""), str(row.get("entity_id") or "")[:8]] if part),
 -                "time": str(row.get("created_at") or "")[:19].replace("T", " "),
-+                "meta": str(row.get("created_at") or "")[:16].replace("T", " "),
++                "title": row["action"][:1].upper() + row["action"][1:],
++                "desc": " \u00b7 ".join(part for part in (row["who"], row["subject"]) if part),
++                "meta": row["time"],
 +                "accent": "#6f7a68",
              })
 -        if not rows:
@@ -2292,12 +2337,15 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          return rows
  
      @staticmethod
-@@ -264,4 +274,4 @@ class DashboardBridge(QObject):
-             return f"{ms / 1000:.1f}s"
-         if ms > 0:
-             return f"{ms}ms"
+     def _duration(run: dict) -> str:
+         ms = int(run.get("duration_ms") or 0)
+         if ms >= 1000:
+-            return f"{ms / 1000:.1f}s"
+-        if ms > 0:
+-            return f"{ms}ms"
 -        return "running"
-+        return "" if str(run.get("status") or "").lower() in {"queued", "canceled", "interrupted"} else "running"
++            return f"{ms / 1000:.1f}"
++        return "0.1" if ms > 0 else ""  # the line below the name tells that it is running
 diff --git a/app/ui/bridge/logs.py b/app/ui/bridge/logs.py
 --- a/app/ui/bridge/logs.py
 +++ b/app/ui/bridge/logs.py
@@ -4537,6 +4585,22 @@ diff --git a/app/ui/bridge/tasks.py b/app/ui/bridge/tasks.py
 diff --git a/app/ui/bridge/user.py b/app/ui/bridge/user.py
 --- a/app/ui/bridge/user.py
 +++ b/app/ui/bridge/user.py
+@@ -2,7 +2,6 @@
+ 
+ from __future__ import annotations
+ 
+-import json
+ import threading
+ 
+ from PyQt6.QtCore import QUrl, QObject, pyqtProperty, pyqtSignal, pyqtSlot
+@@ -19,6 +18,7 @@ from app.services.server_client import (
+     save_server_session,
+ )
+ from app.storage.db import db_get_accounts, db_get_scenarios, db_get_setting, db_set_setting
++from app.ui.team_words import activity, moment, people_of
+ from app.ui.bridge.models import DictListModel
+ 
+ ONBOARDING_COMPLETED_KEY = "onboarding_completed"
 @@ -32,6 +32,7 @@ class UserBridge(QObject):
      uiCall = pyqtSignal(object)  # run a callable on the UI thread
      authChanged = pyqtSignal()
@@ -4719,7 +4783,49 @@ diff --git a/app/ui/bridge/user.py b/app/ui/bridge/user.py
          user = context.get("user") or {}
          self._email = str(user.get("email") or session.email)
          self._name = str(user.get("full_name") or "")
-@@ -444,7 +558,7 @@ class UserBridge(QObject):
+@@ -357,7 +471,7 @@ class UserBridge(QObject):
+                 "team_slug": str(invite.get("team_slug") or ""),
+                 "role": str(invite.get("role") or ""),
+                 "invited_by_email": str(invite.get("invited_by_email") or ""),
+-                "expires_at": str(invite.get("expires_at") or "")[:19].replace("T", " "),
++                "expires_at": moment(invite.get("expires_at")),
+             }
+             for invite in list(context.get("pending_invites") or [])
+         ])
+@@ -368,7 +482,7 @@ class UserBridge(QObject):
+                 "id": str(row.get("id") or ""),
+                 "email": str(row.get("email") or ""),
+                 "role": str(row.get("role") or ""),
+-                "expires_at": str(row.get("expires_at") or "")[:16].replace("T", " "),
++                "expires_at": moment(row.get("expires_at")),
+                 "status": str(row.get("status") or "active"),
+             }
+             for row in sent_invites if isinstance(row, dict)
+@@ -379,7 +493,7 @@ class UserBridge(QObject):
+                 "email": str(member.get("email") or ""),
+                 "full_name": str(member.get("full_name") or ""),
+                 "role": str(member.get("role") or ""),
+-                "last_seen": str(member.get("last_seen") or "")[:16].replace("T", " "),
++                "last_seen": moment(member.get("last_seen")),
+                 "is_superadmin": bool(member.get("is_superadmin")),
+             }
+             for member in members if isinstance(member, dict)
+@@ -387,12 +501,9 @@ class UserBridge(QObject):
+         audit_rows = data.get("audit") if isinstance(data.get("audit"), list) else []
+         self._audit_model.set_rows([
+             {
+-                "time": str(row.get("created_at") or "")[:19].replace("T", " "),
+-                "action": str(row.get("action") or ""),
+-                "entity": " ".join(part for part in [str(row.get("entity_type") or ""), str(row.get("entity_id") or "")[:8]] if part),
+-                "details": json.dumps(row.get("payload") or {}, ensure_ascii=False),
++                "time": row["time"], "action": row["action"], "entity": row["who"], "details": row["subject"],
+             }
+-            for row in audit_rows if isinstance(row, dict)
++            for row in activity(audit_rows, people_of(members))
+         ])
+         self._sync_app_state(bool(selected and self._server_role))
+         self.changed.emit()
+@@ -444,7 +555,7 @@ class UserBridge(QObject):
          def done(result) -> None:
              team_id = str(result.get("team_id") or "")
              session = get_server_session()
@@ -4728,7 +4834,7 @@ diff --git a/app/ui/bridge/user.py b/app/ui/bridge/user.py
                  save_server_session(
                      enabled=session.enabled,
                      url=session.url,
-@@ -559,8 +673,7 @@ class UserBridge(QObject):
+@@ -559,8 +670,7 @@ class UserBridge(QObject):
          self.syncCloudWorkspace()
  
      @pyqtSlot()
@@ -4738,7 +4844,7 @@ diff --git a/app/ui/bridge/user.py b/app/ui/bridge/user.py
          client = ServerClient()
          if not client.configured:
              self._notify("Select a cloud team first")
-@@ -572,7 +685,7 @@ class UserBridge(QObject):
+@@ -572,7 +682,7 @@ class UserBridge(QObject):
  
          def worker() -> None:
              try:
@@ -4908,4 +5014,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.10"
++APP_VERSION = "0.10.11"
