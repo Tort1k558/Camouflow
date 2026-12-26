@@ -49,7 +49,7 @@ Flickable {
         }
         ColumnLayout {
             visible: root.mode !== "bulk"; Layout.fillWidth: true; spacing: 16
-            Text { Layout.fillWidth: true; text: qsTr("Local archives are not encrypted. Browser session files can contain passwords and cookies regardless of metadata settings. Close the browser before export. Restored browser sessions may remain machine-bound."); color: Theme.muted; wrapMode: Text.WordWrap }
+            Text { Layout.fillWidth: true; text: qsTr("The archive is not encrypted. With the browser directory it holds cookies and saved passwords: whoever has the file can sign in to the accounts. Close the browser before export. Sign-ins and passwords work on another Windows computer, too."); color: Theme.muted; wrapMode: Text.WordWrap }
             FormField { visible: root.mode === "backup"; id: backupName; text: operationsBridge.selectedProfiles.split("\n")[0] || ""; Layout.fillWidth: true; label: qsTr("Local profile to export") }
             PlainCheckBox { visible: root.mode === "backup"; id: sessions; text: qsTr("Include browser directory, cookies and sessions (sensitive)") }
             PlainCheckBox { visible: root.mode === "backup"; id: secrets; text: qsTr("Include profile secrets, scenarios and engine defaults (sensitive)") }

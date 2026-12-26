@@ -174,10 +174,10 @@ Item {
                     canRun: root.bridge.canRun
                     canManage: root.bridge.canManage
                     canAdmin: root.bridge.canAdmin
-                    readonly property string proxyValue: root.bridge.getProxy(model.pool, model.index).value || ""
+                    readonly property string proxyValue: ipChangeBridge.shownProxy(model.pool, model.index)
                     changesIp: ipChangeBridge.revision >= 0 && ipChangeBridge.linkFor(proxyValue) !== ""
                     changingIp: ipChangeBridge.revision >= 0 && ipChangeBridge.isRunning(proxyValue)
-                    onChangeIpClicked: ipChangeBridge.change(proxyValue)
+                    onChangeIpClicked: ipChangeBridge.change(root.bridge.getProxy(model.pool, model.index).value || "")
                     onSelectionToggled: function(pool, index, selected) {
                         if (root.bridge) root.bridge.setProxySelected(pool, index, selected)
                     }

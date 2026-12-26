@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.3 - 2026-12-26
+
+Move a profile to another computer without signing in again.
+
+- **A full profile archive keeps sign-ins and passwords on another computer.** In Glint and CloakBrowser they were lost there: Windows
+  protects them for one user. Archives made before this version still open signed in only where they were made; make them again.
+- "Clear cache" asks first and tells its price: sites are downloaded again, which matters when a proxy is paid by traffic.
+- Long lists of proxies scroll as smoothly as before the button "Change IP".
+
 ## 0.10.2 - 2026-12-26
 
 See where sites see you.

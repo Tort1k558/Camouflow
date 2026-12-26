@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 
 from PyQt6.QtCore import QLockFile
 
+from app.services import portable_session
 from app.storage import db
 from app.core.native.identity import IDENTITY_FILE
 
@@ -78,6 +79,8 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
             raise ValueError("Glint profile appeared during export; close its browser and retry")
     if len(files) > MAX_FILES or sum(p.stat().st_size for p in files.values()) > MAX_BYTES:
         raise ValueError("Archive safety limit: 2 GiB / 50,000 files")
+    if sessions:
+        metadata["portable_keys"] = portable_session.keys(files)
     hashes = {}
     created = False
     try:
@@ -89,6 +92,11 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
                 raise ValueError("Profile metadata exceeds 8 MiB")
             hashes["profile.json"] = hashlib.sha256(payload).hexdigest()
             for name, path in files.items():
+                opened = portable_session.opened(path)
+                if opened is not None:
+                    archive.writestr(name, opened)
+                    hashes[name] = hashlib.sha256(opened).hexdigest()
+                    continue
                 before = path.stat()
                 digest = hashlib.sha256()
                 with path.open("rb") as source, archive.open(name, "w", force_zip64=True) as destination:
@@ -173,6 +181,7 @@ def restore_profile(source: Path, new_name: str, import_scenarios: bool = False)
         (browser / "native/native-runtime.lock").unlink(missing_ok=True)
         # Restore creates a new profile, not another copy of its privacy key.
         (browser / "native" / IDENTITY_FILE).unlink(missing_ok=True)
+        portable_session.protect(browser, metadata.get("portable_keys"))
         (browser / "camouflow-backup-settings.json").write_text(json.dumps({"settings": metadata.get("settings", {}), "scenarios": metadata.get("scenarios", [])}, ensure_ascii=False, indent=2), encoding="utf-8")
         with db._STORAGE_LOCK:
             if target.exists() or any(a["name"].casefold() == new_name.casefold() for a in db.db_get_accounts()):

@@ -43,12 +43,20 @@ def is_link(link: str) -> bool:
         return False
 
 
+_read: Tuple[str, Dict[str, str]] = ("{}", {})
+
+
 def _links() -> Dict[str, str]:
-    try:
-        links = json.loads(db_get_setting(SETTING) or "{}")
-        return links if isinstance(links, dict) else {}
-    except ValueError:
-        return {}
+    """Not to be changed; the text is taken apart again only when it has changed."""
+    global _read
+    text = db_get_setting(SETTING) or "{}"
+    if text != _read[0]:
+        try:
+            links = json.loads(text)
+        except ValueError:
+            links = {}
+        _read = (text, links if isinstance(links, dict) else {})
+    return _read[1]
 
 
 def link_for(proxy: str) -> str:
@@ -61,7 +69,7 @@ def save_link(proxy: str, link: str, before: str = "") -> None:
     if link and not is_link(link):
         raise ValueError("The link to change IP must start with http:// or https://")
     with db._STORAGE_LOCK:
-        links = _links()
+        links = dict(_links())
         if before:
             links.pop(key(before), None)
         name = key(proxy)

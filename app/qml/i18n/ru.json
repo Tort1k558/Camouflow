@@ -124,7 +124,7 @@
  "Apply changes": "Применить изменения",
  "Export selected…": "Экспортировать выбранные…",
  "Bulk export saves identity metadata without secrets or browser sessions. Use Backup & restore for full profile archives.": "При массовом экспорте сохраняются только основные данные профилей, без секретов и сессий браузера. Для полных архивов используйте резервное копирование и восстановление.",
- "Local archives are not encrypted. Browser session files can contain passwords and cookies regardless of metadata settings. Close the browser before export. Restored browser sessions may remain machine-bound.": "Локальные архивы не шифруются. В файлах сессий браузера могут быть пароли и cookies, даже если экспорт секретов выключен. Перед экспортом закройте браузер. На другом компьютере восстановленные сессии могут не работать.",
+ "The archive is not encrypted. With the browser directory it holds cookies and saved passwords: whoever has the file can sign in to the accounts. Close the browser before export. Sign-ins and passwords work on another Windows computer, too.": "Архив не зашифрован. Вместе с папкой браузера в нём лежат cookies и сохранённые пароли: любой, у кого есть файл, сможет войти в аккаунты. Закройте браузер перед выгрузкой. Входы и пароли работают и на другом компьютере с Windows.",
  "Local profile to export": "Локальный профиль для экспорта",
  "Include browser directory, cookies and sessions (sensitive)": "Добавить папку браузера, cookies и сессии (конфиденциально)",
  "Include profile secrets, scenarios and engine defaults (sensitive)": "Добавить секреты профиля, сценарии и настройки движка по умолчанию (конфиденциально)",
@@ -2143,5 +2143,6 @@
  "JBSW Y3DP EHPK 3PXP": "JBSW Y3DP EHPK 3PXP",
  "The proxy of this profile is not recognized, so the browser was not opened. Check it on the Proxies page": "Прокси этого профиля не распознан, поэтому браузер не открыт. Проверьте его на странице «Прокси»",
  "Sites see this address: ": "Сайты видят этот адрес: ",
- "Proxy: ": "Прокси: "
+ "Proxy: ": "Прокси: ",
+ "Clear the cache? Sign-ins and tabs stay, but sites are downloaded again. With a proxy that is paid by traffic, the next visits cost several times more.": "Очистить кэш? Входы и вкладки останутся, но сайты скачаются заново. Если прокси оплачивается по трафику, следующие заходы обойдутся в несколько раз дороже."
 }

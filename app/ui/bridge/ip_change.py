@@ -21,10 +21,12 @@ class IpChangeBridge(QObject):
         self._revision = 0
         self._running: set[str] = set()
         self._closing = False
+        self._links: dict[str, str] = {}  # every row of a long list asks, and the store is slow for that
         self.finished.connect(self._done)
         self.moved.connect(lambda name, address: profiles.exit_changed(lambda proxy: bool(proxy) and ip_change.key(proxy) == name, address))
 
     def _touch(self) -> None:
+        self._links.clear()
         self._revision += 1
         self.changed.emit()
 
@@ -34,17 +36,26 @@ class IpChangeBridge(QObject):
 
     @pyqtSlot(str, result=str)
     def linkFor(self, proxy: str) -> str:  # noqa: N802
-        return ip_change.link_for(proxy)
+        if proxy not in self._links:
+            self._links[proxy] = ip_change.link_for(proxy)
+        return self._links[proxy]
+
+    @pyqtSlot(str, int, result=str)
+    def shownProxy(self, pool: str, index: int) -> str:  # noqa: N802
+        """The proxy of a row from the list that is already loaded: getProxy reads the session for every row."""
+        entries = (self._proxies._pools_cache.get(pool) or {}).get("proxies") or []
+        entry = entries[index] if 0 <= index < len(entries) else {}
+        return str(entry.get("value") or "") if isinstance(entry, dict) else ""
 
     @pyqtSlot(str, result=bool)
     def isRunning(self, proxy: str) -> bool:  # noqa: N802
-        return ip_change.key(proxy) in self._running
+        return bool(self._running) and ip_change.key(proxy) in self._running
 
     @pyqtSlot(str, result=str)
     def proxyOf(self, profile: str) -> str:  # noqa: N802
         """The proxy of a profile, when it has a link."""
         proxy = account_proxy(self._profiles._cached_account(profile) or {})
-        return proxy if proxy and ip_change.link_for(proxy) else ""
+        return proxy if proxy and self.linkFor(proxy) else ""
 
     @pyqtSlot(str, str, str, result=bool)
     def saveLink(self, before: str, proxy: str, link: str) -> bool:  # noqa: N802

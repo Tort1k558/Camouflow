@@ -11,7 +11,7 @@ Rectangle {
     signal accepted()
     signal rejected()
     implicitHeight: 72
-    color: Theme.card
+    color: "transparent"  // the dialog behind has the same colour and round corners
     Rectangle { width: parent.width; height: 1; color: Theme.borderSubtle }
     RowLayout {
         anchors.fill: parent; anchors.leftMargin: 22; anchors.rightMargin: 22

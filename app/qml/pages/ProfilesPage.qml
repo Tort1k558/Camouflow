@@ -144,6 +144,10 @@ Item {
     function confirmDeleteMany(names) {
         confirmDialog.ask(qsTr("Delete ") + (names.length === 1 ? qsTr("1 profile") : language.counted(names.length, "profile", language.current)) + (appState.cloudEnabled ? qsTr("? They disappear for the whole team. This action cannot be undone.") : qsTr("? They can be restored with their cookies for 30 days: More ways to add, Deleted profiles.")), function() { profilesBridge.deleteProfiles(names); operationsBridge.clearSelection() })
     }
+    function confirmClearCache(names) {
+        confirmDialog.ask(qsTr("Clear the cache? Sign-ins and tabs stay, but sites are downloaded again. With a proxy that is paid by traffic, the next visits cost several times more."),
+            function() { profilesBridge.clearCache(names) }, qsTr("Clear cache"))
+    }
     function confirmDelete(name) {
         confirmDialog.ask(qsTr('Delete profile "') + name + '"? ' + (appState.cloudEnabled ? qsTr("This action cannot be undone.") : qsTr("It can be restored with its cookies for 30 days: More ways to add, Deleted profiles.")), function() { profilesBridge.deleteProfile(name) })
     }
@@ -166,7 +170,7 @@ Item {
     Menu {
         id: selectedActionsMenu
         parent: selectedActionsButton; y: selectedActionsButton.height
-        MenuItem { objectName: "cacheItem"; text: qsTr("Clear cache"); enabled: profilesBridge.canRun && !profilesBridge.busy; onTriggered: profilesBridge.clearCache(root.chosen) }
+        MenuItem { objectName: "cacheItem"; text: qsTr("Clear cache"); enabled: profilesBridge.canRun && !profilesBridge.busy; onTriggered: root.confirmClearCache(root.chosen) }
         MenuItem { objectName: "visitItem"; text: qsTr("Visit sites"); enabled: scenariosBridge.canRun; onTriggered: visitDialog.openFor(root.chosen) }
         MenuItem { text: qsTr("Schedule scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
         MenuItem { text: appState.cloudEnabled ? qsTr("Bulk edit / export (local only)") : qsTr("Bulk edit / export"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "bulk"; profileActionsDialog.open() } }

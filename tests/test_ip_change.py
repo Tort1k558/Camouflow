@@ -84,3 +84,19 @@ def test_failures_have_a_reason_and_never_show_the_link(monkeypatch, addresses, 
 def test_a_proxy_without_a_link():
     with pytest.raises(RuntimeError, match="no link"):
         ip_change.change(PROXY)
+
+
+def test_a_long_list_asks_the_store_once(monkeypatch, storage):
+    from app.ui.bridge.ip_change import IpChangeBridge
+    ip_change.save_link(PROXY, LINK)
+    bridge, asked, real = IpChangeBridge(SimpleNamespace(), SimpleNamespace(), None), [], ip_change.link_for
+    monkeypatch.setattr(ip_change, "link_for", lambda proxy: asked.append(proxy) or real(proxy))
+    assert [bridge.linkFor(PROXY) for _ in range(5)] == [LINK] * 5 and asked == [PROXY]
+    assert bridge.saveLink(PROXY, PROXY, "") and bridge.linkFor(PROXY) == ""  # a change is seen at once
+
+
+def test_rows_take_the_proxy_from_the_loaded_list():
+    from app.ui.bridge.ip_change import IpChangeBridge
+    loaded = SimpleNamespace(_pools_cache={"Home": {"proxies": [{"value": PROXY}, "old text", {}]}, "Odd": None})
+    bridge = IpChangeBridge(SimpleNamespace(), SimpleNamespace(), loaded)
+    assert [bridge.shownProxy("Home", n) for n in (0, 1, 2, 3, -1)] == [PROXY, "", "", "", ""] and bridge.shownProxy("Odd", 0) == bridge.shownProxy("None", 0) == ""
