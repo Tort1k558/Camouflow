@@ -2460,5 +2460,12 @@
  "Not saved to the team yet, trying again: {}": "Пока не сохранено в команде, пробуем ещё: {}",
  "Saved to the team": "Сохранено в команде",
  "Cannot delete the scenario: {}": "Не удалось удалить сценарий: {}",
- "{} changed {} at the same time. Your version is saved as {}": "{} одновременно изменил сценарий «{}». Ваша версия сохранена как «{}»"
+ "{} changed {} at the same time. Your version is saved as {}": "{} одновременно изменил сценарий «{}». Ваша версия сохранена как «{}»",
+ "The proxy does not work": "Прокси не работает",
+ "The profile was not opened, and sites saw nothing. Free proxies in the same group: ": "Профиль не открыт, сайты ничего не видели. Свободных прокси в этой группе: ",
+ "The profile was not opened, and sites saw nothing.": "Профиль не открыт, сайты ничего не видели.",
+ "Give another and open": "Дать другой и открыть",
+ "Try again": "Попробовать ещё раз",
+ ". With another one sites will see a new address.": ". С другим прокси сайты увидят новый адрес.",
+ "{} has no free working proxies": "В группе «{}» нет свободных рабочих прокси"
 }

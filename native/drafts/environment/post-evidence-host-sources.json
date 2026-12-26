@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "5ef33faea3e63f2931c86e27d3f0579011610d374dae565df96bf8c5a8fd2d73",
+  "patch_sha256": "d0baf8d68421ea45c9affb10ea5d5406f2a82ffa8dfda562237bef2ff2f51f64",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -104,6 +104,7 @@
     "app/ui/bridge/history.py",
     "app/ui/bridge/ip_change.py",
     "app/ui/bridge/move_in.py",
+    "app/ui/bridge/proxy_trouble.py",
     "app/ui/bridge/remote.py",
     "app/ui/bridge/scenario_saving.py",
     "app/ui/bridge/shared_ip.py",

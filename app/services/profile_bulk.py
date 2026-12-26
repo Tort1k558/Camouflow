@@ -63,8 +63,18 @@ def _release(pools: Dict[str, Any], names: List[str]) -> None:
 
 
 def _free(pools: Dict[str, Any], pool: str, parse: Callable[[str], Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [entry for entry in _entries(pools, pool)
+    free = [entry for entry in _entries(pools, pool)
             if not str(entry.get("assigned_to") or "").strip() and not is_proxy_quarantined(entry) and parse(str(entry.get("value") or ""))]
+    return sorted(free, key=lambda entry: (entry.get("last_check") or {}).get("status") == "fail")  # one that did not work comes last
+
+
+def working(pool: str, parse: Callable[[str], Dict[str, Any]]) -> int:
+    """Free ones of the group that have not failed their last check."""
+    return sum((entry.get("last_check") or {}).get("status") != "fail" for entry in _free(_pools(), pool, parse))
+
+
+def values_of(name: str, pool: str) -> List[str]:
+    return [str(entry.get("value") or "") for entry in _entries(_pools(), pool) if entry.get("assigned_to") == name]
 
 
 def groups(parse: Callable[[str], Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -82,20 +92,40 @@ def set_tag(names: List[str], tag: str) -> int:
     return len(names)
 
 
-def set_proxies(names: List[str], pool: str, parse: Callable[[str], Dict[str, Any]]) -> int:
-    """Give every profile its own free proxy from the group, or remove proxies when no group is named."""
+def set_proxy(name: str, fields: Dict[str, Any]) -> None:
+    """This very proxy for one profile; what it had from a group is free again."""
+    with db._STORAGE_LOCK:
+        _existing([name])
+        pools = _pools()
+        _release(pools, [name])
+        db.db_change_accounts({name: {**NO_PROXY, **fields}})
+        db.db_set_setting("proxy_pools", json.dumps(pools, ensure_ascii=False))
+
+
+def set_proxies(names: List[str], pool: str, parse: Callable[[str], Dict[str, Any]], another: bool = False) -> int:
+    """Give every profile its own free proxy from the group, or remove proxies when no group is named.
+
+    A profile that already has a working one from this group keeps it: a new address without a reason looks suspicious
+    to sites. `another`: a different one is asked for.
+    """
     with db._STORAGE_LOCK:
         names = _existing(names)
         before = db.db_get_setting("proxy_pools") or "{}"
         accounts = {row["name"]: dict(row) for row in db.db_get_accounts()}
         pools = _pools()
+        had = {str(entry.get("value") or "") for group in pools for entry in _entries(pools, group) if entry.get("assigned_to") in names}
+        kept = {} if another else {str(entry["assigned_to"]): entry for entry in _entries(pools, pool) if entry.get("assigned_to") in names and not is_proxy_quarantined(entry)
+                                   and (entry.get("last_check") or {}).get("status") != "fail" and parse(str(entry.get("value") or ""))}
         _release(pools, names)
         changes = {name: dict(NO_PROXY) for name in names}
         if pool:
-            free = _free(pools, pool, parse)
-            if len(free) < len(names):
+            # Another proxy is asked for: the one that has just been given back comes last.
+            free = sorted(_free(pools, pool, parse), key=lambda entry: str(entry.get("value") or "") in had)
+            others = [entry for entry in free if all(entry is not own for own in kept.values())]
+            chosen = {**kept, **dict(zip([name for name in names if name not in kept], others))}
+            if len(chosen) < len(names):
                 raise ValueError(f"{pool} has {len(free)} free proxies for {len(names)} profiles. Add proxies or select fewer profiles")
-            for name, entry in zip(names, free):
+            for name, entry in chosen.items():
                 entry["assigned_to"] = name
                 changes[name].update(parse(str(entry["value"])), proxy_pool=pool)
         db.db_change_accounts(changes)

@@ -15,7 +15,11 @@ from app.core.extensions import ENGINE_NAMES
 from app.services.local_api import ApiError, LocalApi
 from app.services.mcp_server import LEVELS, McpServer
 from app.services.server_client import get_server_session
+from app.core.proxy_failure import reason
+from app.core.proxy_utils import proxy_display_address
+from app.services import profile_bulk
 from app.services.profile_trash import make_room
+from app.services.proxy_policy import account_proxy
 from app.storage.db import db_add_account, db_get_accounts, db_get_setting, db_set_settings, db_update_account
 from app.version import APP_VERSION
 
@@ -50,7 +54,7 @@ class ApiBridge(QObject):
         self._mcp = McpServer({"profiles": lambda arguments: self._on_main(self._list_profiles), "open": self._open_profile, "close": self._close_profile,
                                "scenarios": lambda arguments: self._on_main(self._list_scenarios), "runs": self._list_runs, "run": lambda arguments: self._on_main(lambda: self._run(arguments)),
                                "create": lambda arguments: self._on_main(lambda: self._create_profile(arguments)), "change": lambda arguments: self._on_main(lambda: self._change_profile(arguments)),
-                               "delete": self._delete_profile},
+                               "delete": self._delete_profile, "check_proxy": self._check_proxy, "proxy_groups": lambda arguments: self._on_main(self._proxy_groups)},
                               lambda name: self._on_main(lambda: self._ready_browser(name)), lambda: self.agentLevel)
         self._api = LocalApi({
             ("POST", "/mcp"): self._mcp.answer,
@@ -198,7 +202,7 @@ class ApiBridge(QObject):
     def _list_profiles(self) -> Dict[str, Any]:
         self._local()
         return {"profiles": [{"name": row["name"], "browser": _engine(row), "tag": str(row.get("stage") or ""),
-                              "open": row["name"] in self._profiles._live_browsers} for row in db_get_accounts()]}
+                              "proxy": proxy_display_address(account_proxy(row)) if account_proxy(row) else "", "open": row["name"] in self._profiles._live_browsers} for row in db_get_accounts()]}
 
     def _create_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
         self._local()
@@ -224,13 +228,56 @@ class ApiBridge(QObject):
     def _change_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
         name = str(self._account(_text(arguments, "name"))["name"])
         updates = {key: str(arguments[field]).strip() for field, key in (("tag", "stage"), ("note", "_notes")) if field in arguments}
-        if not updates:
-            raise ApiError(400, "Give a tag or a note")
+        proxy, group = str(arguments.get("proxy") or "").strip(), str(arguments.get("proxy_group") or "").strip()
+        asked = "proxy" in arguments or "proxy_group" in arguments
+        if not updates and not asked:
+            raise ApiError(400, "Give a tag, a note, a proxy or a proxy group")
         if len(updates.get("stage", "")) > 80 or len(updates.get("_notes", "")) > 5000:
             raise ApiError(400, "The text is too long")
-        db_update_account(name, updates)
+        if asked:
+            self._change_proxy(name, proxy, group)
+        if updates:
+            db_update_account(name, updates)
         self._profiles.refresh()
-        return {"name": name, "changed": sorted(field for field in ("tag", "note") if field in arguments)}
+        result = {"name": name, "changed": sorted(field for field in ("tag", "note") if field in arguments) + (["proxy"] if asked else [])}
+        if asked:
+            result["proxy"] = proxy_display_address(account_proxy(self._account(name)))
+        return result
+
+    def _change_proxy(self, name: str, proxy: str, group: str) -> None:
+        if bool(proxy) == bool(group):
+            # Without a proxy sites see the address of the person: an agent cannot decide that.
+            raise ApiError(400, "Give a proxy or a proxy group. Only a person can remove the proxy of a profile" if not proxy else "Give a proxy or a proxy group, not both")
+        if name in self._profiles._live_browsers or name in self._profiles._pending_starts or self._operations.isReserved(name):
+            raise ApiError(409, "The profile is in use. Close it first")
+        fields = self._profiles._parse_proxy_value(proxy) if proxy else {}
+        if proxy and not fields:
+            raise ApiError(400, "The proxy is not recognized")
+        try:
+            if proxy:
+                profile_bulk.set_proxy(name, fields)
+            else:
+                profile_bulk.set_proxies([name], group, self._profiles._parse_proxy_value, another=True)
+        except ValueError as error:
+            raise ApiError(409, str(error)) from error
+
+    def _proxy_groups(self) -> Dict[str, Any]:
+        self._local()
+        return {"groups": profile_bulk.groups(self._profiles._parse_proxy_value)}
+
+    def _check_proxy(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        """On the thread of the request: the answer of a proxy can take seconds."""
+        from app.services.proxy_health import probe_proxy_endpoint
+
+        name = _text(arguments, "name")
+        value = account_proxy(self._on_main(lambda: self._account(name)))
+        if not value:
+            return {"name": name, "proxy": "", "works": False, "reason": "The profile has no proxy: sites see the address of this computer"}
+        works, took, error, found = probe_proxy_endpoint(value, timeout_s=8.0)
+        result = {"name": name, "proxy": proxy_display_address(value), "works": bool(works)}
+        if works:
+            return {**result, "country": str(found.get("country_code") or found.get("country") or ""), "address": str(found.get("ip") or ""), "ms": took}
+        return {**result, "reason": reason(error) or "No connection"}
 
     def _delete_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
         name = _text(arguments, "name")

@@ -1677,6 +1677,7 @@ class ProfilesBridge(QObject):
         if many:
             self._many_names.discard(name)
         browser.person_present = requested is None  # an agent would wait forever for an answer
+        browser.opened_with_others = bool(many)
         stopped = threading.Event()
         self._browser_stops[name] = stopped
         if requested is None and getattr(self, "shared_ip", None):
@@ -1753,6 +1754,9 @@ class ProfilesBridge(QObject):
         self._browser_resources.pop(name, None)
         self._emit_message(f"Cannot start {name}: {exc}")
         self.refresh()
+        trouble = getattr(self, "proxy_trouble", None)
+        if trouble is not None and getattr(browser, "person_present", False) and not getattr(browser, "opened_with_others", False):
+            trouble.ask(name, str(exc))
 
     def _on_browser_closed(self, name: str, browser: BrowserInterface) -> None:
         self._browser_stops.pop(name, None)

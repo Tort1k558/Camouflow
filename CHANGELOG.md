@@ -6,6 +6,16 @@ build attached.
 
 ## Unreleased
 
+## 0.10.17 - 2026-12-26
+
+Help when a proxy does not work.
+
+- **When a proxy does not work, the program helps.** Instead of a message that disappears a window tells the reason and offers a free proxy
+  from the same group, another try or the settings of the profile.
+- **AI agents can check and replace proxies.** An agent finds out whether the proxy of a profile works and why not, and gives it another one
+  or a free one from a group. It cannot leave a profile without a proxy.
+- Giving a profile another proxy from a group could give back the same one, even when it did not work. Working ones come first now.
+
 ## 0.10.16 - 2026-12-26
 
 Teams: nothing is lost and nothing waits.

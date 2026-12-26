@@ -66,13 +66,17 @@ TOOLS = [
           {"scenario": {"type": "string"}, "profiles": {"type": "array", "items": {"type": "string"}, "minItems": 1}}),
     _tool("create_profile", "Create a browser profile. The proxy is host:port:user:password or an address such as socks5://user:password@host:port.", {"name": {"type": "string"}},
           {"browser": {"type": "string", "enum": ["camoufox", "cloakbrowser", "native"], "description": "native is Glint"}, "tag": {"type": "string"}, "proxy": {"type": "string"}}),
-    _tool("change_profile", "Change the tag or the note of a profile. An empty text clears it.", PROFILE, {"tag": {"type": "string"}, "note": {"type": "string"}}),
+    _tool("change_profile", "Change the tag, the note or the proxy of a profile. An empty tag or note clears it. For a proxy give either the proxy itself or "
+          "the name of a proxy group to take a free working one from; the profile must be closed.", PROFILE,
+          {"tag": {"type": "string"}, "note": {"type": "string"}, "proxy": {"type": "string"}, "proxy_group": {"type": "string"}}),
+    _tool("check_proxy", "Check with its login whether the proxy of a profile works: the country and address that sites see, or the reason of the failure.", PROFILE),
+    _tool("list_proxy_groups", "Groups of proxies and how many in each are free.", {}, read_only=True),
     _tool("delete_profile", "Move a closed profile to Deleted profiles; a person can restore it for 30 days. Ask the person first.", PROFILE),
     _tool("get_runs", "Status and error of a run, or of all runs without an id.", {}, {"id": {"type": "string"}}, read_only=True),
 ]
 SCHEMAS = {tool["name"]: tool["inputSchema"] for tool in TOOLS}
 LEVELS = ("read", "act", "manage")
-_ACTING = {"click", "type_text", "choose_option", "set_checkbox", "press_key", "run_scenario"}
+_ACTING = {"check_proxy", "click", "type_text", "choose_option", "set_checkbox", "press_key", "run_scenario"}
 _MANAGING = {"create_profile", "change_profile", "delete_profile"}
 
 
@@ -278,6 +282,10 @@ class McpServer:
             return self._calls["change" if name == "change_profile" else "delete"]({**arguments, "name": arguments["profile"].strip()})
         if name == "get_runs":
             return self._calls["runs"](arguments)
+        if name == "list_proxy_groups":
+            return self._calls["proxy_groups"]({})
+        if name == "check_proxy":
+            return self._calls["check_proxy"]({"name": arguments["profile"].strip()})
         profile = arguments["profile"].strip()
         if name == "close_profile":
             result = self._calls["close"]({"name": profile})

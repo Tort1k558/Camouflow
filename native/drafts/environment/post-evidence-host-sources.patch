@@ -3938,7 +3938,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              browser = BrowserInterface(
                  profile_name=name,
-@@ -1359,13 +1665,25 @@ class ProfilesBridge(QObject):
+@@ -1359,13 +1665,26 @@ class ProfilesBridge(QObject):
                  browser_engine=engine,
                  browser_settings=settings,
                  storage_scope=acc.get("_storage_scope"),
@@ -3954,6 +3954,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +        if many:
 +            self._many_names.discard(name)
 +        browser.person_present = requested is None  # an agent would wait forever for an answer
++        browser.opened_with_others = bool(many)
          stopped = threading.Event()
          self._browser_stops[name] = stopped
 +        if requested is None and getattr(self, "shared_ip", None):
@@ -3964,7 +3965,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          browser.add_close_callback(stopped.set)
          browser.add_process_exit_callback(stopped.set)
          browser.add_resource_callback(lambda resource: self.browserResourceUpdated.emit(name, (browser, resource)))
-@@ -1376,8 +1694,13 @@ class ProfilesBridge(QObject):
+@@ -1376,8 +1695,13 @@ class ProfilesBridge(QObject):
          def worker() -> None:
              async def run():
                  try:
@@ -3980,7 +3981,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      while not stopped.is_set():
                          await asyncio.sleep(0.1)
                  finally:
-@@ -1390,13 +1713,40 @@ class ProfilesBridge(QObject):
+@@ -1390,22 +1714,53 @@ class ProfilesBridge(QObject):
              else:
                  self.uiCall.emit(lambda: self._on_browser_closed(name, browser))
  
@@ -4022,7 +4023,12 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1406,6 +1756,7 @@ class ProfilesBridge(QObject):
+         self._browser_resources.pop(name, None)
+         self._emit_message(f"Cannot start {name}: {exc}")
+         self.refresh()
++        trouble = getattr(self, "proxy_trouble", None)
++        if trouble is not None and getattr(browser, "person_present", False) and not getattr(browser, "opened_with_others", False):
++            trouble.ask(name, str(exc))
  
      def _on_browser_closed(self, name: str, browser: BrowserInterface) -> None:
          self._browser_stops.pop(name, None)
@@ -4030,7 +4036,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1448,12 +1799,15 @@ class ProfilesBridge(QObject):
+@@ -1448,12 +1803,15 @@ class ProfilesBridge(QObject):
          profile_id = self._live_server_profile_ids.pop(str(name or ""), "")
          self._ensure_heartbeat_timer()
          client = self._live_server_clients.pop(name, None)
@@ -4048,7 +4054,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              try:
                  client.stop_profile(profile_id)
-@@ -1473,16 +1827,13 @@ class ProfilesBridge(QObject):
+@@ -1473,16 +1831,13 @@ class ProfilesBridge(QObject):
          if self._heartbeat_in_flight or not self._live_server_profile_ids:
              self._ensure_heartbeat_timer()
              return
@@ -4068,7 +4074,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  try:
                      client.heartbeat_profile_lock(profile_id, ttl_minutes=LOCK_TTL_MINUTES)
                  except Exception:
-@@ -1530,11 +1881,11 @@ class ProfilesBridge(QObject):
+@@ -1530,11 +1885,11 @@ class ProfilesBridge(QObject):
                              webgl: (() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); return gl ? { vendor: gl.getParameter(gl.VENDOR), renderer: gl.getParameter(gl.RENDERER) } : null; })()
                          })""")
                          if engine == "native":
@@ -4083,7 +4089,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                              signals["native"]["native_patch_capabilities"] = browser._native_runtime.native_policy_capabilities
                          webrtc_candidates = await browser.page.evaluate("""async () => {
                              if (!window.RTCPeerConnection) return [];
-@@ -1672,6 +2023,11 @@ class ProfilesBridge(QObject):
+@@ -1672,6 +2027,11 @@ class ProfilesBridge(QObject):
      @pyqtSlot(str)
      def stopProfile(self, name: str) -> None:  # noqa: N802
          name = str(name or "").strip()
@@ -5646,7 +5652,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  from app.ui.bridge.app_state import AppState
  from app.ui.bridge.ai import AIBridge
  from app.ui.bridge.browser_settings import BrowserSettingsBridge
-@@ -23,12 +25,27 @@ from app.version import APP_VERSION
+@@ -23,12 +25,28 @@ from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
  from app.ui.bridge.recorder import RecorderBridge
@@ -5660,6 +5666,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +from app.ui.bridge.computer_move import ComputerMoveBridge
 +from app.ui.bridge.history import HistoryBridge
 +from app.ui.bridge.ip_change import IpChangeBridge
++from app.ui.bridge.proxy_trouble import ProxyTroubleBridge
 +from app.ui.bridge.shared_ip import SharedIpBridge
 +from app.ui.bridge.two_factor import TwoFactorBridge
 +from app.ui.bridge.typed_paste import TypedPasteBridge
@@ -5674,7 +5681,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  
  LOGGER = logging.getLogger(__name__)
  
-@@ -52,8 +69,15 @@ class QmlApplication:
+@@ -52,8 +70,15 @@ class QmlApplication:
          self._workspace_lock = acquire_workspace_lock()
          self.engine = QQmlApplicationEngine()
          self.root_dir = self._resource_path("app/qml")
@@ -5690,7 +5697,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -64,12 +88,19 @@ class QmlApplication:
+@@ -64,12 +89,20 @@ class QmlApplication:
          self.profiles.operations = self.operations
          self.scenarios.operations = self.operations
          self.app.aboutToQuit.connect(self.operations.shutdown)
@@ -5698,6 +5705,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.proxies = ProxiesBridge(self.state)
 +        self.two_factor = TwoFactorBridge(self.state, self.profiles)
 +        self.shared_ip = self.profiles.shared_ip = SharedIpBridge(self.state, self.profiles)
++        self.proxy_trouble = self.profiles.proxy_trouble = ProxyTroubleBridge(self.state, self.profiles, self.proxies)
 +        self.typed_paste = TypedPasteBridge(self.state, self.profiles)
 +        self.app.aboutToQuit.connect(self.typed_paste.shutdown)
 +        self.ip_change = IpChangeBridge(self.state, self.profiles, self.proxies)
@@ -5711,7 +5719,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +108,34 @@ class QmlApplication:
+@@ -77,12 +110,34 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
@@ -5746,7 +5754,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,11 +155,12 @@ class QmlApplication:
+@@ -102,11 +157,12 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -5760,7 +5768,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("operationsBridge", self.operations)
          context.setContextProperty("recorderBridge", self.recorder)
          context.setContextProperty("tasksBridge", self.tasks)
-@@ -121,10 +175,28 @@ class QmlApplication:
+@@ -121,10 +177,29 @@ class QmlApplication:
          context.setContextProperty("scenariosBridge", self.scenarios)
          context.setContextProperty("ProxiesBridge", self.proxies)
          context.setContextProperty("proxiesBridge", self.proxies)
@@ -5771,6 +5779,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +        context.setContextProperty("computerMoveBridge", self.computer_move)
 +        context.setContextProperty("twoFactorBridge", self.two_factor)
 +        context.setContextProperty("sharedIpBridge", self.shared_ip)
++        context.setContextProperty("proxyTroubleBridge", self.proxy_trouble)
 +        context.setContextProperty("typedPasteBridge", self.typed_paste)
          context.setContextProperty("BrowserSettingsBridge", self.browser_settings)
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
@@ -5797,4 +5806,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.16"
++APP_VERSION = "0.10.17"

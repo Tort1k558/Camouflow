@@ -115,3 +115,35 @@ def test_the_storage_is_free_between_two_deletions(monkeypatch):
         original(name)
     monkeypatch.setattr(profile_trash, "delete", look)
     assert bulk.delete(["a", "b", "c"]) == 3 and seen == [True] * 3
+
+
+def home(workspace, **checks):
+    pools = json.loads(workspace["proxy_pools"])
+    for entry in pools["home"]["proxies"]:
+        number = entry["value"].split(":")[0][-1]
+        if number in checks.get("failed", ""):
+            entry["last_check"] = {"status": "fail"}
+    pools["home"]["proxies"].reverse()
+    workspace["proxy_pools"] = json.dumps(pools)
+
+
+def test_a_working_proxy_stays_with_its_profile(workspace):
+    home(workspace)  # the one of "a" is the last in the group now
+    bulk.set_proxies(["b", "a"], "home", parse)
+    assert rows()["a"]["proxy_host"] == "10.0.0.1" and rows()["b"]["proxy_host"] in ("10.0.0.2", "10.0.0.4")
+
+
+def test_one_that_does_not_work_is_replaced_by_a_working_one(workspace):
+    home(workspace, failed="14")
+    bulk.set_proxies(["a"], "home", parse)
+    assert rows()["a"]["proxy_host"] == "10.0.0.2"
+
+
+def test_another_one_is_another_one(workspace):
+    bulk.set_proxies(["a"], "home", parse, another=True)
+    assert rows()["a"]["proxy_host"] == "10.0.0.2" and owners(workspace) == ["", "a", "other", ""]
+
+
+def test_a_proxy_given_by_hand_frees_the_one_from_the_group(workspace):
+    bulk.set_proxy("a", parse("http://u:p@10.9.9.9:80"))
+    assert (rows()["a"]["proxy_host"], rows()["a"]["proxy_scheme"], rows()["a"]["proxy_pool"]) == ("10.9.9.9", "http", "") and owners(workspace)[0] == ""

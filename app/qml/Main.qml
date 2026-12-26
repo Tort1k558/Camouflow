@@ -202,4 +202,5 @@ ApplicationWindow {
     Component { id: logsPage; LogsPage {} }
     Component { id: settingsPage; SettingsPage {} }
     SharedIpDialog {}  // a profile may be waiting for the answer while another page is shown
+    ProxyTroubleDialog {}
 }
