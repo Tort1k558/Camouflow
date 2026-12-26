@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import theme 1.0
 import "../components"
 
@@ -167,10 +168,13 @@ Item {
         else profilesBridge.saveProfileCookiesJson(target, draft)
     }
     ConfirmDialog { id: confirmDialog }
+    MoveOutDialog { id: moveOutDialog }
+    FolderDialog { id: moveBackFolder; title: qsTr("Folder with the archives"); onAccepted: computerMoveBridge.restore(selectedFolder.toString()) }
     Menu {
         id: selectedActionsMenu
         parent: selectedActionsButton; y: selectedActionsButton.height
         MenuItem { objectName: "cacheItem"; text: qsTr("Clear cache"); enabled: profilesBridge.canRun && !profilesBridge.busy; onTriggered: root.confirmClearCache(root.chosen) }
+        MenuItem { objectName: "moveOutItem"; text: qsTr("Move to another computer"); visible: !appState.cloudEnabled; height: visible ? implicitHeight : 0; enabled: !operationsBridge.busy; onTriggered: moveOutDialog.openFor(root.chosen) }
         MenuItem { objectName: "visitItem"; text: qsTr("Visit sites"); enabled: scenariosBridge.canRun; onTriggered: visitDialog.openFor(root.chosen) }
         MenuItem { text: qsTr("Schedule scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
         MenuItem { text: appState.cloudEnabled ? qsTr("Bulk edit / export (local only)") : qsTr("Bulk edit / export"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "bulk"; profileActionsDialog.open() } }
@@ -200,6 +204,7 @@ Item {
         MenuItem { text: qsTr("Create several profiles"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: batchDialog.openNew() }
         MenuItem { text: qsTr("Import account list"); enabled: importButtonState.allowed; onTriggered: importDialog.open() }
         MenuItem { text: appState.cloudEnabled ? qsTr("Restore archive (local workspace only)") : qsTr("Restore archive"); enabled: importButtonState.allowed && !appState.cloudEnabled; onTriggered: { profileActions.mode = "restore"; profileActionsDialog.open() } }
+        MenuItem { objectName: "moveBackItem"; text: qsTr("Restore from a folder"); visible: !appState.cloudEnabled; height: visible ? implicitHeight : 0; enabled: importButtonState.allowed && !operationsBridge.busy; onTriggered: moveBackFolder.open() }
         MenuItem { text: qsTr("Deleted profiles"); visible: !appState.cloudEnabled; height: visible ? implicitHeight : 0; onTriggered: trashDialog.open() }
         MenuSeparator {}
         MenuItem { text: qsTr("Shared variables"); onTriggered: variablesDialog.open() }

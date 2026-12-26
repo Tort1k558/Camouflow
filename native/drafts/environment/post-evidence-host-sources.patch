@@ -1374,7 +1374,47 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
  from app.storage import db
  from app.core.native.identity import IDENTITY_FILE
  
-@@ -78,6 +79,8 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
+@@ -42,7 +43,9 @@ def _native_session_guard(root: Path):
+         lock.unlock()
+ 
+ 
+-def export_profile(name: str, target: Path, sessions: bool, secrets: bool) -> None:
++def export_profile(name: str, target: Path, sessions: bool, secrets: bool, without: tuple = (),
++                   scenarios: bool = True) -> None:
++    """`without`: folders of the profile that stay behind, such as caches. `scenarios`: all of the workspace, with secrets."""
+     account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
+     if account is None:
+         raise ValueError("Local profile not found")
+@@ -54,22 +57,25 @@ def export_profile(name: str, target: Path, sessions: bool, secrets: bool) -> No
+         raise ValueError("Invalid profile storage path")
+     guard = _native_session_guard(root) if sessions and root.exists() else nullcontext(False)
+     with guard as native_guarded:
+-        _write_profile_archive(account, root, target, sessions, secrets, native_guarded)
++        _write_profile_archive(account, root, target, sessions, secrets, native_guarded, without, scenarios)
+ 
+ 
+ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bool, secrets: bool,
+-                           native_guarded: bool) -> None:
++                           native_guarded: bool, without: tuple = (), scenarios: bool = True) -> None:
+     if not secrets:
+         account = {k: v for k, v in account.items() if k in {"name", "stage", "_browser_engine", "browser_engine"}}
+     metadata = {"profile": account, "sessions": sessions, "secrets": secrets, "scenarios": [], "settings": {}}
+-    if secrets:
++    if secrets and scenarios:
+         metadata["scenarios"] = [{"name": s.name, "steps": s.steps, "description": s.description} for s in db.db_get_scenarios()]
++    if secrets:
+         metadata["settings"] = {k: db.db_get_setting(k) for k in (*[engine + "_defaults" for engine in sorted(db.BROWSER_ENGINES)], "browser_engine")}
+     files = {}
+     if sessions and root.exists():
+         if target.resolve().is_relative_to(root):
+             raise ValueError("Save the archive outside the browser profile")
+         for path in root.rglob("*"):
++            if any(path.is_relative_to(folder) for folder in without):
++                continue
+             if path.is_symlink() or path.is_junction():
+                 raise ValueError("Profile contains a symbolic link; close the browser and remove the link before exporting")
+             if path.is_file() and path.name not in {"parent.lock", "SingletonLock", "SingletonCookie", "SingletonSocket", "native-runtime.lock", IDENTITY_FILE}:
+@@ -78,6 +84,8 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
              raise ValueError("Glint profile appeared during export; close its browser and retry")
      if len(files) > MAX_FILES or sum(p.stat().st_size for p in files.values()) > MAX_BYTES:
          raise ValueError("Archive safety limit: 2 GiB / 50,000 files")
@@ -1383,7 +1423,7 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
      hashes = {}
      created = False
      try:
-@@ -89,6 +92,11 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
+@@ -89,6 +97,11 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
                  raise ValueError("Profile metadata exceeds 8 MiB")
              hashes["profile.json"] = hashlib.sha256(payload).hexdigest()
              for name, path in files.items():
@@ -1395,7 +1435,7 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
                  before = path.stat()
                  digest = hashlib.sha256()
                  with path.open("rb") as source, archive.open(name, "w", force_zip64=True) as destination:
-@@ -173,6 +181,7 @@ def restore_profile(source: Path, new_name: str, import_scenarios: bool = False)
+@@ -173,6 +186,7 @@ def restore_profile(source: Path, new_name: str, import_scenarios: bool = False)
          (browser / "native/native-runtime.lock").unlink(missing_ok=True)
          # Restore creates a new profile, not another copy of its privacy key.
          (browser / "native" / IDENTITY_FILE).unlink(missing_ok=True)
@@ -4412,7 +4452,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  from app.ui.bridge.app_state import AppState
  from app.ui.bridge.ai import AIBridge
  from app.ui.bridge.browser_settings import BrowserSettingsBridge
-@@ -23,12 +25,23 @@ from app.version import APP_VERSION
+@@ -23,12 +25,24 @@ from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
  from app.ui.bridge.recorder import RecorderBridge
@@ -4423,6 +4463,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +from app.ui.bridge.extensions import ExtensionsBridge
 +from app.ui.bridge.glint import GlintBridge
  from app.ui.bridge.profiles import ProfilesBridge
++from app.ui.bridge.computer_move import ComputerMoveBridge
 +from app.ui.bridge.ip_change import IpChangeBridge
 +from app.ui.bridge.two_factor import TwoFactorBridge
  from app.ui.bridge.proxies import ProxiesBridge
@@ -4436,7 +4477,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  
  LOGGER = logging.getLogger(__name__)
  
-@@ -52,8 +65,15 @@ class QmlApplication:
+@@ -52,8 +66,15 @@ class QmlApplication:
          self._workspace_lock = acquire_workspace_lock()
          self.engine = QQmlApplicationEngine()
          self.root_dir = self._resource_path("app/qml")
@@ -4452,7 +4493,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -65,11 +85,14 @@ class QmlApplication:
+@@ -65,11 +86,14 @@ class QmlApplication:
          self.scenarios.operations = self.operations
          self.app.aboutToQuit.connect(self.operations.shutdown)
          self.proxies = ProxiesBridge(self.state)
@@ -4468,7 +4509,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +100,34 @@ class QmlApplication:
+@@ -77,12 +101,34 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
@@ -4503,7 +4544,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,11 +147,12 @@ class QmlApplication:
+@@ -102,11 +148,12 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -4517,11 +4558,13 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("operationsBridge", self.operations)
          context.setContextProperty("recorderBridge", self.recorder)
          context.setContextProperty("tasksBridge", self.tasks)
-@@ -121,10 +167,22 @@ class QmlApplication:
+@@ -121,10 +168,24 @@ class QmlApplication:
          context.setContextProperty("scenariosBridge", self.scenarios)
          context.setContextProperty("ProxiesBridge", self.proxies)
          context.setContextProperty("proxiesBridge", self.proxies)
 +        context.setContextProperty("ipChangeBridge", self.ip_change)
++        self.computer_move = ComputerMoveBridge(self.state, self.operations)
++        context.setContextProperty("computerMoveBridge", self.computer_move)
 +        context.setContextProperty("twoFactorBridge", self.two_factor)
          context.setContextProperty("BrowserSettingsBridge", self.browser_settings)
          context.setContextProperty("browserSettingsBridge", self.browser_settings)
@@ -4548,4 +4591,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.3"
++APP_VERSION = "0.10.4"

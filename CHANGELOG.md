@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.4 - 2026-12-26
+
+Move all your profiles at once.
+
+- **Move many profiles to another computer at once.** Select them, More, Move to another computer: every profile becomes an archive in the
+  folder you choose. There: More ways to add, Restore from a folder. Existing profiles are never replaced; caches stay behind.
+- **The move to another computer can take scenarios, the list of proxies, links to change IP and shared variables, too.** It is a choice in
+  the window, off by default. What the new computer already has is not replaced.
+
 ## 0.10.3 - 2026-12-26
 
 Move a profile to another computer without signing in again.

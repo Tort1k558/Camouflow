@@ -32,6 +32,7 @@ from app.ui.bridge.downloads import DownloadBridge
 from app.ui.bridge.extensions import ExtensionsBridge
 from app.ui.bridge.glint import GlintBridge
 from app.ui.bridge.profiles import ProfilesBridge
+from app.ui.bridge.computer_move import ComputerMoveBridge
 from app.ui.bridge.ip_change import IpChangeBridge
 from app.ui.bridge.two_factor import TwoFactorBridge
 from app.ui.bridge.proxies import ProxiesBridge
@@ -168,6 +169,8 @@ class QmlApplication:
         context.setContextProperty("ProxiesBridge", self.proxies)
         context.setContextProperty("proxiesBridge", self.proxies)
         context.setContextProperty("ipChangeBridge", self.ip_change)
+        self.computer_move = ComputerMoveBridge(self.state, self.operations)
+        context.setContextProperty("computerMoveBridge", self.computer_move)
         context.setContextProperty("twoFactorBridge", self.two_factor)
         context.setContextProperty("BrowserSettingsBridge", self.browser_settings)
         context.setContextProperty("browserSettingsBridge", self.browser_settings)

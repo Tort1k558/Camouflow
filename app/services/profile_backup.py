@@ -43,7 +43,9 @@ def _native_session_guard(root: Path):
         lock.unlock()
 
 
-def export_profile(name: str, target: Path, sessions: bool, secrets: bool) -> None:
+def export_profile(name: str, target: Path, sessions: bool, secrets: bool, without: tuple = (),
+                   scenarios: bool = True) -> None:
+    """`without`: folders of the profile that stay behind, such as caches. `scenarios`: all of the workspace, with secrets."""
     account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
     if account is None:
         raise ValueError("Local profile not found")
@@ -55,22 +57,25 @@ def export_profile(name: str, target: Path, sessions: bool, secrets: bool) -> No
         raise ValueError("Invalid profile storage path")
     guard = _native_session_guard(root) if sessions and root.exists() else nullcontext(False)
     with guard as native_guarded:
-        _write_profile_archive(account, root, target, sessions, secrets, native_guarded)
+        _write_profile_archive(account, root, target, sessions, secrets, native_guarded, without, scenarios)
 
 
 def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bool, secrets: bool,
-                           native_guarded: bool) -> None:
+                           native_guarded: bool, without: tuple = (), scenarios: bool = True) -> None:
     if not secrets:
         account = {k: v for k, v in account.items() if k in {"name", "stage", "_browser_engine", "browser_engine"}}
     metadata = {"profile": account, "sessions": sessions, "secrets": secrets, "scenarios": [], "settings": {}}
-    if secrets:
+    if secrets and scenarios:
         metadata["scenarios"] = [{"name": s.name, "steps": s.steps, "description": s.description} for s in db.db_get_scenarios()]
+    if secrets:
         metadata["settings"] = {k: db.db_get_setting(k) for k in (*[engine + "_defaults" for engine in sorted(db.BROWSER_ENGINES)], "browser_engine")}
     files = {}
     if sessions and root.exists():
         if target.resolve().is_relative_to(root):
             raise ValueError("Save the archive outside the browser profile")
         for path in root.rglob("*"):
+            if any(path.is_relative_to(folder) for folder in without):
+                continue
             if path.is_symlink() or path.is_junction():
                 raise ValueError("Profile contains a symbolic link; close the browser and remove the link before exporting")
             if path.is_file() and path.name not in {"parent.lock", "SingletonLock", "SingletonCookie", "SingletonSocket", "native-runtime.lock", IDENTITY_FILE}:
