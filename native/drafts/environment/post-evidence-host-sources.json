@@ -42,6 +42,7 @@
   "added": [
     "app/core/camoufox_install.py",
     "app/core/camoufox_options.py",
+    "app/core/camoufox_own_fonts.py",
     "app/core/camoufox_search.py",
     "app/core/cloak_search.py",
     "app/core/downloads.py",

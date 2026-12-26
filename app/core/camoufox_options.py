@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import json
 import sys
-from typing import Any, Dict
+from typing import Any, Dict, List
+from app.core.camoufox_own_fonts import without_foreign_fonts
 from app.core.ordinary_defaults import FIREFOX_PREFS
 
 PREFIX = "CAMOU_CONFIG_"
@@ -40,14 +41,50 @@ def write_config(env: Dict[str, Any], config: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
+def computer_language() -> str:
+    """The language of this computer, such as "ru"; empty when it is not known."""
+    try:
+        from PyQt6.QtCore import QLocale
+
+        return QLocale.system().name().partition("_")[0].lower()
+    except ImportError:
+        return ""
+
+
+def voices_of(locale: str) -> List[Dict[str, Any]]:
+    """What Windows in this language has: its own voices and one English, written as Firefox writes them."""
+    from camoufox.fingerprints import _generate_random_voice_subset
+
+    known = _generate_random_voice_subset("windows", locale)  # Anna in it is of Windows 7
+    own = sorted((str(voice["name"]) for voice in known if str(voice["lang"]).lower() == locale.lower()
+                  and " Anna " not in str(voice["name"])), key=lambda name: " Desktop" in name)
+    pairs = [(name, locale) for name in own]
+    english = ("Microsoft Zira Desktop - English (United States)", "en-US")
+    if english not in pairs:
+        pairs.append(english)
+    return [{"name": name, "lang": lang, "voiceUri": f"urn:moz-tts:sapi:{name}?{lang}", "isDefault": False, "isLocalService": True} for name, lang in pairs]
+
+
 def with_own_fonts(options: Dict[str, Any]) -> Dict[str, Any]:
-    """Drop the font list when the profile claims the system it really runs on."""
+    """Drop the lists of fonts and voices when the profile claims the system it really runs on.
+
+    The invented voices were fifty for every profile, with addresses unlike those of Windows, and speaking with any
+    of them failed. Without the list a page sees the few voices of the computer, and they speak. A profile in another
+    language must not show them: Russian voices in a German browser tell where the person is.
+    """
     config = read_config(options["env"])
     agent = str(config.get("navigator.userAgent") or "").lower()
     if "fonts" not in config or _HOST_MARK.get(sys.platform, "\0") not in agent:
         return options
-    del config["fonts"]
-    return {**options, "env": write_config(options["env"], config)}
+    for name in ("fonts", "voices", "voices:blockIfNotDefined"):
+        config.pop(name, None)
+    language, region = str(config.get("locale:language") or ""), str(config.get("locale:region") or "")
+    if sys.platform == "win32" and language and language.lower() != computer_language():
+        config["voices"] = voices_of(f"{language}-{region}" if region else language)
+        config["voices:blockIfNotDefined"] = True
+    options = {**options, "env": write_config(options["env"], config)}
+    clean = without_foreign_fonts(str(options["executable_path"])) if options.get("executable_path") else None
+    return {**options, "executable_path": clean} if clean else options
 
 
 def finalize(kwargs: Dict[str, Any]) -> Dict[str, Any]:

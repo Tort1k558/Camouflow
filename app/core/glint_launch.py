@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import re
 from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 
@@ -28,6 +29,17 @@ _CONTRAST = range(0, 101, 5)
 _HARDWARE = ((4, 8), (6, 8), (6, 16), (8, 8), (8, 16), (12, 16), (16, 16))
 
 
+_LOCALE = re.compile(r"[a-z]{2,3}-[A-Z]{2}")
+
+
+def computer_locale() -> str:
+    """The language of Windows as browsers write it, or nothing when it has no country."""
+    from PyQt6.QtCore import QLocale
+
+    name = QLocale.system().name().replace("_", "-")
+    return name if _LOCALE.fullmatch(name) else ""
+
+
 @dataclass(frozen=True)
 class GlintDevice:
     """What distinguishes one profile from another on the same computer."""
@@ -41,10 +53,12 @@ class GlintDevice:
     scale: int = 0
     # Whether the browser introduces itself as Google Chrome (since Glint 1.2) or only as Chromium.
     chrome: bool = False
+    # The language of the computer, for starts without a proxy. Profiles made before 0.10.14 have none and stay English.
+    locale: str = ""
 
     @property
     def valid(self) -> bool:
-        return (type(self.chrome) is bool and type(self.gpu) is str and len(self.gpu) <= 80 and type(self.scale) is int and (self.scale == 0 or self.scale in range(100, 501, 25))
+        return (type(self.chrome) is bool and type(self.locale) is str and (not self.locale or _LOCALE.fullmatch(self.locale) is not None) and type(self.gpu) is str and len(self.gpu) <= 80 and type(self.scale) is int and (self.scale == 0 or self.scale in range(100, 501, 25))
                 and all(type(value) is int for value in (self.text_gamma, self.text_contrast, self.threads, self.memory))
                 and self.text_gamma in _GAMMA and self.text_contrast in _CONTRAST and (self.threads, self.memory) in _HARDWARE)
 
@@ -76,14 +90,14 @@ def profile_device(profile_root: Path, host_threads: int | None = None, whole: b
     path = Path(profile_root) / DEVICE_FILE
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        device = GlintDevice(**{field.name: data[field.name] for field in fields(GlintDevice) if field.name in data or field.name not in ("gpu", "scale", "chrome")})
+        device = GlintDevice(**{field.name: data[field.name] for field in fields(GlintDevice) if field.name in data or field.name not in ("gpu", "scale", "chrome", "locale")})
         if device.valid:
             return device
     except (OSError, ValueError, KeyError, TypeError):
         pass
     available = host_threads or os.cpu_count() or 4
     threads, memory = random.choice([pair for pair in _HARDWARE if pair[0] <= available] or [_HARDWARE[0]])
-    device = GlintDevice(*_text_settings(profile_root), threads, memory, chrome=chrome)
+    device = GlintDevice(*_text_settings(profile_root), threads, memory, chrome=chrome, locale=computer_locale())
     if whole:
         cards = [f"{identifier}:{name}" for identifier, name in gpu_choices(host_gpu())]
         device = replace(device, gpu=random.choice(cards or [""]), scale=random.choice(scale_choices(host_screen())))
@@ -248,6 +262,8 @@ def for_launch(configuration: NativeConfiguration, *, proxied: bool, headless: b
     values = {field.name: getattr(configuration, field.name) for field in fields(NativeConfiguration)}
     if proxied and proxy_locale and configuration.locale == "en-US":
         values["locale"] = proxy_locale
+    if not proxied and device is not None and device.locale and configuration.locale == "en-US":
+        values["locale"] = device.locale
     # Also without a proxy: the address of the person and the clock of London do not fit together.
     if local_timezone and configuration.timezone == "UTC":
         values["timezone"] = local_timezone

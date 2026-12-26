@@ -8,8 +8,14 @@ build attached.
 
 ## 0.10.13 - 2026-12-26
 
-Faster with hundreds of profiles.
+Camoufox without foreign fonts, and faster with hundreds of profiles.
 
+- **Camoufox no longer shows sites the fonts of macOS and Linux on Windows.** The browser brings them along, and a page found about 260 fonts
+  that an ordinary Firefox does not have. Profiles start faster, too. Existing profiles keep their sign-ins; their canvas text changes once.
+- **Camoufox shows the real voices of the computer.** Every profile had a list of about fifty invented ones, and none of them could speak.
+  A profile in another language, behind a German proxy for example, shows the usual voices of a German Windows and not those of your computer.
+- New Glint profiles without a proxy use the language of the computer instead of English. With a proxy the language still follows its
+  country, and existing profiles do not change.
 - Profiles with numbers are listed as people count: Shop 2 comes before Shop 10.
 - Deleting hundreds of profiles no longer stops the window: with 300 of a thousand it stood still for six seconds.
 - The list of profiles is refreshed faster when there are many: settings are read from the disk only after they have changed.
