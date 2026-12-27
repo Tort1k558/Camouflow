@@ -46,18 +46,21 @@ Tables from a page are saved as files that open in Excel.
 
 - **Everything comes back.** Tabs, cookies and logins return after closing and after a crash.
 - **One identity.** Fingerprint, language and time zone stay the same and fit the proxy country.
+- **Its own computer.** Graphics card, processor, memory, screen and the drawing of text differ between profiles, and the settings show what sites see. A team that shares sign-ins shares the computer of a profile, too.
 - **Many at once.** Select profiles to open, tag, delete or give each its own proxy.
 - **Nothing is lost by accident.** Deleted profiles can be restored for 30 days.
 - **Extensions** from the Chrome and Firefox stores, for all profiles or for one.
 - **Moving in is easy.** One file exported from AdsPower brings names, sign-ins and proxies of all profiles; cookies of other browsers come as JSON or cookies.txt.
 
-Choose a browser for every profile. It downloads by itself at the first start:
+![The settings of a profile: which graphics card, processor, memory and screen sites see](images/computer-en.webp)
+
+Choose a browser for every profile. It downloads by itself:
 
 | Browser | Inside | Good to know |
 | --- | --- | --- |
 | **Glint** | Chromium 159 | Our own build, the newest of the three and the default for new profiles. Checked so far on one computer, with AMD graphics. Not for a rented server without a video card: sites see that |
 | [Camoufox](https://github.com/daijro/camoucat) | Firefox 152 | The default on a server without a video card |
-| [CloakBrowser](https://github.com/CloakHQ/CloakBrowser) | Chromium 146 | The best choice for a server without a video card |
+| [CloakBrowser](https://github.com/CloakHQ/CloakBrowser) | Chromium 146 | Kept for profiles made in it. On a screen smaller than 1920×1080, or with a Windows scale of 125% and more, its window is larger than the screen |
 
 <table>
   <tr>

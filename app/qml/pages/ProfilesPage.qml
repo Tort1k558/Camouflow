@@ -154,6 +154,11 @@ Item {
         confirmDialog.ask(qsTr("Clear the cache? Sign-ins and tabs stay, but sites are downloaded again. With a proxy that is paid by traffic, the next visits cost several times more."),
             function() { profilesBridge.clearCache(names) }, qsTr("Clear cache"))
     }
+    function confirmBrowser(names, engine) {
+        confirmDialog.ask(engine === "native" ? qsTr("Move to Glint? Sign-ins, open tabs, proxy and tasks go along. Saved passwords and history stay in the previous browser, and a few sites may ask to sign in again. Sites will see another computer: try one profile first. Nothing is deleted, and you can go back.")
+            : qsTr("Go back to the previous browser? Cookies with sign-ins and open tabs go along. Sites will see another computer, and some may ask you to confirm the sign-in."),
+            function() { profilesBridge.changeBrowser(names, engine) }, engine === "native" ? qsTr("Move to Glint") : qsTr("Go back"))
+    }
     function confirmDelete(name) {
         confirmDialog.ask(qsTr('Delete profile "') + name + '"? ' + (appState.cloudEnabled ? qsTr("This action cannot be undone.") : qsTr("It can be restored with its cookies for 30 days: More ways to add, Deleted profiles.")), function() { profilesBridge.deleteProfile(name) })
     }
@@ -184,6 +189,7 @@ Item {
         PlainMenuItem { text: qsTr("Schedule scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
         PlainMenuSeparator {}
         PlainMenuItem { text: appState.cloudEnabled ? qsTr("Bulk edit / export (local only)") : qsTr("Bulk edit / export"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "bulk"; profileActionsDialog.open() } }
+        PlainMenuItem { objectName: "glintItem"; text: qsTr("Move to Glint"); visible: !appState.cloudEnabled; enabled: profilesBridge.canManage && !profilesBridge.busy; onTriggered: root.confirmBrowser(root.chosen, "native") }
         PlainMenuItem { objectName: "cacheItem"; text: qsTr("Clear cache"); enabled: profilesBridge.canRun && !profilesBridge.busy; onTriggered: root.confirmClearCache(root.chosen) }
         PlainMenuSeparator {}
         PlainMenuItem { objectName: "moveOutItem"; text: qsTr("Move to another computer"); visible: !appState.cloudEnabled; enabled: !operationsBridge.busy; onTriggered: moveOutDialog.openFor(root.chosen) }
@@ -952,6 +958,7 @@ Item {
         PlainMenuItem { text: qsTr("Profile settings"); enabled: !!root.contextActions.editAllowed; onTriggered: root.openProfileModal(root.contextProfile) }
         PlainMenuItem { objectName: "historyItem"; text: qsTr("History"); onTriggered: historyDialog.openFor(root.contextProfile) }
         PlainMenuItem { objectName: "copyProfileItem"; text: qsTr("Copy profile"); enabled: importButtonState.allowed; onTriggered: batchDialog.openLike(root.contextProfile) }
+        PlainMenuItem { objectName: "browserMoveItem"; readonly property string target: root.contextActions && root.contextProfile ? profilesBridge.browserMove(root.contextProfile) : ""; visible: target !== ""; text: target === "native" ? qsTr("Move to Glint") : qsTr("Go back to the previous browser"); enabled: !!root.contextActions.editAllowed && !profilesBridge.busy; onTriggered: root.confirmBrowser([root.contextProfile], target) }
         PlainMenuItem { text: qsTr("Profile health check"); enabled: !!root.contextActions.startAllowed; onTriggered: profilesBridge.runHealthCheck(root.contextProfile) }
         PlainMenuItem {
             text: qsTr("Unlock profile")

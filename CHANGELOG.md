@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.41 - 2026-12-27
+
+Profiles made in Camoufox or CloakBrowser go to Glint with their sign-ins and tabs, and can go back.
+
+- **Move to Glint** for profiles made in Camoufox or CloakBrowser, one or many at once: cookies, what sites keep in localStorage, open tabs, proxy and tasks go along.
+  The data of the previous browser is kept, and a profile can go back. Saved passwords and history do not move.
+- **Sign-ins are not lost when the first start of Glint is cut off.** If the computer was switched off or too slow at that moment, a profile that had been moved to Glint, or a
+  team profile with shared sign-ins, opened empty next time.
+
 ## 0.10.40 - 2026-12-27
 
 A Glint profile is the same computer for everybody in a team, and its settings show which one.

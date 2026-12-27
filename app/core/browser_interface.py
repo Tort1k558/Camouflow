@@ -343,6 +343,18 @@ class BrowserInterface:
                     await restore_page.close()
         mark_imported(Path(self.user_data_dir), digest)
 
+    async def _take_site_storage(self) -> None:
+        """What sites kept in the previous browser of this profile, once. It must not block the launch."""
+        if not self.context or self.browser_engine != "native":
+            return
+        from .site_storage import apply, placed
+
+        try:
+            await asyncio.to_thread(placed, self.profile_root)
+            await apply(Path(self.user_data_dir), self.context, self.logger)
+        except Exception:
+            self.logger.warning("Cannot bring the storage of sites to %s", self.profile_name, exc_info=True)
+
     async def _take_waiting_cookies(self) -> None:
         """Cookies brought from another browser, once. A bad file must not block the launch."""
         if not self.context:
@@ -527,6 +539,7 @@ class BrowserInterface:
             await self._restore_storage_state()
             await self._restore_session_cookies()
             await self._take_waiting_cookies()
+            await self._take_site_storage()
         except BaseException:
             await self.close(force=True)
             raise
@@ -736,6 +749,7 @@ class BrowserInterface:
         from .extensions import enabled_paths
         from .glint_install import resolve_executable, supports_chrome_name, supports_hidden_maximized, supports_whole_device
         from .native.runtime import NativeRuntime
+        from . import site_storage
 
         if self._native_runtime is not None and self._native_runtime.has_resources:
             raise RuntimeError("Previous Native runtime has not finished closing")
@@ -788,6 +802,10 @@ class BrowserInterface:
         for attempt in (1, 2):
             await self._forget_unfinished_start(set_aside_unfinished)
             await asyncio.to_thread(claim_folder, Path(self.user_data_dir))
+            try:
+                await asyncio.to_thread(site_storage.place, self.profile_root, Path(self.user_data_dir))
+            except OSError:
+                self.logger.warning("The storage of sites was not placed for %s", self.profile_name, exc_info=True)
             self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
             try:
                 self.context = await self._native_runtime.start(headless=headless, proxy=proxy)

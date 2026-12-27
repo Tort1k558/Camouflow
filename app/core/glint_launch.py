@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import random
 import re
 from dataclasses import asdict, dataclass, fields, replace
@@ -124,12 +125,15 @@ def set_aside_unfinished(directory: Path) -> Path | None:
         if not target.exists():
             directory.rename(target)
             directory.mkdir()
+            for name in OWN_FILES - {"native-runtime.lock"}:  # sign-ins that were brought and that nobody has used yet
+                if (target / name).is_file() and not (target / name).is_symlink():
+                    shutil.copyfile(target / name, directory / name)
             return target
     return None
 
 
 # What the application itself may leave before the first start: a team profile brings the sign-ins of a colleague.
-OWN_FILES = {"native-runtime.lock", "camouflow-session.bin", "camouflow-shared.json"}
+OWN_FILES = {"native-runtime.lock", "camouflow-session.bin", "camouflow-shared.json", "site-storage-to-import.bin"}
 
 
 def claim_folder(directory: Path) -> bool:

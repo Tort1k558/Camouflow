@@ -2744,5 +2744,15 @@
  "Sites will see another computer in this profile. If you are signed in somewhere, the site may ask you to confirm the sign-in or think that somebody else has come. It is better for a new account: clear the cookies as well.": "Сайты увидят в этом профиле другой компьютер. Если вы где-то вошли, сайт может попросить подтвердить вход или решить, что зашёл кто-то другой. Лучше делать это для нового аккаунта и заодно очистить cookies.",
  "Open the profile once: its computer is chosen then": "Откройте профиль один раз: тогда и выбирается его компьютер",
  "Close the profile first": "Сначала закройте профиль",
- "From the next opening sites will see another computer in {}": "Со следующего открытия сайты увидят в профиле {} другой компьютер"
+ "From the next opening sites will see another computer in {}": "Со следующего открытия сайты увидят в профиле {} другой компьютер",
+ "Move to Glint": "Перевести в Glint",
+ "Go back": "Вернуть",
+ "Go back to the previous browser": "Вернуть в прежний браузер",
+ "Go back to the previous browser? Cookies with sign-ins and open tabs go along. Sites will see another computer, and some may ask you to confirm the sign-in.": "Вернуть в прежний браузер? Cookies со входами и открытые вкладки перейдут. Сайты увидят другой компьютер, некоторые могут попросить подтвердить вход.",
+ "The browser can be changed only in profiles on this computer": "Сменить браузер можно только у профилей на этом компьютере",
+ "Moved to {}: {}. Open and close these once, then try again: {}": "Переведено в {}: {}. Эти профили один раз откройте и закройте, потом повторите: {}",
+ "Moved to {}: {}. Sign-ins and tabs will be there at the next opening": "Переведено в {}: {}. Входы и вкладки будут на месте при следующем открытии",
+ "These profiles are already in {}": "Эти профили уже в {}",
+ "Close these profiles first: {}": "Сначала закройте эти профили: {}",
+ "Move to Glint? Sign-ins, open tabs, proxy and tasks go along. Saved passwords and history stay in the previous browser, and a few sites may ask to sign in again. Sites will see another computer: try one profile first. Nothing is deleted, and you can go back.": "Перевести в Glint? Входы на сайты, открытые вкладки, прокси и задачи перейдут. Сохранённые пароли и история останутся в прежнем браузере, а некоторые сайты могут попросить войти заново. Сайты увидят другой компьютер: сначала попробуйте на одном профиле. Ничего не удаляется, можно вернуться."
 }

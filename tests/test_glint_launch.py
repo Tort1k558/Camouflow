@@ -189,3 +189,14 @@ def test_a_display_scale_is_not_mixed_with_a_given_page():
     for given in (NativeConfiguration(width=1200, height=800), NativeConfiguration(environment="mobile_web", width=390, height=844, device_scale_factor=3.0), NativeConfiguration(device_scale_factor=2)):
         arguments = launch(given, extra_arguments=(scale, "--x")).launch_arguments()
         assert scale not in arguments and "--x" in arguments
+
+
+def test_sign_ins_that_were_brought_survive_a_broken_first_start(tmp_path):
+    from app.core.glint_launch import claim_folder, set_aside_unfinished
+    folder = tmp_path / "native"
+    (folder / "Default").mkdir(parents=True)
+    for name in ("camouflow-session.bin", "site-storage-to-import.bin", "native-runtime.lock"):
+        (folder / name).write_text(name)
+    aside = set_aside_unfinished(folder)
+    assert {path.name for path in folder.iterdir()} == {"camouflow-session.bin", "site-storage-to-import.bin"}
+    assert (aside / "camouflow-session.bin").exists() and claim_folder(folder)

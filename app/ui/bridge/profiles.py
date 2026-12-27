@@ -36,7 +36,6 @@ from app.storage.db import (
     checked_profile_storage,
     cloud_profile_scope,
     db_add_account,
-    db_delete_account,
     db_get_accounts,
     db_get_browser_engine,
     db_get_native_defaults,
@@ -1543,6 +1542,44 @@ class ProfilesBridge(QObject):
             self._emit_message("This profile has not downloaded anything yet")
         elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
             self._emit_message(f"Cannot open the folder {folder}")
+
+    @pyqtSlot(str, result=str)
+    def browserMove(self, name: str) -> str:  # noqa: N802
+        """Where a local profile can go: to Glint, and from Glint back to the browser it was used in before."""
+        from app.services import browser_change
+
+        account = self._cached_account(name)
+        if not account or server_enabled():
+            return ""
+        try:
+            engine = browser_change.engine_of(account)
+            return browser_change.previous(name, engine) if engine == "native" else "native"
+        except (OSError, ValueError):
+            return ""
+
+    @pyqtSlot("QVariantList", str)
+    def changeBrowser(self, names, engine: str) -> None:  # noqa: N802
+        """Local profiles only: in a team the sign-ins of the other browser belong to everybody."""
+        names = [str(name) for name in names]
+        if not names or not self._ensure_allowed("manager"):
+            return
+        if server_enabled():
+            self._emit_message("The browser can be changed only in profiles on this computer")
+            return
+        opened = [name for name in names if name in self._live_browsers or name in self._pending_starts]
+        if opened:
+            self._emit_message(f"Close these profiles first: {', '.join(opened[:5])}")
+            return
+
+        def work(_client):
+            from app.services import browser_change
+
+            result = browser_change.change(names, engine)
+            label, done, unready = browser_change.NAMES[engine], len(result["done"]), result["unready"]
+            if unready:
+                return f"Moved to {label}: {done}. Open and close these once, then try again: {', '.join(unready[:5])}"
+            return f"Moved to {label}: {done}. Sign-ins and tabs will be there at the next opening" if done else f"These profiles are already in {label}"
+        self._mutate(work, names)
 
     @pyqtSlot(str, result="QVariantMap")
     def glintDevice(self, name: str) -> Dict[str, str]:  # noqa: N802
