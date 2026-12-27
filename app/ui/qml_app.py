@@ -28,6 +28,7 @@ from app.ui.news import News
 from app.ui.window_size import fit
 from app.ui.open_window import show_open_window
 from app.ui.bridge.autostart import AutostartBridge
+from app.ui.bridge.awake import AwakeBridge
 from app.ui.bridge.telegram import TelegramBridge
 from app.autostart import BACKGROUND
 from app.ui.bridge.recorder import RecorderBridge
@@ -132,6 +133,7 @@ class QmlApplication:
         self.sync = SyncBridge(self.profiles, self.state)
         self.updates = UpdateBridge(self._work_in_progress, self.state)
         self.autostart = AutostartBridge(self.state)
+        self.awake = AwakeBridge(self.operations)
         self._in_background = BACKGROUND in argv
         self._connect_messages()
         self._install_context()
@@ -227,6 +229,7 @@ class QmlApplication:
         context.setContextProperty("assignmentsBridge", self.assignments)
         context.setContextProperty("updateBridge", self.updates)
         context.setContextProperty("autostartBridge", self.autostart)
+        context.setContextProperty("awakeBridge", self.awake)
         context.setContextProperty("telegramBridge", self.telegram)
         context.setContextProperty("downloadBridge", self.downloads)
         context.setContextProperty("syncBridge", self.sync)

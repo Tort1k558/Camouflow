@@ -32,10 +32,13 @@ def _cookie(source: Dict[str, Any]) -> Dict[str, Any]:
             if cookie.get(key) is not None:
                 cookie["expires"] = cookie[key]
                 break
-    if cookie.get("session") is True or ("expires" in cookie and cookie["expires"] is None):
-        cookie["expires"] = -1
     if "expires" in cookie:
-        cookie["expires"] = _expires(cookie["expires"])
+        cookie["expires"] = -1 if cookie["expires"] is None else _expires(cookie["expires"])
+    if cookie.get("session") is True:
+        # AdsPower marks every cookie so and gives its date as well: then the date is true.
+        dated = cookie.get("expires")
+        if isinstance(dated, bool) or not isinstance(dated, (int, float)) or dated <= 0:
+            cookie["expires"] = -1
     if "sameSite" in cookie:
         value = cookie["sameSite"]
         known = _SAME_SITE.get(value.strip().lower()) if isinstance(value, str) else None

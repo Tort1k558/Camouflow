@@ -216,3 +216,16 @@ def test_unknown_firefox_schema_does_not_guess_expiration_units(tmp_path, monkey
         connection.execute("CREATE TABLE moz_cookies (host TEXT,name TEXT,value TEXT,path TEXT,expiry INTEGER,isSecure INTEGER,isHttpOnly INTEGER)")
     with pytest.raises(RuntimeError, match="Unsupported Firefox cookie schema"):
         profiles.ProfilesBridge._read_cookie_rows("safe")
+
+
+def test_exports_as_other_browsers_document_them():
+    """AdsPower: localapi-doc-en.adspower.com, Query profile cookies. GoLogin: api.gologin.com/docs-json, GetCookiesDTO."""
+    from app.services.cookie_formats import read_cookies
+    adspower = [{"name": "a", "value": "1", "domain": "www.adspower.net", "path": "/", "httpOnly": True, "secure": False, "session": True, "expires": 1983061742, "sameSite": "unspecified"},
+                {"name": "b", "value": "2", "domain": ".hm.baidu.com", "path": "/", "httpOnly": False, "secure": True, "session": True, "expires": 1983061742, "sameSite": "no_restriction"}]
+    gologin = [{"url": "https://shop.example/", "domain": ".shop.example", "name": "c", "value": "3", "hostOnly": False, "path": "/", "secure": True, "sameSite": "no_restriction", "httpOnly": True, "session": False, "expirationDate": 1983061742.5},
+               {"url": "https://shop.example/", "domain": "shop.example", "name": "d", "value": "4", "hostOnly": True, "path": "/", "secure": False, "sameSite": "unspecified", "httpOnly": False, "session": True, "expirationDate": 0}]
+    first, second = read_cookies(json.dumps(adspower))
+    assert (first["expires"], second["expires"]) == (1983061742, 1983061742) and "sameSite" not in first and second["sameSite"] == "None"
+    third, fourth = read_cookies(json.dumps(gologin))
+    assert third["expires"] == 1983061742.5 and third["sameSite"] == "None" and fourth["expires"] == -1

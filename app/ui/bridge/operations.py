@@ -28,11 +28,12 @@ from app.services.scenario_debug import ScenarioDebugSession
 from app.ui.scenario_debugger_window import ScenarioDebuggerWindow
 from app.services.server_client import ServerClient, get_server_session, role_allows
 from app.storage import db
-from app.services import launch_results, repeats, run_results, table_view, workbook
+from app.services import internet, launch_results, repeats, run_results, table_view, workbook
 from app.ui.bridge.models import DictListModel
 
 
 LOGGER = logging.getLogger(__name__)
+OFFLINE = "Waits for the internet of this computer"
 
 
 @lru_cache(maxsize=20_000)
@@ -53,6 +54,7 @@ class OperationsBridge(QObject):
     uiCall = pyqtSignal(object)
     tableReady = pyqtSignal("QVariantMap")
     repeatFailed = pyqtSignal(str, str, str)
+    _connection = internet.Watch()  # the answers of finished runs are shared with it
     answerChanged = pyqtSignal(str, str, str)  # a repeating task: its scenario, the profile and the new answer
 
     def __init__(self, profiles, scenarios, state, parent=None):
@@ -102,6 +104,13 @@ class OperationsBridge(QObject):
         self.refresh()
 
     def _job_finished(self, job):
+        if job.get("repeat_id") and job.get("status") in ("success", "failed") and not internet.is_near(job.get("inputs"), job.get("steps")) and internet.lost():
+            # The computer is offline: what was seen is not about the site. This is the thread of the run.
+            repeat_id = str(job["repeat_id"])
+            self.uiCall.emit(lambda: self._try_again(repeat_id))
+            for old in self.history.record(job) or []:
+                repeats.discard(old)
+            return
         if job.get("repeat_id") and job.get("status") == "failed":
             failed = str(job["repeat_id"]), str(job["profile"]), str(job.get("error") or "")
             self.uiCall.emit(lambda: self._keep_failure(*failed))
@@ -119,6 +128,13 @@ class OperationsBridge(QObject):
             self.uiCall.emit(lambda: self._keep_check(str(good["repeat_id"]), str(good["profile"]), answer))
         for old in self.history.record(job) or []:
             repeats.discard(old)
+
+    def _try_again(self, repeat_id):
+        try:
+            self.repeating.again(repeat_id, time.time(), OFFLINE)
+        except OSError as problem:
+            LOGGER.warning("A repeating task was not put off: %s", type(problem).__name__)
+        self.changed.emit()
 
     def _keep_check(self, repeat_id, profile, answer):
         try:
@@ -212,6 +228,9 @@ class OperationsBridge(QObject):
             if any(job.get("repeat_id") == row["id"] and job["status"] in ("queued", "running") for job in jobs):
                 self.repeating.done(row["id"], now, False, "Skipped once: the previous run had not finished")
                 continue
+            if self._connection.lost() and not internet.is_near(row["inputs"], getattr(self.scenarios._get_scenario(row["scenario"]), "steps", None)):
+                self.repeating.wait(row["id"], OFFLINE)
+                continue
             try:
                 specs = self._repeat_specs(row)
                 open_now = {*self.profiles._live_browsers, *self.profiles._pending_starts}
@@ -239,7 +258,7 @@ class OperationsBridge(QObject):
         return [{"id": row["id"], "scenario": row["scenario"], "profiles": len(row["profiles"]), "every": repeats.EVERY[row["minutes"]], "note": row["note"], "failedIn": row.get("failed_in") or "", "failedWhy": row.get("failed_why") or "", "news": row.get("news") or "",
                  "checked": self._clock(row.get("checked") or 0), "answer": row.get("answer") or "" if len(row["profiles"]) == 1 else "",
                  "newsTime": datetime.fromtimestamp(row.get("news_time") or 0).strftime("%Y-%m-%d %H:%M"),
-                 "next": datetime.fromtimestamp(row["next"]).strftime("%H:%M" if row["next"] - time.time() < 43200 else "%Y-%m-%d %H:%M"),
+                 "next": "" if row["note"] == OFFLINE else datetime.fromtimestamp(row["next"]).strftime("%H:%M" if row["next"] - time.time() < 43200 else "%Y-%m-%d %H:%M"),
                  "table": bool(repeats.tables(row["id"]))} for row in getattr(getattr(self, "repeating", None), "rows", []) if row["workspace"] == workspace]
 
     @pyqtSlot(result=bool)

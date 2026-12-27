@@ -201,7 +201,7 @@ Flickable {
                         Layout.fillWidth: true; spacing: 2
                         Text { Layout.fillWidth: true; text: language.scenario(repeatRow.modelData.scenario, language.current) + " · " + language.counted(repeatRow.modelData.profiles, "profile", language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         Text { objectName: "repeatNews"; Layout.fillWidth: true; visible: repeatRow.modelData.news !== ""; text: qsTr("Changed ") + repeatRow.modelData.newsTime + " · " + language.answer(repeatRow.modelData.scenario, repeatRow.modelData.news, language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 13; elide: Text.ElideRight }
-                        Text { Layout.fillWidth: true; text: language.shown(repeatRow.modelData.every, language.current) + qsTr(", next at ") + repeatRow.modelData.next + (repeatRow.modelData.note ? ". " + language.shown(repeatRow.modelData.note, language.current) : ""); textFormat: Text.PlainText; color: repeatRow.modelData.note ? Theme.warning : Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; text: language.shown(repeatRow.modelData.every, language.current) + (repeatRow.modelData.next ? qsTr(", next at ") + repeatRow.modelData.next : "") + (repeatRow.modelData.note ? ". " + language.shown(repeatRow.modelData.note, language.current) : ""); textFormat: Text.PlainText; color: repeatRow.modelData.note ? Theme.warning : Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
                         Text { objectName: "repeatChecked"; Layout.fillWidth: true; visible: repeatRow.shownCheck; text: qsTr("Checked at ") + repeatRow.modelData.checked + (repeatRow.modelData.answer ? ": " + language.answer(repeatRow.modelData.scenario, language.shown(repeatRow.modelData.answer, language.current), language.current) : ""); textFormat: Text.PlainText; color: Theme.success; font.pixelSize: 12; elide: Text.ElideRight }
                         Text { objectName: "repeatFailed"; Layout.fillWidth: true; visible: repeatRow.modelData.failedIn !== ""; text: qsTr("The last run did not work in ") + repeatRow.modelData.failedIn + (repeatRow.modelData.failedWhy ? ": " + language.shown(repeatRow.modelData.failedWhy, language.current) : ""); textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12; elide: Text.ElideRight }
                     }
@@ -217,6 +217,13 @@ Flickable {
             text: qsTr("Open CamouFlow together with Windows, so that tasks go on after a restart")
             checked: autostartBridge.enabled
             onToggled: autostartBridge.setEnabled(checked)
+        }
+        PlainCheckBox {
+            objectName: "repeatAwake"
+            visible: operationsBridge.repeats.length > 0
+            text: qsTr("Do not let the computer fall asleep while tasks repeat")
+            checked: awakeBridge.enabled
+            onToggled: awakeBridge.setEnabled(checked)
         }
         Rectangle {
             objectName: "launchBar"

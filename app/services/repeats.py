@@ -80,6 +80,14 @@ class Repeats:
                     row["failed_in"] = row["failed_why"] = ""
         self._save(rows)
 
+    def wait(self, repeat_id: str, note: str) -> None:
+        """The time stays: the task runs as soon as it can."""
+        if any(row["id"] == repeat_id and row["note"] != note for row in self.rows):
+            self._save([{**row, "note": note} if row["id"] == repeat_id else row for row in self.rows])
+
+    def again(self, repeat_id: str, now: float, note: str) -> None:
+        self._save([{**row, "next": min(row["next"], now), "note": note} if row["id"] == repeat_id else row for row in self.rows])
+
     def tell(self, repeat_id: str, text: str, now: float) -> None:
         """Kept until the person opens the table: Windows drops its notification when it is set not to disturb."""
         self._save([{**row, "news": text, "news_time": now} if row["id"] == repeat_id else row for row in self.rows])

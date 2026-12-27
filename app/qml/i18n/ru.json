@@ -2625,8 +2625,6 @@
  "It opens minimized. Repeating tasks and remote runs go on after a restart of the computer.": "Откроется свёрнутым. Повторяющиеся задачи и удалённые запуски продолжатся после перезагрузки компьютера.",
  "Open CamouFlow together with Windows, so that tasks go on after a restart": "Открывать CamouFlow вместе с Windows, чтобы задачи продолжались после перезагрузки",
  "Windows did not allow to change what starts with it": "Windows не разрешила изменить список автозапуска",
- "Start of the program": "Запуск программы",
- "For tasks that have to go on by themselves": "Для задач, которые должны идти сами",
  "Tasks are repeating": "Есть повторяющиеся задачи",
  "They run only while CamouFlow is open. Minimize it, and they go on. If you close it, they continue at the next start.": "Они идут, только пока CamouFlow открыт. Сверните его, и они продолжатся. Если закрыть, они продолжатся при следующем запуске.",
  "Minimize": "Свернуть",
@@ -2699,5 +2697,10 @@
  "answer:Works": "Работает",
  "answer:Does not work": "Не работает",
  "scenario:Looks for something that only a signed-in person sees, such as your name or Sign out. Choose all your profiles: one table tells where you are signed in (IN in the file) and where to sign in again (OUT). Needs CamouFlow 0.10.23 or newer.": "Ищет то, что видно только после входа, например ваше имя или «Выйти». Выберите все профили: одна таблица покажет, где вход жив (в файле IN), а где нужно войти заново (OUT). Нужен CamouFlow 0.10.23 или новее.",
- "The page has stopped responding": "Страница перестала отвечать"
+ "The page has stopped responding": "Страница перестала отвечать",
+ "Waits for the internet of this computer": "Ждёт, пока на этом компьютере появится интернет",
+ "Do not let the computer fall asleep while tasks repeat": "Не давать компьютеру засыпать, пока задачи повторяются",
+ "The screen may go dark as usual. A laptop with a closed lid sleeps all the same.": "Экран гаснет как обычно. Ноутбук с закрытой крышкой всё равно уснёт.",
+ "Tasks that go on by themselves": "Задачи, которые идут сами",
+ "What this computer does for repeating tasks and remote runs": "Что этот компьютер делает для повторов и удалённых запусков"
 }

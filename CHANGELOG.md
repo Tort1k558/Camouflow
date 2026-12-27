@@ -6,6 +6,17 @@ build attached.
 
 ## Unreleased
 
+## 0.10.34 - 2026-12-27
+
+Repeating tasks wait for your internet instead of raising an alarm, and can keep the computer awake.
+
+- **Cookies from AdsPower keep their lifetime.** AdsPower marks every cookie as one for a single session although it has a date, and such sign-ins could end
+  when the browser was closed.
+- **No false alarms when your own internet is gone.** A repeating task waits for the connection and runs as soon as it is back. Before, a watched site was
+  reported as broken.
+- **Tasks can keep the computer awake.** Windows usually falls asleep after half an hour, and nothing was checked until the morning. A switch on the Runs page and
+  in Settings, off at first.
+
 ## 0.10.33 - 2026-12-27
 
 Repeating tasks can run for weeks: profiles stop growing, and a page that hangs does not stop them.

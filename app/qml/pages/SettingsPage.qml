@@ -39,11 +39,10 @@ Flickable {
         }
 
         SettingsSection {
-            visible: autostartBridge.available
             width: parent.width
             height: startBody.implicitHeight + 96
-            title: qsTr("Start of the program")
-            subtitle: qsTr("For tasks that have to go on by themselves")
+            title: qsTr("Tasks that go on by themselves")
+            subtitle: qsTr("What this computer does for repeating tasks and remote runs")
             icon: "play"
             accent: Theme.primary
             Column {
@@ -51,11 +50,18 @@ Flickable {
                 width: parent.width
                 spacing: 8
                 RowLayout {
+                    visible: autostartBridge.available
                     width: parent.width; spacing: 10
                     Text { text: qsTr("Open CamouFlow together with Windows"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     PlainCheckBox { objectName: "startWithWindows"; Accessible.name: qsTr("Open CamouFlow together with Windows"); checked: autostartBridge.enabled; onToggled: autostartBridge.setEnabled(checked) }
                 }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("It opens minimized. Repeating tasks and remote runs go on after a restart of the computer.") }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; visible: autostartBridge.available; text: qsTr("It opens minimized. Repeating tasks and remote runs go on after a restart of the computer.") }
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    Text { text: qsTr("Do not let the computer fall asleep while tasks repeat"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    PlainCheckBox { objectName: "keepAwake"; Accessible.name: qsTr("Do not let the computer fall asleep while tasks repeat"); checked: awakeBridge.enabled; onToggled: awakeBridge.setEnabled(checked) }
+                }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("The screen may go dark as usual. A laptop with a closed lid sleeps all the same.") }
             }
         }
 

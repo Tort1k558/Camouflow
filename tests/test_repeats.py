@@ -39,7 +39,7 @@ def desk(tmp_path):
     scenario = SimpleNamespace(name="S", steps=STEPS, description="")
     scenarios = SimpleNamespace(_ensure_allowed=lambda role: True, _get_scenario=lambda name: scenario if name == "S" else None, _validate_scenario=lambda row: "", _list_scenarios=lambda: [scenario])
     bridge = SimpleNamespace(scenarios=scenarios, queue=RunQueue(tmp_path / "queue.json", Mock()), repeating=repeats.Repeats(tmp_path / "repeats.json"), _workspace=lambda: "local", _notify=Mock(),
-                             _accounts=lambda: [{"name": "A"}, {"name": "B"}], profiles=SimpleNamespace(_live_browsers={}, _pending_starts={}), changed=Mock(), _python_approved=lambda digest: False)
+                             _accounts=lambda: [{"name": "A"}, {"name": "B"}], profiles=SimpleNamespace(_live_browsers={}, _pending_starts={}), changed=Mock(), _python_approved=lambda digest: False, _connection=Mock(lost=Mock(return_value=False)))
     bridge._repeat_specs = lambda row: OperationsBridge._repeat_specs(bridge, row)
     bridge._tick_repeats = lambda: OperationsBridge._tick_repeats(bridge)
     return bridge
@@ -178,3 +178,19 @@ def test_the_time_of_a_check_is_kept_and_a_change_begins_anew(tmp_path):
     assert not store.rows[0]["checked"] and not store.rows[0]["answer"]
     store.worked("b" * 32, "A", 5.0, "34")  # stopped while it ran
     assert len(store.rows) == 1
+
+
+def test_without_internet_a_task_waits_and_then_runs(desk):
+    desk._connection.lost.return_value = True
+    OperationsBridge.add_repeat(desk, ["A"], "S", {"page": "https://shop.example/"}, 60)
+    OperationsBridge._tick_repeats(desk)
+    assert not desk.queue.jobs and "internet" in desk.repeating.rows[0]["note"]
+    desk._connection.lost.return_value = False
+    OperationsBridge._tick_repeats(desk)
+    assert len(desk.queue.jobs) == 1 and not desk.repeating.rows[0]["note"]
+
+
+def test_a_site_in_the_local_network_does_not_wait(desk):
+    desk._connection.lost.return_value = True
+    OperationsBridge.add_repeat(desk, ["A"], "S", {"page": "http://192.168.1.5/"}, 60)
+    assert len(desk.queue.jobs) == 1
