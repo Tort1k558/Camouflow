@@ -17,7 +17,7 @@ WorkspaceDialog {
     closePolicy: Popup.CloseOnEscape
     background: Rectangle { color: Theme.card; radius: Theme.radiusLg; border.color: Theme.border }
     FolderDialog { id: folderDialog; title: qsTr("Folder with cookies"); onAccepted: moveBridge.open([selectedFolder]) }
-    FileDialog { id: filesDialog; title: qsTr("Files with cookies"); fileMode: FileDialog.OpenFiles; nameFilters: [qsTr("Cookies (*.json *.txt)")]; onAccepted: moveBridge.open(selectedFiles) }
+    FileDialog { id: filesDialog; title: qsTr("Files with cookies"); fileMode: FileDialog.OpenFiles; nameFilters: [qsTr("Cookies and lists (*.json *.txt *.xlsx)")]; onAccepted: moveBridge.open(selectedFiles) }
     Connections { target: moveBridge; function onDone() { root.close() } }
     contentItem: ColumnLayout {
         anchors.fill: parent; anchors.margins: 24; spacing: 12
@@ -49,10 +49,11 @@ WorkspaceDialog {
                     required property string problem
                     required property bool exists
                     required property string proxy
+                    required property string tag
                     width: ListView.view.width; height: 44
                     Column {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                        Text { width: parent.width; text: name; textFormat: Text.PlainText; elide: Text.ElideRight; color: problem ? Theme.dim : Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { width: parent.width; text: name + (tag ? "  #" + tag : ""); textFormat: Text.PlainText; elide: Text.ElideRight; color: problem ? Theme.dim : Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
                         Text {
                             width: parent.width; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 11; color: problem ? Theme.danger : Theme.muted
                             text: problem ? file + ": " + language.shown(problem, language.current) : qsTr("Cookies: ") + count + (sites ? " · " + sites : "") + (proxy ? " · " + qsTr("proxy ") + proxy : "") + (exists ? qsTr(" · added to your existing profile") : "")

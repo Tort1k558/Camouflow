@@ -11,7 +11,7 @@ import re
 from typing import Any, Dict, List
 from urllib.parse import quote, urlsplit
 
-FIELDS = ("acc_id", "id", "serial_number", "name", "group", "remark", "tab", "platform", "domain", "username", "password", "fakey", "cookie", "cookies", "proxytype", "ipchecker", "proxy", "proxyurl", "proxyid",
+FIELDS = ("acc_id", "id", "serial_number", "name", "group_name", "group", "remark", "tab", "platform", "domain", "username", "password", "fakey", "cookie", "cookies", "proxytype", "ipchecker", "proxy", "proxyurl", "proxyid",
           "ip", "countrycode", "regioncode", "citycode", "ua", "resolution", "tags")
 _FIELD = re.compile(rf"^\ufeff?\s*({'|'.join(FIELDS)})\s*=(.*)$", re.IGNORECASE | re.DOTALL)
 _LINE = re.compile(r"^\s*[*=_-]{5,}\s*$")
@@ -41,7 +41,7 @@ def records(text: str) -> List[Dict[str, str]]:
             if last in found[-1]:
                 found.append({})
             found[-1][last] = match[2].strip()
-        elif last in ("cookie", "cookies") and line.strip():
+        elif last in ("cookie", "cookies", "remark") and line.strip():
             found[-1][last] += "\n" + line  # cookies.txt has many lines
     return [row for row in found if row]
 
@@ -64,6 +64,8 @@ def cookies_of(row: Dict[str, str]) -> str:
     text = (row.get("cookie") or row.get("cookies") or "").strip()
     if not text or text in ("[]", "{}", "null"):
         return ""
+    if text[0] in "[{" and text[-1] not in "]}" or "too long" in text[:200].lower():
+        raise ValueError("Its cookies did not fit into Excel. Export again and choose Text file")
     if text[0] in "[{" or "\t" in text:
         return text
     place = (row.get("platform") or row.get("domain") or "").strip()
@@ -81,13 +83,23 @@ def name_of(row: Dict[str, str], number: int) -> str:
     return f"AdsPower {row.get('acc_id') or row.get('serial_number') or number}"
 
 
-def rows_of(text: str) -> List[Dict[str, Any]]:
-    found = records(text)
+def records_of_sheet(lines: List[List[str]]) -> List[Dict[str, str]]:
+    """The same fields as columns. The heading may stand under a line of explanations."""
+    for number, line in enumerate(lines[:5]):
+        names = [cell.strip().lower() for cell in line]
+        if len({name for name in names if name in FIELDS}) >= 2:
+            found = [{name: cell.strip() for name, cell in zip(names, row) if name in FIELDS and cell.strip()} for row in lines[number + 1:]]
+            return [row for row in found if row]
+    raise ValueError("This is not a list of profiles from AdsPower")
+
+
+def rows_of(found: List[Dict[str, str]]) -> List[Dict[str, Any]]:
     if len(found) > MAX_PROFILES:
         raise ValueError(f"Choose up to {MAX_PROFILES} profiles at a time")
     rows = []
     for number, record in enumerate(found, start=1):
-        row: Dict[str, Any] = {"title": name_of(record, number), "cookies": "", "proxy": "", "link": record.get("proxyurl", "").strip(), "problem": ""}
+        row: Dict[str, Any] = {"title": name_of(record, number), "cookies": "", "proxy": "", "link": record.get("proxyurl", "").strip(), "problem": "",
+                               "tag": (record.get("group") or record.get("group_name") or "").strip()[:80], "note": record.get("remark", "").strip()[:5000]}
         try:
             row["proxy"], row["cookies"] = proxy_of(record), cookies_of(record)
         except ValueError as problem:

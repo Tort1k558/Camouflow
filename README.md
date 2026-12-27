@@ -38,7 +38,7 @@ Tables from a page are saved as files that open in Excel.
 
 - **Fill it in once.** Tick the profiles and run. The answers of all of them come as one table, no Excel needed.
 - **Let it repeat,** from every 15 minutes to once a day. CamouFlow tells you when an answer changes: a price dropped, or a profile was signed out.
-- **It goes on after a restart** of the computer, if you let CamouFlow open together with Windows.
+- **It goes on at night and after a restart.** A switch keeps the computer awake, and when your own internet is gone, the task waits instead of raising a false alarm.
 
 ## Profiles that never mix
 
@@ -49,6 +49,7 @@ Tables from a page are saved as files that open in Excel.
 - **Many at once.** Select profiles to open, tag, delete or give each its own proxy.
 - **Nothing is lost by accident.** Deleted profiles can be restored for 30 days.
 - **Extensions** from the Chrome and Firefox stores, for all profiles or for one.
+- **Moving in is easy.** One file exported from AdsPower brings names, sign-ins and proxies of all profiles; cookies of other browsers come as JSON or cookies.txt.
 
 Choose a browser for every profile. It downloads by itself at the first start:
 

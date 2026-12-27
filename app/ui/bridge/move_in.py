@@ -26,7 +26,7 @@ class MoveBridge(QObject):
         super().__init__(parent)
         self._profiles = profiles
         self._rows: List[Dict[str, Any]] = []
-        self._model = DictListModel(["name", "file", "count", "sites", "problem", "exists", "proxy"], parent=self)
+        self._model = DictListModel(["name", "file", "count", "sites", "problem", "exists", "proxy", "tag"], parent=self)
         self._error = ""
         self._reading = 0
         self._request = 0
@@ -62,7 +62,7 @@ class MoveBridge(QObject):
 
     def _show(self, rows: List[Dict[str, Any]], error: str) -> None:
         self._rows, self._error = rows, error
-        self._model.set_rows({**row, "count": len(row["cookies"]), "proxy": re.sub(r"^.*@|^\w+://|\[http.*$", "", row.get("proxy") or "")} for row in rows)
+        self._model.set_rows({**row, "tag": row.get("tag") or "", "count": len(row["cookies"]), "proxy": re.sub(r"^.*@|^\w+://|\[http.*$", "", row.get("proxy") or "")} for row in rows)
         self.changed.emit()
 
     @pyqtSlot("QVariantList")
@@ -122,7 +122,7 @@ class MoveBridge(QObject):
                     waiting_cookies.leave(db.checked_profile_dir_for_email(row["name"], accounts=accounts), row["cookies"])
             with db._STORAGE_LOCK:
                 present = {str(row.get("name") or "").casefold() for row in db.db_get_accounts()}
-                db.db_add_accounts([{"name": row["name"], "stage": "", "_browser_engine": engine, **given.get(row["name"], {})} for row in rows if row["name"].casefold() not in present])
+                db.db_add_accounts([{"name": row["name"], "stage": row.get("tag", ""), "_browser_engine": engine, **({"_notes": row["note"]} if row.get("note") else {}), **given.get(row["name"], {})} for row in rows if row["name"].casefold() not in present])
                 known = {row["name"]: given[row["name"]] for row in rows if row["name"].casefold() in present and row["name"] in given}
                 if known:
                     db.db_change_accounts(known)

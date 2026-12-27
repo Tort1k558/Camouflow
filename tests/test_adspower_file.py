@@ -77,5 +77,45 @@ def test_without_dividing_lines_and_what_is_not_this_file():
     assert not adspower_file.looks_like(COOKIE) and not adspower_file.looks_like("# Netscape HTTP Cookie File\n.a.test\tTRUE\t/\tTRUE\t0\tname=\tx") and not adspower_file.looks_like("name=x")
 
 
+def test_groups_and_remarks_come_along(tmp_path):
+    row = read(tmp_path, "name=A\ngroup=Shops\nremark=first line\nsecond line\nproxytype=noproxy\n" + STARS + "\nname=B\nproxytype=noproxy\n")
+    assert (row[0]["tag"], row[0]["note"], row[1]["tag"], row[1]["note"]) == ("Shops", "first line\nsecond line", "", "")
+
+
 def test_an_existing_profile_is_named_as_it_is(tmp_path):
     assert [row["exists"] for row in read(tmp_path, FILE, ["NAME1"])][:2] == [True, False]
+
+
+def sheet(path, lines):
+    from app.services import workbook
+    workbook.write(path, lines[0], lines[1:])
+    return path
+
+
+def test_the_excel_export(tmp_path):
+    head = ["acc_id", "id", "name", "proxytype", "proxy", "cookie", "password"]
+    path = sheet(tmp_path / "export.xlsx", [head, ["1", "j1", "Лавка", "http", "203.0.113.5:3128:u:p", COOKIE, "secret"], ["2", "j2", "007", "noproxy"], [], ["3", "j3", "Long", "noproxy", "", COOKIE[:60]]])
+    rows = move_in.read([path], ProfilesBridge._cookie_draft, [], lambda value: bool(ProfilesBridge._parse_proxy_value(value)))
+    assert [(row["name"], len(row["cookies"]), bool(row["proxy"]), bool(row["problem"])) for row in rows] == [("Лавка", 1, True, False), ("007", 0, False, False), ("Long", 0, False, True)]
+    assert "Text file" in rows[2]["problem"]
+
+
+def test_a_workbook_as_excel_itself_writes_it(tmp_path):
+    import zipfile
+    from app.services import sheet_file
+    main = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    with zipfile.ZipFile(tmp_path / "a.xlsx", "w") as book:
+        book.writestr("xl/workbook.xml", f'<workbook {main} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="A" sheetId="3" r:id="rId7"/></sheets></workbook>')
+        book.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId7" Target="worksheets/sheet3.xml"/></Relationships>')
+        book.writestr("xl/sharedStrings.xml", f"<sst {main}><si><t>name</t></si><si><r><t>pro</t></r><r><t>xy</t></r></si></sst>")
+        book.writestr("xl/worksheets/sheet3.xml", f'<worksheet {main}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row><row r="2"><c r="B2"><v>5.0</v></c><c r="AA2"><v>7</v></c></row></sheetData></worksheet>')
+    rows = sheet_file.rows(tmp_path / "a.xlsx")
+    assert rows[0] == ["name", "", "proxy"] and rows[1][1] == "5" and len(rows[1]) == 27 and rows[1][26] == "7"
+
+
+def test_another_workbook_in_the_folder_does_not_stop_the_rest(tmp_path):
+    sheet(tmp_path / "a.xlsx", [["City", "Rain"], ["Berlin", "3"]])
+    (tmp_path / "b.xlsx").write_bytes(b"not a zip")
+    (tmp_path / "Shop.json").write_text(COOKIE, encoding="utf-8")
+    rows = {row["name"]: row for row in move_in.read([tmp_path], ProfilesBridge._cookie_draft, [])}
+    assert "not a list" in rows["a"]["problem"] and "cannot be read" in rows["b"]["problem"] and len(rows["Shop"]["cookies"]) == 1 and not rows["Shop"]["problem"]

@@ -7,11 +7,11 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List
 
-from app.services import adspower_file
+from app.services import adspower_file, sheet_file
 
 MAX_FILES = 500
 MAX_BYTES = 8 * 1024 * 1024
-KINDS = {".json", ".txt"}
+KINDS = {".json", ".txt", ".xlsx"}
 
 
 MAX_LIST_BYTES = 256 * 1024 * 1024  # one file with all profiles
@@ -35,7 +35,7 @@ def files_of(paths: Iterable[Path]) -> List[Path]:
         found += [entry for entry in path.iterdir() if entry.is_file()] if path.is_dir() else [path]
     found = [path for path in dict.fromkeys(found) if path.suffix.lower() in KINDS]
     if not found:
-        raise ValueError("There are no .json or .txt files here")
+        raise ValueError("There are no .json, .txt or .xlsx files here")
     if len(found) > MAX_FILES:
         raise ValueError(f"Choose up to {MAX_FILES} files at a time")
     natural = lambda path: [int(part) if part.isdigit() else part.casefold() for part in re.split(r"(\d+)", path.stem)]  # noqa: E731
@@ -47,13 +47,19 @@ def read(paths: Iterable[Path], clean: Callable[[str], List[Dict[str, Any]]], ex
     known = {name.casefold(): name for name in existing}
     rows, seen = [], set()
     for path in files_of(paths):
+        if path.suffix.lower() == ".xlsx":
+            try:
+                _read_list(path, adspower_file.records_of_sheet(sheet_file.rows(path)), clean, known, seen, rows, address)
+            except (OSError, ValueError) as error:  # a workbook about something else may lie in the folder
+                rows.append({"file": path.name, "name": path.stem, "cookies": [], "sites": "", "problem": str(error), "exists": False, "proxy": "", "link": ""})
+            continue
         try:
             with path.open("r", encoding="utf-8-sig") as stream:
                 listed = adspower_file.looks_like(stream.read(20000))
         except (OSError, UnicodeDecodeError):
             listed = False
         if listed:
-            _read_list(path, clean, known, seen, rows, address)
+            _read_list(path, None, clean, known, seen, rows, address)
             continue
         row: Dict[str, Any] = {"file": path.name, "name": profile_name(path) or path.stem, "cookies": [], "sites": "", "problem": "", "exists": False, "proxy": ""}
         rows.append(row)
@@ -91,18 +97,18 @@ def _sites(cookies: List[Dict[str, Any]]) -> str:
     return ", ".join(sorted(counts, key=lambda site: -counts[site])[:3])
 
 
-def _read_list(path: Path, clean: Callable[[str], List[Dict[str, Any]]], known: Dict[str, str], seen: set, rows: List[Dict[str, Any]], address: Callable[[str], bool]) -> None:
+def _read_list(path: Path, records: Any, clean: Callable[[str], List[Dict[str, Any]]], known: Dict[str, str], seen: set, rows: List[Dict[str, Any]], address: Callable[[str], bool]) -> None:
     """One file with many profiles. A profile without cookies is moved as well: it has a name and a proxy."""
     if path.stat().st_size > MAX_LIST_BYTES:
         raise ValueError("The file is too large for cookies")
     now = time.time()
-    for found in adspower_file.rows_of(path.read_text(encoding="utf-8-sig")):
+    for found in adspower_file.rows_of(adspower_file.records(path.read_text(encoding="utf-8-sig")) if records is None else records):
         title = safe_name(found["title"]) or "AdsPower"
         name, number = title, 2
         while name.casefold() in seen:  # names repeat there
             name, number = f"{title[:74]} {number}", number + 1
         seen.add(name.casefold())
-        row: Dict[str, Any] = {"file": path.name, "name": name, "cookies": [], "sites": "", "problem": found["problem"], "exists": False, "proxy": found["proxy"], "link": found["link"] if found["proxy"] else ""}
+        row: Dict[str, Any] = {"file": path.name, "name": name, "cookies": [], "sites": "", "problem": found["problem"], "exists": False, "proxy": found["proxy"], "link": found["link"] if found["proxy"] else "", "tag": found["tag"], "note": found["note"]}
         rows.append(row)
         if row["problem"]:
             continue
@@ -163,7 +169,9 @@ def to_team(client: Any, rows: List[Dict[str, Any]], addresses: Dict[str, str], 
                 proxies[address] = proxy
             profile = present.get(row["name"].casefold())
             if profile is None:
-                profile = client.create_profile({"name": row["name"], "group_name": "Default", "browser_engine": engine, **({"proxy_id": proxy} if proxy else {})})
+                profile = client.create_profile({"name": row["name"], "group_name": row.get("tag") or "Default", "browser_engine": engine, **({"proxy_id": proxy} if proxy else {})})
+                if row.get("note"):
+                    client.update_profile(str(profile["id"]), {"note": row["note"]})
                 present[row["name"].casefold()] = profile
             elif proxy:
                 client.update_profile(str(profile["id"]), {"proxy_id": proxy})

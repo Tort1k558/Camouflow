@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.10.36 - 2026-12-27
+
+Moving from AdsPower also takes the Excel export, groups and remarks.
+
+- **The Excel export of AdsPower is read as well.** Long cookies do not fit into a cell of Excel: such a profile is named, and the text file helps.
+- Groups of AdsPower become tags, and remarks become notes of profiles.
+
 ## 0.10.35 - 2026-12-27
 
 Names, sign-ins and proxies of all AdsPower profiles come from one exported file.
