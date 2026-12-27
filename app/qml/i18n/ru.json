@@ -2639,5 +2639,15 @@
  "Copy the table": "Скопировать таблицу",
  "Open the file": "Открыть файл",
  "Show in folder": "Показать в папке",
- "The table is copied. Paste it into Excel or Google Sheets": "Таблица скопирована. Вставьте её в Excel или Google Таблицы"
+ "The table is copied. Paste it into Excel or Google Sheets": "Таблица скопирована. Вставьте её в Excel или Google Таблицы",
+ "Connected": "Подключён",
+ "None. Sites see the address of this computer": "Нет. Сайты видят адрес этого компьютера",
+ "Address that sites see": "Адрес, который видят сайты",
+ "Type the address of a site above. Sign-ins are kept for the next time.": "Впишите адрес сайта сверху. Вход на сайты сохранится до следующего раза.",
+ "Names of columns, for a table": "Названия столбцов, если это таблица",
+ "Time;Price": "Время;Цена",
+ "Time": "Время",
+ "Price": "Цена",
+ "Phrase": "Фраза",
+ "Sign-in": "Вход"
 }

@@ -60,7 +60,7 @@ FIELDS: Dict[str, List[Dict[str, Any]]] = {
     "extract_text": [*_SELECTOR, _field(("to_var", "var", "name"), "Save to variable"),
                      _field("format", "Take", "choice", choices=[("", "Text"), ("visible", "Visible text with line breaks"), ("table", "Table as JSON")]),
                      _field("attribute", "Attribute instead of text", hint="For example: href"), _TIMEOUT],
-    "write_file": [_field(("filename", "file"), "File in outputs", hint="results.txt"), _field(("value", "text", "message"), "Line to add", "multiline")],
+    "write_file": [_field(("filename", "file"), "File in outputs", hint="results.txt"), _field(("value", "text", "message"), "Line to add", "multiline"), _field(("columns",), "Names of columns, for a table", hint="Time;Price")],
     "http_request": [_field(("value", "url"), "Address", hint="https://api.example.com"),
                      _field(("method", "http_method"), "Method", "choice", choices=[(m, m) for m in ("GET", "POST", "PUT", "PATCH", "DELETE")], default="GET"),
                      _field(("response_var", "to_var"), "Save the answer to variable")],

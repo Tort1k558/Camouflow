@@ -40,6 +40,34 @@ def _line(cells: List[str], name: str) -> str:
     return made.getvalue()
 
 
+COLUMNS = "columns.json"  # beside the results of a run: later nobody has to guess whether the first line is a heading
+
+
+def names_of(name: str, text: str, rows: Optional[List[dict]]) -> List[str]:
+    """Columns of a table from a page, or those that the step names itself. Other files have none."""
+    if rows is not None:
+        return [_cell(column) for column in dict.fromkeys(str(key) for row in rows for key in row)]
+    if Path(name).suffix.lower() not in SPREADSHEETS:
+        return []
+    return [part.strip() for part in text.split(";")] if text.strip() else []
+
+
+def heading(name: str, columns: List[str]) -> str:
+    return _line(columns, name)
+
+
+def columns_of(artifacts: Path) -> dict:
+    try:
+        found = json.loads((artifacts / COLUMNS).read_text(encoding="utf-8"))
+        return {str(name): [str(cell) for cell in cells] for name, cells in found.items() if isinstance(cells, list)} if isinstance(found, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def without_heading(rows: List[List[str]], columns: Optional[List[str]]) -> List[List[str]]:
+    return [row for row in rows if row != columns] if columns else rows
+
+
 def as_lines(name: str, rows: List[dict], existing: Optional[Path]) -> str:
     """The names of the columns come first, but not again when the file has the same ones."""
     columns = list(dict.fromkeys(str(key) for row in rows for key in row))

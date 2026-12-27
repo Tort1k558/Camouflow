@@ -131,6 +131,7 @@ class SessionKeeper:
         self.logger = logger
         self.restore_tabs = restore_tabs
         self.start_pages: list[str] = []
+        self.opened_tabs = 0
         self._context = None
         self._saved_tabs: list[str] = []
         self._written: Optional[tuple] = None
@@ -176,6 +177,7 @@ class SessionKeeper:
             page = first_page if index == 0 else await context.new_page()
             self._intended[page] = url
             pages.append((page, url))
+        self.opened_tabs = len(pages)
         if self.restore_tabs:
             context.on("page", self._watch_page)
             for page in list(context.pages):

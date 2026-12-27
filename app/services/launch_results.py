@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List
 
 from app.services import run_results
-from app.services.steps.tables import MARK
+from app.services.steps.tables import MARK, columns_of, without_heading
 from app.storage import db
 
 DONE = {"success", "failed", "canceled", "interrupted"}
@@ -42,14 +42,20 @@ def _rows(path: Path, delimiter: str) -> List[List[str]]:
 
 def _table(parts: List[tuple], target: Path) -> None:
     delimiter = TABLES[target.suffix.lower()]
-    tables = [(name, _rows(path, delimiter)) for name, path in parts]
-    tables = [(name, rows) for name, rows in tables if rows]
-    heads = {tuple(rows[0]) for _, rows in tables}
-    headed = len(tables) > 1 and len(heads) == 1 and all(len(rows) > 1 for _, rows in tables)
-    named = all(name in row for name, rows in tables for row in rows)  # the scenario writes the profile itself
-    out = [["Profile", *tables[0][1][0]]] if headed else []
-    for name, rows in tables:
-        out += [row if named else [name, *row] for row in (rows[1:] if headed else rows)]
+    tables = [(name, _rows(path, delimiter), columns) for name, path, columns in parts]
+    tables = [(name, rows, columns) for name, rows, columns in tables if rows]
+    known = {tuple(columns) for _, _, columns in tables}
+    if len(known) == 1 and next(iter(known)):
+        head = list(next(iter(known)))
+        tables = [(name, without_heading(rows, head), head) for name, rows, _ in tables]
+    else:  # runs of older versions: every table begins with the same line
+        first = {tuple(rows[0]) for _, rows, _ in tables}
+        head = list(tables[0][1][0]) if len(tables) > 1 and len(first) == 1 and all(len(rows) > 1 for _, rows, _ in tables) else []
+        tables = [(name, rows[1:] if head else rows, []) for name, rows, _ in tables]
+    named = all(name in row for name, rows, _ in tables for row in rows)  # the scenario writes the profile itself
+    out = [head if named else ["Profile", *head]] if head else []
+    for name, rows, _ in tables:
+        out += [row if named else [name, *row] for row in rows]
     with target.open("w", encoding="utf-8", newline="") as stream:
         stream.write(MARK)
         csv.writer(stream, delimiter=delimiter, lineterminator="\n").writerows(out)
@@ -65,8 +71,10 @@ def collect(jobs: List[dict]) -> List[Path]:
     parts: Dict[str, List[tuple]] = {}
     for job in jobs:
         root = Path(str(job.get("artifacts") or "")) / "results"
+        columns = columns_of(root.parent)
         for path in run_results.files(str(job.get("artifacts") or "")):
-            parts.setdefault(path.relative_to(root.resolve()).as_posix(), []).append((job["profile"], path))
+            name = path.relative_to(root.resolve()).as_posix()
+            parts.setdefault(name, []).append((job["profile"], path, columns.get(name) or []))
     made = []
     for name, found in sorted(parts.items()):
         target = folder / name
@@ -75,7 +83,7 @@ def collect(jobs: List[dict]) -> List[Path]:
             _table(found, target)
             made.append(target)
             continue
-        for profile, path in found:
+        for profile, path, _ in found:
             own = target.with_name(f"{target.stem} - {re.sub(r'[^0-9A-Za-zА-Яа-яЁё _.-]', '_', profile)[:60]}{target.suffix}")
             shutil.copy2(path, own)
             made.append(own)

@@ -553,6 +553,7 @@ class BrowserInterface:
             if self.person_present:
                 self._session_keeper.start_pages = self.start_pages
             await self._session_keeper.start(self.context, self.page)
+        await self._greet()
         self.automation_url = self._read_automation_url()
         self._opened_at = time.monotonic()
         profile_history.write(self.profile_root, "open", engine=self.browser_engine, by="person" if self.person_present else "program",
@@ -567,6 +568,17 @@ class BrowserInterface:
     _opened_at: Optional[float] = None
     bookmarks: list = []
     start_pages: list = []  # opened only for a person: a scenario begins with one clean tab
+    greeting: dict = {}  # words for the empty first tab, in the language of the person
+
+    async def _greet(self) -> None:
+        if not self.person_present or not self.greeting or getattr(self._session_keeper, "opened_tabs", 0):
+            return
+        from .first_tab import show
+        try:
+            await asyncio.wait_for(show(self.page, self.profile_name, {"native": "Glint", "cloakbrowser": "CloakBrowser"}.get(self.browser_engine, "Camoufox"),
+                                        bool(self._proxy_config), self._proxy_service.address_seen() or "", self.greeting), timeout=5)
+        except Exception as error:  # the browser is open and works without it
+            self.logger.info("The first tab stayed empty: %s", type(error).__name__)
 
     def _leave_dialogs_to_person(self) -> None:
         """Without a listener the driver cancels every question of a site ("Delete?") at once, before anybody sees it."""

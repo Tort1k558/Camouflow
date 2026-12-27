@@ -15,7 +15,7 @@ from typing import List
 
 from app.services import run_results
 from app.services.launch_results import TABLES, _rows
-from app.services.steps.tables import MARK
+from app.services.steps.tables import MARK, columns_of, without_heading
 from app.storage import db
 from app.storage.db import _atomic_write_text
 
@@ -96,12 +96,16 @@ def keep(job: dict) -> str:
     answers: List[str] = []
     target, root = folder(str(job["repeat_id"])), (Path(str(job.get("artifacts") or "")) / "results").resolve()
     moment = time.strftime("%Y-%m-%d %H:%M", time.localtime(float(job.get("finished") or time.time())))
+    known = columns_of(root.parent)
     with _TABLES:
         for path in run_results.files(str(job.get("artifacts") or "")):
             delimiter = TABLES.get(path.suffix.lower())
             if not delimiter:
                 continue
-            rows = _rows(path, delimiter)
+            columns = known.get(path.relative_to(root).as_posix()) or []
+            rows = without_heading(_rows(path, delimiter), columns)
+            if not rows:
+                continue
             dated = any(_DATE.search(cell) for row in rows for cell in row)
             named = any(job["profile"] in row for row in rows)
             answers += [" · ".join(cell for cell in row if cell and cell != job["profile"] and not _DATE.search(cell)) for row in rows]
@@ -109,6 +113,8 @@ def keep(job: dict) -> str:
             place = target / path.relative_to(root)
             place.parent.mkdir(parents=True, exist_ok=True)
             fresh = not place.exists()
+            if fresh and columns:
+                rows.insert(0, ([] if dated else ["Time"]) + ([] if named else ["Profile"]) + columns)
             with place.open("a", encoding="utf-8", newline="") as stream:
                 stream.write(MARK if fresh else "")
                 csv.writer(stream, delimiter=delimiter, lineterminator="\n").writerows(rows)

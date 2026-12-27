@@ -10,7 +10,7 @@ from . import tables
 from .base import StepResult
 
 
-def keep_run_result(run, name: Path, payload: str) -> None:
+def keep_run_result(run, name: Path, payload: str, columns: Optional[list] = None) -> None:
     """The file in outputs is shared by all runs; keep next to the run only what this run wrote."""
     directory = getattr(run, "_run_artifact_dir", None)
     if not directory:
@@ -21,6 +21,11 @@ def keep_run_result(run, name: Path, payload: str) -> None:
         fresh, rows = not copy.exists(), tables.rows_of(name.name, payload)
         if rows is not None:
             payload = tables.as_lines(name.name, rows, None if fresh else copy)
+        elif columns and fresh:
+            payload = tables.heading(name.name, columns) + "\n" + payload
+        if columns and fresh:
+            known = {**tables.columns_of(Path(directory)), name.as_posix(): columns}
+            (Path(directory) / tables.COLUMNS).write_text(json.dumps(known, ensure_ascii=False), encoding="utf-8")
         with copy.open("a", encoding="utf-8", newline="") as stream:
             # The person opens this one; the file in outputs has no mark, because programs read it.
             stream.write((tables.MARK if fresh and copy.suffix.lower() in tables.SPREADSHEETS else "") + payload + "\n")
@@ -234,6 +239,9 @@ class DataSteps:
         rows = tables.rows_of(file_path.name, payload)
         if rows is not None:
             payload = tables.as_lines(file_path.name, rows, file_path if file_path.exists() else None)
+        columns = tables.names_of(file_path.name, self._apply_template(step.get("columns") or "") or "", rows)
+        if columns and rows is None and not (file_path.exists() and file_path.stat().st_size):
+            payload = tables.heading(file_path.name, columns) + "\n" + payload  # a file that is there already stays as it is
         try:
             if file_path.exists():
                 prefix = ""
@@ -256,7 +264,7 @@ class DataSteps:
         except Exception as exc:
             return StepResult.stop(f"Failed to write file {file_path}: {exc}")
 
-        keep_run_result(self, file_path.relative_to(output_directory), original)
+        keep_run_result(self, file_path.relative_to(output_directory), original, columns)
         return StepResult.next()
 
     async def _action_set_var(self, step: Dict) -> StepResult:

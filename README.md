@@ -32,6 +32,14 @@ Tables from a page are saved as files that open in Excel.
 
 ![Click a price in the browser, and CamouFlow watches it](images/demo-price-en.gif)
 
+## One task, every profile
+
+![One task ran on three profiles, repeats every three hours and gives one table](images/many-en.webp)
+
+- **Fill it in once.** Tick the profiles and run. The answers of all of them come as one table, no Excel needed.
+- **Let it repeat,** from every 15 minutes to once a day. CamouFlow tells you when an answer changes: a price dropped, or a profile was signed out.
+- **It goes on after a restart** of the computer, if you let CamouFlow open together with Windows.
+
 ## Profiles that never mix
 
 ![Profiles with tags, browsers, proxies and status](images/profiles.webp)

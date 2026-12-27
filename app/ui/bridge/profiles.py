@@ -48,6 +48,7 @@ from app.ui.bridge.background import BackgroundRead
 from app.ui.bridge.cloud_permissions import allows, deny_message
 from app.ui.bridge.models import DictListModel
 from app.core import start_pages
+from app.ui.first_tab_words import first_tab_words
 from app.storage import profile_history
 from app.ui.bridge.settings import common_bookmarks, common_start_pages, restore_tabs_enabled
 from app.ui.profile_resources import resource_presentation
@@ -1701,6 +1702,7 @@ class ProfilesBridge(QObject):
         browser.allow_automation = requested is not None
         browser.start_pages = start_pages.stored((settings or {}).get(start_pages.KEY)) or common_start_pages()
         browser.bookmarks = common_bookmarks()
+        browser.greeting = first_tab_words()
         many = name in getattr(self, "_many_names", ())
         if many:
             self._many_names.discard(name)

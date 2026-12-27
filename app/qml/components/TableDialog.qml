@@ -59,7 +59,7 @@ WorkspaceDialog {
                 contentWidth: Math.max(width, root.widths.reduce(function(sum, one) { return sum + one }, 0)); contentHeight: height
                 flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.horizontal: ScrollBar {}
-                Rectangle { id: headRow; width: parent.width; height: root.table.head.length ? 34 : 0; color: Theme.subtle; clip: true; Line { cells: root.table.head; strong: true } }
+                Rectangle { id: headRow; width: parent.width; height: root.table.head.length ? 34 : 0; color: Theme.subtle; clip: true; Line { cells: root.table.head.map(function(name) { return language.shown(name, language.current) }); strong: true } }
                 ListView {
                     id: body
                     objectName: "tableRows"

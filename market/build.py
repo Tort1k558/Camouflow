@@ -17,8 +17,12 @@ def _open(address="{{page_url}}", **extra):
     return {"action": "goto", "tag": "Open", "url": address, "value": address, "wait_until": "domcontentloaded", "timeout_ms": 45000, **extra}
 
 
+COLUMNS = {"prices.csv": "Time;Price;Page", "site-checks.csv": "Time;State;Page", "phrases.csv": "Time;State;Phrase;Page", "addresses.csv": "Time;Profile;Address", "signins.csv": "Time;Profile;Sign-in;Page"}
+
+
 def _write(tag, filename, text, **extra):
-    return {"action": "write_file", "tag": tag, "filename": filename, "value": text, **extra}
+    named = {"columns": COLUMNS[filename]} if filename in COLUMNS else {}
+    return {"action": "write_file", "tag": tag, "filename": filename, "value": text, **named, **extra}
 
 
 END = {"action": "end", "tag": "Finish"}

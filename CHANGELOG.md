@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.29 - 2026-12-27
+
+The first tab says which profile this is and what sites will see. This release also brings everything prepared since 0.10.25.
+
+- **Tables of scenarios have names of columns.** The step Write to file can name them, and the scenarios of the market do. A repeating task that saves a table
+  no longer adds its heading again and again.
+- **The first tab says which profile this is,** whether a proxy is connected and which address sites will see. It was an empty white page. The page is written
+  into the empty tab: there is no request and no entry in the history.
+
 ## 0.10.28 - 2026-12-27
 
 Results open as a table in CamouFlow itself.
