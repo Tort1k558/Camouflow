@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.32 - 2026-12-27
+
+A repeating task shows when it was last checked and what it found, in plain words.
+
+- **A repeating task shows when it was last checked and what it found.** While a price stayed above the limit nothing was shown, and it was not clear whether
+  the task works.
+- Answers of the ready scenarios are shown in words, such as “Sign in again” instead of OUT, in the program, in notifications and in Telegram. Files keep
+  the short ones.
+
 ## 0.10.31 - 2026-12-27
 
 A repeating task can be changed without starting it anew.

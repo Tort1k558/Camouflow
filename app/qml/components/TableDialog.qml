@@ -13,8 +13,8 @@ WorkspaceDialog {
     function measure() {
         var found = [], lines = table.rows.slice(0, 200)
         for (var c = 0; c < table.columns; c++) {
-            var longest = table.head.length ? String(table.head[c]).length : 0
-            for (var r = 0; r < lines.length; r++) longest = Math.max(longest, String(lines[r][c]).length)
+            var longest = table.head.length ? language.shown(table.head[c], language.current).length : 0
+            for (var r = 0; r < lines.length; r++) longest = Math.max(longest, language.cell(table.head[c], lines[r][c], language.current).length)
             found.push(Math.max(70, Math.min(360, longest * 8 + 28)))
         }
         return found
@@ -34,7 +34,7 @@ WorkspaceDialog {
                 required property int index
                 width: root.widths[index] || 70; height: 34; leftPadding: 12; rightPadding: 8
                 verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; maximumLineCount: 1
-                text: String(modelData).replace(/\n/g, " "); textFormat: Text.PlainText
+                text: (line.strong ? String(modelData) : language.cell(root.table.head[index], modelData, language.current)).replace(/\n/g, " "); textFormat: Text.PlainText
                 color: line.strong ? Theme.muted : Theme.text; font.pixelSize: line.strong ? 12 : 13; font.weight: line.strong ? Font.DemiBold : Font.Normal
             }
         }

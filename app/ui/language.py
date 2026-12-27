@@ -16,6 +16,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QCoreApplication, QLocale, QObject, QTranslator, pyqtProperty, pyqtSignal, pyqtSlot
 
+from app.ui.answers import cell_in_words, in_words
 from app.ui.explain_error import explain
 
 LOGGER = logging.getLogger(__name__)
@@ -191,6 +192,17 @@ class LanguageBridge(QObject):
         """Texts of the ready scenarios. They have their own keys: a scenario that a person called Profiles keeps its name."""
         text = "" if text is None else str(text)
         return self._catalog.exact.get("scenario:" + text, text) if self._catalog is not None else text
+
+    def _answer(self, word: str) -> str:
+        return self._catalog.exact.get("answer:" + word, word) if self._catalog is not None else word
+
+    @pyqtSlot(str, "QVariant", str, result=str)
+    def answer(self, scenario: str, text, language: str) -> str:  # noqa: ARG002
+        return in_words(scenario, "" if text is None else str(text), self._answer)
+
+    @pyqtSlot("QVariant", "QVariant", str, result=str)
+    def cell(self, column, text, language: str) -> str:  # noqa: ARG002
+        return cell_in_words("" if column is None else str(column), "" if text is None else str(text), self._answer)
 
     @pyqtSlot(str, str, result=str)
     def details(self, text: str, language: str) -> str:  # noqa: ARG002

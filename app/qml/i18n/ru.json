@@ -2688,5 +2688,15 @@
  "queued": "в очереди",
  "running": "выполняется",
  "canceled": "отменён",
- "interrupted": "прерван"
+ "interrupted": "прерван",
+ "Checked at ": "Проверено в ",
+ "Nothing to write down": "записывать пока нечего",
+ "answer:Signed in": "Вход жив",
+ "answer:Sign in again": "Нужно войти заново",
+ "answer:The page did not open": "Страница не открылась",
+ "answer:On the page": "Есть на странице",
+ "answer:Not on the page": "Нет на странице",
+ "answer:Works": "Работает",
+ "answer:Does not work": "Не работает",
+ "scenario:Looks for something that only a signed-in person sees, such as your name or Sign out. Choose all your profiles: one table tells where you are signed in (IN in the file) and where to sign in again (OUT). Needs CamouFlow 0.10.23 or newer.": "Ищет то, что видно только после входа, например ваше имя или «Выйти». Выберите все профили: одна таблица покажет, где вход жив (в файле IN), а где нужно войти заново (OUT). Нужен CamouFlow 0.10.23 или новее."
 }

@@ -26,6 +26,9 @@ _ID = re.compile(r"[a-f0-9]{32}")
 _TABLES = threading.Lock()
 
 
+NOTHING = "Nothing to write down"
+
+
 class Repeats:
     def __init__(self, path: Path):
         self.path = path
@@ -55,7 +58,7 @@ class Repeats:
             raise ValueError("Choose how often to repeat")
         if not any(row["id"] == repeat_id for row in self.rows):
             raise ValueError("Unknown repeating task")
-        self._save([{**row, "profiles": list(profiles), "inputs": dict(inputs), "minutes": minutes, "next": time.time(), "note": "", "failed_in": "", "failed_why": "", "failing": []}
+        self._save([{**row, "profiles": list(profiles), "inputs": dict(inputs), "minutes": minutes, "next": time.time(), "note": "", "failed_in": "", "failed_why": "", "failing": [], "checked": 0, "answer": ""}
                     if row["id"] == repeat_id else row for row in self.rows])
 
     def remove(self, repeat_id: str) -> None:
@@ -81,9 +84,11 @@ class Repeats:
         """Kept until the person opens the table: Windows drops its notification when it is set not to disturb."""
         self._save([{**row, "news": text, "news_time": now} if row["id"] == repeat_id else row for row in self.rows])
 
-    def worked(self, repeat_id: str, profile: str) -> None:
-        if any(row["id"] == repeat_id and profile in (row.get("failing") or []) for row in self.rows):
-            self._save([{**row, "failing": [name for name in row["failing"] if name != profile]} if row["id"] == repeat_id else row for row in self.rows])
+    def worked(self, repeat_id: str, profile: str, now: float = 0, answer: str = "") -> None:
+        """Silence for days must not look like a task that has died: the time of the last check is shown."""
+        if any(row["id"] == repeat_id for row in self.rows):
+            self._save([{**row, "failing": [name for name in row.get("failing") or [] if name != profile], "checked": now or time.time(), "answer": answer[:160]}
+                        if row["id"] == repeat_id else row for row in self.rows])
 
     def failed(self, repeat_id: str, profile: str, error: str) -> bool:
         """Shown until the next run starts: silence must not look like an answer that stays the same.
@@ -152,6 +157,19 @@ def _news(place: Path, profile: str, answers: List[str]) -> str:
         return ""
     fresh = [answer for answer in answers if answer and answer not in before]
     return fresh[0][:160] if fresh else ""
+
+
+def answer_of(job: dict, scenario) -> str:
+    """What a good run has found, in one line. "Nothing to write down" only where a table was to be written."""
+    if run_results.files(str(job.get("artifacts") or "")):
+        try:
+            answers = json.loads((folder(str(job["repeat_id"])) / "last.json").read_text(encoding="utf-8")).get(job["profile"]) or []
+        except (OSError, ValueError, AttributeError):
+            answers = []
+        return next((str(answer) for answer in answers if answer), "")
+    steps = getattr(scenario, "steps", None) or []
+    writes = any(step.get("action") == "write_file" and Path(str(step.get("filename") or step.get("file") or "")).suffix.lower() in TABLES for step in steps if isinstance(step, dict))
+    return NOTHING if writes else ""
 
 
 def discard(job: dict) -> bool:

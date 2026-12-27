@@ -53,7 +53,7 @@ def scenarios():
                       _write("Write OK", "site-checks.csv", "{{timestamp}};OK;{{page_url}}", next_success_step="Finish"),
                       _write("Write problem", "site-checks.csv", "{{timestamp}};PROBLEM;{{page_url}}"), dict(END)]),
         _scenario("See which profiles are still signed in",
-                  "Looks for something that only a signed-in person sees, such as your name or Sign out. Choose all your profiles: one table tells where the sign-in is alive (IN) and where to sign in again (OUT). Needs CamouFlow 0.10.23 or newer.",
+                  "Looks for something that only a signed-in person sees, such as your name or Sign out. Choose all your profiles: one table tells where you are signed in (IN in the file) and where to sign in again (OUT). Needs CamouFlow 0.10.23 or newer.",
                   "Utility", ["profiles", "accounts", "sign-in"], {"page_url": "Page address", "element": "What only a signed-in person sees"}, [
                       _open(next_error_step="Write unknown"),
                       {"action": "wait_element", "tag": "Look for it", "selector": "{{element}}", "selector_type": "css", "state": "visible", "timeout_ms": 15000,

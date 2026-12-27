@@ -97,10 +97,10 @@ class QmlApplication:
         self.scenarios.operations = self.operations
         self.app.aboutToQuit.connect(self.operations.shutdown)
         self.news = News(self.language, self.app.windowIcon, self._show_runs)
-        self.operations.answerChanged.connect(self.news.tell)
+        self.operations.answerChanged.connect(lambda scenario, profile, answer: self.news.tell(scenario, profile, self.language.answer(scenario, answer, "")))
         self.operations.answerChanged.connect(self._blink)
         self.telegram = TelegramBridge(self.state, self.language.message)
-        self.operations.answerChanged.connect(lambda scenario, profile, answer: self.telegram.tell(self.language.scenario(scenario, ""), f"{profile}: {answer}"))
+        self.operations.answerChanged.connect(lambda scenario, profile, answer: self.telegram.tell(self.language.scenario(scenario, ""), f"{profile}: {self.language.answer(scenario, answer, '')}"))
         self.operations.repeatFailed.connect(lambda scenario, profile, error: self.telegram.tell(
             self.language.scenario(scenario, ""), f"{profile}: " + self.language.message("The run did not work") + (f". {self.language.message(error)}" if error else "")))
         self.app.aboutToQuit.connect(self.news.close)

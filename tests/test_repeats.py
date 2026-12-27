@@ -153,3 +153,28 @@ def test_a_wrong_change_leaves_the_repeat_as_it_was(desk, names, inputs, minutes
     before = dict(desk.repeating.rows[0])
     assert OperationsBridge.change_repeat(desk, before["id"], names, inputs, minutes) is False
     assert desk.repeating.rows == [before] and OperationsBridge.change_repeat(desk, "b" * 32, ["A"], {"page": "x"}, 60) is False
+
+
+@pytest.mark.parametrize("name, wrote, wanted", [("p.csv", "2026-12-27 10:00;A;34\n", "34"), ("p.csv", None, repeats.NOTHING), ("page.txt", None, ""), ("page.txt", "text", "")])
+def test_the_last_check_is_told_as_it_was(tmp_path, monkeypatch, name, wrote, wanted):
+    from types import SimpleNamespace
+    monkeypatch.setattr(repeats.db, "OUTPUTS_DIR", tmp_path / "outputs")
+    artifacts = tmp_path / "outputs/runs/one"
+    (artifacts / "results").mkdir(parents=True)
+    if wrote:
+        (artifacts / "results" / name).write_text(wrote, encoding="utf-8")
+    job = {"repeat_id": "a" * 32, "profile": "A", "artifacts": str(artifacts), "status": "success", "finished": 1.0}
+    repeats.keep(job)
+    assert repeats.answer_of(job, SimpleNamespace(steps=[{"action": "write_file", "filename": name}])) == wanted
+    assert repeats.answer_of({**job, "artifacts": ""}, None) == ""
+
+
+def test_the_time_of_a_check_is_kept_and_a_change_begins_anew(tmp_path):
+    store = repeats.Repeats(tmp_path / "r.json")
+    row = store.add("local", "S", ["A"], {}, 60)["id"]
+    store.worked(row, "A", 5.0, "34")
+    assert (store.rows[0]["checked"], store.rows[0]["answer"]) == (5.0, "34") and repeats.Repeats(tmp_path / "r.json").rows == store.rows
+    store.change(row, ["A"], {}, 60)
+    assert not store.rows[0]["checked"] and not store.rows[0]["answer"]
+    store.worked("b" * 32, "A", 5.0, "34")  # stopped while it ran
+    assert len(store.rows) == 1

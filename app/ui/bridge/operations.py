@@ -105,9 +105,6 @@ class OperationsBridge(QObject):
         if job.get("repeat_id") and job.get("status") == "failed":
             failed = str(job["repeat_id"]), str(job["profile"]), str(job.get("error") or "")
             self.uiCall.emit(lambda: self._keep_failure(*failed))
-        elif job.get("repeat_id") and job.get("status") == "success":
-            good = str(job["repeat_id"]), str(job["profile"])
-            self.uiCall.emit(lambda: self.repeating.worked(*good))
         try:
             news = repeats.keep(job)
             if news:
@@ -116,8 +113,19 @@ class OperationsBridge(QObject):
                 self.answerChanged.emit(str(job["scenario"]), str(job["profile"]), news)
         except (OSError, ValueError) as problem:
             LOGGER.warning("The table of a repeating task was not updated: %s", type(problem).__name__)
+        if job.get("repeat_id") and job.get("status") == "success":
+            good = {key: job.get(key) for key in ("repeat_id", "profile", "artifacts", "scenario")}
+            answer = repeats.answer_of(good, self.scenarios._get_scenario(good["scenario"]))  # before old recordings are removed
+            self.uiCall.emit(lambda: self._keep_check(str(good["repeat_id"]), str(good["profile"]), answer))
         for old in self.history.record(job) or []:
             repeats.discard(old)
+
+    def _keep_check(self, repeat_id, profile, answer):
+        try:
+            self.repeating.worked(repeat_id, profile, time.time(), answer)
+        except OSError as problem:
+            LOGGER.warning("The check of a repeating task was not kept: %s", type(problem).__name__)
+        self.changed.emit()
 
     def _keep_failure(self, repeat_id, profile, error):
         try:
@@ -218,10 +226,18 @@ class OperationsBridge(QObject):
                 self.repeating.done(row["id"], now, False, str(problem))
         self.changed.emit()
 
+    @staticmethod
+    def _clock(moment):
+        if not moment:
+            return ""
+        when = datetime.fromtimestamp(moment)
+        return when.strftime("%H:%M" if when.date() == datetime.now().date() else "%Y-%m-%d %H:%M")
+
     @pyqtProperty("QVariantList", notify=changed)
     def repeats(self):
         workspace = self._workspace()
         return [{"id": row["id"], "scenario": row["scenario"], "profiles": len(row["profiles"]), "every": repeats.EVERY[row["minutes"]], "note": row["note"], "failedIn": row.get("failed_in") or "", "failedWhy": row.get("failed_why") or "", "news": row.get("news") or "",
+                 "checked": self._clock(row.get("checked") or 0), "answer": row.get("answer") or "" if len(row["profiles"]) == 1 else "",
                  "newsTime": datetime.fromtimestamp(row.get("news_time") or 0).strftime("%Y-%m-%d %H:%M"),
                  "next": datetime.fromtimestamp(row["next"]).strftime("%H:%M" if row["next"] - time.time() < 43200 else "%Y-%m-%d %H:%M"),
                  "table": bool(repeats.tables(row["id"]))} for row in getattr(getattr(self, "repeating", None), "rows", []) if row["workspace"] == workspace]
