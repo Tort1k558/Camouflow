@@ -68,3 +68,18 @@ def test_files_without_a_profile_are_not_moved():
     old = old_profile(SHOP, "session")
     db._move_old_profile_folders()
     assert old.exists()
+
+
+def test_many_profiles_are_added_with_the_same_rules(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setattr(db, "PROFILES_DIR", tmp_path / "profiles")
+    kept = [{"name": "Shop A"}]
+    monkeypatch.setattr(db, "_load_accounts_raw", lambda strict=False: [dict(row) for row in kept])
+    monkeypatch.setattr(db, "_save_accounts_raw", lambda rows: kept.__setitem__(slice(None), rows))
+    for names, words in ((["shop a"], "Duplicate"), (["Shop_A"], "shares"), (["New 1", "New_1"], "shares"), (["CON"], "valid browser directory")):
+        with pytest.raises(ValueError, match=words):
+            db.db_add_accounts([{"name": name} for name in names])
+        assert len(kept) == 1
+    began = time.monotonic()
+    db.db_add_accounts([{"name": f"Лавка {number}"} for number in range(2000)])
+    assert len(kept) == 2001 and time.monotonic() - began < 5

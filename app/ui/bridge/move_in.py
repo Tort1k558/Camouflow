@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 from pathlib import Path
 from typing import Any, Dict, List
@@ -9,7 +10,7 @@ from typing import Any, Dict, List
 from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 
 from app.core import waiting_cookies
-from app.services import move_in, profile_trash
+from app.services import ip_change, move_in, profile_trash
 from app.services.proxy_policy import account_proxy
 from app.services.server_client import server_enabled
 from app.storage import db
@@ -25,7 +26,7 @@ class MoveBridge(QObject):
         super().__init__(parent)
         self._profiles = profiles
         self._rows: List[Dict[str, Any]] = []
-        self._model = DictListModel(["name", "file", "count", "sites", "problem", "exists"], parent=self)
+        self._model = DictListModel(["name", "file", "count", "sites", "problem", "exists", "proxy"], parent=self)
         self._error = ""
         self._reading = 0
         self._request = 0
@@ -61,7 +62,7 @@ class MoveBridge(QObject):
 
     def _show(self, rows: List[Dict[str, Any]], error: str) -> None:
         self._rows, self._error = rows, error
-        self._model.set_rows({**row, "count": len(row["cookies"])} for row in rows)
+        self._model.set_rows({**row, "count": len(row["cookies"]), "proxy": re.sub(r"^.*@|^\w+://|\[http.*$", "", row.get("proxy") or "")} for row in rows)
         self.changed.emit()
 
     @pyqtSlot("QVariantList")
@@ -75,7 +76,8 @@ class MoveBridge(QObject):
         def work() -> None:
             rows, error = [], ""
             try:
-                rows = move_in.read(paths, self._profiles._cookie_draft, [str(row.get("name") or "") for row in db.db_get_accounts()] if in_team is None else in_team)
+                rows = move_in.read(paths, self._profiles._cookie_draft, [str(row.get("name") or "") for row in db.db_get_accounts()] if in_team is None else in_team,
+                                    lambda text: bool(self._profiles._parse_proxy_value(text)))
             except (OSError, ValueError) as problem:
                 error = str(problem)
             self._read.emit(request, rows, error)
@@ -100,6 +102,8 @@ class MoveBridge(QObject):
             return
 
         def work(client):
+            # Links that change the address of a mobile proxy; they stay on this computer.
+            ip_change.save_links({row["proxy"]: row["link"] for row in rows if row.get("link") and ip_change.is_link(row["link"])})
             if client:
                 place = lambda profile: db.cloud_profile_scope(client.session.url, client.session.team_id, profile["id"])  # noqa: E731
                 addresses = {name: account_proxy(proxy) for name, proxy in given.items()}
@@ -108,15 +112,20 @@ class MoveBridge(QObject):
                 return f"Moved {len(rows)} profiles to the team. Open and close each of them once to share its sign-in"
             with db._STORAGE_LOCK:
                 present = {str(row.get("name") or "").casefold() for row in db.db_get_accounts()}
-                new = [row for row in rows if row["name"].casefold() not in present]
-                for row in new:
-                    profile_trash.make_room(row["name"])
-                db.db_add_accounts([{"name": row["name"], "stage": "", "_browser_engine": engine, **given.get(row["name"], {})} for row in new])
-                known = {row["name"]: given[row["name"]] for row in rows if row not in new and row["name"] in given}
+                for row in rows:
+                    if row["name"].casefold() not in present:
+                        profile_trash.make_room(row["name"])
+                accounts = db.db_get_accounts()
+            # Thousands of files, so without the lock: the window needs it. A profile never appears before its cookies.
+            for row in rows:
+                if row["cookies"]:
+                    waiting_cookies.leave(db.checked_profile_dir_for_email(row["name"], accounts=accounts), row["cookies"])
+            with db._STORAGE_LOCK:
+                present = {str(row.get("name") or "").casefold() for row in db.db_get_accounts()}
+                db.db_add_accounts([{"name": row["name"], "stage": "", "_browser_engine": engine, **given.get(row["name"], {})} for row in rows if row["name"].casefold() not in present])
+                known = {row["name"]: given[row["name"]] for row in rows if row["name"].casefold() in present and row["name"] in given}
                 if known:
                     db.db_change_accounts(known)
-                for row in rows:
-                    waiting_cookies.leave(db.checked_profile_dir_for_email(row["name"]), row["cookies"])
             self.done.emit()
             return f"Moved {len(rows)} profiles. Their cookies will be there at the first opening"
         self._profiles._mutate(work)

@@ -1995,7 +1995,6 @@
  "Folder with cookies": "Папка с cookies",
  "Files with cookies": "Файлы с cookies",
  "Cookies (*.json *.txt)": "Cookies (*.json *.txt)",
- "Export the cookies of every account from the old browser into its own file and put the files into one folder. The name of a file becomes the name of a profile. JSON and cookies.txt are understood.": "Выгрузите из старого браузера cookies каждого аккаунта в отдельный файл и сложите файлы в одну папку. Имя файла станет именем профиля. Подходят JSON и cookies.txt.",
  "Choose folder": "Выбрать папку",
  "Choose files": "Выбрать файлы",
  "Ready: ": "Готово к переносу: ",
@@ -2702,5 +2701,10 @@
  "Do not let the computer fall asleep while tasks repeat": "Не давать компьютеру засыпать, пока задачи повторяются",
  "The screen may go dark as usual. A laptop with a closed lid sleeps all the same.": "Экран гаснет как обычно. Ноутбук с закрытой крышкой всё равно уснёт.",
  "Tasks that go on by themselves": "Задачи, которые идут сами",
- "What this computer does for repeating tasks and remote runs": "Что этот компьютер делает для повторов и удалённых запусков"
+ "What this computer does for repeating tasks and remote runs": "Что этот компьютер делает для повторов и удалённых запусков",
+ "Export the cookies of every account from the old browser into its own file and put the files into one folder. The name of a file becomes the name of a profile. JSON and cookies.txt are understood. From AdsPower one file is enough: select the profiles there, press Export and choose Text file. It holds all profiles with their proxies.": "Выгрузите из старого браузера cookies каждого аккаунта в отдельный файл и сложите файлы в одну папку. Имя файла станет именем профиля. Подходят JSON и cookies.txt. Из AdsPower хватит одного файла: выделите там профили, нажмите Export и выберите Text file. В нём все профили вместе с прокси.",
+ "proxy ": "прокси ",
+ "Its proxy cannot be moved. In AdsPower change it to HTTP or SOCKS5 and export again": "Его прокси перенести нельзя. Смените его в AdsPower на HTTP или SOCKS5 и выгрузите ещё раз",
+ "Its cookies do not say for which site they are": "В его cookies не указано, для какого они сайта",
+ "Choose up to {} profiles at a time": "Не больше {} профилей за раз"
 }

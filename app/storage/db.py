@@ -503,13 +503,19 @@ def db_add_accounts(added: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Add accounts in one write: either all of them or none."""
     accounts = _load_accounts_raw(strict=True)
     ids_lower = {str(acc.get("name") or "").lower() for acc in accounts}
+    # One look for every profile, and not at all others again: two thousand are added at once when somebody moves in.
+    folders = {_safe_profile_name(name).casefold() for name in (str(acc.get("name") or "").strip() for acc in accounts) if name}
     result = []
     for account in added:
         normalized = _normalize_account(account)
         acc_id = str(normalized.get("name") or "")
         if acc_id and acc_id.lower() in ids_lower:
             raise ValueError("Duplicate account identifier")
-        checked_profile_dir_for_email(acc_id, accounts=accounts)
+        checked_profile_dir_for_email(acc_id, accounts=[])
+        folder = _safe_profile_name(acc_id).casefold()
+        if folder in folders:
+            raise ValueError("Profile name shares another profile's browser directory; choose a distinct name")
+        folders.add(folder)
         ids_lower.add(acc_id.lower())
         accounts.append(normalized)
         result.append(normalized)

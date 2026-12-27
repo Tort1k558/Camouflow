@@ -80,6 +80,15 @@ def save_link(proxy: str, link: str, before: str = "") -> None:
         db_set_setting(SETTING, json.dumps(links))
 
 
+def save_links(found: Dict[str, str]) -> None:
+    """Many at once: each one alone would write the settings again."""
+    named = {key(proxy): link for proxy, link in found.items() if is_link(link)}
+    named.pop("", None)
+    if named:
+        with db._STORAGE_LOCK:
+            db_set_setting(SETTING, json.dumps({**_links(), **named}))
+
+
 def split_line(line: str) -> Tuple[str, str]:
     """host:port:user:password[https://provider/change] or the same with a space before the link."""
     found = re.fullmatch(r"(\S+?)\s*\[(https?://[^\]\s]+)\]", line.strip()) or re.fullmatch(r"(\S+)\s+(https?://\S+)", line.strip())

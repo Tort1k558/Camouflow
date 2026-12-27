@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.10.35 - 2026-12-27
+
+Names, sign-ins and proxies of all AdsPower profiles come from one exported file.
+
+- **Move from AdsPower with one file.** Select the profiles there, press Export, choose Text file, and open it in More ways to add, Move from another browser:
+  names, cookies and proxies come together. A profile whose proxy cannot be moved is not created without it.
+- Moving two thousand profiles does not hold the window any more; it did for up to half a minute.
+
 ## 0.10.34 - 2026-12-27
 
 Repeating tasks wait for your internet instead of raising an alarm, and can keep the computer awake.

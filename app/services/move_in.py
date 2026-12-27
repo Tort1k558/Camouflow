@@ -7,13 +7,22 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List
 
+from app.services import adspower_file
+
 MAX_FILES = 500
 MAX_BYTES = 8 * 1024 * 1024
 KINDS = {".json", ".txt"}
 
 
+MAX_LIST_BYTES = 256 * 1024 * 1024  # one file with all profiles
+
+
+def safe_name(text: str) -> str:
+    """Without what a profile name cannot contain."""
+    return re.sub(r"\s+", " ", re.sub(r'[\x00-\x1f<>:"/\\|?*]+', " ", text)).strip(" .")[:80].strip(" .")
+
+
 def profile_name(path: Path) -> str:
-    """The file name without what a profile name cannot contain."""
     name = re.sub(r'[\x00-\x1f<>:"/\\|?*]+', " ", path.stem)
     name = re.sub(r"(?i)[ _.-]*cookies?$|^cookies?[ _.-]+(?=\S)", "", name)
     return re.sub(r"\s+", " ", name).strip(" .")[:80]
@@ -33,12 +42,20 @@ def files_of(paths: Iterable[Path]) -> List[Path]:
     return sorted(found, key=lambda path: [(isinstance(part, str), part) for part in natural(path)])
 
 
-def read(paths: Iterable[Path], clean: Callable[[str], List[Dict[str, Any]]], existing: Iterable[str]) -> List[Dict[str, Any]]:
+def read(paths: Iterable[Path], clean: Callable[[str], List[Dict[str, Any]]], existing: Iterable[str], address: Callable[[str], bool] = bool) -> List[Dict[str, Any]]:
     """What every file will become. A file that cannot be used stays in the list with the reason."""
     known = {name.casefold(): name for name in existing}
     rows, seen = [], set()
     for path in files_of(paths):
-        row: Dict[str, Any] = {"file": path.name, "name": profile_name(path) or path.stem, "cookies": [], "sites": "", "problem": "", "exists": False}
+        try:
+            with path.open("r", encoding="utf-8-sig") as stream:
+                listed = adspower_file.looks_like(stream.read(20000))
+        except (OSError, UnicodeDecodeError):
+            listed = False
+        if listed:
+            _read_list(path, clean, known, seen, rows, address)
+            continue
+        row: Dict[str, Any] = {"file": path.name, "name": profile_name(path) or path.stem, "cookies": [], "sites": "", "problem": "", "exists": False, "proxy": ""}
         rows.append(row)
         try:
             if path.stat().st_size > MAX_BYTES:
@@ -62,16 +79,55 @@ def read(paths: Iterable[Path], clean: Callable[[str], List[Dict[str, Any]]], ex
         seen.add(key)
         if key in known:
             row["name"], row["exists"] = known[key], True
-        counts: Dict[str, int] = {}
-        for cookie in row["cookies"]:
-            site = cookie["domain"].lstrip(".").removeprefix("www.")
-            counts[site] = counts.get(site, 0) + 1
-        row["sites"] = ", ".join(sorted(counts, key=lambda site: -counts[site])[:3])
+        row["sites"] = _sites(row["cookies"])
     return rows
 
 
+def _sites(cookies: List[Dict[str, Any]]) -> str:
+    counts: Dict[str, int] = {}
+    for cookie in cookies:
+        site = cookie["domain"].lstrip(".").removeprefix("www.")
+        counts[site] = counts.get(site, 0) + 1
+    return ", ".join(sorted(counts, key=lambda site: -counts[site])[:3])
+
+
+def _read_list(path: Path, clean: Callable[[str], List[Dict[str, Any]]], known: Dict[str, str], seen: set, rows: List[Dict[str, Any]], address: Callable[[str], bool]) -> None:
+    """One file with many profiles. A profile without cookies is moved as well: it has a name and a proxy."""
+    if path.stat().st_size > MAX_LIST_BYTES:
+        raise ValueError("The file is too large for cookies")
+    now = time.time()
+    for found in adspower_file.rows_of(path.read_text(encoding="utf-8-sig")):
+        title = safe_name(found["title"]) or "AdsPower"
+        name, number = title, 2
+        while name.casefold() in seen:  # names repeat there
+            name, number = f"{title[:74]} {number}", number + 1
+        seen.add(name.casefold())
+        row: Dict[str, Any] = {"file": path.name, "name": name, "cookies": [], "sites": "", "problem": found["problem"], "exists": False, "proxy": found["proxy"], "link": found["link"] if found["proxy"] else ""}
+        rows.append(row)
+        if row["problem"]:
+            continue
+        if row["proxy"] and not address(row["proxy"]):
+            row["problem"] = "Its proxy cannot be moved. In AdsPower change it to HTTP or SOCKS5 and export again"
+            continue
+        try:
+            cookies = clean(found["cookies"]) if found["cookies"] else []
+        except ValueError as error:
+            row["problem"] = str(error)
+            continue
+        row["cookies"] = [cookie for cookie in cookies if not 0 <= cookie.get("expires", -1) <= now]
+        row["sites"] = _sites(row["cookies"])
+        if name.casefold() in known:
+            row["name"], row["exists"] = known[name.casefold()], True
+
+
 def with_proxies(rows: List[Dict[str, Any]], text: str, parse: Callable[[str], Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
-    """Proxies by profile name. A line is a proxy, in the order of the list, or a name and its proxy."""
+    """Proxies by profile name. What the person writes comes first, then the proxy from the file."""
+    own = {row["name"]: parse(row["proxy"]) for row in rows if not row["problem"] and row.get("proxy")}
+    return {**own, **_written(rows, text, parse)}
+
+
+def _written(rows: List[Dict[str, Any]], text: str, parse: Callable[[str], Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """A line is a proxy, in the order of the list, or a name and its proxy."""
     names = [row["name"] for row in rows if not row["problem"]]
     known = {name.casefold(): name for name in names}
     lines = [(number, line.strip()) for number, line in enumerate(text.splitlines(), start=1) if line.strip()]
@@ -113,7 +169,8 @@ def to_team(client: Any, rows: List[Dict[str, Any]], addresses: Dict[str, str], 
                 client.update_profile(str(profile["id"]), {"proxy_id": proxy})
             if proxy:
                 client.update_proxy(proxy, {"assigned_profile_id": str(profile["id"])})
-            leave(profile, row["cookies"])
+            if row["cookies"]:
+                leave(profile, row["cookies"])
         except Exception as error:
             raise ValueError(f"Moved {number} of {len(rows)} profiles, then stopped. Move the same files again to go on. {error}") from error
     return len(rows)

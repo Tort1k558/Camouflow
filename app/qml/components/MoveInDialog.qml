@@ -22,12 +22,12 @@ WorkspaceDialog {
     contentItem: ColumnLayout {
         anchors.fill: parent; anchors.margins: 24; spacing: 12
         Text { Layout.fillWidth: true; text: qsTr("Move from another browser"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
-        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; lineHeight: 1.25; text: qsTr("Export the cookies of every account from the old browser into its own file and put the files into one folder. The name of a file becomes the name of a profile. JSON and cookies.txt are understood.") }
+        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; lineHeight: 1.25; text: qsTr("Export the cookies of every account from the old browser into its own file and put the files into one folder. The name of a file becomes the name of a profile. JSON and cookies.txt are understood. From AdsPower one file is enough: select the profiles there, press Export and choose Text file. It holds all profiles with their proxies.") }
         RowLayout {
             Layout.fillWidth: true; spacing: 8
             PrimaryButton { objectName: "moveFolder"; text: qsTr("Choose folder"); icon: "plus"; secondary: moveBridge.ready > 0; onClicked: folderDialog.open() }
             PrimaryButton { text: qsTr("Choose files"); secondary: true; onClicked: filesDialog.open() }
-            BusyIndicator { Layout.preferredWidth: 28; Layout.preferredHeight: 28; running: moveBridge.reading; visible: running }
+            BusyIndicator { objectName: "moveBusy"; Layout.preferredWidth: 28; Layout.preferredHeight: 28; running: moveBridge.reading || profilesBridge.busy; visible: running }
             Item { Layout.fillWidth: true }
             Text { visible: moveBridge.model.count > 0; text: qsTr("Ready: ") + moveBridge.ready + qsTr(" of ") + moveBridge.model.count; color: Theme.muted; font.pixelSize: 12 }
         }
@@ -48,13 +48,14 @@ WorkspaceDialog {
                     required property string sites
                     required property string problem
                     required property bool exists
+                    required property string proxy
                     width: ListView.view.width; height: 44
                     Column {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 2
                         Text { width: parent.width; text: name; textFormat: Text.PlainText; elide: Text.ElideRight; color: problem ? Theme.dim : Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
                         Text {
                             width: parent.width; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 11; color: problem ? Theme.danger : Theme.muted
-                            text: problem ? file + ": " + language.shown(problem, language.current) : qsTr("Cookies: ") + count + " · " + sites + (exists ? qsTr(" · added to your existing profile") : "")
+                            text: problem ? file + ": " + language.shown(problem, language.current) : qsTr("Cookies: ") + count + (sites ? " · " + sites : "") + (proxy ? " · " + qsTr("proxy ") + proxy : "") + (exists ? qsTr(" · added to your existing profile") : "")
                         }
                     }
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
