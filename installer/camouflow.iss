@@ -188,8 +188,20 @@ begin
     SuppressibleMsgBox(CustomMessage('Running'), mbError, MB_OK, IDOK);
 end;
 
+{ Only if it starts this copy. }
+procedure ForgetStart;
+var
+  Command: String;
+begin
+  if RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'CamouFlow', Command) then
+    if Pos(Lowercase(ExpandConstant('"{app}\CamouFlow.exe"')), Lowercase(Command)) = 1 then
+      RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'CamouFlow');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  if CurUninstallStep = usPostUninstall then
+    ForgetStart;
   if (CurUninstallStep = usPostUninstall) and DirExists(ExpandConstant('{app}\settings')) then
     SuppressibleMsgBox(FmtMessage(CustomMessage('Kept'), [ExpandConstant('{app}')]), mbInformation, MB_OK, IDOK);
 end;

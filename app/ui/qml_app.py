@@ -25,6 +25,9 @@ from app.version import APP_VERSION
 from app.ui.bridge.logs import LogsBridge
 from app.ui.bridge.operations import OperationsBridge
 from app.ui.news import News
+from app.ui.open_window import show_open_window
+from app.ui.bridge.autostart import AutostartBridge
+from app.autostart import BACKGROUND
 from app.ui.bridge.recorder import RecorderBridge
 from app.ui.bridge.remote import RemoteBridge
 from app.ui.bridge.assignments import AssignmentsBridge
@@ -121,6 +124,8 @@ class QmlApplication:
         self.assignments = AssignmentsBridge(self.remote, self.state)
         self.sync = SyncBridge(self.profiles, self.state)
         self.updates = UpdateBridge(self._work_in_progress, self.state)
+        self.autostart = AutostartBridge(self.state)
+        self._in_background = BACKGROUND in argv
         self._connect_messages()
         self._install_context()
         self._install_icon()
@@ -210,6 +215,7 @@ class QmlApplication:
         context.setContextProperty("remoteBridge", self.remote)
         context.setContextProperty("assignmentsBridge", self.assignments)
         context.setContextProperty("updateBridge", self.updates)
+        context.setContextProperty("autostartBridge", self.autostart)
         context.setContextProperty("downloadBridge", self.downloads)
         context.setContextProperty("syncBridge", self.sync)
         context.setContextProperty("trashBridge", self.trash)
@@ -228,6 +234,8 @@ class QmlApplication:
             if not self.engine.rootObjects():
                 LOGGER.error("Failed to load QML root: %s", qml_file)
                 return 1
+            if self._in_background:
+                self.engine.rootObjects()[0].showMinimized()
             return self.app.exec()
         finally:
             # QML bindings must be destroyed while their Python bridges are still alive.
@@ -240,9 +248,12 @@ def run_qml_app(argv: list[str] | None = None) -> int:
 
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
     _install_qt_logging_rules()
+    arguments = list(argv if argv is not None else sys.argv)
     try:
-        app = QmlApplication(list(argv if argv is not None else sys.argv))
+        app = QmlApplication(arguments)
     except WorkspaceInUseError as exc:
+        if BACKGROUND in arguments or show_open_window():
+            return 0
         QMessageBox.warning(None, "CamouFlow", str(exc))
         return 1
     return app.exec()

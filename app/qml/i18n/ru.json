@@ -2621,5 +2621,15 @@
  "Skipped once: the previous run had not finished": "Один раз пропущено: прошлый запуск ещё не закончился",
  "Skipped once where the profile was open": "Один раз пропущено там, где профиль был открыт",
  "The task does not repeat any more. Its table is kept in the outputs folder": "Задача больше не повторяется. Её таблица осталась в папке outputs",
- "Repeating tasks stopped working: {}. Restart CamouFlow": "Повторяющиеся задачи перестали работать: {}. Перезапустите CamouFlow"
+ "Repeating tasks stopped working: {}. Restart CamouFlow": "Повторяющиеся задачи перестали работать: {}. Перезапустите CamouFlow",
+ "Open CamouFlow together with Windows": "Открывать CamouFlow вместе с Windows",
+ "It opens minimized. Repeating tasks and remote runs go on after a restart of the computer.": "Откроется свёрнутым. Повторяющиеся задачи и удалённые запуски продолжатся после перезагрузки компьютера.",
+ "Open CamouFlow together with Windows, so that tasks go on after a restart": "Открывать CamouFlow вместе с Windows, чтобы задачи продолжались после перезагрузки",
+ "Windows did not allow to change what starts with it": "Windows не разрешила изменить список автозапуска",
+ "Start of the program": "Запуск программы",
+ "For tasks that have to go on by themselves": "Для задач, которые должны идти сами",
+ "Tasks are repeating": "Есть повторяющиеся задачи",
+ "They run only while CamouFlow is open. Minimize it, and they go on. If you close it, they continue at the next start.": "Они идут, только пока CamouFlow открыт. Сверните его, и они продолжатся. Если закрыть, они продолжатся при следующем запуске.",
+ "Minimize": "Свернуть",
+ "Close CamouFlow": "Закрыть CamouFlow"
 }

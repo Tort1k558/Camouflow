@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PyQt6.QtCore import QThread, QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QDesktopServices
+from PyQt6.QtGui import QDesktopServices, QGuiApplication
 
 from app.services import site_visits
 from app.services.cloud_sync import CloudWorkspaceSync
@@ -178,6 +178,12 @@ class OperationsBridge(QObject):
         return [{"id": row["id"], "scenario": row["scenario"], "profiles": len(row["profiles"]), "every": repeats.EVERY[row["minutes"]], "note": row["note"],
                  "next": datetime.fromtimestamp(row["next"]).strftime("%H:%M" if row["next"] - time.time() < 43200 else "%Y-%m-%d %H:%M"),
                  "table": bool(repeats.tables(row["id"]))} for row in getattr(getattr(self, "repeating", None), "rows", []) if row["workspace"] == workspace]
+
+    @pyqtSlot(result=bool)
+    def asksBeforeClosing(self):  # noqa: N802
+        """Never when Windows itself is shutting down: a window that refuses would hold it."""
+        app = QGuiApplication.instance()
+        return bool(self.repeats) and not (app is not None and app.isSavingSession())
 
     @pyqtSlot(str)
     def stopRepeat(self, repeat_id):  # noqa: N802

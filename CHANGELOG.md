@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.25 - 2026-12-27
+
+Repeating tasks go on after a restart of the computer.
+
+- **CamouFlow can open together with Windows,** minimized, so that repeating tasks go on after a restart. It is off until you turn it on in Settings or
+  beside a repeating task.
+- Closing the window while tasks repeat offers to minimize it instead.
+- Starting CamouFlow when it is already open shows its window. It was an error about the CLI.
+
 ## 0.10.24 - 2026-12-27
 
 Tasks repeat by themselves and tell when the answer has changed.

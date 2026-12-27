@@ -39,6 +39,27 @@ Flickable {
         }
 
         SettingsSection {
+            visible: autostartBridge.available
+            width: parent.width
+            height: startBody.implicitHeight + 96
+            title: qsTr("Start of the program")
+            subtitle: qsTr("For tasks that have to go on by themselves")
+            icon: "play"
+            accent: Theme.primary
+            Column {
+                id: startBody
+                width: parent.width
+                spacing: 8
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    Text { text: qsTr("Open CamouFlow together with Windows"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    PlainCheckBox { objectName: "startWithWindows"; Accessible.name: qsTr("Open CamouFlow together with Windows"); checked: autostartBridge.enabled; onToggled: autostartBridge.setEnabled(checked) }
+                }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("It opens minimized. Repeating tasks and remote runs go on after a restart of the computer.") }
+            }
+        }
+
+        SettingsSection {
             width: parent.width
             height: sessionBody.implicitHeight + 96
             title: qsTr("Browser sessions")

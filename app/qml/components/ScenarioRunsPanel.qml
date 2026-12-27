@@ -206,6 +206,13 @@ Flickable {
                 }
             }
         }
+        PlainCheckBox {
+            objectName: "repeatWithWindows"
+            visible: autostartBridge.available && operationsBridge.repeats.length > 0
+            text: qsTr("Open CamouFlow together with Windows, so that tasks go on after a restart")
+            checked: autostartBridge.enabled
+            onToggled: autostartBridge.setEnabled(checked)
+        }
         Rectangle {
             objectName: "launchBar"
             readonly property var launch: operationsBridge.lastLaunch

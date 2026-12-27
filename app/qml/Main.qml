@@ -31,6 +31,30 @@ ApplicationWindow {
     palette.toolTipText: Theme.sidebarText
     palette.placeholderText: Theme.dim
 
+    onClosing: function(event) {
+        if (closeQuestion.visible || updateBridge.stage === "Restarting" || !operationsBridge.asksBeforeClosing()) return
+        event.accepted = false
+        closeQuestion.open()
+    }
+    WorkspaceDialog {
+        id: closeQuestion
+        objectName: "closeQuestion"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(480, root.width - 48)
+        padding: 24
+        closePolicy: Popup.CloseOnEscape
+        contentItem: Column {
+            spacing: 14
+            Text { width: parent.width; text: qsTr("Tasks are repeating"); color: Theme.text; font.pixelSize: 22; font.weight: Font.Medium; wrapMode: Text.WordWrap }
+            Text { width: parent.width; text: qsTr("They run only while CamouFlow is open. Minimize it, and they go on. If you close it, they continue at the next start."); color: Theme.muted; wrapMode: Text.WordWrap; font.pixelSize: 13 }
+        }
+        footer: DialogActions {
+            acceptText: qsTr("Minimize")
+            cancelText: qsTr("Close CamouFlow")
+            onAccepted: { closeQuestion.close(); root.showMinimized() }
+            onRejected: root.close()
+        }
+    }
     Connections {
         target: operationsBridge
         function onPythonApprovalRequested(code) {
