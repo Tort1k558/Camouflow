@@ -11,6 +11,14 @@ Item {
     readonly property var pickWords: ({hint: qsTr("Click the element you need. Esc: cancel. To use the page as usual, hold Ctrl."),
                                        frame: qsTr("This part of the page is a separate document and cannot be chosen here. Record the task instead."),
                                        none: qsTr("This element cannot be found again. Click something next to it.")})
+    property bool many: false
+    readonly property var chosen: operationsBridge.selectedProfiles === "" ? [] : operationsBridge.selectedProfiles.split("\n")
+    readonly property var targets: many ? chosen : profile.currentIndex >= 0 ? [profile.currentText] : []
+    function shownProfiles(words) {
+        var found = [], wanted = words.trim().toLowerCase()
+        for (var i = 0; i < profile.count; i++) if (profile.textAt(i).toLowerCase().indexOf(wanted) >= 0) found.push(profile.textAt(i))
+        return found
+    }
     function inputs() {
         var filled = {}
         for (var i = 0; i < fields.count; i++) filled[fields.get(i).name] = fields.get(i).value
@@ -95,8 +103,41 @@ Item {
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 6
-                            Text { text: qsTr("Browser profile"); color: Theme.muted; font.pixelSize: 12 }
-                            PlainComboBox { plain: true; id: profile; objectName: "taskProfileSelector"; visible: count > 0; Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name" }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { Layout.fillWidth: true; text: root.many ? qsTr("Selected profiles: ") + root.chosen.length : qsTr("Browser profile"); color: Theme.muted; font.pixelSize: 12 }
+                                PrimaryButton { objectName: "taskManyProfiles"; visible: profile.count > 1; Layout.preferredHeight: 28; secondary: true; text: root.many ? qsTr("One profile") : qsTr("Several profiles"); onClicked: { root.many = !root.many; if (root.many) batch.expanded = false } }
+                            }
+                            PlainComboBox { plain: true; id: profile; objectName: "taskProfileSelector"; visible: count > 0 && !root.many; Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name" }
+                            Rectangle {
+                                visible: root.many
+                                Layout.fillWidth: true; Layout.preferredHeight: Math.min(216, 60 + profile.count * 32)
+                                radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
+                                ColumnLayout {
+                                    anchors.fill: parent; anchors.margins: 8; spacing: 6
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 6
+                                        SearchBox { id: profileSearch; objectName: "taskProfileSearch"; Layout.fillWidth: true; Layout.preferredHeight: 36; placeholder: qsTr("Search profiles") }
+                                        PrimaryButton { objectName: "taskAllProfiles"; Layout.preferredHeight: 34; secondary: true; text: qsTr("All"); onClicked: operationsBridge.selectProfiles(root.shownProfiles(profileSearch.text), true) }
+                                        PrimaryButton { Layout.preferredHeight: 34; secondary: true; visible: root.chosen.length > 0; text: qsTr("Clear"); onClicked: operationsBridge.clearSelection() }
+                                    }
+                                    ListView {
+                                        id: manyProfiles
+                                        objectName: "taskProfiles"
+                                        Component.onDestruction: model = null
+                                        Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                                        model: root.many ? root.shownProfiles(profileSearch.text) : []
+                                        ScrollBar.vertical: ScrollBar {}
+                                        delegate: PlainCheckBox {
+                                            required property string modelData
+                                            width: ListView.view.width
+                                            text: modelData
+                                            checked: root.chosen.indexOf(modelData) >= 0
+                                            onClicked: operationsBridge.selectProfile(modelData, checked)
+                                        }
+                                    }
+                                }
+                            }
                             NoProfilesHint { Layout.fillWidth: true; count: profile.count }
                         }
                         Repeater {
@@ -126,8 +167,8 @@ Item {
                                         Layout.alignment: Qt.AlignBottom
                                         secondary: true; icon: choosing ? "" : "globe"
                                         text: choosing ? qsTr("Cancel") : qsTr("Show on the page")
-                                        enabled: choosing || pickerBridge.busyWith === "" && scenariosBridge.canRun && profile.currentIndex >= 0
-                                        onClicked: choosing ? pickerBridge.cancel() : pickerBridge.start(input.model.name, profile.currentText, tasksBridge.firstAddress(root.inputs()), root.pickWords)
+                                        enabled: choosing || pickerBridge.busyWith === "" && scenariosBridge.canRun && root.targets.length > 0
+                                        onClicked: choosing ? pickerBridge.cancel() : pickerBridge.start(input.model.name, root.targets[0], tasksBridge.firstAddress(root.inputs()), root.pickWords)
                                     }
                                 }
                                 Text { visible: input.shown !== ""; Layout.fillWidth: true; text: qsTr("Chosen: ") + input.shown; textFormat: Text.PlainText; color: Theme.success; font.pixelSize: 12; elide: Text.ElideRight }
@@ -143,8 +184,23 @@ Item {
                         RowLayout {
                             visible: !batch.expanded
                             PrimaryButton {
+                                objectName: "runSavedTask"
+                                text: root.targets.length > 1 ? qsTr("Run on ") + language.counted(root.targets.length, "profile", language.current) : qsTr("Run now"); icon: "play"
+                                enabled: scenariosBridge.canRun && root.targets.length > 0 && tasksBridge.problem === ""
+                                onClicked: {
+                                    var inputs = root.inputs(), names = root.targets
+                                    if (names.length === 1) { if (tasksBridge.runOn(names, inputs)) appState.setPage("ScenarioRuns"); return }
+                                    confirmation.ask(qsTr("Run this task on every selected profile? What it changes on sites, it changes in each of them."), function() {
+                                        if (!tasksBridge.runOn(names, inputs)) return
+                                        operationsBridge.clearSelection()  // or the page of runs opens a form for another start
+                                        appState.setPage("ScenarioRuns")
+                                    }, qsTr("Run"))
+                                }
+                            }
+                            PrimaryButton {
                                 objectName: "queueSavedTask"
-                                text: qsTr("Queue task"); icon: "play"
+                                visible: !root.many; secondary: true
+                                text: qsTr("Add to queue")
                                 enabled: scenariosBridge.canRun && profile.currentIndex >= 0 && tasksBridge.problem === ""
                                 onClicked: {
                                     var inputs = root.inputs()
@@ -158,7 +214,7 @@ Item {
                         }
                         TaskBatchPanel {
                             id: batch
-                            visible: fields.count > 0
+                            visible: fields.count > 0 && !root.many
                             profileName: profile.currentText
                             canRun: scenariosBridge.canRun && profile.currentIndex >= 0 && tasksBridge.problem === ""
                         }

@@ -205,7 +205,7 @@
  "Pool for replacement": "Группа прокси для замены",
  "Debug step by step in a separate window": "Пошаговая отладка в отдельном окне",
  "Schedule": "Запланировать",
- "Run on ": "Запустить на ",
+ "Run on ": "Запустить: ",
  " profiles": " проф.",
  "Queue is paused. ": "Очередь на паузе. Ждут запуска: ",
  " job is waiting.": " шт.",
@@ -2585,5 +2585,18 @@
  "Memory is not measured yet": "Память ещё не измерена",
  "Category": "Категория",
  "Some files of CamouFlow are missing or damaged, maybe removed by an antivirus. Install CamouFlow again into the same folder: profiles stay": "Часть файлов CamouFlow пропала или повреждена, возможно, их удалил антивирус. Установите CamouFlow ещё раз в ту же папку: профили останутся",
- "QA": "Проверка сайтов"
+ "QA": "Проверка сайтов",
+ "One profile": "Один профиль",
+ "Several profiles": "Несколько профилей",
+ "Search profiles": "Поиск профилей",
+ "Run this task on every selected profile? What it changes on sites, it changes in each of them.": "Запустить задачу на всех выбранных профилях? Всё, что она меняет на сайтах, она сделает в каждом из них.",
+ "scenario:See which profiles are still signed in": "Проверить, в каких профилях вход ещё жив",
+ "scenario:What only a signed-in person sees": "Что видно только после входа",
+ "scenario:Opens a page and looks for something that only a signed-in person sees, such as your name or Sign out. Choose all your profiles in Tasks and run it once: signins.csv in the outputs folder tells IN or OUT for each. Needs CamouFlow 0.10.23 or newer.": "Открывает страницу и ищет то, что видно только после входа, например ваше имя или «Выйти». Выберите в «Задачах» все профили и запустите один раз: в signins.csv в папке outputs для каждого будет IN (вход жив) или OUT (нужно войти). Нужен CamouFlow 0.10.23 или новее.",
+ "ready: ": "готово: ",
+ "with an error: ": "с ошибкой: ",
+ "still going: ": "ещё идёт: ",
+ "Open the result of all": "Открыть общий результат",
+ "Close the table in Excel first: it cannot be renewed while it is open": "Сначала закройте таблицу в Excel: пока она открыта, обновить её нельзя",
+ "The common result was not made: {}": "Не удалось собрать общий результат: {}"
 }

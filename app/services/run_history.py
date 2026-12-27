@@ -57,6 +57,8 @@ class RunHistory:
                 "batch_id",
                 "batch_row",
                 "batch_size",
+                "launch_id",
+                "launched",
             )
             if key in job
         }

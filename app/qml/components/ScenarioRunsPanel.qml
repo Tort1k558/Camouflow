@@ -187,6 +187,22 @@ Flickable {
             }
         }
         Rectangle {
+            objectName: "launchBar"
+            readonly property var launch: operationsBridge.lastLaunch
+            Layout.fillWidth: true; Layout.preferredHeight: 56
+            visible: launch.total > 1
+            radius: Theme.radiusSm; color: Theme.selection; border.color: Theme.primary
+            RowLayout {
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 10; spacing: 10
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 2
+                    Text { Layout.fillWidth: true; text: language.scenario(parent.parent.parent.launch.scenario, language.current) + " · " + language.counted(parent.parent.parent.launch.total, "profile", language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Text { objectName: "launchState"; Layout.fillWidth: true; readonly property var launch: parent.parent.parent.launch; text: [qsTr("ready: ") + launch.ready, launch.failed ? qsTr("with an error: ") + launch.failed : "", launch.waiting ? qsTr("still going: ") + launch.waiting : ""].filter(function(part) { return part !== "" }).join(", "); color: launch.failed ? Theme.danger : Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
+                }
+                PrimaryButton { objectName: "openLaunch"; Layout.preferredHeight: 36; visible: parent.parent.launch.files > 0; icon: "folder"; text: qsTr("Open the result of all"); onClicked: operationsBridge.openLaunch() }
+            }
+        }
+        Rectangle {
             objectName: "queuePausedBar"
             Layout.fillWidth: true; Layout.preferredHeight: 46
             visible: operationsBridge.paused && operationsBridge.waitingJobs > 0

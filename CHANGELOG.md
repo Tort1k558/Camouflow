@@ -6,6 +6,16 @@ build attached.
 
 ## Unreleased
 
+## 0.10.23 - 2026-12-27
+
+One task on all your profiles, and one table with their answers.
+
+- **A task with fields runs on many profiles at once.** Press Several profiles in Tasks, fill the fields once and run. Before, such a task took one
+  profile. Run now starts it at once: it used to wait in a paused queue.
+- **One result for all profiles.** After a start on several profiles the page of runs shows how many are ready and opens one table with the answers
+  of all of them.
+- A new scenario in the market tells which profiles are still signed in.
+
 ## 0.10.22 - 2026-12-27
 
 The installer finds profiles that are already there, and honest advice for rented servers.

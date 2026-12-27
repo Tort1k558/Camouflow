@@ -27,7 +27,7 @@ from app.services.scenario_debug import ScenarioDebugSession
 from app.ui.scenario_debugger_window import ScenarioDebuggerWindow
 from app.services.server_client import ServerClient, get_server_session, role_allows
 from app.storage import db
-from app.services import run_results
+from app.services import launch_results, run_results
 from app.ui.bridge.models import DictListModel
 
 
@@ -259,13 +259,19 @@ class OperationsBridge(QObject):
         if rows != self._model.rows():
             self._model.set_rows(rows)
         shown = {row["id"] for row in rows}  # a finished job moves to history once it leaves the queue
-        history_rows = [self._history_row(row) for row in self.history.list(workspace)
+        past = self.history.list(workspace)
+        history_rows = [self._history_row(row) for row in past
                         if row.get("id") not in shown and self._matches_run(row)][:120]
         if history_rows != self._history_model.rows():
             self._history_model.set_rows(history_rows)
+        self._launch = launch_results.newest([*past, *(job for job in self.queue.snapshot() if job.get("workspace") == workspace)])
         if self._selected:
             self._read_selected(self._selected)
         self.changed.emit()
+
+    @pyqtProperty("QVariantMap", notify=changed)
+    def lastLaunch(self):  # noqa: N802
+        return launch_results.summary(getattr(self, "_launch", []))
 
     @staticmethod
     def _time_label(value):
@@ -312,11 +318,18 @@ class OperationsBridge(QObject):
 
     @pyqtSlot(str, str, str, str, result=bool)
     def runNow(self, names, scenario_name, policy, pool):  # noqa: N802
+        return OperationsBridge._run_at_once(self, names, scenario_name, policy, pool)
+
+    def run_task(self, names, scenario_name, inputs):
+        """The same task with the same inputs on every profile."""
+        return self._run_at_once("\n".join(names), scenario_name, "unchanged", "", inputs)
+
+    def _run_at_once(self, names, scenario_name, policy, pool, inputs=None):
         """Queue the jobs and let the queue run; Python scenarios start after their approval."""
         earlier = self._pending_python
         self._start_after_enqueue = True
         try:
-            return self._enqueue(names, scenario_name, "", policy, pool)
+            return self._enqueue(names, scenario_name, "", policy, pool, inputs)
         finally:
             self._start_after_enqueue = False
             # Remember which approval request belongs to this run, not to an older one.
@@ -411,7 +424,10 @@ class OperationsBridge(QObject):
                      for n in selected]
             if inputs is not None:
                 for spec in specs:
-                    spec["inputs"] = inputs
+                    spec["inputs"] = dict(inputs)
+            if len(specs) > 1:
+                launch = {"launch_id": uuid.uuid4().hex, "launched": time.time()}
+                specs = [{**spec, **launch} for spec in specs]
             if batch_rows is not None:
                 batch_id = uuid.uuid4().hex
                 specs = [{**copy.deepcopy(specs[0]), "inputs": row["inputs"], "batch_id": batch_id,
@@ -882,7 +898,7 @@ class OperationsBridge(QObject):
             self._notify("Switch to the original workspace before retrying")
             return
         try:
-            self.queue.enqueue([{k: job[k] for k in ("profile", "profile_id", "scenario", "workspace", "steps", "description", "policy", "pool", "library", "inputs", "debug", "hidden", "batch_id", "batch_row", "batch_size") if k in job}], time.time())
+            self.queue.enqueue([{k: job[k] for k in ("profile", "profile_id", "scenario", "workspace", "steps", "description", "policy", "pool", "library", "inputs", "debug", "hidden", "batch_id", "batch_row", "batch_size", "launch_id", "launched") if k in job}], time.time())
         except Exception as exc:
             self._notify(str(exc))
 
@@ -896,9 +912,24 @@ class OperationsBridge(QObject):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
             self._notify("Could not open artifact directory")
 
+    @pyqtSlot()
+    def openLaunch(self):  # noqa: N802
+        """One table with the answers of every profile of the last launch."""
+        try:
+            found = launch_results.collect(getattr(self, "_launch", []))
+        except PermissionError:
+            self._notify("Close the table in Excel first: it cannot be renewed while it is open")
+            return
+        except (OSError, ValueError) as problem:
+            self._notify(f"The common result was not made: {type(problem).__name__}")
+            return
+        self._show_results(found)
+
     @pyqtSlot(str)
     def openResults(self, job_id):
-        found = run_results.files(str((self._find_run(job_id) or {}).get("artifacts") or ""))
+        self._show_results(run_results.files(str((self._find_run(job_id) or {}).get("artifacts") or "")))
+
+    def _show_results(self, found):
         if not found:
             self._notify("The result files are no longer there")
             return

@@ -50,6 +50,16 @@ def scenarios():
                        "next_success_step": "Write OK", "next_error_step": "Write problem"},
                       _write("Write OK", "site-checks.csv", "{{timestamp}};OK;{{page_url}}", next_success_step="Finish"),
                       _write("Write problem", "site-checks.csv", "{{timestamp}};PROBLEM;{{page_url}}"), dict(END)]),
+        _scenario("See which profiles are still signed in",
+                  "Opens a page and looks for something that only a signed-in person sees, such as your name or Sign out."
+                  " Choose all your profiles in Tasks and run it once: signins.csv in the outputs folder tells IN or OUT for each. Needs CamouFlow 0.10.23 or newer.",
+                  "Utility", ["profiles", "accounts", "sign-in"], {"page_url": "Page address", "element": "What only a signed-in person sees"}, [
+                      _open(next_error_step="Write unknown"),
+                      {"action": "wait_element", "tag": "Look for it", "selector": "{{element}}", "selector_type": "css", "state": "visible", "timeout_ms": 15000,
+                       "next_success_step": "Write in", "next_error_step": "Write out"},
+                      _write("Write in", "signins.csv", "{{timestamp}};{{name}};IN;{{page_url}}", next_success_step="Finish"),
+                      _write("Write out", "signins.csv", "{{timestamp}};{{name}};OUT;{{page_url}}", next_success_step="Finish"),
+                      _write("Write unknown", "signins.csv", "{{timestamp}};{{name}};PAGE DID NOT OPEN;{{page_url}}"), dict(END)]),
         _scenario("Find a phrase on a page",
                   "Tells whether a page contains a phrase, such as In stock, and writes FOUND or MISSING." + HOW.format("phrases.csv"),
                   "QA", ["text", "stock", "monitoring"], {"page_url": "Page address", "phrase": "Phrase to look for"}, [

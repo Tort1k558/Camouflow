@@ -20,7 +20,7 @@ def bridge(monkeypatch):
     monkeypatch.setattr(operations.db, "db_set_setting", lambda key, value: None)
     target._queued = lambda count: OperationsBridge._queued(target, count)
 
-    def enqueue(names, scenario, when, policy, pool):
+    def enqueue(names, scenario, when, policy, pool, inputs=None):
         if scenario == "missing":
             return False
         if scenario == "python":

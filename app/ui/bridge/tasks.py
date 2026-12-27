@@ -179,6 +179,10 @@ class TasksBridge(QObject):
             return False
         return self.operations.enqueueTask(profile, self._selected, inputs)
 
+    @pyqtSlot("QVariantList", "QVariantMap", result=bool)
+    def runOn(self, names, inputs):  # noqa: N802
+        return self._ready() and self.operations.run_task([str(name) for name in names], self._selected, inputs)
+
     def _ready(self):
         if self._problem or not self._selected or self._workspace != self.operations._workspace():
             return False
