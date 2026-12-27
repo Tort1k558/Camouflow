@@ -28,7 +28,7 @@ from app.services.scenario_debug import ScenarioDebugSession
 from app.ui.scenario_debugger_window import ScenarioDebuggerWindow
 from app.services.server_client import ServerClient, get_server_session, role_allows
 from app.storage import db
-from app.services import launch_results, repeats, run_results, table_view
+from app.services import launch_results, repeats, run_results, table_view, workbook
 from app.ui.bridge.models import DictListModel
 
 
@@ -52,6 +52,7 @@ class OperationsBridge(QObject):
     message = pyqtSignal(str)
     uiCall = pyqtSignal(object)
     tableReady = pyqtSignal("QVariantMap")
+    repeatFailed = pyqtSignal(str, str, str)
     answerChanged = pyqtSignal(str, str, str)  # a repeating task: its scenario, the profile and the new answer
 
     def __init__(self, profiles, scenarios, state, parent=None):
@@ -104,6 +105,9 @@ class OperationsBridge(QObject):
         if job.get("repeat_id") and job.get("status") == "failed":
             failed = str(job["repeat_id"]), str(job["profile"]), str(job.get("error") or "")
             self.uiCall.emit(lambda: self._keep_failure(*failed))
+        elif job.get("repeat_id") and job.get("status") == "success":
+            good = str(job["repeat_id"]), str(job["profile"])
+            self.uiCall.emit(lambda: self.repeating.worked(*good))
         try:
             news = repeats.keep(job)
             if news:
@@ -117,7 +121,9 @@ class OperationsBridge(QObject):
 
     def _keep_failure(self, repeat_id, profile, error):
         try:
-            self.repeating.failed(repeat_id, profile, error)
+            if self.repeating.failed(repeat_id, profile, error):
+                scenario = next((row["scenario"] for row in self.repeating.rows if row["id"] == repeat_id), "")
+                self.repeatFailed.emit(scenario, profile, error)
         except OSError as problem:
             LOGGER.warning("The failure of a repeating task was not kept: %s", type(problem).__name__)
         self.changed.emit()
@@ -1091,7 +1097,17 @@ class OperationsBridge(QObject):
         elif folder:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(place.parent)))
         else:
+            table = table_view.read(place, limit=200_000) if self.opensWorkbooks else None
+            if table is not None:
+                try:
+                    place = workbook.beside(table, db.OUTPUTS_DIR / "opened")
+                except OSError as problem:  # then the file itself, as before
+                    LOGGER.warning("The workbook was not made: %s", type(problem).__name__)
             self._open_outside([place])
+
+    @pyqtProperty(bool, constant=True)
+    def opensWorkbooks(self):  # noqa: N802
+        return run_results.has_program(Path("table.xlsx"))
 
     @pyqtSlot(str)
     def copyTable(self, path):  # noqa: N802

@@ -124,7 +124,7 @@ def test_a_failed_run_is_told_until_the_next_one_starts(desk):
     OperationsBridge.add_repeat(desk, ["A"], "S", {"page": "x"}, 60)
     row = desk.repeating.rows[0]["id"]
     desk.uiCall = SimpleNamespace(emit=lambda call: call())
-    desk.answerChanged, desk.history = Mock(), Mock(record=Mock(return_value=[]))
+    desk.answerChanged, desk.repeatFailed, desk.history = Mock(), Mock(), Mock(record=Mock(return_value=[]))
     desk._keep_failure = lambda *a: OperationsBridge._keep_failure(desk, *a)
     job = {**desk.queue.jobs[0], "status": "failed", "error": "Proxy does not answer"}
     OperationsBridge._job_finished(desk, job)

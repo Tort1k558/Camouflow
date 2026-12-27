@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.30 - 2026-12-27
+
+A changed price or a lost sign-in comes to your phone, and results open in Excel as a real workbook.
+
+- **News in Telegram.** Connect your own bot in Settings, and a changed price, a lost sign-in or a task that stopped working comes to your phone. Messages go
+  from your computer to Telegram, not through us. A task that goes on failing is told once.
+- **Open in Excel gives a real workbook:** wide columns, a heading that stays in place, time and numbers that can be sorted and summed. The file in the
+  outputs folder stays as it was.
+
 ## 0.10.29 - 2026-12-27
 
 The first tab says which profile this is and what sites will see. This release also brings everything prepared since 0.10.25.

@@ -60,6 +60,37 @@ Flickable {
         }
 
         SettingsSection {
+            objectName: "telegramSection"
+            width: parent.width
+            height: telegramBody.implicitHeight + 96
+            title: qsTr("News in Telegram")
+            subtitle: qsTr("A message when a repeating task has a new answer or stops working")
+            icon: "zap"
+            accent: Theme.primary
+            Column {
+                id: telegramBody
+                width: parent.width
+                spacing: 10
+                Text { visible: !telegramBridge.connected; width: parent.width; wrapMode: Text.WordWrap; color: Theme.text; font.pixelSize: 12; lineHeight: 1.35; text: qsTr("1. In Telegram open @BotFather, send /newbot and copy the key it gives.\n2. Open your new bot and press Start.\n3. Paste the key here.") }
+                RowLayout {
+                    visible: !telegramBridge.connected
+                    width: parent.width; spacing: 10
+                    FormField { id: telegramKey; objectName: "telegramKey"; Layout.fillWidth: true; label: qsTr("Key of the bot"); placeholder: "123456789:AAH..." }
+                    PrimaryButton { objectName: "telegramConnect"; Layout.alignment: Qt.AlignBottom; text: telegramBridge.busy ? qsTr("Checking...") : qsTr("Connect"); enabled: !telegramBridge.busy && telegramKey.text.trim() !== ""; onClicked: telegramBridge.connectBot(telegramKey.text) }
+                }
+                RowLayout {
+                    visible: telegramBridge.connected
+                    width: parent.width; spacing: 10
+                    Text { objectName: "telegramName"; Layout.fillWidth: true; text: qsTr("Messages go to: ") + telegramBridge.name; textFormat: Text.PlainText; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; elide: Text.ElideRight }
+                    PrimaryButton { objectName: "telegramTest"; text: qsTr("Send a test"); secondary: true; enabled: !telegramBridge.busy; onClicked: telegramBridge.sendTest() }
+                    PrimaryButton { objectName: "telegramDisconnect"; text: qsTr("Disconnect"); secondary: true; onClicked: { telegramKey.text = ""; telegramBridge.disconnectBot() } }
+                }
+                Text { objectName: "telegramError"; visible: telegramBridge.error !== ""; width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12; text: language.shown(telegramBridge.error, language.current) }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("This is your own bot. The name of the task, the profile and the answer go from this computer to Telegram, not to us. The key stays on this computer.") }
+            }
+        }
+
+        SettingsSection {
             width: parent.width
             height: sessionBody.implicitHeight + 96
             title: qsTr("Browser sessions")

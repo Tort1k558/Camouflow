@@ -28,6 +28,7 @@ from app.ui.news import News
 from app.ui.window_size import fit
 from app.ui.open_window import show_open_window
 from app.ui.bridge.autostart import AutostartBridge
+from app.ui.bridge.telegram import TelegramBridge
 from app.autostart import BACKGROUND
 from app.ui.bridge.recorder import RecorderBridge
 from app.ui.bridge.remote import RemoteBridge
@@ -98,6 +99,10 @@ class QmlApplication:
         self.news = News(self.language, self.app.windowIcon, self._show_runs)
         self.operations.answerChanged.connect(self.news.tell)
         self.operations.answerChanged.connect(self._blink)
+        self.telegram = TelegramBridge(self.state, self.language.message)
+        self.operations.answerChanged.connect(lambda scenario, profile, answer: self.telegram.tell(self.language.scenario(scenario, ""), f"{profile}: {answer}"))
+        self.operations.repeatFailed.connect(lambda scenario, profile, error: self.telegram.tell(
+            self.language.scenario(scenario, ""), f"{profile}: " + self.language.message("The run did not work") + (f". {self.language.message(error)}" if error else "")))
         self.app.aboutToQuit.connect(self.news.close)
         self.app.aboutToQuit.connect(self.scenarios.shutdown)
         self.proxies = ProxiesBridge(self.state)
@@ -222,6 +227,7 @@ class QmlApplication:
         context.setContextProperty("assignmentsBridge", self.assignments)
         context.setContextProperty("updateBridge", self.updates)
         context.setContextProperty("autostartBridge", self.autostart)
+        context.setContextProperty("telegramBridge", self.telegram)
         context.setContextProperty("downloadBridge", self.downloads)
         context.setContextProperty("syncBridge", self.sync)
         context.setContextProperty("trashBridge", self.trash)

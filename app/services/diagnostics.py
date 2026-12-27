@@ -30,6 +30,7 @@ redaction can miss unusual formats, so read app.log and proxy.log before sharing
 """
 
 _REDACTIONS = (
+    (re.compile(r"(?<!\d)\d{6,12}:[A-Za-z0-9_-]{30,64}"), "<bot key>"),
     # scheme://user:password@host
     (re.compile(r"(\b[a-z][a-z0-9+.\-]*://)[^\s/@:]+(?::[^\s/@]*)?@", re.I), r"\1<credentials>@"),
     # host:port:user:password and user:password@host:port proxy lines

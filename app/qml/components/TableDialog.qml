@@ -78,7 +78,7 @@ WorkspaceDialog {
         Flow {
             Layout.fillWidth: true; spacing: 8
             PrimaryButton { objectName: "copyTable"; text: qsTr("Copy the table"); onClicked: operationsBridge.copyTable(root.table.path) }
-            PrimaryButton { objectName: "openTableFile"; text: qsTr("Open the file"); secondary: true; onClicked: operationsBridge.openTableFile(root.table.path, false) }
+            PrimaryButton { objectName: "openTableFile"; text: operationsBridge.opensWorkbooks ? qsTr("Open in Excel") : qsTr("Open the file"); secondary: true; onClicked: operationsBridge.openTableFile(root.table.path, false) }
             PrimaryButton { text: qsTr("Show in folder"); secondary: true; onClicked: operationsBridge.openTableFile(root.table.path, true) }
         }
     }

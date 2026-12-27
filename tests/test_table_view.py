@@ -62,6 +62,6 @@ def test_a_table_without_a_program_opens_in_notepad(make, monkeypatch):
     if run_results.os.name != "nt":
         pytest.skip("Windows")
     started = []
-    monkeypatch.setattr(run_results, "_has_program", lambda path: False)
+    monkeypatch.setattr(run_results, "has_program", lambda path: False)
     monkeypatch.setattr(run_results.subprocess, "Popen", lambda command, **options: started.append(command))
     assert run_results.show([make("a.csv", "1;2\n")]) and started[0][0].endswith("notepad.exe")

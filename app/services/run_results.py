@@ -44,7 +44,7 @@ def way(found: List[Path]) -> Tuple[str, Path]:
     return ("notepad" if end in TEXTS else "open" if end in KNOWN else "folder"), found[0]
 
 
-def _has_program(path: Path) -> bool:
+def has_program(path: Path) -> bool:
     """Without one Windows asks what to open the file with."""
     if os.name != "nt":
         return True
@@ -64,7 +64,7 @@ def show(found: List[Path]) -> bool:
     from PyQt6.QtGui import QDesktopServices
 
     how, path = way(found)
-    if how == "open" and path.suffix.lower() in {".csv", ".tsv"} and path.is_file() and not _has_program(path):
+    if how == "open" and path.suffix.lower() in {".csv", ".tsv"} and path.is_file() and not has_program(path):
         how = "notepad"
     if os.name == "nt" and how == "notepad":
         subprocess.Popen([str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "notepad.exe"), str(path)], cwd=path.anchor)  # it stays open for hours and must not hold the folder of the program

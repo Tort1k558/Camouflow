@@ -64,6 +64,14 @@ def columns_of(artifacts: Path) -> dict:
         return {}
 
 
+_STAMP = re.compile(r"(^|[;\t\"])(\d{4}-\d\d-\d\d)-(\d\d)-(\d\d)-(\d\d)(?=[;\t\"\r\n]|$)", re.MULTILINE)
+
+
+def readable(text: str) -> str:
+    """{{timestamp}} is made for names of files. In a cell of its own it becomes a time that Excel sorts and draws."""
+    return _STAMP.sub(r"\1\2 \3:\4:\5", text)
+
+
 def without_heading(rows: List[List[str]], columns: Optional[List[str]]) -> List[List[str]]:
     return [row for row in rows if row != columns] if columns else rows
 

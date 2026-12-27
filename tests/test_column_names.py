@@ -77,3 +77,16 @@ def test_an_answer_that_looks_like_a_heading_is_not_lost(write):
 def test_text_files_have_no_columns(write, tmp_path):
     write("A", step("hello", "Time;Price", "note.txt"))
     assert (tmp_path / "outputs/note.txt").read_text(encoding="utf-8") == "hello\n"
+
+
+def test_time_is_readable_for_people_and_unchanged_for_scripts(write, tmp_path):
+    link = "https://a.test/2026-12-27-08-07-32"
+    write("A", step(f'2026-12-27-08-07-32;A;"{link}"'), step(f"2026-12-27-08-07-33;A;{link}"))
+    assert rows(tmp_path / "outputs/s.csv")[1][0] == "2026-12-27-08-07-32"
+    shown = rows(tmp_path / "outputs/runs/A-1/results/s.csv")
+    assert [row[0] for row in shown[1:]] == ["2026-12-27 08:07:32", "2026-12-27 08:07:33"] and all(row[2] == link for row in shown[1:])
+
+
+def test_a_repeat_still_knows_that_the_time_is_there(write):
+    repeats.keep(write("A", step("2026-12-27-08-07-32;34", "Time;Price")))
+    assert rows(repeats.tables(ID)[0]) == [["Profile", "Time", "Price"], ["A", "2026-12-27 08:07:32", "34"]]

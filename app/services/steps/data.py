@@ -26,6 +26,8 @@ def keep_run_result(run, name: Path, payload: str, columns: Optional[list] = Non
         if columns and fresh:
             known = {**tables.columns_of(Path(directory)), name.as_posix(): columns}
             (Path(directory) / tables.COLUMNS).write_text(json.dumps(known, ensure_ascii=False), encoding="utf-8")
+        if copy.suffix.lower() in tables.SPREADSHEETS:
+            payload = tables.readable(payload)  # the file in outputs stays as it was: scripts may read it
         with copy.open("a", encoding="utf-8", newline="") as stream:
             # The person opens this one; the file in outputs has no mark, because programs read it.
             stream.write((tables.MARK if fresh and copy.suffix.lower() in tables.SPREADSHEETS else "") + payload + "\n")
