@@ -124,7 +124,7 @@ Item {
             ModeButton { label: qsTr("Camoufox"); active: root.isCamoufox; onClicked: browserSettingsBridge.setEngine("camoufox") }
             ModeButton { label: "CloakBrowser"; active: !root.isCamoufox && !root.isNative; onClicked: browserSettingsBridge.setEngine("cloakbrowser") }
             Item { Layout.fillWidth: true }
-            Text { text: root.isNative ? qsTr("Glint / preview") : root.isCamoufox ? qsTr("Firefox / Camoufox") : qsTr("Chromium / CloakBrowser"); color: Theme.muted; font.pixelSize: 12; Layout.rightMargin: 8 }
+            Text { text: root.isNative ? qsTr("Glint / Chromium ") + (glintBridge.version || glintBridge.availableVersion).split(".")[0] : root.isCamoufox ? qsTr("Firefox / Camoufox") : qsTr("Chromium / CloakBrowser"); color: Theme.muted; font.pixelSize: 12; Layout.rightMargin: 8 }
         }
     }
 
@@ -195,8 +195,8 @@ Item {
                         Text {
                             Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
                             color: glintBridge.error !== "" ? Theme.danger : Theme.muted
-                            text: glintBridge.error !== "" ? glintBridge.error
-                                  : glintBridge.running ? glintBridge.stage + (glintBridge.stage === "Downloading" ? " " + glintBridge.percent + "%" : "...")
+                            text: glintBridge.error !== "" ? language.shown(glintBridge.error, language.current)
+                                  : glintBridge.running ? language.shown(glintBridge.stage, language.current) + (glintBridge.stage === "Downloading" ? " " + glintBridge.percent + "%" : "...")
                                   : glintBridge.updateAvailable ? qsTr("A newer build is available (") + glintBridge.downloadSize + qsTr("). Profiles keep their data and what sites know about them.")
                                   : glintBridge.installed ? qsTr("Installed and ready. New Glint profiles use it automatically.")
                                   : glintBridge.available ? qsTr("CamouFlow's own Chromium. Download ") + glintBridge.downloadSize + qsTr(" once and use it for any number of profiles.")
@@ -210,7 +210,7 @@ Item {
                         }
                     }
                     PrimaryButton { objectName: "glintInstall"; visible: !glintBridge.running && glintBridge.available && (!glintBridge.installed || glintBridge.updateAvailable); text: glintBridge.installed ? qsTr("Update") : qsTr("Install"); icon: "save"; onClicked: glintBridge.install() }
-                    PrimaryButton { objectName: "glintCancel"; visible: glintBridge.running; text: qsTr("Cancel"); secondary: true; onClicked: glintBridge.cancel() }
+                    PrimaryButton { objectName: "glintCancel"; visible: glintBridge.running && glintBridge.canCancel; text: qsTr("Cancel"); secondary: true; onClicked: glintBridge.cancel() }
                 }
             }
             SettingsSection {

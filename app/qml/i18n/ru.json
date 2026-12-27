@@ -346,7 +346,6 @@
  "ENGINE": "ДВИЖОК",
  "Camoufox": "Camoufox",
  "Glint": "Glint",
- "Glint / preview": "Glint / предварительная версия",
  "Firefox / Camoufox": "Firefox / Camoufox",
  "Chromium / CloakBrowser": "Chromium / CloakBrowser",
  "Glint ": "Glint ",
@@ -2710,5 +2709,10 @@
  "The file is too large": "Файл слишком большой",
  "The Excel file cannot be read": "Файл Excel не читается",
  "This is not a list of profiles from AdsPower": "Это не список профилей из AdsPower",
- "Its cookies did not fit into Excel. Export again and choose Text file": "Его cookies не поместились в Excel. Выгрузите ещё раз и выберите Text file"
+ "Its cookies did not fit into Excel. Export again and choose Text file": "Его cookies не поместились в Excel. Выгрузите ещё раз и выберите Text file",
+ "Downloading {}: {}% of {} MB. Needed only once": "Скачиваем {}: {}% из {} МБ. Это нужно только один раз",
+ "Checking and unpacking": "Проверяем и распаковываем",
+ "Unpacking": "Распаковываем",
+ "Starting for the first time": "Первый запуск",
+ "Glint / Chromium ": "Glint / Chromium "
 }

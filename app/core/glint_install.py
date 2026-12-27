@@ -10,9 +10,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-import os
 import shutil
-import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -28,6 +26,7 @@ _pause = time.sleep
 NOT_INSTALLED = "Glint is not installed. Open Browser engines, choose Glint and press Install."
 ALREADY = "Glint is already being installed"
 _LOCK = threading.Lock()
+CLOSING = threading.Event()  # the program is closing: what has come stays for the next start
 MOVE_SECONDS = 90.0
 
 
@@ -218,6 +217,16 @@ def _remove_unused(root: Path) -> None:
             shutil.rmtree(path, ignore_errors=True)
 
 
+def _forget_unfinished(root: Path, package: Path) -> None:
+    """What a program that was closed in the middle has left: up to a gigabyte. Only one program works in this folder."""
+    for path in root.parent.glob("glint-download-*"):
+        if path != package and path.is_file():
+            path.unlink(missing_ok=True)
+    for path in root.glob("native-install-*"):
+        if path.is_dir() and not path.is_symlink() and not path.is_junction():
+            shutil.rmtree(path, ignore_errors=True)
+
+
 def install(progress: Callable[[int, int], None] = lambda done, total: None, stage: Callable[[str], None] = lambda text: None,
             cancelled: Callable[[], bool] = lambda: False, release: Optional[GlintRelease] = None) -> dict:
     """Download, verify, try to start and activate the published browser."""
@@ -235,16 +244,19 @@ def install(progress: Callable[[int, int], None] = lambda done, total: None, sta
         needed = release.size * 5
         if shutil.disk_usage(root.parent).free < needed:
             raise OSError(f"Not enough disk space: {needed / 2**30:.1f} GB is needed during installation")
-        handle, name = tempfile.mkstemp(prefix="glint-download-", suffix=".tmp", dir=root.parent)
-        os.close(handle)
-        package = Path(name)
+        # The name stays the same: what has come before the program was closed is not downloaded again.
+        package = root.parent / f"glint-download-{release.sha256[:16]}.part"
+        _forget_unfinished(root, package)
         try:
             _download_patiently(release, package, progress, stage, cancelled)
             stage("Checking and unpacking")
             store = _patient_store(NativeBinaryStore, root)
             metadata = store.install_archive(package, release.sha256)
-        finally:
-            package.unlink(missing_ok=True)
+        except (ValueError, Cancelled) as error:  # not the published file, or the person does not want it
+            if not (isinstance(error, Cancelled) and CLOSING.is_set()):
+                package.unlink(missing_ok=True)
+            raise
+        package.unlink(missing_ok=True)
         if cancelled():
             raise Cancelled("Installation cancelled")
         stage("Starting for the first time")

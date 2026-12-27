@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.10.38 - 2026-12-27
+
+Glint downloads itself in the background when the program opens, and goes on after a break.
+
+- **Glint downloads itself in advance.** The program fetches it in the background right after it opens, so the first profile does not wait for 200 MB. A profile
+  opened meanwhile shares the same download. It does not start on a connection paid by the megabyte, and Cancel on the Browser engines page stops it for good.
+- A download of Glint goes on where it stopped after the program was closed. Before, it began again and left its part on the disk.
+
 ## 0.10.37 - 2026-12-27
 
 New profiles open in Glint, our own browser. The profiles you have stay as they are.

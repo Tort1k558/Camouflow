@@ -1,0 +1,46 @@
+diff --git a/ui/views/win/hwnd_message_handler.cc b/ui/views/win/hwnd_message_handler.cc
+--- a/ui/views/win/hwnd_message_handler.cc
++++ b/ui/views/win/hwnd_message_handler.cc
+@@ -60,6 +60,7 @@
+ #include "ui/display/screen.h"
+ #include "ui/display/types/display_constants.h"
+ #include "ui/display/win/dpi.h"
++#include "ui/display/display.h"
+ #include "ui/display/win/screen_win.h"
+ #include "ui/events/event.h"
+ #include "ui/events/event_constants.h"
+@@ -1929,6 +1930,17 @@ bool HWNDMessageHandler::GetClientAreaInsets(gfx::Insets* insets,
+                                              HMONITOR monitor) const {
+   int frame_thickness = ui::GetResizableFrameThicknessFromMonitorInPixels(
+       monitor, ::GetWindowLong(hwnd(), GWL_STYLE) & WS_CAPTION);
++  if (IsMaximized() && display::Display::HasForceDeviceScaleFactor()) {
++    // Glint: the scale is chosen for this browser only, and Windows outdents a
++    // maximized window by the frame of the real display. With the frame of the
++    // chosen scale the page was narrower than its window.
++    const UINT dpi = ::GetDpiForWindow(hwnd());
++    if (dpi) {
++      frame_thickness = ::GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) +
++                        ::GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi) -
++                        (::GetWindowLong(hwnd(), GWL_STYLE) & WS_CAPTION ? 0 : 1);
++    }
++  }
+   if (delegate_->GetClientAreaInsets(insets, frame_thickness)) {
+     return true;
+   }
+diff --git a/ui/views/win/hwnd_message_handler_headless.cc b/ui/views/win/hwnd_message_handler_headless.cc
+--- a/ui/views/win/hwnd_message_handler_headless.cc
++++ b/ui/views/win/hwnd_message_handler_headless.cc
+@@ -481,6 +481,13 @@ void HWNDMessageHandlerHeadless::SizeConstraintsChanged() {
+ bool HWNDMessageHandlerHeadless::GetClientAreaInsets(
+     gfx::Insets* insets,
+     int frame_thickness) const {
++  if (IsMaximized()) {
++    // Glint: a hidden window is not outdented from the screen by Windows. Its
++    // bounds are the work area itself, and in an ordinary maximized window the
++    // page is as wide as that.
++    *insets = gfx::Insets();
++    return true;
++  }
+   if (delegate_->GetClientAreaInsets(insets, frame_thickness)) {
+     return true;
+   }

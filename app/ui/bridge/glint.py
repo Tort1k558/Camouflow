@@ -3,18 +3,33 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 
-from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
-from app.core import glint_install
+from app.core import engine_download, glint_install
+from app.storage import db
 
 LOGGER = logging.getLogger(__name__)
+PRELOAD = "glint_preload"  # "off" after a person has cancelled it
+AGAIN = 30 * 60 * 1000
+
+
+def _paid_by_the_megabyte() -> bool:
+    try:
+        from PyQt6.QtNetwork import QNetworkInformation
+
+        return bool(QNetworkInformation.loadDefaultBackend() and QNetworkInformation.instance().isMetered())
+    except Exception:  # not known
+        return False
 
 
 class GlintBridge(QObject):
     changed = pyqtSignal()
     _finished = pyqtSignal(str)
+    _reported = pyqtSignal()
+    _preloaded = pyqtSignal(str)
 
     def __init__(self, app_state=None, parent=None) -> None:
         super().__init__(parent)
@@ -26,6 +41,62 @@ class GlintBridge(QObject):
         self._error = ""
         self._cancel = threading.Event()
         self._finished.connect(self._finish)
+        self._shared = {}  # a download that a profile or the start of the program has begun
+        self._preloading = self._closing = False
+        self._preload_cancel = threading.Event()
+        self._preloaded.connect(self._after_preload)
+        self._reported.connect(self._follow)
+        engine_download.listen(self._reported.emit)
+
+    def _follow(self) -> None:
+        shared = engine_download.state("native")
+        if shared != self._shared:
+            self._shared = shared
+            if not shared:
+                self._installed = glint_install.installed()
+            self.changed.emit()
+
+    def _wanted(self) -> bool:
+        """In advance only where new profiles are made in Glint, and only for the installed program."""
+        from app import updater
+
+        asked = os.environ.get("CAMOUFLOW_GLINT_PRELOAD", "")
+        if asked == "0" or not (asked == "1" or updater.installation()) or glint_install.RELEASE is None:
+            return False
+        return (not self._closing and not self._running and not self._preloading and glint_install.installed() is None and db.db_get_browser_engine() == "native"
+                and (db.db_get_setting(PRELOAD) or "") != "off" and not _paid_by_the_megabyte())
+
+    @pyqtSlot()
+    def preload(self) -> None:
+        """200 MB while the person looks around, so the first profile opens at once. A profile opened meanwhile shares the download."""
+        if not self._wanted():
+            return
+        self._preloading = True
+        self._preload_cancel.clear()
+        settings = db.db_get_native_defaults()
+
+        def work() -> None:
+            error = ""
+            try:
+                engine_download.prepare_glint(settings, self._preload_cancel.is_set)
+            except glint_install.Cancelled:
+                pass
+            except Exception as problem:  # nobody has asked for it: the first profile will try again and tell
+                error = str(problem) or type(problem).__name__
+                LOGGER.warning("Glint was not downloaded in advance: %s", error)
+            try:
+                self._preloaded.emit(error)
+            except RuntimeError:
+                pass  # the window is gone
+        threading.Thread(target=work, daemon=True, name="glint-preload").start()
+
+    @pyqtSlot(str)
+    def _after_preload(self, error: str) -> None:
+        self._preloading = False
+        self._installed = glint_install.installed()
+        self.changed.emit()
+        if error and not self._closing:
+            QTimer.singleShot(AGAIN, self.preload)
 
     @pyqtProperty(bool, notify=changed)
     def installed(self) -> bool:
@@ -53,15 +124,19 @@ class GlintBridge(QObject):
 
     @pyqtProperty(bool, notify=changed)
     def running(self) -> bool:
-        return self._running
+        return self._running or bool(self._shared)
+
+    @pyqtProperty(bool, notify=changed)
+    def canCancel(self) -> bool:  # noqa: N802
+        return self._running or self._preloading
 
     @pyqtProperty(int, notify=changed)
     def percent(self) -> int:
-        return self._percent
+        return self._percent if self._running else int(self._shared.get("percent") or 0)
 
     @pyqtProperty(str, notify=changed)
     def stage(self) -> str:
-        return self._stage
+        return self._stage if self._running else str(self._shared.get("stage") or "")
 
     @pyqtProperty(str, notify=changed)
     def error(self) -> str:
@@ -69,7 +144,7 @@ class GlintBridge(QObject):
 
     @pyqtSlot()
     def install(self) -> None:
-        if self._running:
+        if self.running:
             return
         self._cancel.clear()
         self._running, self._percent, self._stage, self._error = True, 0, "Downloading", ""
@@ -102,6 +177,9 @@ class GlintBridge(QObject):
     @pyqtSlot()
     def cancel(self) -> None:
         self._cancel.set()
+        if self._preloading:
+            self._preload_cancel.set()
+            db.db_set_setting(PRELOAD, "off")
 
     @pyqtSlot(str)
     def _finish(self, error: str) -> None:
@@ -112,4 +190,7 @@ class GlintBridge(QObject):
             self._app_state.notify(error or f"Glint {self.version} is installed")
 
     def shutdown(self) -> None:
+        self._closing = True
+        glint_install.CLOSING.set()
         self._cancel.set()
+        self._preload_cancel.set()

@@ -139,6 +139,7 @@ class QmlApplication:
         self._install_context()
         self._install_icon()
         QTimer.singleShot(4000, self.user.maybeAutoSync)
+        QTimer.singleShot(3000, self.glint.preload)
         self.app.aboutToQuit.connect(self.api.shutdown)
         self.app.aboutToQuit.connect(self.remote.shutdown)
         self.app.aboutToQuit.connect(self.assignments.shutdown)

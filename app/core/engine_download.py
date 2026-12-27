@@ -131,7 +131,7 @@ def prepare_cloakbrowser() -> None:
         download.ensure_binary()
 
 
-def prepare_glint(settings: Dict[str, Any]) -> None:
+def prepare_glint(settings: Dict[str, Any], cancelled: Callable[[], bool] = lambda: False) -> None:
     """Glint arrives at the first start of a profile, too. It used to be hidden behind a button on another page."""
     from app.core import glint_install
 
@@ -152,7 +152,7 @@ def prepare_glint(settings: Dict[str, Any]) -> None:
         while missing():
             try:
                 glint_install.install(lambda done, total: _show("native", stage="Downloading", percent=min(99, done * 100 // max(total, 1)), megabytes=megabytes),
-                                      lambda stage: _show("native", stage=stage) if stage in ("Downloading", "Reconnecting") else _show("native", stage="Unpacking", percent=100))
+                                      lambda stage: _show("native", stage=stage) if stage in ("Downloading", "Reconnecting") else _show("native", stage="Unpacking", percent=100), cancelled)
                 if missing():  # without this it was downloaded again and again
                     raise RuntimeError("Glint was installed, but its files have disappeared. An antivirus may have removed them: allow the folder of CamouFlow there and open the profile again")
             except ValueError as error:

@@ -181,4 +181,21 @@ def test_a_server_that_cannot_continue_is_not_asked_for_ever(server, workspace, 
     server[1].break_after, server[1].resumes = 250_000, False
     with pytest.raises(OSError, match="Cannot download"):
         glint_install.install(release=published(server[0]))
-    assert len(server[1].asked) <= glint_install.ATTEMPTS + 1 and leftovers(workspace[0]) == []
+    assert len(server[1].asked) <= glint_install.ATTEMPTS + 1
+
+
+def test_a_program_closed_in_the_middle_goes_on_at_the_next_start(server, workspace, monkeypatch):
+    monkeypatch.setattr(glint_install, "CHUNK", 100_000)
+    monkeypatch.setattr(glint_install, "CLOSING", threading.Event())
+    old = workspace[0] / "engines"
+    (old / "glint" / "native-install-x").mkdir(parents=True)
+    (old / "glint-download-old.tmp").write_bytes(b"x")
+    done = []
+    glint_install.CLOSING.set()
+    with pytest.raises(glint_install.Cancelled):
+        glint_install.install(lambda have, total: done.append(have), cancelled=lambda: bool(done and done[-1] >= 200_000), release=published(server[0]))
+    part, = leftovers(workspace[0])
+    assert part.stat().st_size >= 200_000 and not (old / "glint" / "native-install-x").exists()
+    seen = []
+    assert glint_install.install(lambda have, total: seen.append(have), release=published(server[0]))
+    assert seen[0] > 200_000 and server[1].asked[-1].startswith("bytes=") and workspace[1][0][0] == PAYLOAD and leftovers(workspace[0]) == []

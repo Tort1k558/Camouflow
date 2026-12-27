@@ -7084,7 +7084,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +127,48 @@ class QmlApplication:
+@@ -77,12 +127,49 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
@@ -7100,6 +7100,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self._install_context()
          self._install_icon()
          QTimer.singleShot(4000, self.user.maybeAutoSync)
++        QTimer.singleShot(3000, self.glint.preload)
 +        self.app.aboutToQuit.connect(self.api.shutdown)
 +        self.app.aboutToQuit.connect(self.remote.shutdown)
 +        self.app.aboutToQuit.connect(self.assignments.shutdown)
@@ -7133,7 +7134,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,11 +188,12 @@ class QmlApplication:
+@@ -102,11 +189,12 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -7147,7 +7148,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("operationsBridge", self.operations)
          context.setContextProperty("recorderBridge", self.recorder)
          context.setContextProperty("tasksBridge", self.tasks)
-@@ -121,10 +208,33 @@ class QmlApplication:
+@@ -121,10 +209,33 @@ class QmlApplication:
          context.setContextProperty("scenariosBridge", self.scenarios)
          context.setContextProperty("ProxiesBridge", self.proxies)
          context.setContextProperty("proxiesBridge", self.proxies)
@@ -7181,7 +7182,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("SettingsBridge", self.settings)
          context.setContextProperty("settingsBridge", self.settings)
          context.setContextProperty("UserBridge", self.user)
-@@ -139,6 +249,9 @@ class QmlApplication:
+@@ -139,6 +250,9 @@ class QmlApplication:
              if not self.engine.rootObjects():
                  LOGGER.error("Failed to load QML root: %s", qml_file)
                  return 1
@@ -7191,7 +7192,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
              return self.app.exec()
          finally:
              # QML bindings must be destroyed while their Python bridges are still alive.
-@@ -151,9 +264,12 @@ def run_qml_app(argv: list[str] | None = None) -> int:
+@@ -151,9 +265,12 @@ def run_qml_app(argv: list[str] | None = None) -> int:
  
      os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
      _install_qt_logging_rules()
@@ -7213,4 +7214,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.37"
++APP_VERSION = "0.10.38"

@@ -19,7 +19,7 @@ def desk(monkeypatch):
             raise ValueError(glint_install.NOT_INSTALLED)
         return "chrome.exe"
 
-    def install(progress, stage):
+    def install(progress, stage, cancelled=None):
         if state.busy:
             state.busy -= 1
             state.ready = not state.busy  # the other installation has ended
@@ -73,7 +73,7 @@ def test_a_failure_is_told_once(desk, error):
 def test_files_that_disappear_are_not_downloaded_for_ever(desk, monkeypatch):
     taken = []
 
-    def install(progress, stage):  # it ends well, and the antivirus takes the files away
+    def install(progress, stage, cancelled=None):  # it ends well, and the antivirus takes the files away
         taken.append(1)
         assert len(taken) < 3
     monkeypatch.setattr(glint_install, "install", install)
