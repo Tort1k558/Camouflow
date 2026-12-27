@@ -44,11 +44,28 @@ def way(found: List[Path]) -> Tuple[str, Path]:
     return ("notepad" if end in TEXTS else "open" if end in KNOWN else "folder"), found[0]
 
 
+def _has_program(path: Path) -> bool:
+    """Without one Windows asks what to open the file with."""
+    if os.name != "nt":
+        return True
+    import ctypes
+    from ctypes import wintypes
+
+    try:
+        size, text = wintypes.DWORD(1024), ctypes.create_unicode_buffer(1024)
+        failed = ctypes.windll.shlwapi.AssocQueryStringW(0, 2, path.suffix, None, text, ctypes.byref(size))  # ASSOCSTR_EXECUTABLE
+        return not failed and Path(text.value).name.lower() != "openwith.exe"
+    except (AttributeError, OSError):
+        return True
+
+
 def show(found: List[Path]) -> bool:
     from PyQt6.QtCore import QUrl
     from PyQt6.QtGui import QDesktopServices
 
     how, path = way(found)
+    if how == "open" and path.suffix.lower() in {".csv", ".tsv"} and path.is_file() and not _has_program(path):
+        how = "notepad"
     if os.name == "nt" and how == "notepad":
         subprocess.Popen([str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "notepad.exe"), str(path)], cwd=path.anchor)  # it stays open for hours and must not hold the folder of the program
         return True

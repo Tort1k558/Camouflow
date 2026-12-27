@@ -2633,5 +2633,11 @@
  "Minimize": "Свернуть",
  "Close CamouFlow": "Закрыть CamouFlow",
  "Changed ": "Изменилось ",
- "The last run did not work in ": "Прошлый запуск не удался в профиле "
+ "The last run did not work in ": "Прошлый запуск не удался в профиле ",
+ "Rows: ": "Строк: ",
+ ", the last shown: ": ", показаны последние: ",
+ "Copy the table": "Скопировать таблицу",
+ "Open the file": "Открыть файл",
+ "Show in folder": "Показать в папке",
+ "The table is copied. Paste it into Excel or Google Sheets": "Таблица скопирована. Вставьте её в Excel или Google Таблицы"
 }

@@ -28,7 +28,7 @@ from app.services.scenario_debug import ScenarioDebugSession
 from app.ui.scenario_debugger_window import ScenarioDebuggerWindow
 from app.services.server_client import ServerClient, get_server_session, role_allows
 from app.storage import db
-from app.services import launch_results, repeats, run_results
+from app.services import launch_results, repeats, run_results, table_view
 from app.ui.bridge.models import DictListModel
 
 
@@ -51,6 +51,7 @@ class OperationsBridge(QObject):
     changed = pyqtSignal()
     message = pyqtSignal(str)
     uiCall = pyqtSignal(object)
+    tableReady = pyqtSignal("QVariantMap")
     answerChanged = pyqtSignal(str, str, str)  # a repeating task: its scenario, the profile and the new answer
 
     def __init__(self, profiles, scenarios, state, parent=None):
@@ -1075,6 +1076,32 @@ class OperationsBridge(QObject):
         if not found:
             self._notify("The result files are no longer there")
             return
+        table = table_view.read(found[0]) if len(found) == 1 else None
+        if table is not None:
+            self.tableReady.emit(table)
+            return
+        self._open_outside(found)
+
+    @pyqtSlot(str, bool)
+    def openTableFile(self, path, folder):  # noqa: N802
+        """From the window with the table: its file or the folder where it lies, never anything outside of the results."""
+        place = Path(path).resolve()
+        if not place.is_relative_to(db.OUTPUTS_DIR.resolve()) or not place.is_file():
+            self._notify("The result files are no longer there")
+        elif folder:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(place.parent)))
+        else:
+            self._open_outside([place])
+
+    @pyqtSlot(str)
+    def copyTable(self, path):  # noqa: N802
+        place = Path(path).resolve()
+        text = table_view.as_text(place) if place.is_relative_to(db.OUTPUTS_DIR.resolve()) else ""
+        if text:
+            QGuiApplication.clipboard().setText(text)
+            self._notify("The table is copied. Paste it into Excel or Google Sheets")
+
+    def _open_outside(self, found):
         try:
             opened = run_results.show(found)
         except OSError:

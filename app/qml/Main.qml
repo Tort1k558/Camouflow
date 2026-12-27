@@ -36,6 +36,7 @@ ApplicationWindow {
         event.accepted = false
         closeQuestion.open()
     }
+    TableDialog { id: tableDialog }
     WorkspaceDialog {
         id: closeQuestion
         objectName: "closeQuestion"
@@ -57,6 +58,7 @@ ApplicationWindow {
     }
     Connections {
         target: operationsBridge
+        function onTableReady(table) { tableDialog.show(table) }
         function onPythonApprovalRequested(code) {
             pythonReview.text = code
             pythonApproval.open()

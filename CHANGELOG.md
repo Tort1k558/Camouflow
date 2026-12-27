@@ -6,6 +6,13 @@ build attached.
 
 ## Unreleased
 
+## 0.10.28 - 2026-12-27
+
+Results open as a table in CamouFlow itself.
+
+- **Results open as a table in CamouFlow itself.** Excel is not needed: without it Windows asked what to open the file with, and the demo showed code in
+  Notepad. The table is copied to Excel or Google Sheets with one button.
+
 ## 0.10.27 - 2026-12-27
 
 The window fits on the screens of ordinary notebooks.
