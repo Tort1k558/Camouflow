@@ -276,7 +276,9 @@ class ApiBridge(QObject):
         works, took, error, found = probe_proxy_endpoint(value, timeout_s=8.0)
         result = {"name": name, "proxy": proxy_display_address(value), "works": bool(works)}
         if works:
-            return {**result, "country": str(found.get("country_code") or found.get("country") or ""), "address": str(found.get("ip") or ""), "ms": took}
+            result.update(country=str(found.get("country_code") or found.get("country") or ""), address=str(found.get("ip") or ""), ms=took)
+            kind = {"hosting": "data center", "isp": "home or mobile"}.get(str(found.get("network") or ""))
+            return {**result, "network": kind, "provider": str(found.get("owner") or "")} if kind else result
         return {**result, "reason": reason(error) or "No connection"}
 
     def _delete_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:

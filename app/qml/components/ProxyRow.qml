@@ -15,6 +15,8 @@ Rectangle {
     property string latency: "?"
     property string status: "Active"
     property string error: ""
+    property string network: ""
+    property string owner: ""
     property color accent: Theme.success
     property bool selected: false
     property bool last: false
@@ -54,17 +56,27 @@ Rectangle {
         RowLayout {
             Layout.preferredWidth: root.wide ? 190 : 150; Layout.maximumWidth: root.wide ? 190 : 150; spacing: 8
             Rectangle { Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 4; color: root.accent }
-            Text {
-                id: statusLabel
-                Layout.fillWidth: true
-                textFormat: Text.PlainText
-                text: language.shown(root.status === "Failed" && root.error ? root.error : root.status, language.current)
-                color: root.status === "Failed" ? Theme.danger : root.status === "Active" ? Theme.success : Theme.muted
-                font.pixelSize: 13; elide: Text.ElideRight
-                HoverHandler { id: statusHover }
-                ToolTip.visible: statusHover.hovered && (truncated || root.status === "Reachable")
-                ToolTip.text: root.status === "Reachable" ? qsTr("The port answers, but internet access through it was not confirmed.") : text
-                ToolTip.delay: 400
+            Column {
+                Layout.fillWidth: true; spacing: 1
+                Text {
+                    id: statusLabel
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: language.shown(root.status === "Failed" && root.error ? root.error : root.status, language.current)
+                    color: root.status === "Failed" ? Theme.danger : root.status === "Active" ? Theme.success : Theme.muted
+                    font.pixelSize: 13; elide: Text.ElideRight
+                    HoverHandler { id: statusHover }
+                    ToolTip.visible: statusHover.hovered && (truncated || root.status === "Reachable")
+                    ToolTip.text: root.status === "Reachable" ? qsTr("The port answers, but internet access through it was not confirmed.") : text
+                    ToolTip.delay: 400
+                }
+                Text {
+                    objectName: "networkLabel"; visible: root.network !== ""; width: parent.width; textFormat: Text.PlainText
+                    text: root.network === "hosting" ? qsTr("Data center") : qsTr("Home or mobile"); color: root.network === "hosting" ? Theme.warning : Theme.muted; font.pixelSize: 11; elide: Text.ElideRight
+                    HoverHandler { id: networkHover }
+                    ToolTip.visible: networkHover.hovered; ToolTip.delay: 400
+                    ToolTip.text: (root.owner ? root.owner + ". " : "") + (root.network === "hosting" ? qsTr("Sites can see that this is the address of a data center. Social networks and advertising often trust it less than a home one.") : qsTr("Sites see the address of an ordinary internet provider."))
+                }
             }
         }
         RowLayout {

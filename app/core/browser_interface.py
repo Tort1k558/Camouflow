@@ -750,6 +750,7 @@ class BrowserInterface:
         from .glint_install import resolve_executable, supports_chrome_name, supports_hidden_maximized, supports_whole_device
         from .native.runtime import NativeRuntime
         from . import site_storage
+        from .extensions import bring_data
 
         if self._native_runtime is not None and self._native_runtime.has_resources:
             raise RuntimeError("Previous Native runtime has not finished closing")
@@ -804,6 +805,7 @@ class BrowserInterface:
             await asyncio.to_thread(claim_folder, Path(self.user_data_dir))
             try:
                 await asyncio.to_thread(site_storage.place, self.profile_root, Path(self.user_data_dir))
+                await asyncio.to_thread(bring_data, Path(self.user_data_dir))
             except OSError:
                 self.logger.warning("The storage of sites was not placed for %s", self.profile_name, exc_info=True)
             self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)

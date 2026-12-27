@@ -260,7 +260,7 @@ class BrowserProxyService:
         # A service may answer politely that its limit has ended: only an answer with a country counts.
         services = (
             ("https://ipwho.is/", "country_code"),
-            ("http://ip-api.com/json/?fields=countryCode,status,message,timezone,query", "countryCode"),
+            ("http://ip-api.com/json/?fields=countryCode,status,message,timezone,query,isp,hosting", "countryCode"),
             ("https://ipinfo.io/json", "country"),
         )
         last_error, silent = "", 0

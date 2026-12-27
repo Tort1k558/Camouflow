@@ -15,7 +15,21 @@ from app.core.proxy_utils import parse_proxy
 
 PROXY_INTERNET_CHECK_URL = "https://ipwho.is/"
 # Asked when the first one has answered but refused: many people share the address of a proxy, and its free limit ends.
-MORE_CHECK_URLS = ("http://ip-api.com/json/?fields=status,message,country,regionName,city,timezone,query", "https://ipinfo.io/json")
+MORE_CHECK_URLS = ("http://ip-api.com/json/?fields=status,message,country,regionName,city,timezone,query,isp,hosting", "https://ipinfo.io/json")
+
+
+def network_kind(payload: Dict[str, object]) -> Tuple[str, str]:
+    """Whose address sites see: "hosting" for a data center, "isp" for a home or mobile one, or nothing when it is not told.
+
+    The services do not tell a mobile address from a home one reliably, so neither do we.
+    """
+    connection = payload.get("connection")
+    connection = connection if isinstance(connection, dict) else {}
+    kind = str(connection.get("type") or "").lower()
+    if isinstance(payload.get("hosting"), bool):  # ip-api.com
+        kind = "hosting" if payload["hosting"] else "isp"
+    owner = connection.get("isp") or payload.get("isp") or ""
+    return kind if kind in ("hosting", "isp") else "", str(owner)[:80] if isinstance(owner, str) else ""
 
 
 def probe_proxy_endpoint(proxy_value: str, timeout_s: float = 5.0) -> Tuple[bool, Optional[int], str, Dict[str, object]]:
@@ -320,6 +334,7 @@ def _probe(proxy_value: str, timeout_s: float, check_url: str) -> Tuple[bool, Op
             region = payload.get("region") or payload.get("regionName")
             if isinstance(ip, str) and ip:
                 meta["ip"] = ip
+            meta["network"], meta["owner"] = network_kind(payload)
             if isinstance(country, str) and country:
                 meta["country"] = country
             if isinstance(region, str) and region:

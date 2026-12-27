@@ -80,6 +80,9 @@ def by_number(text: Any) -> List[Any]:
 CARD_NOTE_DELAY = 6000  # after the messages about the opening itself
 
 
+MOVE_HINT = "glint_move_hint"
+
+
 class ProfilesBridge(QObject):
     busyChanged = pyqtSignal()
     profileSaved = pyqtSignal(str)
@@ -88,6 +91,7 @@ class ProfilesBridge(QObject):
     proxyChecked = pyqtSignal(str, "QVariant")
     profilesCreated = pyqtSignal(str)
     profileMade = pyqtSignal(str)  # one, by the button: its settings open at once
+    _video_card = None  # asked once
     modelChanged = pyqtSignal()
     countsChanged = pyqtSignal()
     message = pyqtSignal(str)
@@ -1166,7 +1170,10 @@ class ProfilesBridge(QObject):
                 kind = service.proxy_details.scheme if service.proxy_details else ""
                 parts = [str(data.get("country") or data["country_code"]), str(data.get("city") or ""), zone, str(data.get("ip") or ""), "" if kind == parsed["proxy_scheme"] else kind.upper(),
                          f"{(time.monotonic() - started) * 1000:.0f} ms"]
-                report = {"ok": True, "message": "Works: " + " \u00b7 ".join(part for part in parts if part)}
+                from app.services.proxy_health import network_kind
+
+                network, owner = network_kind(data)
+                report = {"ok": True, "message": "Works: " + " \u00b7 ".join(part for part in parts if part), "network": network, "owner": owner}
             else:
                 from app.core.proxy_failure import reason
                 report = {"ok": False, "message": f"{reason(str(data.get('error') or '')) or 'No connection'}. Check the address, login and whether the proxy is still paid."}
@@ -1542,6 +1549,26 @@ class ProfilesBridge(QObject):
             self._emit_message("This profile has not downloaded anything yet")
         elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
             self._emit_message(f"Cannot open the folder {folder}")
+
+    @pyqtProperty(int, notify=modelChanged)
+    def oldBrowserProfiles(self) -> int:  # noqa: N802
+        """Local profiles that could go to Glint, for a hint that is shown until it is closed."""
+        from app.core.video_card import has_video_card
+        from app.storage import db
+
+        if server_enabled() or db.db_get_setting(MOVE_HINT) == "off":
+            return 0
+        found = sum(str(row.get("_browser_engine") or row.get("browser_engine") or "camoufox") != "native" for row in self._accounts_cache)
+        if found and self._video_card is None:
+            self._video_card = has_video_card()  # without a card Glint is not advised
+        return found if self._video_card else 0
+
+    @pyqtSlot()
+    def closeMoveHint(self) -> None:  # noqa: N802
+        from app.storage import db
+
+        db.db_set_setting(MOVE_HINT, "off")
+        self.modelChanged.emit()
 
     @pyqtSlot(str, result=str)
     def browserMove(self, name: str) -> str:  # noqa: N802

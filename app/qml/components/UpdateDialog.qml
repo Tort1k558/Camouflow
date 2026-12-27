@@ -22,7 +22,7 @@ WorkspaceDialog {
             Layout.fillWidth: true; Layout.preferredHeight: 230; radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
             ScrollView {
                 anchors.fill: parent; anchors.margins: 12; clip: true
-                TextArea { objectName: "updateNotes"; readOnly: true; text: updateBridge.notes; textFormat: TextEdit.MarkdownText; wrapMode: TextEdit.Wrap; color: Theme.text; font.pixelSize: 13; background: Item {} onLinkActivated: function(link) { if (link.indexOf("https://") === 0) Qt.openUrlExternally(link) } }
+                TextArea { objectName: "updateNotes"; readOnly: true; text: language.current === "ru" && updateBridge.notesRu ? updateBridge.notesRu : updateBridge.notes; textFormat: TextEdit.MarkdownText; wrapMode: TextEdit.Wrap; color: Theme.text; font.pixelSize: 13; background: Item {} onLinkActivated: function(link) { if (link.indexOf("https://") === 0) Qt.openUrlExternally(link) } }
             }
         }
         ColumnLayout {

@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Mapping
 
-from app.core import session_snapshot, site_storage
+from app.core import extensions, session_snapshot, site_storage
 from app.services import shared_session
 from app.services.team_sessions import browser_directory
 from app.storage import db
@@ -55,7 +55,12 @@ def _settings(account: Mapping[str, Any], engine: str) -> Dict[str, Any]:
 def _carried(account: Mapping[str, Any], old: str, new: str) -> Dict[str, Any]:
     """The language, the time zone and the extensions that the person has chosen for this profile."""
     source, target = _settings(account, old), _settings(account, new)
-    for key in ("locale", "timezone", "extension_choice"):
+    if isinstance(source.get("extension_choice"), list) and "extension_choice" not in target:
+        fits = {item["id"] for item in extensions.items() if new in item.get("engines", [])}
+        chosen = [identifier for identifier in source["extension_choice"] if identifier in fits]
+        if chosen or not source["extension_choice"]:  # an empty choice means no extensions; one that does not fit at all means nothing here
+            target = {**target, "extension_choice": chosen}
+    for key in ("locale", "timezone"):
         if source.get(key) and not target.get(key):
             candidate = {**target, key: source[key]}
             if new == "native":

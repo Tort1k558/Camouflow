@@ -61,6 +61,10 @@ class UpdateBridge(QObject):
         return self._release.notes.split("\nVerification:")[0].strip() if self._release else ""
 
     @pyqtProperty(str, notify=changed)
+    def notesRu(self) -> str:  # noqa: N802
+        return self._release.notes_ru if self._release else ""
+
+    @pyqtProperty(str, notify=changed)
     def size(self) -> str:
         return f"{self._release.size / 2**20:.0f} MB" if self._release else ""
 
@@ -120,6 +124,8 @@ class UpdateBridge(QObject):
             release, error = None, ""
             try:
                 release = updater.latest_release()
+                if updater.version_key(release.version) > updater.version_key(APP_VERSION):
+                    release = updater.with_skipped(release, APP_VERSION)
             except ValueError as exc:
                 error = str(exc)
             except Exception as exc:

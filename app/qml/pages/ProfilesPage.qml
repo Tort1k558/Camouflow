@@ -155,7 +155,7 @@ Item {
             function() { profilesBridge.clearCache(names) }, qsTr("Clear cache"))
     }
     function confirmBrowser(names, engine) {
-        confirmDialog.ask(engine === "native" ? qsTr("Move to Glint? Sign-ins, open tabs, proxy and tasks go along. Saved passwords and history stay in the previous browser, and a few sites may ask to sign in again. Sites will see another computer: try one profile first. Nothing is deleted, and you can go back.")
+        confirmDialog.ask(engine === "native" ? qsTr("Move to Glint? Sign-ins, open tabs, proxy and tasks go along. Saved passwords and history stay in the previous browser, and so does the data of extensions in Camoufox, for example of a crypto wallet: have its recovery phrase at hand. A few sites may ask to sign in again. Sites will see another computer: try one profile first. Nothing is deleted, and you can go back.")
             : qsTr("Go back to the previous browser? Cookies with sign-ins and open tabs go along. Sites will see another computer, and some may ask you to confirm the sign-in."),
             function() { profilesBridge.changeBrowser(names, engine) }, engine === "native" ? qsTr("Move to Glint") : qsTr("Go back"))
     }
@@ -283,6 +283,21 @@ Item {
                     }
                     MouseArea { id: tagMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: profilesBridge.setStageFilter(model.name) }
                 }
+            }
+        }
+        Rectangle {
+            objectName: "moveHint"
+            visible: glintBridge.installed && profilesBridge.oldBrowserProfiles > 0 && root.chosen.length === 0 && !syncBridge.active
+            Layout.fillWidth: true; Layout.preferredHeight: moveHintWords.implicitHeight + 24
+            radius: Theme.radiusSm; color: Theme.selection; border.color: Theme.border
+            RowLayout {
+                anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 10; spacing: 12
+                Text {
+                    id: moveHintWords
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 13
+                    text: qsTr("Profiles made in Camoufox and CloakBrowser can go to Glint, our main browser, with their sign-ins: the menu ··· of a profile, Move to Glint. They also keep working as they are.")
+                }
+                PrimaryButton { objectName: "moveHintClose"; Layout.preferredHeight: 32; text: qsTr("Got it"); secondary: true; onClicked: profilesBridge.closeMoveHint() }
             }
         }
         Rectangle {
@@ -738,7 +753,7 @@ Item {
                                 Text {
                                     objectName: "profileProxyResult"
                                     Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 13
-                                    text: root.proxyReport.message || (root.proxyText() === "" ? qsTr("Without a proxy, sites see your own address.") : "")
+                                    text: root.proxyReport.message ? language.shown(root.proxyReport.message, language.current) + (root.proxyReport.network === "hosting" ? "\n" + qsTr("Sites can see that this is the address of a data center. Social networks and advertising often trust it less than a home one.") : root.proxyReport.network === "isp" ? "\n" + qsTr("Sites see the address of an ordinary internet provider.") : "") : (root.proxyText() === "" ? qsTr("Without a proxy, sites see your own address.") : "")
                                     color: root.proxyReport.ok === true ? Theme.success : root.proxyReport.ok === false ? Theme.danger : Theme.muted
                                 }
                             }

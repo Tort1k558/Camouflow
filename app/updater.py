@@ -19,12 +19,14 @@ import subprocess
 import sys
 import time
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace as changed
 from pathlib import Path
 from typing import Callable, Optional
 
 REPOSITORY = "Tort1k558/Camouflow"
 LATEST = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+RECENT = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=50"
+RUSSIAN = "<!-- ru -->"
 PROGRAM = "CamouFlow.exe"
 PARTS = ("_internal", PROGRAM)
 FOLDER = "updates"
@@ -45,6 +47,7 @@ class Release:
     url: str
     sha256: str
     size: int
+    notes_ru: str = ""
 
 
 def version_key(text: str) -> tuple[int, ...]:
@@ -52,6 +55,12 @@ def version_key(text: str) -> tuple[int, ...]:
     if not match:
         raise UpdateError("Unknown version format")
     return tuple(map(int, match.groups()))
+
+
+def russian(body: object) -> str:
+    """The Russian part of a description; it stands after the checksums, where older versions do not look."""
+    text = str(body or "").replace("\r\n", "\n")
+    return text.split(RUSSIAN, 1)[1].strip() if RUSSIAN in text else ""
 
 
 def parse_release(data: dict) -> Release:
@@ -65,7 +74,7 @@ def parse_release(data: dict) -> Release:
     digest, url, size = str(asset.get("digest") or ""), str(asset.get("browser_download_url") or ""), asset.get("size")
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest) or not url.startswith(base + "download/") or not isinstance(size, int) or not 0 < size <= MAX_PACKAGE:
         raise UpdateError("The latest release is not described correctly")
-    return Release(version, str(data.get("name") or f"CamouFlow {version}")[:200], str(data.get("body") or "")[:20000], page, url, digest[7:], size)
+    return Release(version, str(data.get("name") or f"CamouFlow {version}")[:200], str(data.get("body") or "")[:20000], page, url, digest[7:], size, russian(data.get("body"))[:20000])
 
 
 def latest_release() -> Release:
@@ -77,6 +86,40 @@ def latest_release() -> Release:
         return parse_release(response.json())
     except httpx.HTTPError as error:
         raise UpdateError(f"GitHub cannot be reached: {type(error).__name__}") from error
+
+
+def skipped_notes(release: Release, current: str, data: object, in_russian: bool = False) -> str:
+    """The changes of every version after `current`, the newest first; nothing when it is the only one.
+
+    A version without a Russian description is told in English: better so than not at all.
+    """
+    parts = {}
+    for item in data if isinstance(data, list) else []:
+        try:
+            key = version_key(item["tag_name"])
+        except (UpdateError, KeyError, TypeError):
+            continue  # releases of Glint have names of their own
+        if version_key(current) < key <= version_key(release.version) and not item.get("draft") and not item.get("prerelease"):
+            english = str(item.get("body") or "").replace("\r\n", "\n").split("\nVerification:")[0].strip()
+            parts[key] = in_russian and russian(item.get("body")) or english
+    if len(parts) < 2:
+        return ""
+    text = "\n\n".join(f"### {'.'.join(map(str, key))}\n\n{parts[key]}" for key in sorted(parts, reverse=True))
+    return text if len(text) <= 40000 else text[:40000].rsplit("\n\n### ", 1)[0]
+
+
+def with_skipped(release: Release, current: str) -> Release:
+    """A person who has skipped versions learns what they brought, too. Without an answer the notes stay as they are."""
+    import httpx
+
+    try:
+        response = httpx.get(RECENT, headers={"Accept": "application/vnd.github+json"}, timeout=20, follow_redirects=True)
+        response.raise_for_status()
+        data = response.json()
+        notes, notes_ru = skipped_notes(release, current, data), skipped_notes(release, current, data, True)
+    except (httpx.HTTPError, ValueError):
+        return release
+    return changed(release, notes=notes, notes_ru=notes_ru) if notes else release
 
 
 def installation() -> Optional[Path]:

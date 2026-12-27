@@ -171,3 +171,25 @@ def test_only_a_prepared_update_can_replace_files(folder, monkeypatch, tmp_path)
 
 def test_source_checkout_does_not_update_itself():
     assert updater.installation() is None
+
+
+def test_skipped_versions_are_told_from_the_newest():
+    release = updater.Release("0.10.12", "t", "only the last", "p", "u", "s", 1)
+    body = lambda text: f"{text}\r\n\r\nVerification: tests\r\n\r\nSHA-256 of x"  # noqa: E731
+    data = [{"tag_name": "glint-159.0.8154.113-r4", "body": "browser"}, {"tag_name": "v0.10.9", "body": body("nine")}, {"tag_name": "v0.10.12", "body": body("twelve")},
+            {"tag_name": "v0.10.13", "body": "not out yet"}, {"tag_name": "v0.10.11", "body": body("eleven"), "draft": True}, {"tag_name": "v0.10.8", "body": "had it"}, {}]
+    assert updater.skipped_notes(release, "0.10.8", data) == "### 0.10.12\n\ntwelve\n\n### 0.10.9\n\nnine"
+    assert updater.skipped_notes(release, "0.10.9", data) == "" and updater.skipped_notes(release, "0.10.8", {"message": "limit"}) == ""
+    long = [{"tag_name": f"v0.9.{n}", "body": "x" * 9000} for n in range(9)] + data[2:3]
+    text = updater.skipped_notes(release, "0.8.0", long)
+    assert len(text) <= 40000 and text.startswith("### 0.10.12") and text.endswith("x" * 9000)
+
+
+def test_russian_descriptions():
+    body = "new\r\n\r\nVerification: x\r\n\r\nSHA-256 of a: b\r\n\r\n<!-- ru -->\r\n\u043d\u043e\u0432\u043e\u0435\r\n"
+    assert updater.russian(body) == "\u043d\u043e\u0432\u043e\u0435" and updater.russian("new") == updater.russian(None) == ""
+    release = updater.Release("1.0.2", "t", "n", "p", "u", "s", 1)
+    data = [{"tag_name": "v1.0.2", "body": body}, {"tag_name": "v1.0.1", "body": "old\n\nVerification: y"}]
+    assert updater.skipped_notes(release, "1.0.0", data, True) == "### 1.0.2\n\n\u043d\u043e\u0432\u043e\u0435\n\n### 1.0.1\n\nold"
+    assert updater.skipped_notes(release, "1.0.0", data) == "### 1.0.2\n\nnew\n\n### 1.0.1\n\nold"
+    assert updater.parse_release({**described(), "body": body}).notes_ru == "\u043d\u043e\u0432\u043e\u0435"

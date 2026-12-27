@@ -2754,5 +2754,11 @@
  "Moved to {}: {}. Sign-ins and tabs will be there at the next opening": "Переведено в {}: {}. Входы и вкладки будут на месте при следующем открытии",
  "These profiles are already in {}": "Эти профили уже в {}",
  "Close these profiles first: {}": "Сначала закройте эти профили: {}",
- "Move to Glint? Sign-ins, open tabs, proxy and tasks go along. Saved passwords and history stay in the previous browser, and a few sites may ask to sign in again. Sites will see another computer: try one profile first. Nothing is deleted, and you can go back.": "Перевести в Glint? Входы на сайты, открытые вкладки, прокси и задачи перейдут. Сохранённые пароли и история останутся в прежнем браузере, а некоторые сайты могут попросить войти заново. Сайты увидят другой компьютер: сначала попробуйте на одном профиле. Ничего не удаляется, можно вернуться."
+ "Data center": "Дата-центр",
+ "Home or mobile": "Домашний или мобильный",
+ "Sites can see that this is the address of a data center. Social networks and advertising often trust it less than a home one.": "Сайты видят, что это адрес дата-центра. Соцсети и реклама часто доверяют ему меньше, чем домашнему.",
+ "Sites see the address of an ordinary internet provider.": "Сайты видят адрес обычного интернет-провайдера.",
+ "Profiles made in Camoufox and CloakBrowser can go to Glint, our main browser, with their sign-ins: the menu ··· of a profile, Move to Glint. They also keep working as they are.": "Профили из Camoufox и CloakBrowser можно перевести в Glint, наш основной браузер, вместе со входами на сайты: меню ··· у профиля, «Перевести в Glint». Они работают и так, переводить не обязательно.",
+ "Got it": "Понятно",
+ "Move to Glint? Sign-ins, open tabs, proxy and tasks go along. Saved passwords and history stay in the previous browser, and so does the data of extensions in Camoufox, for example of a crypto wallet: have its recovery phrase at hand. A few sites may ask to sign in again. Sites will see another computer: try one profile first. Nothing is deleted, and you can go back.": "Перевести в Glint? Входы на сайты, открытые вкладки, прокси и задачи перейдут. Сохранённые пароли и история останутся в прежнем браузере, а из Camoufox не перейдут и данные расширений, например криптокошелька: держите под рукой его секретную фразу. Некоторые сайты могут попросить войти заново. Сайты увидят другой компьютер: сначала попробуйте на одном профиле. Ничего не удаляется, можно вернуться."
 }

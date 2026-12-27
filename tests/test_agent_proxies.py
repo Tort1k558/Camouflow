@@ -24,6 +24,7 @@ def test_levels(tool, level, yes):
 
 
 @pytest.mark.parametrize("probe, expected", [((True, 90, "", {"country_code": "FR", "ip": "198.51.100.7"}), {"works": True, "country": "FR", "address": "198.51.100.7", "ms": 90}),
+                                             ((True, 90, "", {"country_code": "DE", "ip": "198.51.100.8", "network": "hosting", "owner": "Hetzner"}), {"works": True, "country": "DE", "address": "198.51.100.8", "ms": 90, "network": "data center", "provider": "Hetzner"}),
                                              ((False, 5, "connect failed (http status 407)", {}), {"works": False, "reason": "Wrong login or password"})])
 def test_the_answer_has_no_password(monkeypatch, probe, expected):
     monkeypatch.setattr(proxy_health, "probe_proxy_endpoint", lambda value, timeout_s: probe)

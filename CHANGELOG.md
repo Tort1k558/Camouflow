@@ -6,6 +6,19 @@ build attached.
 
 ## Unreleased
 
+## 0.10.42 - 2026-12-27
+
+The check of a proxy tells a data center from a home address.
+
+- A line above the list tells once that profiles of the previous browsers can go to Glint.
+- **The check of a proxy tells whose address it is**: a data center, or a home or mobile one. Sites see it, too, and often trust data centers less. No extra request is sent
+  through the proxy. AI agents and scripts get it from check_proxy, too.
+- **Data of extensions goes along from CloakBrowser to Glint**, for example of a crypto wallet. From Camoufox it cannot, and the program says so before the move. The own choice of
+  extensions of a profile is kept where they fit.
+- **The window of an update tells what every skipped version brought**, not only the last one, and in Russian, too.
+- **An extension added from a .zip or a folder keeps its data after an update.** It got another id with every version, and a crypto wallet, for example, was empty after the update.
+  For an extension added earlier the data follows at its next update, in Glint. Extensions from the stores and from .crx files were not affected.
+
 ## 0.10.41 - 2026-12-27
 
 Profiles made in Camoufox or CloakBrowser go to Glint with their sign-ins and tabs, and can go back.

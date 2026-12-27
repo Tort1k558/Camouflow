@@ -49,3 +49,13 @@ def test_a_profile_that_was_never_opened_just_changes(profile):
     assert browser_directory
     with pytest.raises(ValueError):
         browser_change.change(["A"], "chrome")
+
+
+def test_the_own_choice_of_extensions_goes_only_where_it_fits(monkeypatch):
+    from app.core import extensions
+    monkeypatch.setattr(extensions, "items", lambda: [{"id": "both", "engines": ["camoufox", "native"]}, {"id": "fox", "engines": ["camoufox"]}])
+    carried = lambda choice, target=None: browser_change._carried({"camoufox_settings": {"extension_choice": choice}, "native_settings": target or {}}, "camoufox", "native")  # noqa: E731
+    assert carried(["both", "fox"]) == {"extension_choice": ["both"]}
+    assert carried([]) == {"extension_choice": []}
+    assert carried(["fox"]) == {} and carried(None) == {}
+    assert carried(["both"], {"extension_choice": []}) == {"extension_choice": []}

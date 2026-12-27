@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import logging
+import os
 import re
 import shutil
 import tempfile
@@ -32,6 +33,8 @@ CHROMIUM_VERSION = "159.0.8154.113"
 ENGINE_NAMES = {"camoufox": "Camoufox", "cloakbrowser": "CloakBrowser", "native": "Glint"}
 _CHROME_ID = re.compile(r"[a-p]{32}")
 _LOCK = threading.RLock()
+KEYS = "keys.json"
+OWN_KEY = b"camouflow:"  # a key given here and not by the author of the extension
 
 
 def root() -> Path:
@@ -196,6 +199,40 @@ def chrome_id(key: bytes) -> str:
     return "".join(chr(ord("a") + int(digit, 16)) for digit in hashlib.sha256(key).hexdigest()[:32])
 
 
+def path_id(folder: Path) -> str:
+    """The id Chromium gives to an unpacked extension without a key."""
+    path = str(folder)
+    path = path[:1].upper() + path[1:]
+    return chrome_id(path.encode("utf-16-le"))
+
+
+def bring_data(browser_directory: Path) -> int:
+    """Extensions that got a lasting id find what they had stored under the former one. Call while the browser is closed.
+
+    The former data stays; data under the new id is never touched.
+    """
+    moved = 0
+    for item in _load():
+        folder = _folder(item) if item.get("former") else None
+        if folder is None:
+            continue
+        try:
+            identity = chrome_id(base64.b64decode(_json(folder / "manifest.json")["key"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        for kind in ("Local Extension Settings", "Sync Extension Settings"):
+            place = Path(browser_directory) / "Default" / kind
+            source = next((place / old for old in reversed(item["former"]) if _CHROME_ID.fullmatch(str(old)) and (place / str(old)).is_dir()), None)
+            if source is None or (place / identity).exists():
+                continue
+            fresh = place / f"{identity}.new"
+            shutil.rmtree(fresh, ignore_errors=True)
+            shutil.copytree(source, fresh, ignore=shutil.ignore_patterns("LOCK"))
+            fresh.rename(place / identity)
+            moved += 1
+    return moved
+
+
 def _unpack(data: bytes, target: Path) -> None:
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -262,6 +299,25 @@ def _engines(manifest: Dict[str, Any], origin: str) -> List[str]:
     return result
 
 
+def _own_key(identifier: str, brought: str = "") -> str:
+    """The same for every version of an extension, and another one on every computer.
+
+    Made from the name it would be equal for all users of CamouFlow, and a site that looks for extensions by id would know them.
+    It outlives the removal of the extension, so that its data is found when it is added again.
+    """
+    with _LOCK:
+        path = root() / KEYS
+        try:
+            known = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            known = {}
+        known = known if isinstance(known, dict) else {}
+        if not isinstance(known.get(identifier), str):
+            known[identifier] = brought or base64.b64encode(OWN_KEY + os.urandom(24)).decode()
+            _atomic_write_text(path, json.dumps(known, ensure_ascii=False))
+        return known[identifier]
+
+
 def _register(folder: Path, origin: str, source: str, key: bytes = b"") -> Dict[str, Any]:
     try:
         manifest = _json(folder / "manifest.json")
@@ -281,14 +337,26 @@ def _register(folder: Path, origin: str, source: str, key: bytes = b"") -> Dict[
     identity = chrome_id(key) if key else str(gecko or manifest.get("key") or name)
     identifier = f"{origin or 'file'}:{identity}"
     engines = _engines(manifest, origin)
+    if not key and not manifest.get("key") and {"native", "cloakbrowser"} & set(engines):
+        # From a .zip or a folder: without a key the id comes from the path, and every update is a new folder. A wallet was empty after it.
+        manifest["key"] = _own_key(identifier)
+        (folder / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     if not engines:
         raise ValueError("None of the browsers can run this extension")
     with _LOCK:
         current = _load()
         previous = next((item for item in current if item["id"] == identifier), {})
+        former = [str(value) for value in previous.get("former", [])]
+        if manifest.get("key") and previous:
+            old = _folder(previous)
+            try:
+                if old is not None and not _json(old / "manifest.json").get("key"):
+                    former.append(path_id(old))
+            except (OSError, ValueError):
+                pass
         item = {"id": identifier, "name": name[:120], "version": str(manifest.get("version") or "")[:40],
                 "description": _translate(folder, manifest, manifest.get("description"))[:300], "engines": engines,
-                "source": source, "folder": folder.name, "enabled": previous.get("enabled", True)}
+                "source": source, "folder": folder.name, "enabled": previous.get("enabled", True), **({"former": former[-5:]} if former else {})}
         _save([other for other in current if other["id"] != identifier] + [item])
     return item
 

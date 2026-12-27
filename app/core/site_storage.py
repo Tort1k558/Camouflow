@@ -20,7 +20,8 @@ LOGGER = logging.getLogger(__name__)
 NAME = "site-storage-to-import.bin"
 STAGE = "storage-for-glint"
 VERSION = "Last Version"
-FOLDERS = ("Local Storage", "IndexedDB")
+# The last two hold the data of extensions, such as wallets: both browsers load an extension from the same folder, so it has the same id.
+FOLDERS = ("Local Storage", "IndexedDB", "Local Extension Settings", "Sync Extension Settings")
 MAX_SITES = 200
 MAX_BYTES = 32 * 1024 * 1024
 Sites = List[Dict[str, Any]]

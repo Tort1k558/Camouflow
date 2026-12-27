@@ -169,6 +169,7 @@ Item {
                     latency: model.latency
                     status: model.status
                     error: model.error
+                        network: model.network || ""; owner: model.owner || ""
                     accent: model.accent
                     selected: model.selected
                     canRun: root.bridge.canRun

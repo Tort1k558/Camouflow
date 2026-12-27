@@ -47,7 +47,7 @@ class ProxiesBridge(QObject):
         super().__init__(parent)
         self.uiCall.connect(self._invoke_ui)
         self._app_state = app_state
-        self._model = DictListModel(["pool", "name", "location", "address", "type", "latency", "status", "error", "accent", "index", "selected"], parent=self)
+        self._model = DictListModel(["pool", "name", "location", "address", "type", "latency", "status", "error", "network", "owner", "accent", "index", "selected"], parent=self)
         self._pools_model = DictListModel(["name", "total", "used", "selected", "source", "permission"], parent=self)
         self._server_pools: Dict[str, Dict[str, Any]] = {}
         self._pools_cache = {}
@@ -438,6 +438,8 @@ class ProxiesBridge(QObject):
                     "status": status,
                     "error": self._failure_reason(check) if status == "Failed" else "",
                     "accent": "#3f714a" if status == "Active" else "#94671c" if status in {"Checking", "Quarantined"} else "#b33d47" if status == "Failed" else "#737e6b",
+                    "network": str(check.get("network") or "") if isinstance(check, dict) and status == "Active" else "",
+                    "owner": str(check.get("owner") or "") if isinstance(check, dict) else "",
                     "index": pool_index,
                     "selected": (pool_name, pool_index) in self._selected,
                 }

@@ -69,7 +69,7 @@ TOOLS = [
     _tool("change_profile", "Change the tag, the note or the proxy of a profile. An empty tag or note clears it. For a proxy give either the proxy itself or "
           "the name of a proxy group to take a free working one from; the profile must be closed.", PROFILE,
           {"tag": {"type": "string"}, "note": {"type": "string"}, "proxy": {"type": "string"}, "proxy_group": {"type": "string"}}),
-    _tool("check_proxy", "Check with its login whether the proxy of a profile works: the country and address that sites see, or the reason of the failure.", PROFILE),
+    _tool("check_proxy", "Check with its login whether the proxy of a profile works: the country and address that sites see and whether it is a data center or a home address, or the reason of the failure.", PROFILE),
     _tool("list_proxy_groups", "Groups of proxies and how many in each are free.", {}, read_only=True),
     _tool("delete_profile", "Move a closed profile to Deleted profiles; a person can restore it for 30 days. Ask the person first.", PROFILE),
     _tool("get_runs", "Status and error of a run, or of all runs without an id.", {}, {"id": {"type": "string"}}, read_only=True),

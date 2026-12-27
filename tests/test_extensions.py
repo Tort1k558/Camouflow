@@ -152,3 +152,56 @@ def test_glint_receives_extensions():
     loaded = for_launch(NativeConfiguration.from_settings({}), proxied=False, headless=False, extensions=("a", "b")).launch_arguments()
     assert not any("extension" in argument for argument in plain)
     assert "--load-extension=a,b" in loaded and "--disable-extensions-except=a,b" in loaded
+
+
+def test_a_zipped_extension_keeps_its_id_after_an_update(tmp_path):
+    ids = []
+    for version in ("1.0", "1.1"):
+        package = tmp_path / f"wallet-{version}.zip"
+        with zipfile.ZipFile(package, "w") as archive:
+            archive.writestr("manifest.json", json.dumps({"manifest_version": 3, "name": "Wallet", "version": version}))
+        item = subject.add_from_file(package)
+        manifest = json.loads((subject.root() / item["folder"] / "manifest.json").read_text(encoding="utf-8"))
+        ids.append((item["folder"], subject.chrome_id(base64.b64decode(manifest["key"])), manifest["version"]))
+    assert ids[0][0] != ids[1][0] and ids[0][1] == ids[1][1] and [i[2] for i in ids] == ["1.0", "1.1"]
+
+
+def test_data_under_the_former_id_is_brought_once(tmp_path):
+    def add(version):
+        package = tmp_path / f"w-{version}.zip"
+        with zipfile.ZipFile(package, "w") as archive:
+            archive.writestr("manifest.json", json.dumps({"manifest_version": 3, "name": "Wallet", "version": version}))
+        return subject.add_from_file(package)
+
+    first = add("1.0")
+    folder = subject.root() / first["folder"]
+    (folder / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": "Wallet", "version": "1.0"}), encoding="utf-8")  # as added before
+    place = tmp_path / "browser/Default/Local Extension Settings"
+    old = place / subject.path_id(folder.resolve())
+    old.mkdir(parents=True)
+    (old / "a.log").write_text("seed")
+    second = add("1.1")
+    assert second["former"] == [old.name]
+    key = json.loads((subject.root() / second["folder"] / "manifest.json").read_text(encoding="utf-8"))["key"]
+    new = place / subject.chrome_id(base64.b64decode(key))
+    assert subject.bring_data(tmp_path / "browser") == 1 and (new / "a.log").read_text() == "seed" and old.exists()
+    (new / "a.log").write_text("newer")
+    assert subject.bring_data(tmp_path / "browser") == 0 and (new / "a.log").read_text() == "newer"
+    assert add("1.2")["former"] == [old.name]
+
+
+def test_the_lasting_id_differs_between_computers_and_outlives_a_removal(tmp_path, monkeypatch):
+    package = tmp_path / "wallet.zip"
+    with zipfile.ZipFile(package, "w") as archive:
+        archive.writestr("manifest.json", json.dumps({"manifest_version": 3, "name": "Wallet", "version": "1"}))
+
+    def key():
+        item = subject.add_from_file(package)
+        return item["id"], json.loads((subject.root() / item["folder"] / "manifest.json").read_text(encoding="utf-8"))["key"]
+
+    identifier, first = key()
+    subject.remove(identifier)
+    subject.clean_unused()
+    assert key()[1] == first
+    monkeypatch.setattr(subject, "root", lambda: tmp_path / "another computer")
+    assert key()[1] != first
