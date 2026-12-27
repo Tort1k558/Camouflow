@@ -402,7 +402,7 @@ class AIBridge(QObject):
                 serial += 1
                 name = f"AI demo {serial}"
             make_room(name)
-            db.db_add_account({"name": name, "browser_engine": "camoufox"})
+            db.db_add_account({"name": name, "browser_engine": db.db_get_browser_engine()})
             self.operations.profiles.refresh()
             self.demoPrepared.emit(name, self._demo.url, "Extract the catalog table into the catalog variable using table format. Report the number of rows. Do not change the page.")
             self.state.notify("Isolated demo prepared. Start explicitly; the selected provider may charge for API requests.")
@@ -428,7 +428,7 @@ class AIBridge(QObject):
             else:
                 profile = "Demo profile"
                 make_room(profile)
-                db.db_add_account({"name": profile, "browser_engine": "camoufox"})
+                db.db_add_account({"name": profile, "browser_engine": db.db_get_browser_engine()})
                 self.operations.profiles.refresh()
             self.scenarios.refresh()
             self.scenarios._set_selected(scenario)
@@ -674,7 +674,7 @@ class AIBridge(QObject):
         from app.services.scenario_engine import ScenarioExecutor
         self._loop = asyncio.get_running_loop()
         self._task_handle = asyncio.current_task()
-        engine = str(account.get("_browser_engine") or account.get("browser_engine") or db.db_get_browser_engine())
+        engine = str(account.get("_browser_engine") or account.get("browser_engine") or db.DEFAULT_BROWSER_ENGINE)
         settings = account.get(f"{engine}_settings") or {}
         if isinstance(settings, str):
             settings = json.loads(settings)
@@ -724,7 +724,7 @@ class AIBridge(QObject):
         self._task_handle = asyncio.current_task()
         if self._stop.is_set():
             return
-        engine = str(account.get("_browser_engine") or account.get("browser_engine") or db.db_get_browser_engine())
+        engine = str(account.get("_browser_engine") or account.get("browser_engine") or db.DEFAULT_BROWSER_ENGINE)
         settings = account.get(f"{engine}_settings") or {}
         if isinstance(settings, str):
             settings = json.loads(settings)

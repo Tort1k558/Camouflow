@@ -145,6 +145,24 @@ def claim_folder(directory: Path) -> bool:
     return True
 
 
+def _display_dpi() -> int:
+    """Of the main display. The value for the whole system stays old until the person signs in to Windows again."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    try:
+        user32.MonitorFromPoint.argtypes, user32.MonitorFromPoint.restype = [wintypes.POINT, wintypes.DWORD], wintypes.HMONITOR
+        across, down = ctypes.c_uint(), ctypes.c_uint()
+        call = ctypes.windll.shcore.GetDpiForMonitor
+        call.argtypes = [wintypes.HMONITOR, ctypes.c_int, ctypes.POINTER(ctypes.c_uint), ctypes.POINTER(ctypes.c_uint)]
+        if call(user32.MonitorFromPoint(wintypes.POINT(0, 0), 1), 0, ctypes.byref(across), ctypes.byref(down)) == 0 and across.value:
+            return across.value
+    except (AttributeError, OSError):
+        pass
+    return user32.GetDpiForSystem() or 96
+
+
 def host_screen() -> tuple[int, int, int, float]:
     """Width, height, taskbar height and scale of this computer's main screen, as a page sees them."""
     try:
@@ -153,7 +171,7 @@ def host_screen() -> tuple[int, int, int, float]:
 
         user32 = ctypes.windll.user32
         area = wintypes.RECT()
-        scale = (user32.GetDpiForSystem() or 96) / 96
+        scale = _display_dpi() / 96
         width, height = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
         if not user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(area), 0):
             raise OSError("work area is unavailable")

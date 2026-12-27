@@ -120,9 +120,9 @@ Item {
         RowLayout {
             anchors.fill: parent; anchors.margins: 12; spacing: 10
             Text { text: qsTr("ENGINE"); color: Theme.dim; font.family: Theme.monoFamily; font.pixelSize: 10; Layout.leftMargin: 6; Layout.rightMargin: 8 }
+            ModeButton { label: qsTr("Glint"); active: root.isNative; onClicked: { root.tab = "Runtime"; browserSettingsBridge.setEngine("native") } }
             ModeButton { label: qsTr("Camoufox"); active: root.isCamoufox; onClicked: browserSettingsBridge.setEngine("camoufox") }
             ModeButton { label: "CloakBrowser"; active: !root.isCamoufox && !root.isNative; onClicked: browserSettingsBridge.setEngine("cloakbrowser") }
-            ModeButton { label: qsTr("Glint"); active: root.isNative; onClicked: { root.tab = "Runtime"; browserSettingsBridge.setEngine("native") } }
             Item { Layout.fillWidth: true }
             Text { text: root.isNative ? qsTr("Glint / preview") : root.isCamoufox ? qsTr("Firefox / Camoufox") : qsTr("Chromium / CloakBrowser"); color: Theme.muted; font.pixelSize: 12; Layout.rightMargin: 8 }
         }

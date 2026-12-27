@@ -10,7 +10,8 @@ Item {
     clip: true
     property string editingId: ""
     property string editingEngine: "camoufox"
-    readonly property var engineNotes: [qsTr("Firefox inside, an older version"), profilesBridge.hasVideoCard ? qsTr("Chrome inside, an older version") : qsTr("Chrome inside, an older version. Best for a server"), profilesBridge.hasVideoCard ? qsTr("Current Chrome inside. Best to start with") : qsTr("Current Chrome inside, but sites see that this computer has no video card")]
+    readonly property var engines: ["native", "camoufox", "cloakbrowser"]
+    readonly property var engineNotes: [profilesBridge.hasVideoCard ? qsTr("Current Chrome inside. Best to start with") : qsTr("Current Chrome inside, but sites see that this computer has no video card"), qsTr("Firefox inside, an older version"), profilesBridge.hasVideoCard ? qsTr("Chrome inside, an older version") : qsTr("Chrome inside, an older version. Best for a server")]
     property var contextActions: ({})
     property string editingProfile: ""
     property string contextProfile: ""
@@ -237,13 +238,13 @@ Item {
                 objectName: "newProfileEngine"
                 visible: profilesBridge.canManage  // an operator only opens profiles
                 Layout.preferredWidth: 150
-                model: ["Camoufox", "CloakBrowser", "Glint"]
+                model: ["Glint", "Camoufox", "CloakBrowser"]
                 notes: root.engineNotes
-                currentIndex: ["camoufox", "cloakbrowser", "native"].indexOf(browserSettingsBridge.engine)
+                currentIndex: root.engines.indexOf(browserSettingsBridge.engine)
                 Accessible.name: qsTr("New profile engine")
                 enabled: profilesBridge.canManage && !profilesBridge.busy
             }
-            PrimaryButton { objectName: "newProfile"; visible: profilesBridge.canManage; text: qsTr("New Profile"); icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
+            PrimaryButton { objectName: "newProfile"; visible: profilesBridge.canManage; text: qsTr("New Profile"); icon: "plus"; enabled: profilesBridge.canManage && !profilesBridge.busy; onClicked: profilesBridge.createProfile(root.engines[newProfileEngine.currentIndex]) }
         }
         RowLayout {
             Layout.fillWidth: true; Layout.preferredHeight: 42; spacing: 10
@@ -359,7 +360,7 @@ Item {
                 x: 1; y: tableHeader.visible ? 39 : 1
                 width: parent.width - 2; height: parent.height - y - 1
                 EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: profileList.count === 0 && !profilesBridge.loading; title: search.text ? qsTr("No matching profiles") : qsTr("Your first profile starts here"); description: search.text ? qsTr("Try a different name, tag or proxy.") : qsTr("Create a browser profile or import existing accounts."); icon: "user"
-                    PrimaryButton { objectName: "emptyCreate"; visible: !search.text && profilesBridge.canManage; text: qsTr("Create a profile"); icon: "plus"; enabled: !profilesBridge.busy; onClicked: profilesBridge.createProfile(["camoufox", "cloakbrowser", "native"][newProfileEngine.currentIndex]) }
+                    PrimaryButton { objectName: "emptyCreate"; visible: !search.text && profilesBridge.canManage; text: qsTr("Create a profile"); icon: "plus"; enabled: !profilesBridge.busy; onClicked: profilesBridge.createProfile(root.engines[newProfileEngine.currentIndex]) }
                 }
                 BusyIndicator { anchors.centerIn: parent; running: profilesBridge.loading && profileList.count === 0; visible: running }
                 model: profilesBridge.model
@@ -422,12 +423,12 @@ Item {
         readonly property int pasted: batchProxies.text.split("\n").filter(function(line) { return line.trim() !== "" }).length
         readonly property int total: source === 1 ? pasted : parseInt(batchCount.text) || 0
         property string like: ""
-        function openNew() { error = ""; like = ""; open() }
+        function openNew() { error = ""; like = ""; batchEngine.currentIndex = Math.max(0, root.engines.indexOf(browserSettingsBridge.engine)); open() }
         function openLike(name) {
             var form = profilesBridge.copyForm(name)
             error = ""; like = name; source = 0
             batchName.text = form.name; batchTag.text = form.tag; batchCount.text = "1"
-            batchEngine.currentIndex = Math.max(0, ["camoufox", "cloakbrowser", "native"].indexOf(form.engine))
+            batchEngine.currentIndex = Math.max(0, root.engines.indexOf(form.engine))
             open()
         }
         Connections {
@@ -453,7 +454,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
                     Text { text: qsTr("Browser"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                    PlainComboBox { id: batchEngine; enabled: batchDialog.like === ""; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Camoufox", "CloakBrowser", "Glint"]; notes: root.engineNotes; Accessible.name: qsTr("Browser") }
+                    PlainComboBox { id: batchEngine; enabled: batchDialog.like === ""; Layout.fillWidth: true; Layout.preferredHeight: 40; model: ["Glint", "Camoufox", "CloakBrowser"]; notes: root.engineNotes; Accessible.name: qsTr("Browser") }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 7
@@ -491,7 +492,7 @@ Item {
                     icon: "plus"
                     enabled: importButtonState.allowed
                     onClicked: profilesBridge.createProfiles(JSON.stringify({
-                        like: batchDialog.like, name: batchName.text, tag: batchTag.text, count: batchCount.text, engine: ["camoufox", "cloakbrowser", "native"][batchEngine.currentIndex],
+                        like: batchDialog.like, name: batchName.text, tag: batchTag.text, count: batchCount.text, engine: root.engines[batchEngine.currentIndex],
                         source: batchDialog.sources[batchDialog.source], proxies: batchProxies.text, pool: batchPool.currentText === "All pools" ? "" : batchPool.currentText
                     }))
                 }

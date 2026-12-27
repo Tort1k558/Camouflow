@@ -55,8 +55,8 @@ Choose a browser for every profile. It downloads by itself at the first start:
 
 | Browser | Inside | Good to know |
 | --- | --- | --- |
-| **Glint** | Chromium 159 | Our own build and the newest of the three. Checked so far on one computer, with AMD graphics. Not for a rented server without a video card: sites see that |
-| [Camoufox](https://github.com/daijro/camoucat) | Firefox 152 | The default for new profiles |
+| **Glint** | Chromium 159 | Our own build, the newest of the three and the default for new profiles. Checked so far on one computer, with AMD graphics. Not for a rented server without a video card: sites see that |
+| [Camoufox](https://github.com/daijro/camoucat) | Firefox 152 | The default on a server without a video card |
 | [CloakBrowser](https://github.com/CloakHQ/CloakBrowser) | Chromium 146 | The best choice for a server without a video card |
 
 <table>

@@ -168,7 +168,7 @@ try:
     ui.state.setPage('Profiles')
     pump()
     combo = find(root, 'objectName', 'newProfileEngine')
-    assert combo.property('currentIndex') == 2
+    assert combo.property('currentIndex') == 0
     if REFRESH_DELAY_MS:
         apply_accounts = ui.profiles._refresh_task._apply
         ui.profiles._refresh_task._apply = lambda value: QTimer.singleShot(REFRESH_DELAY_MS, lambda: apply_accounts(value))
@@ -286,7 +286,7 @@ try:
     assert ui.browser_settings.engine == 'native'
     scroll = find(page, 'objectName', 'browserSettingsScroll')
     permissions = None
-    for _ in range(35):
+    for _ in range(40):
         press(Qt.Key.Key_Tab)
         item = window.activeFocusItem()
         if item.property('placeholderText') == 'One supported permission per line':
@@ -325,7 +325,7 @@ try:
     page.setProperty('tab', 'Runtime')
     pump()
     glint.forceActiveFocus()
-    for _ in range(3): press(Qt.Key.Key_Tab)
+    for _ in range(5): press(Qt.Key.Key_Tab)  # two more browsers stand after Glint
     assert window.activeFocusItem().property('text') == 'Engine health'
     press(Qt.Key.Key_Space)
     assert page.property('tab') == 'Maintenance'

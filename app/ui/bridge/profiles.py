@@ -708,6 +708,7 @@ class ProfilesBridge(QObject):
         added = 0
         errors = 0
         failed_lines = []
+        engine = db_get_browser_engine()
         team_proxies = None  # read once and marked here: the list was asked for again for every profile
         taken = len(client.profiles()) if client else 0
         for line_number, line in enumerate(raw_lines, start=1):
@@ -723,11 +724,13 @@ class ProfilesBridge(QObject):
                 }
                 for key, value in parsed.items():
                     account[str(key)] = str(value)
+                if not account.get("browser_engine"):
+                    account.setdefault("_browser_engine", engine)
                 if client:
                     payload = {
                         "name": name,
                         "group_name": default_stage or "Default",
-                        "browser_engine": "camoufox",
+                        "browser_engine": engine,
                         "settings": {"variables": dict(parsed)},
                     }
                     if proxy_pool and team_proxies is None:

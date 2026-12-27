@@ -36,7 +36,7 @@ def bridge(monkeypatch):
 def test_empty_workspace_gets_a_profile_and_the_demo_ready_to_queue(bridge):
     bridge.run()
     assert [account["name"] for account in bridge.stored["accounts"]] == ["Demo profile"]
-    assert bridge.stored["accounts"][0]["browser_engine"] == "camoufox"
+    assert bridge.stored["accounts"][0]["browser_engine"] in ("native", "camoufox")  # the second without a video card
     scenario = bridge.stored["scenarios"][DEMO_SCENARIO_NAME]
     assert bridge.calls["selected"] == [scenario] and bridge.calls["prepare"] == ["Demo profile"]
     assert "press Run now" in bridge.calls["notify"][-1]

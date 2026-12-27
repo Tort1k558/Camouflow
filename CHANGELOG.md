@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.37 - 2026-12-27
+
+New profiles open in Glint, our own browser. The profiles you have stay as they are.
+
+- **New profiles open in Glint.** It is our own browser with the current Chromium inside, and it stands first in every list. Profiles you already have keep their
+  browser and fingerprint. A browser you have chosen on the Browser engines page stays chosen, and on a server without a video card new profiles still use Camoufox.
+- The local API and agents also create profiles in Glint when no browser is named.
+- Glint learns the scale of the screen from the screen itself: after a change of the scale Windows tells programs the old one until the next sign-in.
+
 ## 0.10.36 - 2026-12-27
 
 Moving from AdsPower also takes the Excel export, groups and remarks.

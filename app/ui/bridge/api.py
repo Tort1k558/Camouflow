@@ -20,7 +20,7 @@ from app.core.proxy_utils import proxy_display_address
 from app.services import profile_bulk
 from app.services.profile_trash import make_room
 from app.services.proxy_policy import account_proxy
-from app.storage.db import db_add_account, db_get_accounts, db_get_setting, db_set_settings, db_update_account
+from app.storage.db import db_add_account, db_get_accounts, db_get_browser_engine, db_get_setting, db_set_settings, db_update_account
 from app.version import APP_VERSION
 
 LOGGER = logging.getLogger(__name__)
@@ -206,7 +206,7 @@ class ApiBridge(QObject):
 
     def _create_profile(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
         self._local()
-        name, engine = _text(arguments, "name"), str(arguments.get("browser") or "camoufox")
+        name, engine = _text(arguments, "name"), str(arguments.get("browser") or db_get_browser_engine())
         if engine not in ENGINE_NAMES:
             raise ApiError(400, '"browser" must be one of: ' + ", ".join(ENGINE_NAMES))
         account = {"name": name, "stage": str(arguments.get("tag") or ""), "_browser_engine": engine}

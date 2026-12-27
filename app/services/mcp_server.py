@@ -65,7 +65,7 @@ TOOLS = [
     _tool("run_scenario", "Run a saved scenario on one or more profiles and return run ids. Close those profiles first.",
           {"scenario": {"type": "string"}, "profiles": {"type": "array", "items": {"type": "string"}, "minItems": 1}}),
     _tool("create_profile", "Create a browser profile. The proxy is host:port:user:password or an address such as socks5://user:password@host:port.", {"name": {"type": "string"}},
-          {"browser": {"type": "string", "enum": ["camoufox", "cloakbrowser", "native"], "description": "native is Glint"}, "tag": {"type": "string"}, "proxy": {"type": "string"}}),
+          {"browser": {"type": "string", "enum": ["camoufox", "cloakbrowser", "native"], "description": "native is Glint, the usual choice"}, "tag": {"type": "string"}, "proxy": {"type": "string"}}),
     _tool("change_profile", "Change the tag, the note or the proxy of a profile. An empty tag or note clears it. For a proxy give either the proxy itself or "
           "the name of a proxy group to take a free working one from; the profile must be closed.", PROFILE,
           {"tag": {"type": "string"}, "note": {"type": "string"}, "proxy": {"type": "string"}, "proxy_group": {"type": "string"}}),

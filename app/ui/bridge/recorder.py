@@ -142,7 +142,7 @@ class RecorderBridge(QObject):
         account = self.operations.profiles._cached_account(profile)
         if not account:
             return "Choose a loaded profile"
-        engine = account.get("_browser_engine") or account.get("browser_engine") or db.db_get_browser_engine()
+        engine = account.get("_browser_engine") or account.get("browser_engine") or db.DEFAULT_BROWSER_ENGINE
         if engine not in RECORDERS:
             return NOT_RECORDED
         if not self.operations.profiles.actionState(profile).get("startAllowed"):
@@ -166,7 +166,7 @@ class RecorderBridge(QObject):
                        next((a for a in db.db_get_accounts() if a["name"] == profile.strip()), None))
             if account is None:
                 raise ValueError("Select an existing profile; wait for the profile list to load")
-            engine = str(account.get("_browser_engine") or account.get("browser_engine") or db.db_get_browser_engine())
+            engine = str(account.get("_browser_engine") or account.get("browser_engine") or db.DEFAULT_BROWSER_ENGINE)
             if engine not in RECORDERS:
                 raise ValueError(NOT_RECORDED)
             account["browser_engine"] = engine
@@ -254,7 +254,7 @@ class RecorderBridge(QObject):
         self._task = asyncio.current_task()
         if self._stop.is_set():
             return
-        engine = str(account.get("_browser_engine") or account.get("browser_engine") or db.db_get_browser_engine())
+        engine = str(account.get("_browser_engine") or account.get("browser_engine") or db.DEFAULT_BROWSER_ENGINE)
         settings = account.get(f"{engine}_settings") or {}
         if isinstance(settings, str):
             settings = json.loads(settings)

@@ -715,8 +715,13 @@ def db_set_camoufox_defaults(settings: Dict[str, Any]) -> None:
 
 
 def db_get_browser_engine() -> str:
+    """For new profiles: what the person has chosen, otherwise Glint. An old profile without a saved browser is always Camoufox."""
     raw = (db_get_setting("browser_engine") or "").strip().lower()
-    return raw if raw in BROWSER_ENGINES else DEFAULT_BROWSER_ENGINE
+    if raw in BROWSER_ENGINES:
+        return raw
+    from app.core.video_card import has_video_card
+
+    return "native" if has_video_card() else DEFAULT_BROWSER_ENGINE
 
 
 def db_set_browser_engine(engine: str) -> None:

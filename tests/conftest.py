@@ -921,9 +921,10 @@ def qml_before_delivery_diagnostics_sha256(tmp_path):
     target = tmp_path / relative
     target.parent.mkdir(parents=True)
     target.write_text((root / relative).read_text(encoding='utf-8-sig'), encoding='utf-8', newline='\n')
-    subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', '--reverse', '--whitespace=error',
-                    str(root / 'native/drafts/environment/qml-profile-delivery-diagnostics.patch')],
-                   cwd=tmp_path, check=True, capture_output=True)
+    for name in ('qml-glint-first-order', 'qml-profile-delivery-diagnostics'):  # the newest change first
+        subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', '--reverse', '--whitespace=error',
+                        str(root / f'native/drafts/environment/{name}.patch')],
+                       cwd=tmp_path, check=True, capture_output=True)
     return hashlib.sha256(target.read_bytes()).hexdigest()
 
 

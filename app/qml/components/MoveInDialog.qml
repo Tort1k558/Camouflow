@@ -7,8 +7,8 @@ import theme 1.0
 WorkspaceDialog {
     id: root
     objectName: "moveInDialog"
-    readonly property var engines: ["camoufox", "cloakbrowser", "native"]
-    function openNew() { proxies.text = ""; moveBridge.clear(); open() }
+    readonly property var engines: ["native", "camoufox", "cloakbrowser"]
+    function openNew() { proxies.text = ""; moveBridge.clear(); engine.currentIndex = Math.max(0, engines.indexOf(browserSettingsBridge.engine)); open() }
     modal: true
     width: Math.min(720, Overlay.overlay.width - 80)
     height: Math.min(660, Overlay.overlay.height - 40)
@@ -79,7 +79,7 @@ WorkspaceDialog {
         Text { visible: appState.cloudEnabled; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.warning; font.pixelSize: 12; text: qsTr("The profiles will appear in your team. Colleagues get a sign-in after you have opened and closed the profile once, if shared sign-ins are turned on (Account page).") }
         RowLayout {
             Layout.fillWidth: true; spacing: 8
-            PlainComboBox { id: engine; objectName: "moveEngine"; Layout.preferredWidth: 170; Layout.preferredHeight: 38; model: ["Camoufox", "CloakBrowser", "Glint"]; plain: true; Accessible.name: qsTr("Browser") }
+            PlainComboBox { id: engine; objectName: "moveEngine"; Layout.preferredWidth: 170; Layout.preferredHeight: 38; model: ["Glint", "Camoufox", "CloakBrowser"]; plain: true; Accessible.name: qsTr("Browser") }
             Item { Layout.fillWidth: true }
             PrimaryButton { text: qsTr("Cancel"); secondary: true; onClicked: root.close() }
             PrimaryButton { objectName: "moveStart"; text: moveBridge.ready > 0 ? qsTr("Move ") + moveBridge.ready : qsTr("Move"); enabled: moveBridge.ready > 0 && !moveBridge.reading && !profilesBridge.busy; onClicked: moveBridge.start(root.engines[engine.currentIndex], proxies.text) }

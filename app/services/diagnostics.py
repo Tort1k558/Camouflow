@@ -114,7 +114,7 @@ def build_report() -> dict[str, Any]:
     engines: dict[str, int] = {}
     with_proxy = 0
     for account in accounts:
-        engine = str(account.get("browser_engine") or db.DEFAULT_BROWSER_ENGINE)
+        engine = str(account.get("_browser_engine") or account.get("browser_engine") or db.DEFAULT_BROWSER_ENGINE)
         engines[engine] = engines.get(engine, 0) + 1
         with_proxy += bool(account.get("proxy_host") or account.get("proxy_pool"))
     ai_key = ""
