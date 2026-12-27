@@ -148,6 +148,26 @@ class OperationsBridge(QObject):
         self._tick_repeats()
         return True
 
+    def change_repeat(self, repeat_id, names, inputs, minutes):
+        row = next((row for row in self.repeating.rows if row["id"] == repeat_id and row["workspace"] == self._workspace()), None)
+        try:
+            if row is None:
+                raise ValueError("Unknown repeating task")
+            if not self.scenarios._ensure_allowed("operator"):
+                return False
+            self._repeat_specs({**row, "profiles": names, "inputs": inputs})
+            self.repeating.change(repeat_id, names, inputs, int(minutes))
+        except Exception as problem:
+            self._notify(str(problem))
+            return False
+        for job in self.queue.snapshot():
+            if job.get("repeat_id") == repeat_id and job["status"] == "queued":
+                self.queue.cancel(job["id"], workspace=self._workspace())
+        self._notify("Saved. The task runs now and goes on repeating")
+        self._tick_repeats()
+        self.changed.emit()
+        return True
+
     def _repeat_specs(self, row):
         from app.services.python_script import script_bundle
         from app.services.task_inputs import validate_inputs

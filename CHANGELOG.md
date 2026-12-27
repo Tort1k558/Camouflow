@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.31 - 2026-12-27
+
+A repeating task can be changed without starting it anew.
+
+- **A repeating task can be changed.** A shop has a new page and the price is not found any more: press Change, show the price again and save. The other
+  fields are filled already, and the table goes on.
+- Descriptions in the scenario market say what you get and which button to press. They named a button that is not there any more.
+- The name of a category in the market fits into its button.
+
 ## 0.10.30 - 2026-12-27
 
 A changed price or a lost sign-in comes to your phone, and results open in Excel as a real workbook.

@@ -40,7 +40,7 @@ Item {
                 clip: true
                 model: scenariosBridge.marketCategoriesModel
                 delegate: PrimaryButton {
-                    width: Math.max(74, model.name.length * 9 + 28)
+                    width: Math.max(74, implicitWidth)
                     text: language.shown(model.name, language.current)
                     secondary: !model.selected
                     onClicked: scenariosBridge.setMarketCategory(model.name)
@@ -90,7 +90,7 @@ Item {
                                 spacing: 8
                                 Text { textFormat: Text.PlainText; text: language.shown(model.category, language.current); color: Theme.primaryLight; font.pixelSize: 11; font.weight: Font.DemiBold }
                                 Text { textFormat: Text.PlainText; text: language.counted(model.steps, "step", language.current); color: Theme.dim; font.pixelSize: 11 }
-                                Text { textFormat: Text.PlainText; text: language.counted(model.downloads, "download", language.current); color: Theme.dim; font.pixelSize: 11 }
+                                Text { visible: model.downloads > 0; textFormat: Text.PlainText; text: language.counted(model.downloads, "download", language.current); color: Theme.dim; font.pixelSize: 11 }
                             }
                             Text { textFormat: Text.PlainText; text: model.tags; visible: model.tags !== ""; color: Theme.dim; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width }
                         }

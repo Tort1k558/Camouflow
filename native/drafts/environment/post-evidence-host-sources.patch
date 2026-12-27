@@ -3137,7 +3137,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          self._run_query = ""
          self._run_status = ""
          self._debug_windows = {}
-@@ -65,14 +86,157 @@ class OperationsBridge(QObject):
+@@ -65,14 +86,177 @@ class OperationsBridge(QObject):
              db.SETTINGS_DIR / "run-queue.json",
              self._run_job,
              lambda: self.uiCall.emit(self.refresh),
@@ -3202,6 +3202,26 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 +            return False
 +        self._notify("The task repeats while CamouFlow is open. Stop it on the Runs page")
 +        self._tick_repeats()
++        return True
++
++    def change_repeat(self, repeat_id, names, inputs, minutes):
++        row = next((row for row in self.repeating.rows if row["id"] == repeat_id and row["workspace"] == self._workspace()), None)
++        try:
++            if row is None:
++                raise ValueError("Unknown repeating task")
++            if not self.scenarios._ensure_allowed("operator"):
++                return False
++            self._repeat_specs({**row, "profiles": names, "inputs": inputs})
++            self.repeating.change(repeat_id, names, inputs, int(minutes))
++        except Exception as problem:
++            self._notify(str(problem))
++            return False
++        for job in self.queue.snapshot():
++            if job.get("repeat_id") == repeat_id and job["status"] == "queued":
++                self.queue.cancel(job["id"], workspace=self._workspace())
++        self._notify("Saved. The task runs now and goes on repeating")
++        self._tick_repeats()
++        self.changed.emit()
 +        return True
 +
 +    def _repeat_specs(self, row):
@@ -3296,7 +3316,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      def _tick_queue(self):
          try:
              self.queue.tick(workspace=self._workspace())
-@@ -214,6 +378,15 @@ class OperationsBridge(QObject):
+@@ -214,6 +398,15 @@ class OperationsBridge(QObject):
              self._selection.remove(name)
          self.changed.emit()
  
@@ -3312,7 +3332,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @pyqtSlot()
      def clearSelection(self):
          self._selection = []
-@@ -230,17 +403,25 @@ class OperationsBridge(QObject):
+@@ -230,17 +423,25 @@ class OperationsBridge(QObject):
          for job in reversed(self.queue.snapshot()):
              if job.get("workspace") != workspace or not self._matches_run(job):
                  continue
@@ -3341,7 +3361,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @staticmethod
      def _time_label(value):
          return datetime.fromtimestamp(value).strftime("%Y-%m-%d %H:%M:%S") if value else "—"
-@@ -251,6 +432,7 @@ class OperationsBridge(QObject):
+@@ -251,6 +452,7 @@ class OperationsBridge(QObject):
          finished = float(row.get("finished") or 0)
          return {
              **row,
@@ -3349,7 +3369,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              "started": cls._time_label(started),
              "finished": cls._time_label(finished),
              "duration": f"{max(0, finished - started):.1f}s" if started and finished else "—",
-@@ -270,14 +452,81 @@ class OperationsBridge(QObject):
+@@ -270,14 +472,81 @@ class OperationsBridge(QObject):
              return self.profiles._accounts_cache if self.profiles._accounts_session == get_server_session() else []
          return self.profiles._server_accounts() if get_server_session().enabled else db.db_get_accounts()
  
@@ -3431,7 +3451,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      def enqueue_batch(self, profile, scenario_name, rows):
          return self._enqueue(profile, scenario_name, "", "unchanged", "", batch_rows=rows)
  
-@@ -324,7 +573,10 @@ class OperationsBridge(QObject):
+@@ -324,7 +593,10 @@ class OperationsBridge(QObject):
                       for n in selected]
              if inputs is not None:
                  for spec in specs:
@@ -3443,7 +3463,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              if batch_rows is not None:
                  batch_id = uuid.uuid4().hex
                  specs = [{**copy.deepcopy(specs[0]), "inputs": row["inputs"], "batch_id": batch_id,
-@@ -334,7 +586,7 @@ class OperationsBridge(QObject):
+@@ -334,7 +606,7 @@ class OperationsBridge(QObject):
                  self.pythonApprovalRequested.emit(preview)
                  return True
              self.queue.enqueue(specs, due)
@@ -3452,7 +3472,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              return True
          except Exception as exc:
              self._notify(str(exc))
-@@ -360,7 +612,11 @@ class OperationsBridge(QObject):
+@@ -360,7 +632,11 @@ class OperationsBridge(QObject):
                  approvals[workspace] = list(dict.fromkeys([*approvals.get(workspace, []), digest]))[-500:]
                  db.db_set_setting("python_script_approvals", json.dumps(approvals))
              self.queue.enqueue(specs, due)
@@ -3465,7 +3485,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          except Exception as exc:
              self._notify(str(exc))
  
-@@ -405,10 +661,17 @@ class OperationsBridge(QObject):
+@@ -405,10 +681,17 @@ class OperationsBridge(QObject):
          self.refresh()
  
      def isReserved(self, name):
@@ -3484,7 +3504,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  
      def reservationLabel(self, name):
          with self._reservation_lock:
-@@ -446,6 +709,7 @@ class OperationsBridge(QObject):
+@@ -446,6 +729,7 @@ class OperationsBridge(QObject):
          self._reserve([name], reason="Scenario running")
          client = ServerClient() if get_server_session().enabled else None
          locked = False
@@ -3492,7 +3512,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          heartbeat_stop = threading.Event()
          heartbeat_errors = []
          run_id = ""
-@@ -464,6 +728,8 @@ class OperationsBridge(QObject):
+@@ -464,6 +748,8 @@ class OperationsBridge(QObject):
                  proxies = client.proxies()
                  proxy = next((p for p in proxies if p["id"] == row.get("proxy_id")), {})
                  account = CloudWorkspaceSync._profile_from_remote(row, proxy.get("value", ""))
@@ -3501,7 +3521,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  account["id"] = row["id"]
                  account["_storage_scope"] = db.cloud_profile_scope(client.session.url, client.session.team_id, row["id"])
                  client.lock_profile(row["id"])
-@@ -477,6 +743,8 @@ class OperationsBridge(QObject):
+@@ -477,6 +763,8 @@ class OperationsBridge(QObject):
                              cancel.set()
                              return
                  threading.Thread(target=renew, daemon=True, name="queue-lock-heartbeat").start()
@@ -3510,7 +3530,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              else:
                  account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
                  if account is None:
-@@ -530,6 +798,8 @@ class OperationsBridge(QObject):
+@@ -530,6 +818,8 @@ class OperationsBridge(QObject):
                  engine = account.get("_browser_engine") or account.get("browser_engine") or "camoufox"
                  account["_browser_engine"] = engine
                  account["_browser_settings"] = account.get(db.browser_settings_key(engine), {})
@@ -3519,7 +3539,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  runner = ScenarioExecutor(account, account_proxy(account), scenario, keep_browser_open=False, cancel_event=cancel, debug_session=debug_session)
                  from app.services.task_inputs import configure_task_run
                  configure_task_run(runner, job, db.OUTPUTS_DIR)
-@@ -583,6 +853,8 @@ class OperationsBridge(QObject):
+@@ -583,6 +873,8 @@ class OperationsBridge(QObject):
          finally:
              heartbeat_stop.set()
              if client and locked and not cleanup_failed:
@@ -3528,7 +3548,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  try:
                      client.unlock_profile(job["profile_id"])
                  except Exception as exc:
-@@ -592,16 +864,31 @@ class OperationsBridge(QObject):
+@@ -592,16 +884,31 @@ class OperationsBridge(QObject):
  
      @pyqtSlot(str)
      def selectJob(self, job_id):
@@ -3562,7 +3582,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  
      def _read_selector_repair(self, job):
          if not job or job.get("status") != "failed":
-@@ -760,7 +1047,7 @@ class OperationsBridge(QObject):
+@@ -760,7 +1067,7 @@ class OperationsBridge(QObject):
              self._notify("Switch to the original workspace before retrying")
              return
          try:
@@ -3571,7 +3591,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          except Exception as exc:
              self._notify(str(exc))
  
-@@ -774,6 +1061,70 @@ class OperationsBridge(QObject):
+@@ -774,6 +1081,70 @@ class OperationsBridge(QObject):
          if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
              self._notify("Could not open artifact directory")
  
@@ -6257,13 +6277,43 @@ diff --git a/app/ui/bridge/tasks.py b/app/ui/bridge/tasks.py
  from app.services.server_client import ServerClientError, get_server_session, normalize_server_url
  from app.storage import db
  from app.ui.bridge.models import DictListModel
-@@ -82,7 +82,12 @@ class TasksBridge(QObject):
+@@ -44,6 +44,7 @@ class TasksBridge(QObject):
+         self._search_query = ""
+         self._task_rows = []
+         self._csv_rows, self._csv_name, self._batch_runs = [], "", []
++        self._editing = {}  # the repeating task that is being changed
+         self._workspace = operations._workspace()
+         scenarios.modelChanged.connect(self.refresh)
+         operations.changed.connect(self.refresh)
+@@ -82,7 +83,34 @@ class TasksBridge(QObject):
  
      @pyqtProperty("QVariantList", notify=changed)
      def inputFields(self):
 -        return copy.deepcopy(self._fields)
 +        elements = element_inputs(self._steps)
-+        return [{**field, "element": field["name"] in elements} for field in self._fields]
++        known = getattr(self, "_editing", {}).get("inputs", {})
++        return [{**field, "element": field["name"] in elements, **({"value": str(known[field["name"]])} if field["name"] in known else {})} for field in self._fields]
++
++    @pyqtProperty("QVariantMap", notify=changed)
++    def editing(self):
++        return {key: self._editing[key] for key in ("id", "profiles", "minutes")} if self._editing else {}
++
++    @pyqtSlot(str, result=bool)
++    def editRepeat(self, repeat_id):  # noqa: N802
++        row = next((row for row in self.operations.repeating.rows if row["id"] == repeat_id and row["workspace"] == self._workspace), None)
++        if row is None:
++            return False
++        self.select(row["scenario"])
++        if self._selected != row["scenario"]:
++            return False
++        self._editing = copy.deepcopy(row)
++        self.changed.emit()
++        return True
++
++    @pyqtSlot()
++    def stopEditing(self):  # noqa: N802
++        self._editing = {}
++        self.changed.emit()
 +
 +    @pyqtSlot("QVariantMap", result=str)
 +    def firstAddress(self, inputs):
@@ -6271,7 +6321,7 @@ diff --git a/app/ui/bridge/tasks.py b/app/ui/bridge/tasks.py
  
      @pyqtProperty(str, notify=changed)
      def problem(self):
-@@ -111,7 +116,7 @@ class TasksBridge(QObject):
+@@ -111,7 +139,7 @@ class TasksBridge(QObject):
      def review(self):
          warnings = self._steps[0].get("_recording_warnings", []) if self._steps else []
          notes = [str(warning) for warning in warnings] if isinstance(warnings, list) else ["Invalid recording warnings"]
@@ -6280,7 +6330,23 @@ diff --git a/app/ui/bridge/tasks.py b/app/ui/bridge/tasks.py
          return "\n".join(notes)
  
      @pyqtSlot()
-@@ -174,6 +179,14 @@ class TasksBridge(QObject):
+@@ -120,6 +148,7 @@ class TasksBridge(QObject):
+         if workspace != self._workspace:
+             self._workspace = workspace
+             self._selected, self._steps, self._fields, self._problem = "", [], [], ""
++            self._editing = {}
+             self._csv_rows, self._csv_name = [], ""
+         jobs = {job["id"]: job for job in self.operations.history.list(workspace, limit=500)}
+         jobs.update({job["id"]: job for job in self.operations.queue.snapshot() if job.get("workspace") == workspace})
+@@ -160,6 +189,7 @@ class TasksBridge(QObject):
+             self.state.notify("Task no longer exists; refresh the task list")
+             return
+         self._selected, self._steps = scenario.name, copy.deepcopy(scenario.steps)
++        self._editing = {}
+         self._csv_rows, self._csv_name = [], ""
+         try:
+             self._fields = input_fields(self._steps)
+@@ -174,6 +204,22 @@ class TasksBridge(QObject):
              return False
          return self.operations.enqueueTask(profile, self._selected, inputs)
  
@@ -6290,7 +6356,15 @@ diff --git a/app/ui/bridge/tasks.py b/app/ui/bridge/tasks.py
 +
 +    @pyqtSlot("QVariantList", "QVariantMap", int, result=bool)
 +    def repeatOn(self, names, inputs, minutes):  # noqa: N802
-+        return self._ready() and self.operations.add_repeat([str(name) for name in names], self._selected, inputs, minutes)
++        if not self._ready():
++            return False
++        names = [str(name) for name in names]
++        if not self._editing:
++            return self.operations.add_repeat(names, self._selected, inputs, minutes)
++        saved = self.operations.change_repeat(self._editing["id"], names, inputs, minutes)
++        if saved:
++            self.stopEditing()
++        return saved
 +
      def _ready(self):
          if self._problem or not self._selected or self._workspace != self.operations._workspace():
@@ -6933,4 +7007,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.30"
++APP_VERSION = "0.10.31"

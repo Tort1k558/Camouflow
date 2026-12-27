@@ -133,3 +133,23 @@ def test_a_failed_run_is_told_until_the_next_one_starts(desk):
     assert desk.repeating.rows[0]["failed_in"] == "A"  # nothing has run since
     desk.repeating.done(row, time.time(), True)
     assert desk.repeating.rows[0]["failed_in"] == ""
+
+
+def test_a_repeat_is_changed_in_place(desk, tmp_path):
+    OperationsBridge.add_repeat(desk, ["A"], "S", {"page": "old"}, 60)
+    row = desk.repeating.rows[0]["id"]
+    desk.repeating.failed(row, "A", "gone")
+    assert OperationsBridge.change_repeat(desk, row, ["A", "B"], {"page": "new"}, 180) is True
+    saved = repeats.Repeats(tmp_path / "repeats.json").rows
+    assert len(saved) == 1 and saved[0]["id"] == row and saved[0]["profiles"] == ["A", "B"] and saved[0]["inputs"] == {"page": "new"} and saved[0]["minutes"] == 180
+    assert not saved[0]["failed_in"] and not saved[0]["failing"]
+    active = [(job["profile"], job["inputs"]["page"]) for job in desk.queue.jobs if job["status"] == "queued"]
+    assert active == [("A", "new"), ("B", "new")]  # what waited with the old address is gone
+
+
+@pytest.mark.parametrize("names, inputs, minutes", [(["gone"], {"page": "x"}, 60), (["A"], {"page": ""}, 60), (["A"], {"page": "x"}, 7)])
+def test_a_wrong_change_leaves_the_repeat_as_it_was(desk, names, inputs, minutes):
+    OperationsBridge.add_repeat(desk, ["A"], "S", {"page": "old"}, 60)
+    before = dict(desk.repeating.rows[0])
+    assert OperationsBridge.change_repeat(desk, before["id"], names, inputs, minutes) is False
+    assert desk.repeating.rows == [before] and OperationsBridge.change_repeat(desk, "b" * 32, ["A"], {"page": "x"}, 60) is False

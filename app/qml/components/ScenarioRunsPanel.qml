@@ -204,6 +204,7 @@ Flickable {
                         Text { objectName: "repeatFailed"; Layout.fillWidth: true; visible: repeatRow.modelData.failedIn !== ""; text: qsTr("The last run did not work in ") + repeatRow.modelData.failedIn + (repeatRow.modelData.failedWhy ? ": " + language.shown(repeatRow.modelData.failedWhy, language.current) : ""); textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12; elide: Text.ElideRight }
                     }
                     PrimaryButton { objectName: "openRepeat"; Layout.preferredHeight: 36; visible: repeatRow.modelData.table; icon: "folder"; text: qsTr("Open the table"); onClicked: operationsBridge.openRepeat(repeatRow.modelData.id) }
+                    PrimaryButton { objectName: "editRepeat"; Layout.preferredHeight: 36; secondary: true; text: qsTr("Change"); onClicked: if (tasksBridge.editRepeat(repeatRow.modelData.id)) appState.setPage("Tasks") }
                     PrimaryButton { objectName: "stopRepeat"; Layout.preferredHeight: 36; secondary: true; text: qsTr("Stop repeating"); onClicked: operationsBridge.stopRepeat(repeatRow.modelData.id) }
                 }
             }

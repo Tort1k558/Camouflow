@@ -31,18 +31,32 @@ Item {
         fields.clear()
         for (var field of tasksBridge.inputFields) fields.append(field)
     }
+    property string editingId: ""
+    // The fields come from the bridge; here are the profiles and how often.
+    function applyEditing() {
+        var row = tasksBridge.editing, id = row.id || ""
+        if (id === editingId) return
+        editingId = id
+        operationsBridge.clearSelection()
+        if (id === "") { many = false; repeatEvery.currentIndex = 0; return }
+        many = row.profiles.length > 1
+        if (many) operationsBridge.selectProfiles(row.profiles, true)
+        else profile.currentIndex = profile.find(row.profiles[0])
+        repeatEvery.currentIndex = Math.max(0, repeatEvery.minutes.indexOf(row.minutes))
+    }
     Component.onCompleted: {
         if (tasksBridge.selectedName === "" && scenariosBridge.selectedName !== "") tasksBridge.select(scenariosBridge.selectedName)
         syncInputs()
+        applyEditing()
     }
-    Connections { target: tasksBridge; function onChanged() { root.syncInputs() } }
+    Connections { target: tasksBridge; function onChanged() { root.syncInputs(); root.applyEditing() } }
     ListModel { id: fields }
     ConfirmDialog { id: confirmation; objectName: "taskRunConfirmation"; width: Math.min(540, root.width - 48) }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 28; spacing: 20
         ColumnLayout {
             Layout.fillWidth: true
-            PageHeader { Layout.fillWidth: true; title: qsTr("Your tasks"); subtitle: qsTr("Choose a saved task, fill its inputs and queue it. No editor or AI request needed.") }
+            PageHeader { Layout.fillWidth: true; title: qsTr("Your tasks"); subtitle: qsTr("Choose a saved task, fill in its fields and run it, on one profile or on all of them.") }
             RowLayout {
                 Layout.fillWidth: true
                 PrimaryButton { text: qsTr("Record a task"); icon: "plus"; onClicked: appState.setPage("ScenarioRecord") }
@@ -140,6 +154,13 @@ Item {
                             }
                             NoProfilesHint { Layout.fillWidth: true; count: profile.count }
                         }
+                        RowLayout {
+                            objectName: "editingRepeat"
+                            visible: root.editingId !== ""
+                            Layout.fillWidth: true; spacing: 10
+                            Text { Layout.fillWidth: true; text: qsTr("You are changing a repeating task. Its table goes on."); color: Theme.success; font.pixelSize: 13; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+                            PrimaryButton { objectName: "stopEditing"; Layout.preferredHeight: 28; secondary: true; text: qsTr("Do not change"); onClicked: { tasksBridge.stopEditing(); appState.setPage("ScenarioRuns") } }
+                        }
                         Repeater {
                             model: fields
                             ColumnLayout {
@@ -193,10 +214,14 @@ Item {
                             }
                             PrimaryButton {
                                 objectName: "runSavedTask"
-                                text: repeatEvery.currentIndex > 0 ? qsTr("Run and repeat") : root.targets.length > 1 ? qsTr("Run on ") + language.counted(root.targets.length, "profile", language.current) : qsTr("Run now"); icon: "play"
+                                text: repeatEvery.currentIndex > 0 ? (root.editingId !== "" ? qsTr("Save and run") : qsTr("Run and repeat")) : root.targets.length > 1 ? qsTr("Run on ") + language.counted(root.targets.length, "profile", language.current) : qsTr("Run now"); icon: "play"
                                 enabled: scenariosBridge.canRun && root.targets.length > 0 && tasksBridge.problem === ""
                                 onClicked: {
                                     var inputs = root.inputs(), names = root.targets, minutes = repeatEvery.minutes[repeatEvery.currentIndex]
+                                    if (minutes > 0 && root.editingId !== "") {  // agreed to when it was started
+                                        if (tasksBridge.repeatOn(names, inputs, minutes)) appState.setPage("ScenarioRuns")
+                                        return
+                                    }
                                     if (minutes > 0) {
                                         confirmation.ask(qsTr("Run this task again and again until you stop it? What it changes on sites, it changes every time. It works while CamouFlow is open."), function() {
                                             if (!tasksBridge.repeatOn(names, inputs, minutes)) return

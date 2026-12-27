@@ -44,6 +44,7 @@ class TasksBridge(QObject):
         self._search_query = ""
         self._task_rows = []
         self._csv_rows, self._csv_name, self._batch_runs = [], "", []
+        self._editing = {}  # the repeating task that is being changed
         self._workspace = operations._workspace()
         scenarios.modelChanged.connect(self.refresh)
         operations.changed.connect(self.refresh)
@@ -83,7 +84,29 @@ class TasksBridge(QObject):
     @pyqtProperty("QVariantList", notify=changed)
     def inputFields(self):
         elements = element_inputs(self._steps)
-        return [{**field, "element": field["name"] in elements} for field in self._fields]
+        known = getattr(self, "_editing", {}).get("inputs", {})
+        return [{**field, "element": field["name"] in elements, **({"value": str(known[field["name"]])} if field["name"] in known else {})} for field in self._fields]
+
+    @pyqtProperty("QVariantMap", notify=changed)
+    def editing(self):
+        return {key: self._editing[key] for key in ("id", "profiles", "minutes")} if self._editing else {}
+
+    @pyqtSlot(str, result=bool)
+    def editRepeat(self, repeat_id):  # noqa: N802
+        row = next((row for row in self.operations.repeating.rows if row["id"] == repeat_id and row["workspace"] == self._workspace), None)
+        if row is None:
+            return False
+        self.select(row["scenario"])
+        if self._selected != row["scenario"]:
+            return False
+        self._editing = copy.deepcopy(row)
+        self.changed.emit()
+        return True
+
+    @pyqtSlot()
+    def stopEditing(self):  # noqa: N802
+        self._editing = {}
+        self.changed.emit()
 
     @pyqtSlot("QVariantMap", result=str)
     def firstAddress(self, inputs):
@@ -125,6 +148,7 @@ class TasksBridge(QObject):
         if workspace != self._workspace:
             self._workspace = workspace
             self._selected, self._steps, self._fields, self._problem = "", [], [], ""
+            self._editing = {}
             self._csv_rows, self._csv_name = [], ""
         jobs = {job["id"]: job for job in self.operations.history.list(workspace, limit=500)}
         jobs.update({job["id"]: job for job in self.operations.queue.snapshot() if job.get("workspace") == workspace})
@@ -165,6 +189,7 @@ class TasksBridge(QObject):
             self.state.notify("Task no longer exists; refresh the task list")
             return
         self._selected, self._steps = scenario.name, copy.deepcopy(scenario.steps)
+        self._editing = {}
         self._csv_rows, self._csv_name = [], ""
         try:
             self._fields = input_fields(self._steps)
@@ -185,7 +210,15 @@ class TasksBridge(QObject):
 
     @pyqtSlot("QVariantList", "QVariantMap", int, result=bool)
     def repeatOn(self, names, inputs, minutes):  # noqa: N802
-        return self._ready() and self.operations.add_repeat([str(name) for name in names], self._selected, inputs, minutes)
+        if not self._ready():
+            return False
+        names = [str(name) for name in names]
+        if not self._editing:
+            return self.operations.add_repeat(names, self._selected, inputs, minutes)
+        saved = self.operations.change_repeat(self._editing["id"], names, inputs, minutes)
+        if saved:
+            self.stopEditing()
+        return saved
 
     def _ready(self):
         if self._problem or not self._selected or self._workspace != self.operations._workspace():

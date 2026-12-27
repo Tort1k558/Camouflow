@@ -49,6 +49,15 @@ class Repeats:
         self._save([*self.rows, row])
         return row
 
+    def change(self, repeat_id: str, profiles: List[str], inputs: dict, minutes: int) -> None:
+        """The same task goes on with its table: a shop has changed its page, and the price is shown again."""
+        if minutes not in EVERY:
+            raise ValueError("Choose how often to repeat")
+        if not any(row["id"] == repeat_id for row in self.rows):
+            raise ValueError("Unknown repeating task")
+        self._save([{**row, "profiles": list(profiles), "inputs": dict(inputs), "minutes": minutes, "next": time.time(), "note": "", "failed_in": "", "failed_why": "", "failing": []}
+                    if row["id"] == repeat_id else row for row in self.rows])
+
     def remove(self, repeat_id: str) -> None:
         self._save([row for row in self.rows if row["id"] != repeat_id])
 
