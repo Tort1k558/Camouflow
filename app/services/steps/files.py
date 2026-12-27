@@ -1,4 +1,5 @@
 import asyncio
+import time
 from typing import Any, Dict
 
 from .base import StepResult
@@ -26,6 +27,7 @@ class FileSteps:
                 await asyncio.sleep(0.1)
             if not files:
                 return StepResult.next()
+            self._file_until = time.monotonic() + FILE_SECONDS + 30
             try:
                 problem = await asyncio.wait_for(files[0].failure(), FILE_SECONDS)  # waits for the end
             except asyncio.TimeoutError:

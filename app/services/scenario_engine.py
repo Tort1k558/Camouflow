@@ -27,6 +27,7 @@ from app.services.steps.base import StepResult
 from app.services.steps.data import DataSteps
 from app.services.steps.dialogs import DialogSteps
 from app.services.steps.files import FileSteps
+from app.services.steps.guard import STUCK, Stuck, seconds_allowed, watch
 from app.services.steps.tabs import TabSteps
 from app.services.steps.two_factor import TwoFactorSteps
 from app.services.steps.flow import FlowSteps
@@ -511,15 +512,23 @@ class ScenarioExecutor(
                         idx = max(0, len(steps) - 1)
                     continue
                 step = steps[idx] or {}
-            outcome = await self._run_step(step, tags, scenario_name=label, step_index=idx)
-            if outcome.status == "stop":
-                outcome = await self._handle_step_error(
-                    step,
-                    tags,
-                    scenario_name=label,
-                    step_index=idx,
-                    reason=outcome.stop_reason,
-                )
+            canceled = lambda: bool(self._cancel_event and self._cancel_event.is_set())  # noqa: E731
+            try:
+                outcome = await watch(self._run_step(step, tags, scenario_name=label, step_index=idx), self._step_limit(step), canceled, lambda: getattr(self, "_file_until", 0.0))
+                if outcome.status == "stop":
+                    outcome = await watch(self._handle_step_error(
+                        step,
+                        tags,
+                        scenario_name=label,
+                        step_index=idx,
+                        reason=outcome.stop_reason,
+                    ), 90, canceled)
+            except Stuck as problem:  # nothing can be asked of this page any more, not even a picture
+                if canceled():
+                    return False, "Canceled by user"
+                self.logger.error("Scenario %s step %s: %s", label, idx + 1, problem)
+                target = str(step.get("next_error_step") or "")
+                outcome = StepResult.jump(target) if target in tags else StepResult.stop(STUCK)
             if outcome.status == "end":
                 self.logger.info("Scenario %s ended at step %s", label, idx + 1)
                 return True, None
@@ -534,7 +543,11 @@ class ScenarioExecutor(
             if outcome.status == "stop":
                 reason = outcome.stop_reason or "unknown reason"
                 self.logger.error("Scenario %s stopped at step %s: %s", label, idx + 1, reason)
-                await self._maybe_propose_selector_repair(steps, label, idx)
+                if reason != STUCK:
+                    try:
+                        await watch(self._maybe_propose_selector_repair(steps, label, idx), 90, canceled)
+                    except Stuck:
+                        self.logger.warning("The page did not answer while a new selector was looked for")
                 return False, reason
             next_tag = step.get("next_success_step")
             if next_tag and next_tag in tags:
@@ -544,6 +557,15 @@ class ScenarioExecutor(
                 break
             idx += 1
         return True, None
+
+    def _step_limit(self, step: Dict) -> Optional[float]:
+        text = str(step.get("value") or step.get("text") or "") if str(step.get("action") or "").lower() == "type" else ""
+        if text:
+            try:
+                text = self._apply_template(text) or text
+            except Exception:
+                pass
+        return seconds_allowed(step, text)
 
     async def _maybe_propose_selector_repair(self, steps, scenario_name, step_index):
         from app.services.ai_agent.llm import LLMClient, configured_llm_config
@@ -830,15 +852,15 @@ class ScenarioExecutor(
         page = getattr(self, "page", None)
         if page is not None:
             try:
-                await page.screenshot(path=str(artifact_dir / "page.png"), full_page=True)
+                await page.screenshot(path=str(artifact_dir / "page.png"), full_page=True, timeout=10000)  # a page that never came has no picture
             except Exception as exc:
                 self.logger.warning("Full-page screenshot failed: %s", exc)
                 try:
-                    await page.screenshot(path=str(artifact_dir / "viewport.png"), full_page=False)
+                    await page.screenshot(path=str(artifact_dir / "viewport.png"), full_page=False, timeout=10000)
                 except Exception:
                     pass
             try:
-                (artifact_dir / "page.html").write_text(await page.content(), encoding="utf-8")
+                (artifact_dir / "page.html").write_text(await asyncio.wait_for(page.content(), 10), encoding="utf-8")
             except Exception:
                 pass
         return str(artifact_dir)
@@ -885,7 +907,7 @@ class ScenarioExecutor(
             pass
         if self._trace_started:
             try:
-                await self.context.tracing.stop(path=str(self._run_artifact_dir / "trace.zip"))
+                await asyncio.wait_for(self.context.tracing.stop(path=str(self._run_artifact_dir / "trace.zip")), 60)
             except Exception as exc:
                 self.logger.warning("Could not save Playwright trace: %s", exc)
             self._trace_started = False

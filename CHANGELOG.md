@@ -6,6 +6,16 @@ build attached.
 
 ## Unreleased
 
+## 0.10.33 - 2026-12-27
+
+Repeating tasks can run for weeks: profiles stop growing, and a page that hangs does not stop them.
+
+- **Profiles of Glint and CloakBrowser stop growing.** Every start left a statistics file of 4 MB, and a task that repeats every 15 minutes made a profile
+  larger by 380 MB a day. Old files are removed when the profile is opened.
+- **A page that hangs does not stop a task for ever.** Such a page held the browser, Cancel did not help, and a repeating task never ran again. Now the run ends
+  with “The page has stopped responding” and the next one starts in time. A site
+  that does not answer at all is given up after two and a half minutes instead of seven.
+
 ## 0.10.32 - 2026-12-27
 
 A repeating task shows when it was last checked and what it found, in plain words.

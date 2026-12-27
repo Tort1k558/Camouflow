@@ -181,7 +181,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self._last_native_close_report = None
          self._lifecycle.reset_for_start()
          self._storage_state_payload = self._load_storage_state_payload()
-@@ -402,21 +492,39 @@ class BrowserInterface:
+@@ -402,21 +492,42 @@ class BrowserInterface:
  
          if self._proxy_config:
              if not self._verify_proxy_connection():
@@ -205,6 +205,9 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        if self.person_present and self.bookmarks:
 +            from .shared_bookmarks import add
 +            await asyncio.to_thread(add, self.browser_engine, Path(self.user_data_dir), Path(self.profile_root), self.bookmarks)
++        if self.browser_engine in (BROWSER_ENGINE_CLOAKBROWSER, BROWSER_ENGINE_NATIVE):
++            from .chromium_leftovers import sweep
++            await asyncio.to_thread(sweep, Path(self.user_data_dir))
          try:
              if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER:
                  await self._start_cloakbrowser()
@@ -223,7 +226,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -424,23 +532,122 @@ class BrowserInterface:
+@@ -424,23 +535,122 @@ class BrowserInterface:
              self.page = self.context.pages[0]
          else:
              self.page = await self.context.new_page()
@@ -348,7 +351,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -455,11 +662,35 @@ class BrowserInterface:
+@@ -455,11 +665,35 @@ class BrowserInterface:
              # new_context applies storage_state natively; skip the manual restore.
              self._storage_state_native = True
  
@@ -385,7 +388,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,7 +709,10 @@ class BrowserInterface:
+@@ -478,7 +712,10 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -396,7 +399,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
                  self.browser = getattr(self.context, "browser", None)
-@@ -494,15 +728,20 @@ class BrowserInterface:
+@@ -494,15 +731,20 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -419,7 +422,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +757,40 @@ class BrowserInterface:
+@@ -518,8 +760,40 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -462,7 +465,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +801,20 @@ class BrowserInterface:
+@@ -530,6 +804,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -483,7 +486,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +872,16 @@ class BrowserInterface:
+@@ -587,6 +875,19 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -496,7 +499,10 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        keeper = getattr(self, "_session_keeper", None)
 +        if keeper is not None:
 +            self._session_keeper = None
-+            await keeper.finish()
++            try:
++                await asyncio.wait_for(keeper.finish(), 15)
++            except asyncio.TimeoutError:  # the snapshot from a moment ago stays
++                self.logger.warning("The browser of %s did not tell its tabs and cookies before closing", self.profile_name)
          teardown_timeout = (self._native_runtime.CLOSE_TIMEOUT_SECONDS if self._native_runtime is not None
                              else self.TEARDOWN_TIMEOUT_SECONDS)
          telemetry_cancelled = None
@@ -1914,12 +1920,13 @@ diff --git a/app/services/run_queue.py b/app/services/run_queue.py
 diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
 --- a/app/services/scenario_engine.py
 +++ b/app/services/scenario_engine.py
-@@ -25,20 +25,27 @@ from app.storage.db import (
+@@ -25,20 +25,28 @@ from app.storage.db import (
  from app.services.scenario_debug import ScenarioDebugSession
  from app.services.steps.base import StepResult
  from app.services.steps.data import DataSteps
 +from app.services.steps.dialogs import DialogSteps
 +from app.services.steps.files import FileSteps
++from app.services.steps.guard import STUCK, Stuck, seconds_allowed, watch
 +from app.services.steps.tabs import TabSteps
 +from app.services.steps.two_factor import TwoFactorSteps
  from app.services.steps.flow import FlowSteps
@@ -1944,7 +1951,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
      LocatorSteps,
      BrowserInterface,
  ):
-@@ -93,6 +100,8 @@ class ScenarioExecutor(
+@@ -93,6 +101,8 @@ class ScenarioExecutor(
          payload = dict(account_payload or {})
          self.account_payload = payload
          for key, val in payload.items():
@@ -1953,7 +1960,69 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if key == "extra_fields" and isinstance(val, dict):
                  for ek, ev in val.items():
                      self.variables[str(ek)] = "" if ev is None else str(ev)
-@@ -653,6 +662,10 @@ class ScenarioExecutor(
+@@ -502,15 +512,23 @@ class ScenarioExecutor(
+                         idx = max(0, len(steps) - 1)
+                     continue
+                 step = steps[idx] or {}
+-            outcome = await self._run_step(step, tags, scenario_name=label, step_index=idx)
+-            if outcome.status == "stop":
+-                outcome = await self._handle_step_error(
+-                    step,
+-                    tags,
+-                    scenario_name=label,
+-                    step_index=idx,
+-                    reason=outcome.stop_reason,
+-                )
++            canceled = lambda: bool(self._cancel_event and self._cancel_event.is_set())  # noqa: E731
++            try:
++                outcome = await watch(self._run_step(step, tags, scenario_name=label, step_index=idx), self._step_limit(step), canceled, lambda: getattr(self, "_file_until", 0.0))
++                if outcome.status == "stop":
++                    outcome = await watch(self._handle_step_error(
++                        step,
++                        tags,
++                        scenario_name=label,
++                        step_index=idx,
++                        reason=outcome.stop_reason,
++                    ), 90, canceled)
++            except Stuck as problem:  # nothing can be asked of this page any more, not even a picture
++                if canceled():
++                    return False, "Canceled by user"
++                self.logger.error("Scenario %s step %s: %s", label, idx + 1, problem)
++                target = str(step.get("next_error_step") or "")
++                outcome = StepResult.jump(target) if target in tags else StepResult.stop(STUCK)
+             if outcome.status == "end":
+                 self.logger.info("Scenario %s ended at step %s", label, idx + 1)
+                 return True, None
+@@ -525,7 +543,11 @@ class ScenarioExecutor(
+             if outcome.status == "stop":
+                 reason = outcome.stop_reason or "unknown reason"
+                 self.logger.error("Scenario %s stopped at step %s: %s", label, idx + 1, reason)
+-                await self._maybe_propose_selector_repair(steps, label, idx)
++                if reason != STUCK:
++                    try:
++                        await watch(self._maybe_propose_selector_repair(steps, label, idx), 90, canceled)
++                    except Stuck:
++                        self.logger.warning("The page did not answer while a new selector was looked for")
+                 return False, reason
+             next_tag = step.get("next_success_step")
+             if next_tag and next_tag in tags:
+@@ -536,6 +558,15 @@ class ScenarioExecutor(
+             idx += 1
+         return True, None
+ 
++    def _step_limit(self, step: Dict) -> Optional[float]:
++        text = str(step.get("value") or step.get("text") or "") if str(step.get("action") or "").lower() == "type" else ""
++        if text:
++            try:
++                text = self._apply_template(text) or text
++            except Exception:
++                pass
++        return seconds_allowed(step, text)
++
+     async def _maybe_propose_selector_repair(self, steps, scenario_name, step_index):
+         from app.services.ai_agent.llm import LLMClient, configured_llm_config
+         from app.services.selector_repair import REPAIRABLE_ACTIONS, propose_selector_repair
+@@ -653,6 +684,10 @@ class ScenarioExecutor(
                  return await execute_script(self, step)
              if action == "goto":
                  return await self._action_goto(step)
@@ -1964,6 +2033,34 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if action == "wait_for_load_state":
                  return await self._action_wait_for_load_state(step)
              if action == "wait_element":
+@@ -817,15 +852,15 @@ class ScenarioExecutor(
+         page = getattr(self, "page", None)
+         if page is not None:
+             try:
+-                await page.screenshot(path=str(artifact_dir / "page.png"), full_page=True)
++                await page.screenshot(path=str(artifact_dir / "page.png"), full_page=True, timeout=10000)  # a page that never came has no picture
+             except Exception as exc:
+                 self.logger.warning("Full-page screenshot failed: %s", exc)
+                 try:
+-                    await page.screenshot(path=str(artifact_dir / "viewport.png"), full_page=False)
++                    await page.screenshot(path=str(artifact_dir / "viewport.png"), full_page=False, timeout=10000)
+                 except Exception:
+                     pass
+             try:
+-                (artifact_dir / "page.html").write_text(await page.content(), encoding="utf-8")
++                (artifact_dir / "page.html").write_text(await asyncio.wait_for(page.content(), 10), encoding="utf-8")
+             except Exception:
+                 pass
+         return str(artifact_dir)
+@@ -872,7 +907,7 @@ class ScenarioExecutor(
+             pass
+         if self._trace_started:
+             try:
+-                await self.context.tracing.stop(path=str(self._run_artifact_dir / "trace.zip"))
++                await asyncio.wait_for(self.context.tracing.stop(path=str(self._run_artifact_dir / "trace.zip")), 60)
+             except Exception as exc:
+                 self.logger.warning("Could not save Playwright trace: %s", exc)
+             self._trace_started = False
 diff --git a/app/services/server_client.py b/app/services/server_client.py
 --- a/app/services/server_client.py
 +++ b/app/services/server_client.py
@@ -7023,4 +7120,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.32"
++APP_VERSION = "0.10.33"

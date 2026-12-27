@@ -511,6 +511,9 @@ class BrowserInterface:
         if self.person_present and self.bookmarks:
             from .shared_bookmarks import add
             await asyncio.to_thread(add, self.browser_engine, Path(self.user_data_dir), Path(self.profile_root), self.bookmarks)
+        if self.browser_engine in (BROWSER_ENGINE_CLOAKBROWSER, BROWSER_ENGINE_NATIVE):
+            from .chromium_leftovers import sweep
+            await asyncio.to_thread(sweep, Path(self.user_data_dir))
         try:
             if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER:
                 await self._start_cloakbrowser()
@@ -881,7 +884,10 @@ class BrowserInterface:
         keeper = getattr(self, "_session_keeper", None)
         if keeper is not None:
             self._session_keeper = None
-            await keeper.finish()
+            try:
+                await asyncio.wait_for(keeper.finish(), 15)
+            except asyncio.TimeoutError:  # the snapshot from a moment ago stays
+                self.logger.warning("The browser of %s did not tell its tabs and cookies before closing", self.profile_name)
         teardown_timeout = (self._native_runtime.CLOSE_TIMEOUT_SECONDS if self._native_runtime is not None
                             else self.TEARDOWN_TIMEOUT_SECONDS)
         telemetry_cancelled = None
