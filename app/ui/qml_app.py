@@ -25,6 +25,7 @@ from app.version import APP_VERSION
 from app.ui.bridge.logs import LogsBridge
 from app.ui.bridge.operations import OperationsBridge
 from app.ui.news import News
+from app.ui.window_size import fit
 from app.ui.open_window import show_open_window
 from app.ui.bridge.autostart import AutostartBridge
 from app.autostart import BACKGROUND
@@ -239,6 +240,7 @@ class QmlApplication:
             if not self.engine.rootObjects():
                 LOGGER.error("Failed to load QML root: %s", qml_file)
                 return 1
+            fit(self.engine.rootObjects()[0])
             if self._in_background:
                 self.engine.rootObjects()[0].showMinimized()
             return self.app.exec()

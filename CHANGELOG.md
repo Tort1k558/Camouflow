@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.10.27 - 2026-12-27
+
+The window fits on the screens of ordinary notebooks.
+
+- **The window fits on notebook screens.** On 1366x768, and on Full HD at 125 or 150 percent, its lower part was behind the taskbar. There it opens
+  maximized now.
+- Buttons of a task do not go beyond the edge of a narrow window.
+
 ## 0.10.26 - 2026-12-27
 
 A changed answer of a repeating task stays in the program until you see it.

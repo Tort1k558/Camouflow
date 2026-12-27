@@ -181,7 +181,8 @@ Item {
                         Text { Layout.fillWidth: true; visible: fields.count === 0; text: qsTr("No changing inputs. This task uses its saved steps and profile variables."); color: Theme.muted; wrapMode: Text.WordWrap }
                         Text { Layout.fillWidth: true; text: language.lines(tasksBridge.review, language.current); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
                         Text { Layout.fillWidth: true; visible: tasksBridge.problem !== ""; text: language.shown(tasksBridge.problem, language.current); textFormat: Text.PlainText; color: Theme.warning; wrapMode: Text.WordWrap }
-                        RowLayout {
+                        Flow {
+                            Layout.fillWidth: true; spacing: 6
                             visible: !batch.expanded
                             PlainComboBox {
                                 id: repeatEvery; objectName: "taskRepeat"

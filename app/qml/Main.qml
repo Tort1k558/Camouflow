@@ -10,7 +10,7 @@ ApplicationWindow {
     width: 1460
     height: 900
     minimumWidth: 1180
-    minimumHeight: 720
+    minimumHeight: 600  // Full HD at 150 percent leaves 672 with the taskbar
     visible: true
     title: qsTr("CamouFlow ") + (typeof appVersion !== "undefined" ? appVersion : "")
     color: Theme.background

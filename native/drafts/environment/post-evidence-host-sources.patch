@@ -6655,11 +6655,12 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  from app.ui.bridge.app_state import AppState
  from app.ui.bridge.ai import AIBridge
  from app.ui.bridge.browser_settings import BrowserSettingsBridge
-@@ -22,13 +24,34 @@ from app.ui.bridge.dashboard import DashboardBridge
+@@ -22,13 +24,35 @@ from app.ui.bridge.dashboard import DashboardBridge
  from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
 +from app.ui.news import News
++from app.ui.window_size import fit
 +from app.ui.open_window import show_open_window
 +from app.ui.bridge.autostart import AutostartBridge
 +from app.autostart import BACKGROUND
@@ -6690,7 +6691,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  
  LOGGER = logging.getLogger(__name__)
  
-@@ -52,8 +75,15 @@ class QmlApplication:
+@@ -52,8 +76,15 @@ class QmlApplication:
          self._workspace_lock = acquire_workspace_lock()
          self.engine = QQmlApplicationEngine()
          self.root_dir = self._resource_path("app/qml")
@@ -6706,7 +6707,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -64,12 +94,25 @@ class QmlApplication:
+@@ -64,12 +95,25 @@ class QmlApplication:
          self.profiles.operations = self.operations
          self.scenarios.operations = self.operations
          self.app.aboutToQuit.connect(self.operations.shutdown)
@@ -6733,7 +6734,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +120,47 @@ class QmlApplication:
+@@ -77,12 +121,47 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
@@ -6781,7 +6782,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,11 +180,12 @@ class QmlApplication:
+@@ -102,11 +181,12 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -6795,7 +6796,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("operationsBridge", self.operations)
          context.setContextProperty("recorderBridge", self.recorder)
          context.setContextProperty("tasksBridge", self.tasks)
-@@ -121,10 +200,31 @@ class QmlApplication:
+@@ -121,10 +201,31 @@ class QmlApplication:
          context.setContextProperty("scenariosBridge", self.scenarios)
          context.setContextProperty("ProxiesBridge", self.proxies)
          context.setContextProperty("proxiesBridge", self.proxies)
@@ -6827,16 +6828,17 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("SettingsBridge", self.settings)
          context.setContextProperty("settingsBridge", self.settings)
          context.setContextProperty("UserBridge", self.user)
-@@ -139,6 +239,8 @@ class QmlApplication:
+@@ -139,6 +240,9 @@ class QmlApplication:
              if not self.engine.rootObjects():
                  LOGGER.error("Failed to load QML root: %s", qml_file)
                  return 1
++            fit(self.engine.rootObjects()[0])
 +            if self._in_background:
 +                self.engine.rootObjects()[0].showMinimized()
              return self.app.exec()
          finally:
              # QML bindings must be destroyed while their Python bridges are still alive.
-@@ -151,9 +253,12 @@ def run_qml_app(argv: list[str] | None = None) -> int:
+@@ -151,9 +255,12 @@ def run_qml_app(argv: list[str] | None = None) -> int:
  
      os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
      _install_qt_logging_rules()
@@ -6858,4 +6860,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.26"
++APP_VERSION = "0.10.27"
