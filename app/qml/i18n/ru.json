@@ -2631,5 +2631,7 @@
  "Tasks are repeating": "Есть повторяющиеся задачи",
  "They run only while CamouFlow is open. Minimize it, and they go on. If you close it, they continue at the next start.": "Они идут, только пока CamouFlow открыт. Сверните его, и они продолжатся. Если закрыть, они продолжатся при следующем запуске.",
  "Minimize": "Свернуть",
- "Close CamouFlow": "Закрыть CamouFlow"
+ "Close CamouFlow": "Закрыть CamouFlow",
+ "Changed ": "Изменилось ",
+ "The last run did not work in ": "Прошлый запуск не удался в профиле "
 }

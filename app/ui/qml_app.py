@@ -96,6 +96,7 @@ class QmlApplication:
         self.app.aboutToQuit.connect(self.operations.shutdown)
         self.news = News(self.language, self.app.windowIcon, self._show_runs)
         self.operations.answerChanged.connect(self.news.tell)
+        self.operations.answerChanged.connect(self._blink)
         self.app.aboutToQuit.connect(self.news.close)
         self.app.aboutToQuit.connect(self.scenarios.shutdown)
         self.proxies = ProxiesBridge(self.state)
@@ -138,6 +139,10 @@ class QmlApplication:
         self.app.aboutToQuit.connect(self.sync.shutdown)
         self.app.aboutToQuit.connect(self.profiles.shutdown)
         self.app.aboutToQuit.connect(self._workspace_lock.unlock)
+
+    def _blink(self) -> None:
+        for window in self.engine.rootObjects()[:1]:
+            window.alert(0)  # the taskbar button blinks until the window is opened
 
     def _show_runs(self) -> None:
         self.state.setPage("ScenarioRuns")

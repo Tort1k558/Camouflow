@@ -65,7 +65,20 @@ class Repeats:
                 row["note"] = note
                 if started:
                     row["last"] = now
+                    row["failed_in"] = row["failed_why"] = ""
         self._save(rows)
+
+    def tell(self, repeat_id: str, text: str, now: float) -> None:
+        """Kept until the person opens the table: Windows drops its notification when it is set not to disturb."""
+        self._save([{**row, "news": text, "news_time": now} if row["id"] == repeat_id else row for row in self.rows])
+
+    def failed(self, repeat_id: str, profile: str, error: str) -> None:
+        """Shown until the next run starts: silence must not look like an answer that stays the same."""
+        self._save([{**row, "failed_in": profile, "failed_why": error[:400]} if row["id"] == repeat_id else row for row in self.rows])
+
+    def seen(self, repeat_id: str) -> None:
+        if any(row["id"] == repeat_id and row.get("news") for row in self.rows):
+            self.tell(repeat_id, "", 0)
 
 
 def folder(repeat_id: str) -> Path:

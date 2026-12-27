@@ -107,3 +107,29 @@ def test_repeating_runs_do_not_push_out_the_history(tmp_path):
     for number in range(REPEAT_ROWS + 15):
         history.record({"id": str(number), "workspace": "local", "status": "success", "repeat_id": "a" * 32})
     assert len(history.rows) == REPEAT_ROWS + 1 and history.get("mine") and history.get(str(REPEAT_ROWS + 14)) and not history.get("0")
+
+
+def test_news_stay_until_the_table_is_opened(desk, tmp_path):
+    OperationsBridge.add_repeat(desk, ["A"], "S", {"page": "x"}, 60)
+    row = desk.repeating.rows[0]["id"]
+    OperationsBridge._keep_news(desk, row, "A: 29")
+    assert repeats.Repeats(tmp_path / "repeats.json").rows[0]["news"] == "A: 29"
+    desk.repeating.done(row, time.time(), True)
+    assert desk.repeating.rows[0]["news"] == "A: 29"
+    desk.repeating.seen(row)
+    assert repeats.Repeats(tmp_path / "repeats.json").rows[0]["news"] == ""
+
+
+def test_a_failed_run_is_told_until_the_next_one_starts(desk):
+    OperationsBridge.add_repeat(desk, ["A"], "S", {"page": "x"}, 60)
+    row = desk.repeating.rows[0]["id"]
+    desk.uiCall = SimpleNamespace(emit=lambda call: call())
+    desk.answerChanged, desk.history = Mock(), Mock(record=Mock(return_value=[]))
+    desk._keep_failure = lambda *a: OperationsBridge._keep_failure(desk, *a)
+    job = {**desk.queue.jobs[0], "status": "failed", "error": "Proxy does not answer"}
+    OperationsBridge._job_finished(desk, job)
+    assert (desk.repeating.rows[0]["failed_in"], desk.repeating.rows[0]["failed_why"]) == ("A", "Proxy does not answer") and not desk.answerChanged.emit.called
+    desk.repeating.done(row, time.time(), False, "Skipped once where the profile was open")
+    assert desk.repeating.rows[0]["failed_in"] == "A"  # nothing has run since
+    desk.repeating.done(row, time.time(), True)
+    assert desk.repeating.rows[0]["failed_in"] == ""

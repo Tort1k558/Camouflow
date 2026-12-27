@@ -100,14 +100,33 @@ class OperationsBridge(QObject):
         self.refresh()
 
     def _job_finished(self, job):
+        if job.get("repeat_id") and job.get("status") == "failed":
+            failed = str(job["repeat_id"]), str(job["profile"]), str(job.get("error") or "")
+            self.uiCall.emit(lambda: self._keep_failure(*failed))
         try:
             news = repeats.keep(job)
             if news:
+                repeat_id, text = str(job["repeat_id"]), f"{job['profile']}: {news}"
+                self.uiCall.emit(lambda: self._keep_news(repeat_id, text))  # this is the thread of the run
                 self.answerChanged.emit(str(job["scenario"]), str(job["profile"]), news)
         except (OSError, ValueError) as problem:
             LOGGER.warning("The table of a repeating task was not updated: %s", type(problem).__name__)
         for old in self.history.record(job) or []:
             repeats.discard(old)
+
+    def _keep_failure(self, repeat_id, profile, error):
+        try:
+            self.repeating.failed(repeat_id, profile, error)
+        except OSError as problem:
+            LOGGER.warning("The failure of a repeating task was not kept: %s", type(problem).__name__)
+        self.changed.emit()
+
+    def _keep_news(self, repeat_id, text):
+        try:
+            self.repeating.tell(repeat_id, text, time.time())
+        except OSError as problem:
+            LOGGER.warning("The news of a repeating task was not kept: %s", type(problem).__name__)
+        self.changed.emit()
 
     def add_repeat(self, names, scenario_name, inputs, minutes):
         try:
@@ -175,7 +194,8 @@ class OperationsBridge(QObject):
     @pyqtProperty("QVariantList", notify=changed)
     def repeats(self):
         workspace = self._workspace()
-        return [{"id": row["id"], "scenario": row["scenario"], "profiles": len(row["profiles"]), "every": repeats.EVERY[row["minutes"]], "note": row["note"],
+        return [{"id": row["id"], "scenario": row["scenario"], "profiles": len(row["profiles"]), "every": repeats.EVERY[row["minutes"]], "note": row["note"], "failedIn": row.get("failed_in") or "", "failedWhy": row.get("failed_why") or "", "news": row.get("news") or "",
+                 "newsTime": datetime.fromtimestamp(row.get("news_time") or 0).strftime("%Y-%m-%d %H:%M"),
                  "next": datetime.fromtimestamp(row["next"]).strftime("%H:%M" if row["next"] - time.time() < 43200 else "%Y-%m-%d %H:%M"),
                  "table": bool(repeats.tables(row["id"]))} for row in getattr(getattr(self, "repeating", None), "rows", []) if row["workspace"] == workspace]
 
@@ -197,6 +217,8 @@ class OperationsBridge(QObject):
     @pyqtSlot(str)
     def openRepeat(self, repeat_id):  # noqa: N802
         self._show_results(repeats.copies(repeat_id))
+        self.repeating.seen(repeat_id)
+        self.changed.emit()
 
     def _tick_repeating(self):
         """Apart from the queue: trouble here must not pause the work that a person has started."""

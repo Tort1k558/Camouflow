@@ -6,6 +6,14 @@ build attached.
 
 ## Unreleased
 
+## 0.10.26 - 2026-12-27
+
+A changed answer of a repeating task stays in the program until you see it.
+
+- **A changed answer of a repeating task is not lost.** When Windows is set not to disturb, it drops the notification without a trace. Now the news stays
+  on the page of runs until you open the table, and the button in the taskbar blinks.
+- A repeating task says when its last run did not work, and why.
+
 ## 0.10.25 - 2026-12-27
 
 Repeating tasks go on after a restart of the computer.
