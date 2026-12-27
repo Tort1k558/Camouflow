@@ -6,6 +6,7 @@ import os
 import asyncio
 import copy
 import json
+import logging
 import threading
 import time
 import uuid
@@ -27,8 +28,11 @@ from app.services.scenario_debug import ScenarioDebugSession
 from app.ui.scenario_debugger_window import ScenarioDebuggerWindow
 from app.services.server_client import ServerClient, get_server_session, role_allows
 from app.storage import db
-from app.services import launch_results, run_results
+from app.services import launch_results, repeats, run_results
 from app.ui.bridge.models import DictListModel
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=20_000)
@@ -47,6 +51,7 @@ class OperationsBridge(QObject):
     changed = pyqtSignal()
     message = pyqtSignal(str)
     uiCall = pyqtSignal(object)
+    answerChanged = pyqtSignal(str, str, str)  # a repeating task: its scenario, the profile and the new answer
 
     def __init__(self, profiles, scenarios, state, parent=None):
         super().__init__(parent)
@@ -79,14 +84,123 @@ class OperationsBridge(QObject):
             db.SETTINGS_DIR / "run-queue.json",
             self._run_job,
             lambda: self.uiCall.emit(self.refresh),
-            lambda job: self.history.record(job),
+            self._job_finished,
             lambda jobs: self.history.record_many(jobs),
         )
+        try:
+            self.repeating = repeats.Repeats(db.SETTINGS_DIR / "repeats.json")
+        except (OSError, ValueError):  # a damaged list must not stop the program
+            LOGGER.warning("The list of repeating tasks could not be read", exc_info=True)
+            self.repeating = repeats.Repeats(db.SETTINGS_DIR / "repeats-new.json")
         self.timer = QTimer(self)
         self.timer.setInterval(1000)
+        self.timer.timeout.connect(self._tick_repeating)
         self.timer.timeout.connect(self._tick_queue)
         self.timer.start()
         self.refresh()
+
+    def _job_finished(self, job):
+        try:
+            news = repeats.keep(job)
+            if news:
+                self.answerChanged.emit(str(job["scenario"]), str(job["profile"]), news)
+        except (OSError, ValueError) as problem:
+            LOGGER.warning("The table of a repeating task was not updated: %s", type(problem).__name__)
+        for old in self.history.record(job) or []:
+            repeats.discard(old)
+
+    def add_repeat(self, names, scenario_name, inputs, minutes):
+        try:
+            if not self.scenarios._ensure_allowed("operator"):
+                return False
+            self._repeat_specs({"scenario": scenario_name, "profiles": names, "inputs": inputs, "id": ""})  # what is wrong is told now, not at night
+            self.repeating.add(self._workspace(), scenario_name, names, inputs, int(minutes))
+        except Exception as problem:
+            self._notify(str(problem))
+            return False
+        self._notify("The task repeats while CamouFlow is open. Stop it on the Runs page")
+        self._tick_repeats()
+        return True
+
+    def _repeat_specs(self, row):
+        from app.services.python_script import script_bundle
+        from app.services.task_inputs import validate_inputs
+        scenario = self.scenarios._get_scenario(row["scenario"])
+        if scenario is None:
+            raise ValueError("Scenario not found")
+        error = self.scenarios._validate_scenario(scenario)
+        if error:
+            raise ValueError(error)
+        inputs = validate_inputs(scenario.steps, row["inputs"])
+        library = {s.name: {"steps": s.steps, "description": s.description or ""} for s in self.scenarios._list_scenarios()}
+        digest, _ = script_bundle(scenario.steps, library)
+        if digest and not self._python_approved(digest):
+            raise ValueError("This scenario has Python code. Run it once and approve it, then repeat")
+        accounts = {account["name"]: account for account in self._accounts()}
+        names = [name for name in row["profiles"] if name in accounts]
+        if not names:
+            raise ValueError("Select existing profiles")
+        launch = {"launch_id": uuid.uuid4().hex, "launched": time.time()} if len(names) > 1 else {}
+        return [{"profile": name, "scenario": scenario.name, "workspace": self._workspace(), "profile_id": str(accounts[name].get("id") or ""),
+                 "steps": copy.deepcopy(scenario.steps), "description": scenario.description or "", "policy": "unchanged", "pool": "",
+                 "library": library, "debug": False, "inputs": dict(inputs), "repeat_id": row["id"], **launch} for name in names]
+
+    def _tick_repeats(self):
+        workspace, now = self._workspace(), time.time()
+        waiting = self.repeating.due(workspace, now)
+        if not waiting:
+            return
+        jobs = self.queue.snapshot()
+        repeated = {row["id"] for row in self.repeating.rows}
+        if self.queue.paused and any(job["status"] == "queued" and job.get("repeat_id") not in repeated for job in jobs):
+            return  # the person has paused their own work: do not start it for them
+        for row in waiting:
+            if any(job.get("repeat_id") == row["id"] and job["status"] in ("queued", "running") for job in jobs):
+                self.repeating.done(row["id"], now, False, "Skipped once: the previous run had not finished")
+                continue
+            try:
+                specs = self._repeat_specs(row)
+                open_now = {*self.profiles._live_browsers, *self.profiles._pending_starts}
+                free = [spec for spec in specs if spec["profile"] not in open_now]
+                if free:
+                    self.queue.forget_repeat(row["id"])
+                    self.queue.enqueue(free, now)
+                    if self.queue.paused:
+                        self.queue.configure(self.queue.parallelism, False)
+                self.repeating.done(row["id"], now, bool(free), "" if len(free) == len(specs) else "Skipped once where the profile was open")
+            except Exception as problem:
+                self.repeating.done(row["id"], now, False, str(problem))
+        self.changed.emit()
+
+    @pyqtProperty("QVariantList", notify=changed)
+    def repeats(self):
+        workspace = self._workspace()
+        return [{"id": row["id"], "scenario": row["scenario"], "profiles": len(row["profiles"]), "every": repeats.EVERY[row["minutes"]], "note": row["note"],
+                 "next": datetime.fromtimestamp(row["next"]).strftime("%H:%M" if row["next"] - time.time() < 43200 else "%Y-%m-%d %H:%M"),
+                 "table": bool(repeats.tables(row["id"]))} for row in getattr(getattr(self, "repeating", None), "rows", []) if row["workspace"] == workspace]
+
+    @pyqtSlot(str)
+    def stopRepeat(self, repeat_id):  # noqa: N802
+        self.repeating.remove(repeat_id)
+        for job in self.queue.snapshot():
+            if job.get("repeat_id") == repeat_id and job["status"] == "queued":
+                self.queue.cancel(job["id"], workspace=self._workspace())
+        self._notify("The task does not repeat any more. Its table is kept in the outputs folder")
+        self.changed.emit()
+
+    @pyqtSlot(str)
+    def openRepeat(self, repeat_id):  # noqa: N802
+        self._show_results(repeats.copies(repeat_id))
+
+    def _tick_repeating(self):
+        """Apart from the queue: trouble here must not pause the work that a person has started."""
+        try:
+            self._tick_repeats()
+        except Exception as problem:
+            if not getattr(self, "_repeat_told", False):
+                self._repeat_told = True
+                self._notify(f"Repeating tasks stopped working: {type(problem).__name__}. Restart CamouFlow")
+            LOGGER.warning("Repeating tasks", exc_info=True)
 
     def _tick_queue(self):
         try:

@@ -183,6 +183,10 @@ class TasksBridge(QObject):
     def runOn(self, names, inputs):  # noqa: N802
         return self._ready() and self.operations.run_task([str(name) for name in names], self._selected, inputs)
 
+    @pyqtSlot("QVariantList", "QVariantMap", int, result=bool)
+    def repeatOn(self, names, inputs, minutes):  # noqa: N802
+        return self._ready() and self.operations.add_repeat([str(name) for name in names], self._selected, inputs, minutes)
+
     def _ready(self):
         if self._problem or not self._selected or self._workspace != self.operations._workspace():
             return False

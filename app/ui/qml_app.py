@@ -24,6 +24,7 @@ from app.ui.bridge.dashboard import DashboardBridge
 from app.version import APP_VERSION
 from app.ui.bridge.logs import LogsBridge
 from app.ui.bridge.operations import OperationsBridge
+from app.ui.news import News
 from app.ui.bridge.recorder import RecorderBridge
 from app.ui.bridge.remote import RemoteBridge
 from app.ui.bridge.assignments import AssignmentsBridge
@@ -90,6 +91,9 @@ class QmlApplication:
         self.profiles.operations = self.operations
         self.scenarios.operations = self.operations
         self.app.aboutToQuit.connect(self.operations.shutdown)
+        self.news = News(self.language, self.app.windowIcon, self._show_runs)
+        self.operations.answerChanged.connect(self.news.tell)
+        self.app.aboutToQuit.connect(self.news.close)
         self.app.aboutToQuit.connect(self.scenarios.shutdown)
         self.proxies = ProxiesBridge(self.state)
         self.two_factor = TwoFactorBridge(self.state, self.profiles)
@@ -129,6 +133,13 @@ class QmlApplication:
         self.app.aboutToQuit.connect(self.sync.shutdown)
         self.app.aboutToQuit.connect(self.profiles.shutdown)
         self.app.aboutToQuit.connect(self._workspace_lock.unlock)
+
+    def _show_runs(self) -> None:
+        self.state.setPage("ScenarioRuns")
+        for window in self.engine.rootObjects()[:1]:
+            window.show()
+            window.raise_()
+            window.requestActivate()
 
     def _work_in_progress(self) -> str:
         """Why the application should not be restarted now, or an empty string."""

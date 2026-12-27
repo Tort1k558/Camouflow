@@ -183,12 +183,28 @@ Item {
                         Text { Layout.fillWidth: true; visible: tasksBridge.problem !== ""; text: language.shown(tasksBridge.problem, language.current); textFormat: Text.PlainText; color: Theme.warning; wrapMode: Text.WordWrap }
                         RowLayout {
                             visible: !batch.expanded
+                            PlainComboBox {
+                                id: repeatEvery; objectName: "taskRepeat"
+                                readonly property var minutes: [0, 15, 30, 60, 180, 360, 720, 1440]
+                                implicitWidth: 190; implicitHeight: 38
+                                model: ["Once", "Every 15 minutes", "Every 30 minutes", "Every hour", "Every 3 hours", "Every 6 hours", "Every 12 hours", "Every day"]
+                                Accessible.name: qsTr("How often to run")
+                            }
                             PrimaryButton {
                                 objectName: "runSavedTask"
-                                text: root.targets.length > 1 ? qsTr("Run on ") + language.counted(root.targets.length, "profile", language.current) : qsTr("Run now"); icon: "play"
+                                text: repeatEvery.currentIndex > 0 ? qsTr("Run and repeat") : root.targets.length > 1 ? qsTr("Run on ") + language.counted(root.targets.length, "profile", language.current) : qsTr("Run now"); icon: "play"
                                 enabled: scenariosBridge.canRun && root.targets.length > 0 && tasksBridge.problem === ""
                                 onClicked: {
-                                    var inputs = root.inputs(), names = root.targets
+                                    var inputs = root.inputs(), names = root.targets, minutes = repeatEvery.minutes[repeatEvery.currentIndex]
+                                    if (minutes > 0) {
+                                        confirmation.ask(qsTr("Run this task again and again until you stop it? What it changes on sites, it changes every time. It works while CamouFlow is open."), function() {
+                                            if (!tasksBridge.repeatOn(names, inputs, minutes)) return
+                                            operationsBridge.clearSelection()
+                                            repeatEvery.currentIndex = 0
+                                            appState.setPage("ScenarioRuns")
+                                        }, qsTr("Run and repeat"))
+                                        return
+                                    }
                                     if (names.length === 1) { if (tasksBridge.runOn(names, inputs)) appState.setPage("ScenarioRuns"); return }
                                     confirmation.ask(qsTr("Run this task on every selected profile? What it changes on sites, it changes in each of them."), function() {
                                         if (!tasksBridge.runOn(names, inputs)) return
@@ -199,7 +215,7 @@ Item {
                             }
                             PrimaryButton {
                                 objectName: "queueSavedTask"
-                                visible: !root.many; secondary: true
+                                visible: !root.many && repeatEvery.currentIndex === 0; secondary: true
                                 text: qsTr("Add to queue")
                                 enabled: scenariosBridge.canRun && profile.currentIndex >= 0 && tasksBridge.problem === ""
                                 onClicked: {

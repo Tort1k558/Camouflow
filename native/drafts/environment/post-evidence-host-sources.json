@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "25f1dba309f41edf6cee141071343162ad1510da9e4085de12a74c30c71f578c",
+  "patch_sha256": "e45410ccf7a95229c3687b7af7eadf36998fb7358d51778fab5c3207350027e3",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -87,6 +87,7 @@
     "app/services/profile_trash.py",
     "app/services/proxy_text.py",
     "app/services/question_recorder.py",
+    "app/services/repeats.py",
     "app/services/run_results.py",
     "app/services/shared_session.py",
     "app/services/site_visits.py",
@@ -126,6 +127,7 @@
     "app/ui/bridge/window_sync.py",
     "app/ui/explain_error.py",
     "app/ui/language.py",
+    "app/ui/news.py",
     "app/ui/team_words.py",
     "app/updater.py",
     "app/utils/missing_files.py"

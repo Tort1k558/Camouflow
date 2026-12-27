@@ -1,0 +1,109 @@
+"""Tasks that repeat: when they start, when they do not, and their table."""
+import time
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from app.services import repeats
+from app.services.run_history import REPEAT_ROWS, RunHistory
+from app.services.run_queue import RunQueue
+from app.storage import db
+from app.ui.bridge.operations import OperationsBridge
+
+STEPS = [{"action": "start", "tag": "Start", "_required_inputs": ["page"], "_input_labels": {"page": "Page"}}, {"action": "goto", "tag": "Open", "url": "{{page}}"}]
+
+
+def test_after_a_night_there_is_one_run_and_the_grid_is_kept(tmp_path):
+    store = repeats.Repeats(tmp_path / "repeats.json")
+    row = store.add("local", "S", ["A"], {}, 60)
+    start = row["next"]
+    assert [item["id"] for item in store.due("local", start + 1)] == [row["id"]] and store.due("team", start + 1) == []
+    store.done(row["id"], start + 9.5 * 3600, True)
+    again = repeats.Repeats(tmp_path / "repeats.json").rows[0]
+    assert again["next"] == pytest.approx(start + 10 * 3600) and store.due("local", start + 9.6 * 3600) == []
+
+
+def test_wrong_intervals_and_too_many_are_refused(tmp_path):
+    store = repeats.Repeats(tmp_path / "repeats.json")
+    with pytest.raises(ValueError, match="how often"):
+        store.add("local", "S", ["A"], {}, 1)
+    for _ in range(repeats.LIMIT):
+        store.add("local", "S", ["A"], {}, 60)
+    with pytest.raises(ValueError, match="Stop one first"):
+        store.add("local", "S", ["A"], {}, 60)
+
+
+@pytest.fixture
+def desk(tmp_path):
+    scenario = SimpleNamespace(name="S", steps=STEPS, description="")
+    scenarios = SimpleNamespace(_ensure_allowed=lambda role: True, _get_scenario=lambda name: scenario if name == "S" else None, _validate_scenario=lambda row: "", _list_scenarios=lambda: [scenario])
+    bridge = SimpleNamespace(scenarios=scenarios, queue=RunQueue(tmp_path / "queue.json", Mock()), repeating=repeats.Repeats(tmp_path / "repeats.json"), _workspace=lambda: "local", _notify=Mock(),
+                             _accounts=lambda: [{"name": "A"}, {"name": "B"}], profiles=SimpleNamespace(_live_browsers={}, _pending_starts={}), changed=Mock(), _python_approved=lambda digest: False)
+    bridge._repeat_specs = lambda row: OperationsBridge._repeat_specs(bridge, row)
+    bridge._tick_repeats = lambda: OperationsBridge._tick_repeats(bridge)
+    return bridge
+
+
+def wake(desk):
+    for row in desk.repeating.rows:
+        row["next"] = time.time() - 1
+    desk._tick_repeats()
+
+
+def test_the_first_run_starts_at_once_and_old_ones_do_not_fill_the_queue(desk):
+    assert OperationsBridge.add_repeat(desk, ["A", "B"], "S", {"page": "x"}, 60) is True
+    assert [job["profile"] for job in desk.queue.jobs] == ["A", "B"] and desk.queue.paused is False
+    for job in desk.queue.jobs:
+        job["status"] = "success"
+    first = {job["id"] for job in desk.queue.jobs}
+    wake(desk)
+    assert len(desk.queue.jobs) == 2 and not first & {job["id"] for job in desk.queue.jobs}
+
+
+def test_an_unfinished_run_is_not_doubled(desk):
+    OperationsBridge.add_repeat(desk, ["A"], "S", {"page": "x"}, 60)
+    wake(desk)
+    assert len(desk.queue.jobs) == 1 and "had not finished" in desk.repeating.rows[0]["note"]
+
+
+def test_a_profile_that_a_person_uses_is_left_alone(desk):
+    desk.profiles._live_browsers = {"A": object()}
+    OperationsBridge.add_repeat(desk, ["A", "B"], "S", {"page": "x"}, 60)
+    assert [job["profile"] for job in desk.queue.jobs] == ["B"] and "was open" in desk.repeating.rows[0]["note"]
+
+
+def test_paused_work_of_the_person_is_not_started(desk):
+    desk.queue.enqueue([{"profile": "B", "scenario": "Mine", "workspace": "local"}], 0)
+    OperationsBridge.add_repeat(desk, ["A"], "S", {"page": "x"}, 60)
+    assert [job["scenario"] for job in desk.queue.jobs] == ["Mine"] and desk.queue.paused is True
+
+
+@pytest.mark.parametrize("names, scenario, inputs", [(["gone"], "S", {"page": "x"}), (["A"], "Other", {"page": "x"}), (["A"], "S", {"page": ""})])
+def test_what_is_wrong_is_told_at_once(desk, names, scenario, inputs):
+    assert OperationsBridge.add_repeat(desk, names, scenario, inputs, 60) is False
+    assert desk.repeating.rows == [] and desk._notify.called
+
+
+def test_the_table_grows_and_opens_as_a_copy(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "OUTPUTS_DIR", tmp_path / "outputs")
+    for number, text in enumerate(("2026-12-27-05-00-00;34;x", "35")):
+        root = tmp_path / f"outputs/runs/{number}"
+        (root / "results").mkdir(parents=True)
+        (root / "results/prices.csv").write_text("\ufeff" + text + "\n", encoding="utf-8")
+        repeats.keep({"repeat_id": "a" * 32, "status": "success", "profile": "Лавка", "artifacts": str(root), "finished": time.time()})
+    repeats.keep({"repeat_id": "a" * 32, "status": "failed", "profile": "Лавка", "artifacts": str(root)})
+    made = repeats.copies("a" * 32)
+    lines = made[0].read_text(encoding="utf-8-sig").splitlines()
+    assert lines[0] == "Лавка;2026-12-27-05-00-00;34;x" and lines[1].endswith(";Лавка;35") and len(lines) == 2
+    assert made[0].parent.name == "shown" and len(repeats.tables("a" * 32)) == 1
+    with pytest.raises(ValueError):
+        repeats.folder("../up")
+
+
+def test_repeating_runs_do_not_push_out_the_history(tmp_path):
+    history = RunHistory(tmp_path / "history.json")
+    history.record({"id": "mine", "workspace": "local", "status": "success"})
+    for number in range(REPEAT_ROWS + 15):
+        history.record({"id": str(number), "workspace": "local", "status": "success", "repeat_id": "a" * 32})
+    assert len(history.rows) == REPEAT_ROWS + 1 and history.get("mine") and history.get(str(REPEAT_ROWS + 14)) and not history.get("0")

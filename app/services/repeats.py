@@ -1,0 +1,154 @@
+"""Tasks that start again by themselves while the program is open, and one growing table for each of them."""
+
+from __future__ import annotations
+
+import copy
+import csv
+import json
+import re
+import shutil
+import threading
+import time
+import uuid
+from pathlib import Path
+from typing import List
+
+from app.services import run_results
+from app.services.launch_results import TABLES, _rows
+from app.services.steps.tables import MARK
+from app.storage import db
+from app.storage.db import _atomic_write_text
+
+EVERY = {15: "Every 15 minutes", 30: "Every 30 minutes", 60: "Every hour", 180: "Every 3 hours", 360: "Every 6 hours", 720: "Every 12 hours", 1440: "Every day"}
+LIMIT = 20
+_DATE = re.compile(r"\d{4}-\d\d-\d\d")
+_ID = re.compile(r"[a-f0-9]{32}")
+_TABLES = threading.Lock()
+
+
+class Repeats:
+    def __init__(self, path: Path):
+        self.path = path
+        self.rows: List[dict] = []
+        if path.exists():
+            saved = json.loads(path.read_text(encoding="utf-8-sig"))
+            self.rows = [row for row in saved.get("repeats", []) if isinstance(row, dict) and row.get("minutes") in EVERY and _ID.fullmatch(str(row.get("id")))]
+
+    def _save(self, rows: List[dict]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write_text(self.path, json.dumps({"version": 1, "repeats": rows}, ensure_ascii=False, indent=1))
+        self.rows = rows
+
+    def add(self, workspace: str, scenario: str, profiles: List[str], inputs: dict, minutes: int) -> dict:
+        if minutes not in EVERY:
+            raise ValueError("Choose how often to repeat")
+        if len(self.rows) >= LIMIT:
+            raise ValueError(f"Up to {LIMIT} repeating tasks. Stop one first")
+        row = {"id": uuid.uuid4().hex, "workspace": workspace, "scenario": scenario, "profiles": list(profiles), "inputs": dict(inputs),
+               "minutes": minutes, "next": time.time(), "last": 0, "note": ""}
+        self._save([*self.rows, row])
+        return row
+
+    def remove(self, repeat_id: str) -> None:
+        self._save([row for row in self.rows if row["id"] != repeat_id])
+
+    def due(self, workspace: str, now: float) -> List[dict]:
+        return [copy.deepcopy(row) for row in self.rows if row["workspace"] == workspace and row["next"] <= now]
+
+    def done(self, repeat_id: str, now: float, started: bool, note: str = "") -> None:
+        """The next time stays on its grid. After a night with the program closed there is one run, not a queue of them."""
+        rows = copy.deepcopy(self.rows)
+        for row in rows:
+            if row["id"] == repeat_id:
+                step = row["minutes"] * 60
+                row["next"] += step * (int(max(0, now - row["next"]) // step) + 1)
+                row["note"] = note
+                if started:
+                    row["last"] = now
+        self._save(rows)
+
+
+def folder(repeat_id: str) -> Path:
+    if not _ID.fullmatch(repeat_id):
+        raise ValueError("Unknown repeating task")
+    return db.OUTPUTS_DIR / "repeats" / repeat_id
+
+
+def keep(job: dict) -> str:
+    """Add what a finished run has written. The time and the profile are added when the scenario did not write them.
+
+    Returns the answer if it is not the one of the previous run, to tell the person; the first run is only remembered."""
+    if not job.get("repeat_id") or job.get("status") != "success":
+        return ""
+    answers: List[str] = []
+    target, root = folder(str(job["repeat_id"])), (Path(str(job.get("artifacts") or "")) / "results").resolve()
+    moment = time.strftime("%Y-%m-%d %H:%M", time.localtime(float(job.get("finished") or time.time())))
+    with _TABLES:
+        for path in run_results.files(str(job.get("artifacts") or "")):
+            delimiter = TABLES.get(path.suffix.lower())
+            if not delimiter:
+                continue
+            rows = _rows(path, delimiter)
+            dated = any(_DATE.search(cell) for row in rows for cell in row)
+            named = any(job["profile"] in row for row in rows)
+            answers += [" · ".join(cell for cell in row if cell and cell != job["profile"] and not _DATE.search(cell)) for row in rows]
+            rows = [([] if dated else [moment]) + ([] if named else [job["profile"]]) + row for row in rows]
+            place = target / path.relative_to(root)
+            place.parent.mkdir(parents=True, exist_ok=True)
+            fresh = not place.exists()
+            with place.open("a", encoding="utf-8", newline="") as stream:
+                stream.write(MARK if fresh else "")
+                csv.writer(stream, delimiter=delimiter, lineterminator="\n").writerows(rows)
+        return _news(target / "last.json", job["profile"], answers)
+
+
+def _news(place: Path, profile: str, answers: List[str]) -> str:
+    """A run that writes nothing counts too: a price that is low again after a week is news."""
+    try:
+        known = json.loads(place.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        known = {}
+    before = known.get(profile)
+    if before != answers:
+        place.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write_text(place, json.dumps({**known, profile: answers[:200]}, ensure_ascii=False))
+    if before is None or before == answers[:200]:
+        return ""
+    fresh = [answer for answer in answers if answer and answer not in before]
+    return fresh[0][:160] if fresh else ""
+
+
+def discard(job: dict) -> bool:
+    """Remove the recording of an old good run. Its answers are in the table; anything else that it saved for the person stays."""
+    root = Path(str(job.get("artifacts") or ""))
+    try:
+        if not job.get("repeat_id") or job.get("status") != "success" or not root.is_dir() or not root.resolve().is_relative_to((db.OUTPUTS_DIR / "runs").resolve()):
+            return False
+        if root.resolve() == (db.OUTPUTS_DIR / "runs").resolve() or any(path.suffix.lower() not in TABLES for path in run_results.files(str(root))):
+            return False
+        shutil.rmtree(root)
+        return True
+    except OSError:
+        return False
+
+
+def tables(repeat_id: str) -> List[Path]:
+    root = folder(repeat_id)
+    return sorted(path for path in root.rglob("*") if path.is_file() and path.suffix.lower() in TABLES and "shown" not in path.relative_to(root).parts) if root.is_dir() else []
+
+
+def copies(repeat_id: str) -> List[Path]:
+    """Excel locks the file it shows, and the next run could not add to it: a copy is opened."""
+    root, made = folder(repeat_id), []
+    with _TABLES:
+        for path in tables(repeat_id):
+            for number in range(1, 30):
+                place = root / "shown" / f"{path.stem}{f' {number}' if number > 1 else ''}{path.suffix}"
+                place.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    shutil.copyfile(path, place)
+                except PermissionError:
+                    continue
+                made.append(place)
+                break
+    return made

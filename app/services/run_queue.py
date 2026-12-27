@@ -75,6 +75,19 @@ class RunQueue:
                 raise
         self.changed()
 
+    def forget_repeat(self, repeat_id: str) -> None:
+        """Finished runs of a repeating task stay in the history; here they would fill the queue."""
+        with self._lock:
+            original_jobs = self.jobs
+            self.jobs = [job for job in self.jobs if job.get("repeat_id") != repeat_id or job["status"] not in TERMINAL]
+            if len(self.jobs) == len(original_jobs):
+                return
+            try:
+                self._save()
+            except Exception:
+                self.jobs = original_jobs
+                raise
+
     def clear_finished(self, workspace=None):
         with self._lock:
             original_jobs = self.jobs

@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.24 - 2026-12-27
+
+Tasks repeat by themselves and tell when the answer has changed.
+
+- **Tasks repeat by themselves,** from every 15 minutes to every day, without an account. Choose how often next to Run now. The answers are added
+  to one table, which opens from the page of runs. A profile that you have open is left alone. The program has to be open.
+- **CamouFlow tells when the answer has changed:** a price went below your limit, a site stopped working, a profile was signed out. Windows shows it
+  even when the program is behind other windows.
+
 ## 0.10.23 - 2026-12-27
 
 One task on all your profiles, and one table with their answers.

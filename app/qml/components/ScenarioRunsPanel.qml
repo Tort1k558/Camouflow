@@ -186,6 +186,26 @@ Flickable {
                 }
             }
         }
+        Repeater {
+            model: operationsBridge.repeats
+            delegate: Rectangle {
+                id: repeatRow
+                required property var modelData
+                objectName: "repeatRow"
+                Layout.fillWidth: true; Layout.preferredHeight: 56
+                radius: Theme.radiusSm; color: Theme.card; border.color: Theme.border
+                RowLayout {
+                    anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 10; spacing: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 2
+                        Text { Layout.fillWidth: true; text: language.scenario(repeatRow.modelData.scenario, language.current) + " · " + language.counted(repeatRow.modelData.profiles, "profile", language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; text: language.shown(repeatRow.modelData.every, language.current) + qsTr(", next at ") + repeatRow.modelData.next + (repeatRow.modelData.note ? ". " + language.shown(repeatRow.modelData.note, language.current) : ""); textFormat: Text.PlainText; color: repeatRow.modelData.note ? Theme.warning : Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
+                    }
+                    PrimaryButton { objectName: "openRepeat"; Layout.preferredHeight: 36; visible: repeatRow.modelData.table; icon: "folder"; text: qsTr("Open the table"); onClicked: operationsBridge.openRepeat(repeatRow.modelData.id) }
+                    PrimaryButton { objectName: "stopRepeat"; Layout.preferredHeight: 36; secondary: true; text: qsTr("Stop repeating"); onClicked: operationsBridge.stopRepeat(repeatRow.modelData.id) }
+                }
+            }
+        }
         Rectangle {
             objectName: "launchBar"
             readonly property var launch: operationsBridge.lastLaunch
