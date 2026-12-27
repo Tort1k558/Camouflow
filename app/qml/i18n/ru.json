@@ -683,7 +683,6 @@
  "Language": "Язык",
  "Automatic, or pl-PL": "Автоматически или pl-PL",
  "Automatic, or Europe/Warsaw": "Автоматически или Europe/Warsaw",
- "Each Glint profile has its own processor, memory, text rendering, graphics card and display scale, chosen once. Profiles made before Glint 1.1 keep the card and screen of this computer.": "У каждого профиля Glint свои процессор, память, отрисовка текста, видеокарта и масштаб экрана. Они выбираются один раз. Профили, созданные до Glint 1.1, используют видеокарту и экран этого компьютера.",
  "Graphics vendor": "Производитель видеокарты",
  "Automatic": "Автоматически",
  "Processor cores": "Ядра процессора",
@@ -2731,5 +2730,19 @@
  "The checksum must have 64 digits and small letters a–f": "В контрольной сумме должно быть 64 знака: цифры и маленькие буквы a–f",
  "The archive differs from its checksum. Download it again": "Архив не совпадает с контрольной суммой. Скачайте его ещё раз",
  "There is not enough space on the disk to unpack Glint": "На диске не хватает места, чтобы распаковать Glint",
- "Another CamouFlow is installing Glint into this folder. Wait a minute": "Другой CamouFlow сейчас ставит Glint в эту папку. Подождите минуту"
+ "Another CamouFlow is installing Glint into this folder. Wait a minute": "Другой CamouFlow сейчас ставит Glint в эту папку. Подождите минуту",
+ "The computer that sites see": "Какой компьютер видят сайты",
+ "Graphics card": "Видеокарта",
+ "Processor threads": "Потоков процессора",
+ "Memory": "Память",
+ "Screen": "Экран",
+ "It is chosen when the profile opens for the first time, and you will see it here.": "Он выбирается, когда профиль открывается впервые, и появится здесь.",
+ "It was chosen once and does not change, so that sites recognize the same computer. The text of pages is drawn in its own way, too. Profiles differ from each other.": "Он выбран один раз и не меняется, чтобы сайты узнавали тот же компьютер. Текст на страницах тоже рисуется по-своему. Профили отличаются друг от друга.",
+ " GB": " ГБ",
+ "Choose another computer": "Выбрать другой компьютер",
+ "Choose another": "Выбрать другой",
+ "Sites will see another computer in this profile. If you are signed in somewhere, the site may ask you to confirm the sign-in or think that somebody else has come. It is better for a new account: clear the cookies as well.": "Сайты увидят в этом профиле другой компьютер. Если вы где-то вошли, сайт может попросить подтвердить вход или решить, что зашёл кто-то другой. Лучше делать это для нового аккаунта и заодно очистить cookies.",
+ "Open the profile once: its computer is chosen then": "Откройте профиль один раз: тогда и выбирается его компьютер",
+ "Close the profile first": "Сначала закройте профиль",
+ "From the next opening sites will see another computer in {}": "Со следующего открытия сайты увидят в профиле {} другой компьютер"
 }

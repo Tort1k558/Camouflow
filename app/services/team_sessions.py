@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from app.core import session_snapshot
-from app.services import shared_session
+from app.services import glint_about, shared_session
 from app.services.server_client import ServerClient, ServerClientError
 from app.services.shared_session import Local, Place, SharedSessionError
 from app.storage import db
@@ -144,8 +144,10 @@ class TeamSession:
             sealed = base64.b64decode(str(row["data"]), validate=True)
         except ValueError:
             raise SharedSessionError("The shared session is damaged") from None
-        cookies = shared_session.unseal(self.key, self._place(self.server_revision), sealed, time.time())
+        cookies, device = shared_session.unseal_all(self.key, self._place(self.server_revision), sealed, time.time())
         self.directory.mkdir(parents=True, exist_ok=True)
+        if self.engine == "native" and device:
+            glint_about.take(self.directory.parent, device)  # the same sign-in from the same computer, whoever opens it
         own = session_snapshot.read_snapshot(self.directory) or {"tabs": [], "cookies": []}
         # The first time, this person's own sign-ins stay and the team's are added over them.
         apply = "replace" if local.revision else "merge"
@@ -163,9 +165,11 @@ class TeamSession:
         revision = shared_session.on_close(_read_state(self.directory), self.server_revision, self.server_has_data)
         if revision is None:
             return False
-        sealed = shared_session.seal(self.key, self._place(revision), snapshot["cookies"], time.time())
+        sealed = shared_session.seal(self.key, self._place(revision), snapshot["cookies"], time.time(), glint_about.read(self.directory.parent) if self.engine == "native" else None)
         self.client.save_profile_session(self.profile_id, self.engine, shared_session.key_id(self.key), revision, base64.b64encode(sealed).decode("ascii"))
         _write_state(self.directory, revision)
+        if self.engine == "native":
+            glint_about.sent(self.directory.parent)
         return True
 
     def finish(self) -> None:

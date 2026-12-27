@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "596277351caec1f77af5f2b07988bb0fc3a5cc4b7938aaa8512fce47966009f6",
+  "patch_sha256": "95137098ad321915145b4fcfe836e2210923660ffac05402296df29f03d54a3f",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
@@ -78,6 +78,7 @@
     "app/services/cookie_formats.py",
     "app/services/diagnostics.py",
     "app/services/element_picker.py",
+    "app/services/glint_about.py",
     "app/services/internet.py",
     "app/services/ip_change.py",
     "app/services/launch_results.py",

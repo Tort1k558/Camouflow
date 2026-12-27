@@ -6,6 +6,15 @@ build attached.
 
 ## Unreleased
 
+## 0.10.40 - 2026-12-27
+
+A Glint profile is the same computer for everybody in a team, and its settings show which one.
+
+- **You can see which computer sites see in a Glint profile**: graphics card, processor, memory and screen, in the profile settings, Fingerprint.
+  Choose another computer gives the profile a new one, after a warning about sign-ins.
+- **In a team a Glint profile is the same computer for everyone.** Shared sign-ins came to a colleague without the device of the profile, so a site saw the same account
+  from another computer. Now the device travels with them, sealed with the team key as well. Everybody in the team needs this version.
+
 ## 0.10.39 - 2026-12-27
 
 A hidden Glint looks the same as a visible one, Glint updates itself, and no setting stops profiles from opening.

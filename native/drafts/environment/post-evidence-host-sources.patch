@@ -4536,7 +4536,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          clean = []
          for index, cookie in enumerate(cookies, start=1):
              if not isinstance(cookie, dict) or any(not isinstance(cookie.get(key), str) for key in ("name", "domain", "value")):
-@@ -1276,16 +1494,127 @@ class ProfilesBridge(QObject):
+@@ -1276,16 +1494,172 @@ class ProfilesBridge(QObject):
              else:
                  from app.storage import db
                  with db._STORAGE_LOCK:
@@ -4591,6 +4591,51 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +            self._emit_message("This profile has not downloaded anything yet")
 +        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
 +            self._emit_message(f"Cannot open the folder {folder}")
++
++    @pyqtSlot(str, result="QVariantMap")
++    def glintDevice(self, name: str) -> Dict[str, str]:  # noqa: N802
++        """What sites see of the computer in this profile; empty for other browsers and before the first opening."""
++        from app.services.glint_about import about
++        from app.storage import db
++
++        account = self._cached_account(name)
++        if not account or str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox") != "native":
++            return {}
++        settings = account.get("native_settings") or {}
++        try:
++            settings = {**db.db_get_native_defaults(), **(json.loads(settings) if isinstance(settings, str) else settings)}
++            return about(db.checked_profile_storage(name, account.get("_storage_scope")), settings)
++        except (OSError, ValueError, RuntimeError) as error:
++            LOGGER.warning("The device of a Glint profile was not read: %s", type(error).__name__)
++            return {}
++
++    @pyqtSlot(str, result=bool)
++    def chooseAnotherDevice(self, name: str) -> bool:  # noqa: N802
++        """Sites will see another computer. Cookies stay, so a site may ask to confirm the sign-in."""
++        from app.core.glint_install import resolve_executable
++        from app.services.glint_about import choose_another
++        from app.storage import db
++
++        if not self._ensure_allowed("operator"):
++            return False
++        account = self._cached_account(name)
++        reserved = bool(getattr(self, "operations", None)) and self.operations.isReserved(name)
++        if not account or not self.glintDevice(name):
++            self._emit_message("Open the profile once: its computer is chosen then")
++            return False
++        if name in self._live_browsers or name in getattr(self, "_start_waiting", ()) or reserved:
++            self._emit_message("Close the profile first")
++            return False
++        settings = account.get("native_settings") or {}
++        try:
++            settings = {**db.db_get_native_defaults(), **(json.loads(settings) if isinstance(settings, str) else settings)}
++            choose_another(db.checked_profile_storage(name, account.get("_storage_scope")), resolve_executable(settings))
++        except (OSError, ValueError, RuntimeError) as error:
++            LOGGER.warning("Another device was not chosen: %s", type(error).__name__)
++            self._emit_message(f"Cannot update profile: {error}")
++            return False
++        self._emit_message(f"From the next opening sites will see another computer in {name}")
++        return True
 +
 +    @pyqtSlot("QVariantList")
 +    def clearCache(self, names) -> None:  # noqa: N802
@@ -4666,7 +4711,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str)
      def startProfile(self, name: str) -> None:  # noqa: N802
          if getattr(self, "operations", None) and self.operations.isReserved(name):
-@@ -1310,9 +1639,12 @@ class ProfilesBridge(QObject):
+@@ -1310,9 +1684,12 @@ class ProfilesBridge(QObject):
          self._pending_starts[name] = canceled
          self._render_accounts()
          self._emit_message(f"Preparing browser for {name}")
@@ -4679,7 +4724,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              try:
                  accounts = self._server_accounts(client) if client else db_get_accounts()
                  acc = next((a for a in accounts if a.get("name") == name), None)
-@@ -1325,6 +1657,8 @@ class ProfilesBridge(QObject):
+@@ -1325,6 +1702,8 @@ class ProfilesBridge(QObject):
                  if client:
                      client.lock_profile(acc["id"], ttl_minutes=LOCK_TTL_MINUTES)
                      profile_id = acc["id"]
@@ -4688,7 +4733,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      client.start_profile(profile_id)
                  error = ""
              except Exception as exc:
-@@ -1334,6 +1668,7 @@ class ProfilesBridge(QObject):
+@@ -1334,6 +1713,7 @@ class ProfilesBridge(QObject):
                  if operations:
                      operations._release([name])
                  if error or canceled.is_set() or session != get_server_session():
@@ -4696,7 +4741,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      if profile_id:
                          threading.Thread(target=lambda: self._release_server_lock(client, profile_id), daemon=True).start()
                      if error:
-@@ -1342,6 +1677,7 @@ class ProfilesBridge(QObject):
+@@ -1342,6 +1722,7 @@ class ProfilesBridge(QObject):
                  if client:
                      self._live_server_profile_ids[name] = profile_id
                      self._live_server_clients[name] = client
@@ -4704,7 +4749,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      self._ensure_heartbeat_timer()
                  self._start_prepared(name, acc)
              self.uiCall.emit(finish)
-@@ -1349,8 +1685,11 @@ class ProfilesBridge(QObject):
+@@ -1349,8 +1730,11 @@ class ProfilesBridge(QObject):
  
      def _start_prepared(self, name, acc):
          proxy = self._proxy_for(acc)
@@ -4716,7 +4761,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              browser = BrowserInterface(
                  profile_name=name,
-@@ -1359,13 +1698,27 @@ class ProfilesBridge(QObject):
+@@ -1359,13 +1743,27 @@ class ProfilesBridge(QObject):
                  browser_engine=engine,
                  browser_settings=settings,
                  storage_scope=acc.get("_storage_scope"),
@@ -4744,7 +4789,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          browser.add_close_callback(stopped.set)
          browser.add_process_exit_callback(stopped.set)
          browser.add_resource_callback(lambda resource: self.browserResourceUpdated.emit(name, (browser, resource)))
-@@ -1376,8 +1729,13 @@ class ProfilesBridge(QObject):
+@@ -1376,8 +1774,13 @@ class ProfilesBridge(QObject):
          def worker() -> None:
              async def run():
                  try:
@@ -4760,7 +4805,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      while not stopped.is_set():
                          await asyncio.sleep(0.1)
                  finally:
-@@ -1390,22 +1748,53 @@ class ProfilesBridge(QObject):
+@@ -1390,22 +1793,53 @@ class ProfilesBridge(QObject):
              else:
                  self.uiCall.emit(lambda: self._on_browser_closed(name, browser))
  
@@ -4815,7 +4860,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1448,12 +1837,15 @@ class ProfilesBridge(QObject):
+@@ -1448,12 +1882,15 @@ class ProfilesBridge(QObject):
          profile_id = self._live_server_profile_ids.pop(str(name or ""), "")
          self._ensure_heartbeat_timer()
          client = self._live_server_clients.pop(name, None)
@@ -4833,7 +4878,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              try:
                  client.stop_profile(profile_id)
-@@ -1473,16 +1865,13 @@ class ProfilesBridge(QObject):
+@@ -1473,16 +1910,13 @@ class ProfilesBridge(QObject):
          if self._heartbeat_in_flight or not self._live_server_profile_ids:
              self._ensure_heartbeat_timer()
              return
@@ -4853,7 +4898,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  try:
                      client.heartbeat_profile_lock(profile_id, ttl_minutes=LOCK_TTL_MINUTES)
                  except Exception:
-@@ -1530,11 +1919,11 @@ class ProfilesBridge(QObject):
+@@ -1530,11 +1964,11 @@ class ProfilesBridge(QObject):
                              webgl: (() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); return gl ? { vendor: gl.getParameter(gl.VENDOR), renderer: gl.getParameter(gl.RENDERER) } : null; })()
                          })""")
                          if engine == "native":
@@ -4868,7 +4913,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                              signals["native"]["native_patch_capabilities"] = browser._native_runtime.native_policy_capabilities
                          webrtc_candidates = await browser.page.evaluate("""async () => {
                              if (!window.RTCPeerConnection) return [];
-@@ -1665,13 +2054,18 @@ class ProfilesBridge(QObject):
+@@ -1665,13 +2099,18 @@ class ProfilesBridge(QObject):
      def _on_heartbeat_finished(self, failed: List[str]) -> None:
          self._heartbeat_in_flight = False
          if failed:
@@ -7220,4 +7265,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.39"
++APP_VERSION = "0.10.40"

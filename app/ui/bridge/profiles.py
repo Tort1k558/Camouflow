@@ -1544,6 +1544,51 @@ class ProfilesBridge(QObject):
         elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
             self._emit_message(f"Cannot open the folder {folder}")
 
+    @pyqtSlot(str, result="QVariantMap")
+    def glintDevice(self, name: str) -> Dict[str, str]:  # noqa: N802
+        """What sites see of the computer in this profile; empty for other browsers and before the first opening."""
+        from app.services.glint_about import about
+        from app.storage import db
+
+        account = self._cached_account(name)
+        if not account or str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox") != "native":
+            return {}
+        settings = account.get("native_settings") or {}
+        try:
+            settings = {**db.db_get_native_defaults(), **(json.loads(settings) if isinstance(settings, str) else settings)}
+            return about(db.checked_profile_storage(name, account.get("_storage_scope")), settings)
+        except (OSError, ValueError, RuntimeError) as error:
+            LOGGER.warning("The device of a Glint profile was not read: %s", type(error).__name__)
+            return {}
+
+    @pyqtSlot(str, result=bool)
+    def chooseAnotherDevice(self, name: str) -> bool:  # noqa: N802
+        """Sites will see another computer. Cookies stay, so a site may ask to confirm the sign-in."""
+        from app.core.glint_install import resolve_executable
+        from app.services.glint_about import choose_another
+        from app.storage import db
+
+        if not self._ensure_allowed("operator"):
+            return False
+        account = self._cached_account(name)
+        reserved = bool(getattr(self, "operations", None)) and self.operations.isReserved(name)
+        if not account or not self.glintDevice(name):
+            self._emit_message("Open the profile once: its computer is chosen then")
+            return False
+        if name in self._live_browsers or name in getattr(self, "_start_waiting", ()) or reserved:
+            self._emit_message("Close the profile first")
+            return False
+        settings = account.get("native_settings") or {}
+        try:
+            settings = {**db.db_get_native_defaults(), **(json.loads(settings) if isinstance(settings, str) else settings)}
+            choose_another(db.checked_profile_storage(name, account.get("_storage_scope")), resolve_executable(settings))
+        except (OSError, ValueError, RuntimeError) as error:
+            LOGGER.warning("Another device was not chosen: %s", type(error).__name__)
+            self._emit_message(f"Cannot update profile: {error}")
+            return False
+        self._emit_message(f"From the next opening sites will see another computer in {name}")
+        return True
+
     @pyqtSlot("QVariantList")
     def clearCache(self, names) -> None:  # noqa: N802
         """Pages and pictures that the browsers keep to load faster. Works for own and team profiles on this computer."""

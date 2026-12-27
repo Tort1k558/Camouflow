@@ -111,8 +111,9 @@ def clean_cookies(cookies: Iterable[Any], now: float) -> list[dict]:
     return result
 
 
-def seal(key: bytes, place: Place, cookies: Iterable[Any], now: float) -> bytes:
-    plain = json.dumps({"cookies": clean_cookies(cookies, now)}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+def seal(key: bytes, place: Place, cookies: Iterable[Any], now: float, device: Optional[dict] = None) -> bytes:
+    """`device` is what sites see of the computer. Programs that do not know it read the cookies only."""
+    plain = json.dumps({"cookies": clean_cookies(cookies, now), **({"device": device} if device else {})}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     if len(plain) > MAX_PLAIN_BYTES:
         raise SharedSessionError("The cookies of this profile are too large to share")
     nonce = os.urandom(NONCE_BYTES)
@@ -123,6 +124,10 @@ def seal(key: bytes, place: Place, cookies: Iterable[Any], now: float) -> bytes:
 
 
 def unseal(key: bytes, place: Place, sealed: bytes, now: float) -> list[dict]:
+    return unseal_all(key, place, sealed, now)[0]
+
+
+def unseal_all(key: bytes, place: Place, sealed: bytes, now: float) -> tuple[list[dict], Optional[dict]]:
     if not isinstance(sealed, bytes) or len(sealed) > MAX_SEALED_BYTES or len(sealed) < len(MAGIC) + NONCE_BYTES + 16 or sealed[:len(MAGIC)] != MAGIC:
         raise SharedSessionError("The shared session is damaged or was made by a newer version")
     nonce, body = sealed[len(MAGIC):len(MAGIC) + NONCE_BYTES], sealed[len(MAGIC) + NONCE_BYTES:]
@@ -135,14 +140,15 @@ def unseal(key: bytes, place: Place, sealed: bytes, now: float) -> list[dict]:
         plain = unpack.decompress(packed, MAX_PLAIN_BYTES)
         if unpack.unconsumed_tail or not unpack.eof:
             raise SharedSessionError("The shared session is too large")
-        cookies = json.loads(plain.decode("utf-8"))["cookies"]
-    except (zlib.error, ValueError, KeyError, TypeError) as exc:
+        content = json.loads(plain.decode("utf-8"))
+        cookies, device = content["cookies"], content.get("device")
+    except (zlib.error, ValueError, KeyError, TypeError, AttributeError) as exc:
         if isinstance(exc, SharedSessionError):
             raise
         raise SharedSessionError("The shared session is damaged") from None
     if not isinstance(cookies, list):
         raise SharedSessionError("The shared session is damaged")
-    return clean_cookies(cookies, now)
+    return clean_cookies(cookies, now), device if isinstance(device, dict) else None
 
 
 # ── what to do when a profile opens and closes ──

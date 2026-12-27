@@ -10,6 +10,7 @@ Item {
     clip: true
     property string editingId: ""
     property string editingEngine: "camoufox"
+    property var glintDevice: ({})
     readonly property var engines: ["native", "camoufox", "cloakbrowser"]
     readonly property var engineNotes: [profilesBridge.hasVideoCard ? qsTr("Current Chrome inside. Best to start with") : qsTr("Current Chrome inside, but sites see that this computer has no video card"), qsTr("Firefox inside, an older version"), profilesBridge.hasVideoCard ? qsTr("Chrome inside, an older version") : qsTr("Chrome inside, an older version. Best for a server")]
     property var contextActions: ({})
@@ -62,6 +63,7 @@ Item {
         editCpu.text = data.hardware_concurrency || ""
         ownExtensions = data.own_extensions === true
         extensionRows = data.extensions || []
+        glintDevice = profilesBridge.glintDevice(profileName)
         profileSettingsTab = "profile"
         proxyReport = ({})
         formError = ""
@@ -220,6 +222,7 @@ Item {
     TrashDialog { id: trashDialog }
     HistoryDialog { id: historyDialog }
     BulkEditDialog { id: bulkEditDialog }
+    ConfirmDialog { id: deviceConfirm; objectName: "deviceConfirm" }
     Connections { target: sharedIpBridge; function onSettingsWanted(name) { root.openProfileModal(name) } }
     Connections { target: proxyTroubleBridge; function onSettingsWanted(name) { root.openProfileModal(name) } }
     SyncDialog { id: syncDialog }
@@ -744,7 +747,25 @@ Item {
                                 FormField { id: editLocale; objectName: "profileLocale"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Language"); placeholder: qsTr("Automatic, or pl-PL") }
                                 FormField { id: editTimezone; objectName: "profileTimezone"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Timezone"); placeholder: qsTr("Automatic, or Europe/Warsaw") }
                             }
-                            Hint { visible: root.editingEngine === "native"; Layout.fillWidth: true; text: qsTr("Each Glint profile has its own processor, memory, text rendering, graphics card and display scale, chosen once. Profiles made before Glint 1.1 keep the card and screen of this computer.") }
+                            SectionTitle { visible: root.editingEngine === "native"; text: qsTr("The computer that sites see") }
+                            Rectangle {
+                                objectName: "glintDevice"; visible: root.editingEngine === "native" && root.glintDevice.threads !== undefined
+                                Layout.fillWidth: true; implicitHeight: deviceGrid.implicitHeight + 28; radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
+                                GridLayout {
+                                    id: deviceGrid
+                                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; columns: 2; columnSpacing: 20; rowSpacing: 8
+                                    Repeater {
+                                        model: [qsTr("Graphics card"), root.glintDevice.card || "", qsTr("Processor threads"), root.glintDevice.threads || "", qsTr("Memory"), root.glintDevice.memory ? root.glintDevice.memory + qsTr(" GB") : "", qsTr("Screen"), root.glintDevice.screen || ""]
+                                        delegate: Text { required property string modelData; required property int index; Layout.fillWidth: index % 2 === 1; textFormat: Text.PlainText; text: modelData; color: index % 2 ? Theme.text : Theme.muted; font.pixelSize: 13; font.weight: index % 2 ? Font.DemiBold : Font.Normal; elide: Text.ElideRight }
+                                    }
+                                }
+                            }
+                            Hint { objectName: "glintDeviceLater"; visible: root.editingEngine === "native" && root.glintDevice.threads === undefined; Layout.fillWidth: true; text: qsTr("It is chosen when the profile opens for the first time, and you will see it here.") }
+                            Hint { visible: root.editingEngine === "native"; Layout.fillWidth: true; text: qsTr("It was chosen once and does not change, so that sites recognize the same computer. The text of pages is drawn in its own way, too. Profiles differ from each other.") }
+                            PrimaryButton {
+                                objectName: "anotherDevice"; visible: root.editingEngine === "native" && root.glintDevice.threads !== undefined; text: qsTr("Choose another computer"); icon: "refresh"; secondary: true
+                                onClicked: deviceConfirm.ask(qsTr("Sites will see another computer in this profile. If you are signed in somewhere, the site may ask you to confirm the sign-in or think that somebody else has come. It is better for a new account: clear the cookies as well."), function() { if (profilesBridge.chooseAnotherDevice(root.editingProfile)) root.glintDevice = profilesBridge.glintDevice(root.editingProfile) }, qsTr("Choose another"))
+                            }
                             RowLayout {
                                 visible: root.editingEngine !== "native"
                                 Layout.fillWidth: true; spacing: 14
