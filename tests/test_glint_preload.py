@@ -28,6 +28,8 @@ def desk(monkeypatch):
         state["work"](cancelled)
 
     monkeypatch.setattr(engine_download, "prepare_glint", prepare)
+    monkeypatch.setattr(glint_install, "update_available", lambda: state.get("old", False))
+    monkeypatch.setattr(engine_download, "update_glint", lambda cancelled: prepare("update", cancelled))
     bridge = glint.GlintBridge()
 
     def settle():
@@ -101,3 +103,13 @@ def test_closing_is_not_a_refusal(desk):
     bridge.shutdown()
     bridge.preload()
     assert not asked and glint.PRELOAD not in settings and glint_install.CLOSING.is_set()
+
+
+@pytest.mark.parametrize("engine", ["native", "camoufox"])
+def test_an_old_glint_is_updated_whatever_new_profiles_use(desk, engine):
+    bridge, state, _settings, asked, settle = desk
+    state.update(installed={"version": "159"}, old=True, engine=engine, work=lambda cancelled: state.update(old=False))
+    bridge.preload()
+    settle()
+    bridge.preload()
+    assert asked == ["update"]

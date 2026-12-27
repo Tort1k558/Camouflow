@@ -41,9 +41,9 @@ class GlintRelease:
 # Set together with the published package. None means this build of the app offers no download.
 RELEASE: Optional[GlintRelease] = GlintRelease(
     "159.0.8154.113",
-    "https://github.com/Tort1k558/Camouflow/releases/download/glint-159.0.8154.113-r3/glint-159.0.8154.113-r3-windows-x64.tar.gz",
-    "37a982775b48777395112c11ab2fc2b24330a7f86968fda285eaf39efcdb96bd",
-    209980279,
+    "https://github.com/Tort1k558/Camouflow/releases/download/glint-159.0.8154.113-r4/glint-159.0.8154.113-r4-windows-x64.tar.gz",
+    "f4de62e9043b03fc02e912d25c6cd3ac328aafd03ce59e7795834afd1578aea2",
+    209981473,
 )
 
 
@@ -80,6 +80,11 @@ def supports_whole_device(executable: Path) -> bool:
 def supports_chrome_name(executable: Path) -> bool:
     """Glint 1.2 and later can introduce itself as ordinary Chrome does."""
     return _build(executable) >= (1, 2)
+
+
+def supports_hidden_maximized(executable: Path) -> bool:
+    """Glint 1.3 and later draw no frame around a hidden maximized window, as there is none in a visible one."""
+    return _build(executable) >= (1, 3)
 
 
 def _build(executable: Path) -> tuple[int, ...]:

@@ -43,6 +43,41 @@ def _with(sentence: str, value: str) -> str:
     return sentence.format(value) if value else sentence.removesuffix(": {}")
 
 
+# Refusals of the engine, which speaks of itself as Native.
+_GLINT = {
+    'Native viewport dimensions must be integers between 240 and 8192':
+        'The width and height of the page must be whole numbers from 240 to 8192. Empty fields mean automatic',
+    'Native device scale factor must be between 0.5 and 4':
+        'DPR must be a number from 0.5 to 4, for example 1.25. An empty field means automatic',
+    'Native locale must be a BCP47 language tag':
+        'Write the language like en-US, pl-PL or ru. An empty field means automatic',
+    'Native timezone must be a valid IANA timezone':
+        'There is no such time zone. Write it like Europe/Warsaw. An empty field means automatic',
+    'Unsupported Native browser permission':
+        'Glint does not know this permission. Known are, for example, geolocation, notifications, camera and microphone',
+    'Native HTTP headers must be an object':
+        'Headers must be written as JSON, for example {"X-Name": "value"}',
+    'Native identity headers must not override the browser configuration':
+        'These headers tell sites which browser it is, and Glint sets them itself. Remove them',
+    'Native Chromium executable must be an installed absolute file':
+        'Your own Glint build was not found. Clear the field My own build in Browser engines, and the installed Glint will be used',
+    'Configure an absolute Native binary store path':
+        'Managed release is chosen, but its folder is not. In Browser engines choose Installed or my own build',
+    'No managed Native binary is active':
+        'There is no active release in this folder. In Browser engines choose Installed or my own build',
+    'Expected a lowercase SHA-256 release checksum':
+        'The checksum must have 64 digits and small letters a–f',
+    'Native archive checksum mismatch':
+        'The archive differs from its checksum. Download it again',
+    'Insufficient disk space to stage Native archive':
+        'There is not enough space on the disk to unpack Glint',
+    'Insufficient disk space to unpack Native archive':
+        'There is not enough space on the disk to unpack Glint',
+    'Another process is updating Native binaries':
+        'Another CamouFlow is installing Glint into this folder. Wait a minute',
+}
+
+
 def explain(text: str) -> str:
     """Plain words for a known technical error; any other text comes back unchanged."""
     step = re.match(r"Step \d+: ", text)
@@ -51,6 +86,10 @@ def explain(text: str) -> str:
     if " (artifacts: " in body:  # the folder with the screenshot has its own button
         body = re.sub(r"\s*\(artifacts: .*\)\s*\Z", "", body, flags=re.S)
     body = _KIND.sub("", body)
+    if "Native" in body:
+        for refusal, words in _GLINT.items():
+            body = body.replace(refusal, words)
+        body = re.sub(r"\bNative (?=[a-zA-Z])", "Glint ", body)
     if _TECHNICAL.search(body):
         body = _meaning(body) or body
     if "\nCall log:" in body:  # unknown: at least one line, not the whole protocol

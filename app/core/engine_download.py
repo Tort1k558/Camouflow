@@ -163,6 +163,19 @@ def prepare_glint(settings: Dict[str, Any], cancelled: Callable[[], bool] = lamb
                 raise RuntimeError(f"Glint was not installed: {error}") from error
 
 
+def update_glint(cancelled: Callable[[], bool] = lambda: False) -> None:
+    """A newer build beside the present one. Profiles go on opening meanwhile, and open ones keep theirs until they are closed."""
+    from app.core import glint_install
+
+    with preparing("native"):
+        if not glint_install.update_available():
+            return
+        megabytes = glint_install.RELEASE.size // 2**20
+        _show("native", stage="Downloading", percent=0, megabytes=megabytes, update=True)
+        glint_install.install(lambda done, total: _show("native", stage="Downloading", percent=min(99, done * 100 // max(total, 1))),
+                              lambda stage: _show("native", stage=stage) if stage in ("Downloading", "Reconnecting") else _show("native", stage="Unpacking", percent=100), cancelled)
+
+
 async def in_background(work: Callable[[], Any]) -> Any:
     """Like asyncio.to_thread, but a cancelled caller does not wait for the thread at exit."""
     loop, future = asyncio.get_running_loop(), asyncio.get_running_loop().create_future()

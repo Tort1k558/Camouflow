@@ -130,6 +130,12 @@ def test_hidden_browser_has_an_ordinary_name_and_screen():
     assert "--start-maximized" in visible and not any(a.startswith(("--screen-info", "--camouflow-native-user-agent")) for a in visible)
 
 
+def test_a_hidden_window_of_glint_1_3_is_maximized_as_a_visible_one():
+    hidden = launch(headless=True, screen=(1536, 864, 40, 1.25), hidden_maximized=True).launch_arguments()
+    assert "--start-maximized" in hidden and not any(a.startswith(("--window-size", "--window-position")) for a in hidden)
+    assert "--screen-info={1920x1080 workAreaBottom=50 devicePixelRatio=1.25}" in hidden
+
+
 def test_host_screen_is_plausible():
     width, height, taskbar, scale = host_screen()
     assert width >= 1024 and height >= 600 and 0 <= taskbar < height / 2 and 0.5 <= scale <= 5
@@ -163,3 +169,23 @@ def test_a_used_profile_without_its_version_is_left_for_the_engine_to_explain(tm
         (data / name).write_text("x")
     (data / "Default/Preferences").write_text("x" * 30_000)
     assert set_aside_unfinished(data) is None and data.exists()
+
+
+def test_privacy_switches_of_reviewed_builds_do_not_stop_the_ordinary_glint():
+    from app.core.glint_launch import usable_settings
+    from app.core.native.privacy import NativePrivacyPolicy
+    for change in ({"cpu_limit": 4}, {"fonts": ["Arial"]}, {"restrict_webrtc": True}, {"unknown": 1}):
+        settings, dropped = usable_settings({"binary_source": "explicit", "headless": True, "privacy_policy": change})
+        assert dropped and settings == {"binary_source": "explicit", "headless": True, "privacy_policy": {}}
+        managed = {"binary_source": "managed", "privacy_policy": change}
+        assert usable_settings(managed) == (managed, False)
+    plain = {"privacy_policy": NativePrivacyPolicy().to_dict()}
+    assert usable_settings(plain) == (plain, False) and usable_settings({}) == ({}, False)
+
+
+def test_a_display_scale_is_not_mixed_with_a_given_page():
+    scale = "--force-device-scale-factor=1.25"
+    assert scale in launch(extra_arguments=(scale, "--x")).launch_arguments()
+    for given in (NativeConfiguration(width=1200, height=800), NativeConfiguration(environment="mobile_web", width=390, height=844, device_scale_factor=3.0), NativeConfiguration(device_scale_factor=2)):
+        arguments = launch(given, extra_arguments=(scale, "--x")).launch_arguments()
+        assert scale not in arguments and "--x" in arguments

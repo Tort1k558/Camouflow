@@ -2714,5 +2714,22 @@
  "Checking and unpacking": "Проверяем и распаковываем",
  "Unpacking": "Распаковываем",
  "Starting for the first time": "Первый запуск",
- "Glint / Chromium ": "Glint / Chromium "
+ "Glint / Chromium ": "Glint / Chromium ",
+ "Updating {}: {}% of {} MB. Open profiles are not touched": "Обновляем {}: {}% из {} МБ. Открытые профили не трогаем",
+ "Automatic: by the address": "Автоматически: по адресу",
+ "Leave these empty unless a site needs something special: then sites see the real window, and the language and time zone of the proxy, as in ordinary Chrome.": "Оставьте эти поля пустыми, если сайту не нужно что-то особое: тогда сайты видят настоящее окно, а язык и часовой пояс берутся по прокси, как в обычном Chrome.",
+ "The width and height of the page must be whole numbers from 240 to 8192. Empty fields mean automatic": "Ширина и высота страницы должны быть целыми числами от 240 до 8192. Пустые поля значат «автоматически»",
+ "DPR must be a number from 0.5 to 4, for example 1.25. An empty field means automatic": "DPR должен быть числом от 0.5 до 4, например 1.25. Пустое поле значит «автоматически»",
+ "Write the language like en-US, pl-PL or ru. An empty field means automatic": "Язык пишется так: en-US, pl-PL или ru. Пустое поле значит «автоматически»",
+ "There is no such time zone. Write it like Europe/Warsaw. An empty field means automatic": "Такого часового пояса нет. Он пишется так: Europe/Warsaw. Пустое поле значит «автоматически»",
+ "Glint does not know this permission. Known are, for example, geolocation, notifications, camera and microphone": "Такого разрешения Glint не знает. Есть, например, geolocation, notifications, camera и microphone",
+ "Headers must be written as JSON, for example {\"X-Name\": \"value\"}": "Заголовки пишутся в JSON, например {\"X-Name\": \"value\"}",
+ "These headers tell sites which browser it is, and Glint sets them itself. Remove them": "Эти заголовки сообщают сайтам, какой это браузер, их ставит сам Glint. Уберите их",
+ "Your own Glint build was not found. Clear the field My own build in Browser engines, and the installed Glint will be used": "Ваша сборка Glint не найдена. Очистите поле «Своя сборка» на странице «Браузеры», и откроется установленный Glint",
+ "Managed release is chosen, but its folder is not. In Browser engines choose Installed or my own build": "Выбран «Выпуск из папки», а папка не указана. На странице «Браузеры» выберите «Установленная или своя сборка»",
+ "There is no active release in this folder. In Browser engines choose Installed or my own build": "В этой папке нет включённого выпуска. На странице «Браузеры» выберите «Установленная или своя сборка»",
+ "The checksum must have 64 digits and small letters a–f": "В контрольной сумме должно быть 64 знака: цифры и маленькие буквы a–f",
+ "The archive differs from its checksum. Download it again": "Архив не совпадает с контрольной суммой. Скачайте его ещё раз",
+ "There is not enough space on the disk to unpack Glint": "На диске не хватает места, чтобы распаковать Glint",
+ "Another CamouFlow is installing Glint into this folder. Wait a minute": "Другой CamouFlow сейчас ставит Glint в эту папку. Подождите минуту"
 }

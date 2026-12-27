@@ -73,6 +73,7 @@ try:
     assert db.db_get_native_defaults()['window_width'] == 420
     assert all(db.db_get_native_defaults()[key] == value for key, (_, value) in preferences.items())
     assert db.db_get_browser_engine() == 'native'
+    ui.browser_settings.setValue('binary_source', 'managed')
     page.setProperty('tab', 'Fingerprint')
     pump()
     privacy = find(page, 'objectName', 'nativePrivacySection')
@@ -125,6 +126,7 @@ try:
     except ValueError as error:
         assert 'verified' in str(error)
     QMetaObject.invokeMethod(find(privacy, 'text', 'Native values'), 'clicked')
+    ui.browser_settings.setValue('binary_source', 'explicit')
     QMetaObject.invokeMethod(find(page, 'text', 'Save changes'), 'clicked')
     pump()
     assert not db.db_get_native_defaults()['privacy_policy']['cpu_limit']
@@ -144,6 +146,7 @@ try:
     assert not ui.browser_settings.compatibilityRunning
     assert ui.browser_settings.compatibilityReport.startswith('Blocked:')
     page.setProperty('tab', 'Maintenance')
+    ui.browser_settings.setValue('binary_source', 'managed')
     pump()
     release_section = find(page, 'objectName', 'nativeReleaseSection')
     assert release_section.isVisible()
@@ -307,6 +310,7 @@ try:
     headless = ui.browser_settings.headlessMode
     press(Qt.Key.Key_Space)
     assert ui.browser_settings.headlessMode != headless
+    ui.browser_settings.setValue('binary_source', 'managed')
     page.setProperty('tab', 'Fingerprint')
     pump()
     glint.forceActiveFocus()
@@ -322,10 +326,11 @@ try:
             assert item.property('text') == before
             break
     assert found_fonts
+    ui.browser_settings.setValue('binary_source', 'explicit')
     page.setProperty('tab', 'Runtime')
     pump()
     glint.forceActiveFocus()
-    for _ in range(5): press(Qt.Key.Key_Tab)  # two more browsers stand after Glint
+    for _ in range(4): press(Qt.Key.Key_Tab)  # two more browsers stand after Glint
     assert window.activeFocusItem().property('text') == 'Engine health'
     press(Qt.Key.Key_Space)
     assert page.property('tab') == 'Maintenance'

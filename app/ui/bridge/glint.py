@@ -56,6 +56,11 @@ class GlintBridge(QObject):
                 self._installed = glint_install.installed()
             self.changed.emit()
 
+    @staticmethod
+    def _missing_or_old() -> bool:
+        """Sites see the version of a browser, so an old Glint stands out: whoever has it gets the new one."""
+        return glint_install.update_available() or (glint_install.installed() is None and db.db_get_browser_engine() == "native")
+
     def _wanted(self) -> bool:
         """In advance only where new profiles are made in Glint, and only for the installed program."""
         from app import updater
@@ -63,7 +68,7 @@ class GlintBridge(QObject):
         asked = os.environ.get("CAMOUFLOW_GLINT_PRELOAD", "")
         if asked == "0" or not (asked == "1" or updater.installation()) or glint_install.RELEASE is None:
             return False
-        return (not self._closing and not self._running and not self._preloading and glint_install.installed() is None and db.db_get_browser_engine() == "native"
+        return (not self._closing and not self._running and not self._preloading and self._missing_or_old()
                 and (db.db_get_setting(PRELOAD) or "") != "off" and not _paid_by_the_megabyte())
 
     @pyqtSlot()
@@ -78,7 +83,10 @@ class GlintBridge(QObject):
         def work() -> None:
             error = ""
             try:
-                engine_download.prepare_glint(settings, self._preload_cancel.is_set)
+                if glint_install.update_available():
+                    engine_download.update_glint(self._preload_cancel.is_set)
+                else:
+                    engine_download.prepare_glint(settings, self._preload_cancel.is_set)
             except glint_install.Cancelled:
                 pass
             except Exception as problem:  # nobody has asked for it: the first profile will try again and tell

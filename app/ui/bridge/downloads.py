@@ -36,6 +36,8 @@ class DownloadBridge(QObject):
         if not self._state:
             return ""
         name, stage, size = self._state["name"], self._state.get("stage", ""), self._state.get("megabytes") or 0
+        if stage == "Downloading" and self._state.get("update"):
+            return f"Updating {name}: {self.percent}% of {size} MB. Open profiles are not touched"
         if stage == "Downloading":
             return f"Downloading {name}: {self.percent}%" + (f" of {size} MB" if size else "") + ". Needed only once"
         if stage == "Reconnecting":

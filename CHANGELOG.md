@@ -6,6 +6,21 @@ build attached.
 
 ## Unreleased
 
+## 0.10.39 - 2026-12-27
+
+A hidden Glint looks the same as a visible one, Glint updates itself, and no setting stops profiles from opening.
+
+- **Glint 1.3: a hidden browser cannot be told from a visible one.** The page of a hidden profile was narrower than in its window, and in profiles with their own display
+  scale the page was a little narrower than its window, which does not happen in Chrome.
+- **Glint updates itself** in the background. Open profiles are not touched: they get the new build at their next opening. It used to need a button on another page.
+- **No switch of the Glint settings can stop profiles from opening.** The page Glint privacy worked only with a build from a folder, and with the ordinary Glint any of
+  its switches, also Privacy preset, made every new profile refuse to open. The page is shown only with such a build now, and profiles with saved values open again.
+- **The Glint settings say what is automatic.** They showed a page of 1366x768, en-US and UTC, although Glint uses the real window and the language and time zone of
+  the address. Now such fields are empty with the word Automatic, and an emptied field is automatic again.
+- **A page size or the mobile mode of Glint no longer leaves a trace.** In a third of such profiles sites read a pixel ratio of 3.0000001 instead of 3, which no real
+  device has.
+- **Refusals of the Glint settings are told in plain words**, also in Russian, with an example of the right value. A scale may be written with a comma, a language with a line below.
+
 ## 0.10.38 - 2026-12-27
 
 Glint downloads itself in the background when the program opens, and goes on after a break.

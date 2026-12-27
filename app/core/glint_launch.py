@@ -213,6 +213,7 @@ class GlintLaunch(NativeConfiguration):
     screen: tuple[int, int, int, float] | None = None
     extensions: tuple[str, ...] = ()
     extra_arguments: tuple[str, ...] = ()
+    hidden_maximized: bool = False
 
     def context_options(self, *, admission=None) -> dict:
         options = super().context_options(admission=admission)
@@ -251,7 +252,8 @@ class GlintLaunch(NativeConfiguration):
             # Without a display Chromium reports an 800x600 screen. The screen is given in physical
             # pixels and divided by its ratio; the window is given as pages see it.
             width, height, taskbar, scale = self.screen
-            arguments += [f"--window-size={width},{height - taskbar}", "--window-position=0,0",
+            # A maximized window has no frame, so the page is as wide as in a visible one; a given size would undo it.
+            arguments += [*(("--start-maximized",) if self.hidden_maximized else (f"--window-size={width},{height - taskbar}", "--window-position=0,0")),
                           f"--screen-info={{{round(width * scale)}x{round(height * scale)} workAreaBottom={round(taskbar * scale)} devicePixelRatio={scale:g}}}"]
         policy = self.privacy_policy
         if self.device and policy.text_tuning == "native" and policy.font_rasterization == "native":
@@ -263,7 +265,10 @@ class GlintLaunch(NativeConfiguration):
         if self.extensions:
             folders = ",".join(self.extensions)
             arguments += [f"--disable-extensions-except={folders}", f"--load-extension={folders}"]
-        return [*arguments, *self.extra_arguments]
+        # A page size or DPR of the person is emulated on top of the scale of the display, and 3 became 3.0000001192:
+        # no real device says that. Then the profile has no display scale of its own.
+        extra = self.extra_arguments if self.real_window else [argument for argument in self.extra_arguments if not argument.startswith("--force-device-scale-factor")]
+        return [*arguments, *extra]
 
     def relevant_mismatches(self, mismatches: list[str]) -> list[str]:
         """Drop window-size differences when the real window was requested instead of an emulated one."""
@@ -272,10 +277,27 @@ class GlintLaunch(NativeConfiguration):
         return [note for note in mismatches if not any(text in note for text in _GEOMETRY_NOTES)]
 
 
+def usable_settings(settings: dict) -> tuple[dict, bool]:
+    """Without the privacy policy of reviewed builds, and whether there was one.
+
+    Only a managed release can carry it out. Any of its switches stopped every profile of the ordinary Glint from opening,
+    although each profile has a processor, memory, card and text of its own there already.
+    """
+    from .native.privacy import NativePrivacyPolicy
+
+    if settings.get("binary_source") == "managed" or not settings.get("privacy_policy"):
+        return settings, False
+    try:
+        needed = bool(NativePrivacyPolicy.from_dict(settings["privacy_policy"]).required_capabilities())
+    except (ValueError, TypeError):
+        needed = True
+    return ({**settings, "privacy_policy": {}}, True) if needed else (settings, False)
+
+
 def for_launch(configuration: NativeConfiguration, *, proxied: bool, headless: bool,
                proxy_locale: str = "", local_timezone: str = "", device: GlintDevice | None = None,
                screen: tuple[int, int, int, float] | None = None, extensions: tuple[str, ...] = (),
-               extra_arguments: tuple[str, ...] = ()) -> GlintLaunch:
+               extra_arguments: tuple[str, ...] = (), hidden_maximized: bool = False) -> GlintLaunch:
     """Match an unchanged default environment to the proxy exit and use the real window."""
     values = {field.name: getattr(configuration, field.name) for field in fields(NativeConfiguration)}
     if proxied and proxy_locale and configuration.locale == "en-US":
@@ -288,6 +310,6 @@ def for_launch(configuration: NativeConfiguration, *, proxied: bool, headless: b
     real_window = (configuration.environment == "desktop" and configuration.device_scale_factor == 1
                    and (configuration.width, configuration.height) == (1366, 768))
     result = GlintLaunch(**values, proxied=proxied, real_window=real_window, hidden=headless, device=device, screen=screen, extensions=tuple(extensions),
-                         extra_arguments=tuple(extra_arguments))
+                         extra_arguments=tuple(extra_arguments), hidden_maximized=hidden_maximized)
     result.validate()
     return result

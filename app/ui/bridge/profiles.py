@@ -417,6 +417,7 @@ class ProfilesBridge(QObject):
         waiting = name in getattr(self, "_start_waiting", ())
         occupied = running or starting or waiting or reserved or locked
         download = engine_download.state(str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox")) if starting else {}
+        download = {} if download.get("update") else download  # it opens in the present one
         status = ("Stopping" if stopping else f"Loading {download['percent']}%" if download.get("stage") == "Downloading"
                   else str(download["stage"]) if download.get("stage") else "Starting" if starting else "Waiting to open" if waiting else "Recording" if recording
                   else "Browser open" if running else operations.reservationLabel(name) if reserved else "Locked" if locked else "Available")

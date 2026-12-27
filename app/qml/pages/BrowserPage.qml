@@ -88,7 +88,7 @@ Item {
         ["Runtime", "Glint configuration", "play", "Independent persistent Chromium profiles"],
         ["Fingerprint", "Glint privacy policy", "globe", "Prepare source-level controls; activation requires verified capabilities"],
         ["Maintenance", "Engine health", "refresh", "Configuration checks and runtime limitations"]
-    ] : [
+    ].filter(function(section) { return section[0] !== "Fingerprint" || browserSettingsBridge.nativeBinarySource === "managed" }) : [  // only a reviewed release can carry it out
         ["Runtime", "Launch & behavior", "play", "Window mode and humanization"],
         ["Fingerprint", "Fingerprint", "globe", "Screen and browser identity"],
         ["Network", "Network", "network", "Location, proxy and protocols"],
@@ -97,6 +97,7 @@ Item {
         ["Advanced", "Advanced", "settings", "Raw engine configuration"],
         ["Maintenance", "Engine health", "refresh", "Compatibility and updates"]
     ]
+    onSectionsChanged: if (root.tab === "Fingerprint" && !sections.some(function(section) { return section[0] === root.tab })) root.tab = "Runtime"
     readonly property var currentSection: sections.filter(function(section) { return section[0] === root.tab })[0] || sections[0]
 
     RowLayout {
@@ -221,6 +222,8 @@ Item {
                 Column {
                     id: nativeFields
                     anchors.fill: parent; spacing: 16
+                    // These values mean "automatic": the real window, the language and time zone of the address.
+                    readonly property bool ownWindow: browserSettingsBridge.nativeEnvironment === "desktop" && browserSettingsBridge.windowWidth === 1366 && browserSettingsBridge.windowHeight === 768 && browserSettingsBridge.nativeDeviceScaleFactor === 1
                     RowLayout {
                         width: parent.width; spacing: 10
                         ModeButton { Layout.fillWidth: true; label: qsTr("Installed or my own build"); active: browserSettingsBridge.nativeBinarySource === "explicit"; onClicked: browserSettingsBridge.setValue("binary_source", "explicit") }
@@ -236,15 +239,16 @@ Item {
                     Text { width: parent.width; wrapMode: Text.WordWrap; text: qsTr("Mobile Web changes viewport, DPR and touch, not OS/browser identity. It is not real Android or iOS."); color: Theme.muted; font.pixelSize: 12 }
                     RowLayout {
                         width: parent.width; spacing: 12
-                        FormField { Layout.fillWidth: true; label: qsTr("Viewport width"); text: String(browserSettingsBridge.windowWidth); onEditingFinished: browserSettingsBridge.setValue("window_width", text) }
-                        FormField { Layout.fillWidth: true; label: qsTr("Viewport height"); text: String(browserSettingsBridge.windowHeight); onEditingFinished: browserSettingsBridge.setValue("window_height", text) }
-                        FormField { Layout.fillWidth: true; label: qsTr("DPR"); text: String(browserSettingsBridge.nativeDeviceScaleFactor); onEditingFinished: browserSettingsBridge.setValue("device_scale_factor", text) }
+                        FormField { Layout.fillWidth: true; label: qsTr("Viewport width"); placeholder: qsTr("Automatic"); text: nativeFields.ownWindow ? "" : String(browserSettingsBridge.windowWidth); onEditingFinished: browserSettingsBridge.setValue("window_width", text.trim() || "1366") }
+                        FormField { Layout.fillWidth: true; label: qsTr("Viewport height"); placeholder: qsTr("Automatic"); text: nativeFields.ownWindow ? "" : String(browserSettingsBridge.windowHeight); onEditingFinished: browserSettingsBridge.setValue("window_height", text.trim() || "768") }
+                        FormField { Layout.fillWidth: true; label: qsTr("DPR"); placeholder: qsTr("Automatic"); text: nativeFields.ownWindow ? "" : String(browserSettingsBridge.nativeDeviceScaleFactor); onEditingFinished: browserSettingsBridge.setValue("device_scale_factor", text.trim().replace(",", ".") || "1") }
                     }
                     RowLayout {
                         width: parent.width; spacing: 12
-                        FormField { Layout.fillWidth: true; label: qsTr("Locale"); text: browserSettingsBridge.locale; onEditingFinished: browserSettingsBridge.setValue("locale", text) }
-                        FormField { Layout.fillWidth: true; label: qsTr("Timezone"); text: browserSettingsBridge.timezone; onEditingFinished: browserSettingsBridge.setValue("timezone", text) }
+                        FormField { Layout.fillWidth: true; label: qsTr("Locale"); placeholder: qsTr("Automatic: by the address"); text: browserSettingsBridge.locale === "en-US" ? "" : browserSettingsBridge.locale; onEditingFinished: browserSettingsBridge.setValue("locale", text.trim().replace("_", "-") || "en-US") }
+                        FormField { Layout.fillWidth: true; label: qsTr("Timezone"); placeholder: qsTr("Automatic: by the address"); text: browserSettingsBridge.timezone === "UTC" ? "" : browserSettingsBridge.timezone; onEditingFinished: browserSettingsBridge.setValue("timezone", text.trim() || "UTC") }
                     }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; text: qsTr("Leave these empty unless a site needs something special: then sites see the real window, and the language and time zone of the proxy, as in ordinary Chrome."); color: Theme.muted; font.pixelSize: 12 }
                     ToggleRow { width: parent.width; label: qsTr("Headless"); checked: browserSettingsBridge.headlessMode === "headless"; onToggled: function(value) { browserSettingsBridge.setBool("headless", value) } }
                     MultiField { width: parent.width; label: qsTr("Permissions"); placeholder: qsTr("One supported permission per line"); text: browserSettingsBridge.permissionsText; onEditingFinished: browserSettingsBridge.setValue("permissions", text) }
                     Text { width: parent.width; wrapMode: Text.WordWrap; text: qsTr("Persistent storage is always enabled. Canvas text, processor, memory, graphics card and display scale differ between new profiles and never change later. Sound is that of ordinary Chrome. Proxy is assigned to each profile."); color: Theme.muted; font.pixelSize: 12 }
@@ -369,7 +373,7 @@ Item {
             }
             SettingsSection {
                 objectName: "nativeReleaseSection"
-                visible: root.isNative && root.tab === "Maintenance"
+                visible: root.isNative && root.tab === "Maintenance" && browserSettingsBridge.nativeBinarySource === "managed"
                 width: parent.width; height: nativeReleaseFields.implicitHeight + 100
                 title: qsTr("Local Glint releases"); subtitle: qsTr("Verify before activation; existing versions remain available."); icon: "save"
                 Column {
