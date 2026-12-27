@@ -6,6 +6,18 @@ build attached.
 
 ## Unreleased
 
+## 0.10.22 - 2026-12-27
+
+The installer finds profiles that are already there, and honest advice for rented servers.
+
+- **On a computer without a video card, such as a rented server, the program does not advise Glint.** Sites see there that nothing but a program
+  draws the page, the same in every profile. CloakBrowser and Camoufox show a usual card.
+- The list of profiles says how much memory an open Glint uses in plain words. It was Tree 512 MiB.
+- When files of the program are missing, it says to install it again and that profiles stay, not to run a command of Python. The category of a
+  published scenario is chosen from a list.
+- **The installer finds the profiles you already have.** It offers the folder of the copy that you used from an archive, instead of putting an empty
+  program somewhere else.
+
 ## 0.10.21 - 2026-12-27
 
 An installer.

@@ -306,10 +306,11 @@ class CamoufoxLaunchBuilder:
                 logger=self.logger,
             )
         except Exception as exc:
-            raise RuntimeError(
+            from app.utils.missing_files import advice
+            raise RuntimeError(advice(
                 "Camoufox fingerprint data failed to load. Reinstall dependencies: "
                 "python -m pip install --force-reinstall browserforge apify-fingerprint-datapoints orjson"
-            ) from exc
+            )) from exc
 
         persistent_context_value = bool(merged.get("persistent_context", True))
         kwargs: Dict[str, object] = {

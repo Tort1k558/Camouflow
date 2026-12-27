@@ -109,7 +109,7 @@ Rectangle {
             color: root.health === "Not checked" ? Theme.dim : Theme.text; font.pixelSize: 13; elide: Text.ElideRight
             HoverHandler { id: healthHover }
             ToolTip.visible: healthHover.hovered && root.healthTooltip !== ""
-            ToolTip.text: root.healthTooltip
+            ToolTip.text: root.healthTooltip.split("\n").map(function(line) { return language.shown(line, language.current) }).join("\n")
             ToolTip.delay: 500
         }
         Row {

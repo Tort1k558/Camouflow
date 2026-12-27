@@ -1,4 +1,4 @@
-"""Compact resource labels with explicit measurement scope."""
+"""Memory and processor of an open browser in a few plain words."""
 
 import math
 
@@ -11,28 +11,20 @@ def _number(value):
 
 
 def resource_presentation(resource):
+    """The text of the column and of its tooltip. A part of the browser is never shown as the whole of it."""
     if not isinstance(resource, dict):
         return "", ""
     root = resource.get("memory_mb")
-    root_valid = _number(root)
-    root_details = [f"Limit-process working set: {root:g} MiB"] if root_valid else []
     limit = resource.get("memory_limit_mb")
-    if _number(limit):
-        root_details.append(f"Process memory limit: {limit:g} MiB" if limit else "Process memory limit: disabled")
+    limits = [f"Limit for the main process: {limit:g} MB"] if _number(limit) and limit else []
     tree = resource.get("process_tree")
     if not isinstance(tree, dict):
-        return (f"{root} MB" if root_valid else ""), "\n".join(root_details)
-    totals = [tree.get(key) for key in ("working_set_sum_bytes", "private_commit_sum_bytes", "process_count")]
-    if tree.get("state") == "ready" and all(type(value) is int and _number(value) for value in totals) and totals[2] > 0:
-        working_set, private_commit, count = totals
-        details = [f"Working-set sum: {working_set / 1048576:.1f} MiB (shared pages may be counted more than once)",
-                   f"Private commit: {private_commit / 1048576:.1f} MiB", f"Processes: {count}"]
-        cpu = tree.get("cpu")
-        if isinstance(cpu, dict) and cpu.get("state") == "ready" and _number(cpu.get("mean_cpu_cores")):
-            details.append(f"Observed CPU: {cpu['mean_cpu_cores']:.2f} cores (not host-normalized percent)")
-        else:
-            details.append("Observed CPU: interval unavailable")
-        return f"Tree {working_set / 1048576:.0f} MiB", "\n".join(details + root_details)
-    state = "waiting for connection" if tree.get("state") == "warming" else "unavailable"
-    return (f"Process {root:g} MiB" if root_valid else "Resources unavailable"), "\n".join(
-        ["Process-tree measurement: " + state] + root_details)
+        return (f"{root} MB" if _number(root) else ""), "\n".join(limits)
+    total, count = tree.get("working_set_sum_bytes"), tree.get("process_count")
+    if tree.get("state") != "ready" or any(type(value) is not int or not _number(value) for value in (total, count)) or count <= 0:
+        return "", "\n".join(["Memory is not measured yet"] + limits)
+    details = [f"Processes of the browser: {count}. Memory they share is counted in each of them"]
+    cpu = tree.get("cpu")
+    if isinstance(cpu, dict) and cpu.get("state") == "ready" and _number(cpu.get("mean_cpu_cores")):
+        details.append(f"Busy processor cores: {cpu['mean_cpu_cores']:.1f}")
+    return f"Memory: {total / 1048576:.0f} MB", "\n".join(details + limits)

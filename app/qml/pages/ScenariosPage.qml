@@ -580,7 +580,7 @@ Item {
                     onClicked: {
                         publishTitle.text = scenariosBridge.selectedName
                         publishDescription.text = scenariosBridge.selectedDescription
-                        publishCategory.text = "Utility"
+                        publishCategory.currentIndex = publishCategory.model.indexOf("Utility")
                         publishTags.text = ""
                         publishDialog.open()
                     }
@@ -650,7 +650,8 @@ Item {
             Text { text: qsTr("Publish current scenario to the global marketplace."); color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; width: parent.width }
             FormField { id: publishTitle; width: parent.width; label: qsTr("Title") }
             FormField { id: publishDescription; width: parent.width; label: qsTr("Description") }
-            FormField { id: publishCategory; width: parent.width; label: qsTr("Category: Social, Ads, E-commerce, Scraping, Warm-up, QA, Utility") }
+            Text { text: qsTr("Category"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
+            PlainComboBox { id: publishCategory; objectName: "publishCategory"; width: parent.width; model: ["Social", "Ads", "E-commerce", "Scraping", "Warm-up", "QA", "Utility"]; Accessible.name: qsTr("Category") }
             Text { text: qsTr("Tags"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
             Rectangle {
                 width: parent.width
@@ -677,7 +678,7 @@ Item {
                     icon: "globe"
                     enabled: scenariosBridge.canManage
                     onClicked: {
-                        scenariosBridge.publishSelectedToMarket(publishTitle.text, publishDescription.text, publishCategory.text, publishTags.text)
+                        scenariosBridge.publishSelectedToMarket(publishTitle.text, publishDescription.text, publishCategory.model[publishCategory.currentIndex], publishTags.text)
                         publishDialog.close()
                     }
                 }

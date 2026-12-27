@@ -14,29 +14,25 @@ def tree_resource(**overrides):
             "cpu": {"state": "ready", "mean_cpu_cores": 0.125}, **overrides}
 
 
-def test_tree_label_and_tooltip_do_not_claim_unique_ram_or_cpu_percent():
+def test_the_label_is_plain_and_does_not_claim_more_than_measured():
     label, tooltip = resource_presentation({"memory_mb": 32.5, "memory_limit_mb": 1536,
                                            "process_tree": tree_resource()})
-    assert label == "Tree 512 MiB"
-    assert "shared pages" in tooltip and "Private commit: 256.0 MiB" in tooltip
-    assert "0.12 cores" in tooltip and "not host-normalized percent" in tooltip
-    assert "Limit-process working set: 32.5 MiB" in tooltip and "Process memory limit: 1536 MiB" in tooltip
+    assert label == "Memory: 512 MB"
+    assert tooltip.splitlines() == ["Processes of the browser: 8. Memory they share is counted in each of them", "Busy processor cores: 0.1", "Limit for the main process: 1536 MB"]
 
 
 @pytest.mark.parametrize("cpu", [{"state": "warming"}, {"state": "unavailable"}, None,
                                   {"state": "ready", "mean_cpu_cores": float("nan")}])
 def test_cpu_unavailability_is_not_rendered_as_zero(cpu):
     label, tooltip = resource_presentation({"process_tree": tree_resource(cpu=cpu)})
-    assert label == "Tree 512 MiB" and "interval unavailable" in tooltip and "0.00 cores" not in tooltip
+    assert label == "Memory: 512 MB" and "processor" not in tooltip
 
 
 @pytest.mark.parametrize("tree", [None, {"state": "warming"}, {"state": "unavailable"},
     tree_resource(process_count=0), tree_resource(working_set_sum_bytes=True)])
 def test_incomplete_tree_is_never_presented_as_complete_memory(tree):
     label, tooltip = resource_presentation({"memory_mb": 12.5, "process_tree": tree})
-    assert "Tree " not in label and "12.5" in label
-    if tree is not None:
-        assert label.startswith("Process ") and "Process-tree measurement" in tooltip
+    assert (label, tooltip) == (("12.5 MB", "") if tree is None else ("", "Memory is not measured yet"))
 
 
 @pytest.mark.parametrize("root", [True, -1, float("nan"), float("inf"), 10 ** 1000, "12"])

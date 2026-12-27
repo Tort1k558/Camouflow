@@ -10,7 +10,7 @@ Item {
     clip: true
     property string editingId: ""
     property string editingEngine: "camoufox"
-    readonly property var engineNotes: [qsTr("Firefox inside, an older version"), qsTr("Chrome inside, an older version"), qsTr("Current Chrome inside. Best to start with")]
+    readonly property var engineNotes: [qsTr("Firefox inside, an older version"), profilesBridge.hasVideoCard ? qsTr("Chrome inside, an older version") : qsTr("Chrome inside, an older version. Best for a server"), profilesBridge.hasVideoCard ? qsTr("Current Chrome inside. Best to start with") : qsTr("Current Chrome inside, but sites see that this computer has no video card")]
     property var contextActions: ({})
     property string editingProfile: ""
     property string contextProfile: ""

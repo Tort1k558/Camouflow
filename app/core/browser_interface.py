@@ -674,7 +674,8 @@ class BrowserInterface:
             from .ordinary_defaults import ordinary_cloakbrowser
             ordinary_cloakbrowser()
         except Exception as exc:
-            raise RuntimeError("CloakBrowser is not installed. Run: pip install -r requirements.txt") from exc
+            from app.utils.missing_files import advice
+            raise RuntimeError(advice("CloakBrowser is not installed. Run: pip install -r requirements.txt")) from exc
         from .engine_download import prepare_cloakbrowser
 
         await self._prepare_engine(prepare_cloakbrowser)

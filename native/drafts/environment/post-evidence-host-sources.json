@@ -2,13 +2,14 @@
   "schema": 1,
   "baseline_commit": "5e39b29ad2d6ee800ea8f2f3ebe9b063e634e5a0",
   "patch": "post-evidence-host-sources.patch",
-  "patch_sha256": "98b60478100d500ff5910debbd118fb71efb69b842c06c8c3fb783f49748eb75",
+  "patch_sha256": "d672219f314e3b483c09bedeb49d26731310e56c65dd51998d5ad9583a7dcd2a",
   "sources": {
     "app/core/browser_interface.py": "69e90af2fc1d3b53443894ec5f4feaaa047c93cd84a1750ff5ba87b922c09d7d",
     "app/core/browser_launchers.py": "c37b4ebf409dfb7e23f5823cf00221dc9d629b4be43e5d153f5b342792c17a41",
     "app/core/browser_lifecycle.py": "bf2909e181348e30c7312c17e4a54259880588c50f329992335acda325e621d3",
     "app/core/browser_proxy_service.py": "3d022ded57e9b6aa362acf544093e050d438f40896d49282dc0552204109bce4",
     "app/core/camoufox_profile_fingerprint.py": "54a15ce62f2b274c6940a592a08671ed7166f5ed198a855b6deefbf16fd6bb1c",
+    "app/main.py": "e9ca425b424e6f18386217d4078fea8ddd991411db826e4f8c67a4c9f95fbdb6",
     "app/services/ai_agent/actions.py": "4480795f766c6df653bc91ed465f2c271c6ac00275ada054ea68063922b3fbbf",
     "app/services/ai_agent/extraction.py": "3dbaff47a048f5326e3fadca6ebeef39141676da174b7f0c6fb2ac60f85ab3d0",
     "app/services/ai_agent/llm.py": "43e4e32fca57bb7a5f29b195ef405e38eff9280042b6d9a2ca61e9170e4619f0",
@@ -38,6 +39,7 @@
     "app/ui/bridge/settings.py": "32a445dec6ac7d6d47dabd5650bf2d5f219e8c007ea48f57c541facede983092",
     "app/ui/bridge/tasks.py": "740bb6e3c682fb52a47ca9f2001c00ee297ae291eca1cb9f5d139690894f08c6",
     "app/ui/bridge/user.py": "33d43554d8c670b94a6a9e3e6d91453488b682db69de2a9d5a34df0ceb5d3da5",
+    "app/ui/profile_resources.py": "43a01c4ec3ffb422ef729b0a2f2ce66b0ccc04ff7dd2b99dbde740ee3d781cba",
     "app/ui/qml_app.py": "1bbc6a6ee2ac4587dd02134ea1667de6f5197576ee76c688b23386fc7ea9d917",
     "app/version.py": "61a186c9465fd34d917833f8fdb00a459e7f70f6769063858ee92b1ea4c60c13"
   },
@@ -64,7 +66,9 @@
     "app/core/start_pages.py",
     "app/core/typing_text.py",
     "app/core/ublock_cache.py",
+    "app/core/video_card.py",
     "app/core/waiting_cookies.py",
+    "app/home_folder.py",
     "app/services/computer_move.py",
     "app/services/cookie_formats.py",
     "app/services/diagnostics.py",
@@ -122,6 +126,7 @@
     "app/ui/explain_error.py",
     "app/ui/language.py",
     "app/ui/team_words.py",
-    "app/updater.py"
+    "app/updater.py",
+    "app/utils/missing_files.py"
   ]
 }

@@ -7,6 +7,7 @@ import os
 import sys
 
 from app.utils.gui_logging import LOG_FORMAT, PROFILE_FILTER, ProfileFormatter
+from app.home_folder import remember_if_used
 from app.storage.db import init_db
 from app.ui.qml_app import run_qml_app
 
@@ -40,6 +41,7 @@ def main() -> None:
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 
     init_db()
+    remember_if_used()
 
     # Ensure Windows taskbar picks up the correct icon (best-effort).
     if sys.platform.startswith("win"):

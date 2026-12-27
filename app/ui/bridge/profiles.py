@@ -77,6 +77,9 @@ def by_number(text: Any) -> List[Any]:
     return [int(part) if number % 2 else part for number, part in enumerate(re.split(r"([0-9]+)", str(text or "").casefold()))]
 
 
+CARD_NOTE_DELAY = 6000  # after the messages about the opening itself
+
+
 class ProfilesBridge(QObject):
     busyChanged = pyqtSignal()
     profileSaved = pyqtSignal(str)
@@ -186,6 +189,12 @@ class ProfilesBridge(QObject):
     @pyqtProperty(bool, notify=modelChanged)
     def canRun(self) -> bool:  # noqa: N802
         return allows(self._app_state, "operator")
+
+    @pyqtProperty(bool, constant=True)
+    def hasVideoCard(self) -> bool:  # noqa: N802
+        from app.core.video_card import has_video_card
+
+        return has_video_card()
 
     @pyqtProperty(bool, notify=modelChanged)
     def canManage(self) -> bool:  # noqa: N802
@@ -464,7 +473,7 @@ class ProfilesBridge(QObject):
             resource = self._browser_resources.get(name) if running else None
             resource_label, resource_tooltip = resource_presentation(resource)
             if resource_label:
-                health_status += " · " + resource_label
+                health_status = resource_label if health_status == "Not checked" else health_status + " · " + resource_label
             if engine == "cloakbrowser":
                 browser_label = "CloakBrowser"
             elif engine == "native":
@@ -1591,6 +1600,16 @@ class ProfilesBridge(QObject):
             if self.actionState(name).get("stopAllowed"):
                 self.stopProfile(name)
 
+    def _tell_about_card(self, name: str) -> None:
+        """Once in a run: Glint profiles made before this was known are still opened on servers."""
+        if getattr(self, "_card_told", False):
+            return
+        account = next((item for item in getattr(self, "_accounts_cache", None) or [] if item.get("name") == name), {})
+        if (account.get("_browser_engine") or account.get("browser_engine")) != "native" or self.hasVideoCard:
+            return
+        self._card_told = True
+        QTimer.singleShot(CARD_NOTE_DELAY, lambda: self._emit_message("This computer has no video card, and in Glint profiles sites see that. CloakBrowser is better here"))
+
     @pyqtSlot(str)
     def startProfile(self, name: str) -> None:  # noqa: N802
         if getattr(self, "operations", None) and self.operations.isReserved(name):
@@ -1615,6 +1634,8 @@ class ProfilesBridge(QObject):
         self._pending_starts[name] = canceled
         self._render_accounts()
         self._emit_message(f"Preparing browser for {name}")
+        ProfilesBridge._tell_about_card(self, name)
+
         def worker():
             client = ServerClient(session) if session.enabled else None
             profile_id = ""

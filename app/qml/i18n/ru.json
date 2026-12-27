@@ -790,7 +790,6 @@
  "Apply & Close": "Применить и закрыть",
  "Publish Scenario": "Публикация сценария",
  "Publish current scenario to the global marketplace.": "Опубликуйте текущий сценарий в общем магазине.",
- "Category: Social, Ads, E-commerce, Scraping, Warm-up, QA, Utility": "Категория: Social, Ads, E-commerce, Scraping, Warm-up, QA, Utility",
  "Tags": "Метки",
  "comma separated tags": "метки через запятую",
  "Edit step": "Изменить шаг",
@@ -2575,5 +2574,16 @@
  "scenario:Price on the page": "Цена на странице",
  "scenario:Element that must be on the page": "Элемент, который должен быть на странице",
  "scenario:Opens a page, reads its first table and saves it as a table that opens in Excel. Install it, open Tasks, fill in the fields and press Queue task. Results are added to tables.csv in the outputs folder. Needs CamouFlow 0.10.19 or newer.": "Открывает страницу, читает первую таблицу и сохраняет её таблицей, которую открывает Excel. Установите сценарий, откройте «Задачи», заполните поля и поставьте задачу в очередь. Результаты добавляются в tables.csv в папке outputs. Нужен CamouFlow 0.10.19 или новее.",
- "429: Too many attempts to sign in to this account. Try again in 15 minutes": "Слишком много попыток войти в этот аккаунт. Попробуйте через 15 минут"
+ "429: Too many attempts to sign in to this account. Try again in 15 minutes": "Слишком много попыток войти в этот аккаунт. Попробуйте через 15 минут",
+ "Current Chrome inside, but sites see that this computer has no video card": "Внутри свежий Chrome, но сайты увидят, что на компьютере нет видеокарты",
+ "Chrome inside, an older version. Best for a server": "Внутри Chrome, версия постарше. Лучше для сервера",
+ "This computer has no video card, and in Glint profiles sites see that. CloakBrowser is better here": "На этом компьютере нет видеокарты, и в профилях Glint сайты это видят. Здесь лучше CloakBrowser",
+ "Memory: {} MB": "Память: {} МБ",
+ "Processes of the browser: {}. Memory they share is counted in each of them": "Процессов браузера: {}. Общая для них память посчитана в каждом",
+ "Busy processor cores: {}": "Занято ядер процессора: {}",
+ "Limit for the main process: {} MB": "Предел для главного процесса: {} МБ",
+ "Memory is not measured yet": "Память ещё не измерена",
+ "Category": "Категория",
+ "Some files of CamouFlow are missing or damaged, maybe removed by an antivirus. Install CamouFlow again into the same folder: profiles stay": "Часть файлов CamouFlow пропала или повреждена, возможно, их удалил антивирус. Установите CamouFlow ещё раз в ту же папку: профили останутся",
+ "QA": "Проверка сайтов"
 }
