@@ -6,6 +6,18 @@ build attached.
 
 ## Unreleased
 
+## 0.10.43 - 2026-12-28
+
+Extensions go along to another computer, and what was moved to Glint survives a sudden switch-off.
+
+- Data of sites that was moved to Glint is kept until the browser has written it: a computer switched off within seconds of the first opening could lose it.
+- On a computer without a video card the settings of a Glint profile say so, and Choose another computer tells when only the drawing of text could change.
+- The first opening after a move to Glint is faster when there are many sites, and the program says that it can take up to half a minute.
+- **The local API gets a port of its own on every computer** when it is switched on for the first time. A site can notice an open port, and one port for everybody would name the program.
+  Ports in use stay; the port can be changed in Settings.
+- **Extensions go along to another computer** with the profiles that use them, and find their data there. They come switched off: look at them and switch them on.
+- **An extension from a .zip or a folder keeps its data after an update in CloakBrowser, too.** It was so in Glint only.
+
 ## 0.10.42 - 2026-12-27
 
 The check of a proxy tells a data center from a home address.

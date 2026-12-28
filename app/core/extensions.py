@@ -68,9 +68,14 @@ def items() -> List[Dict[str, Any]]:
         return sorted(_load(), key=lambda item: str(item.get("name") or "").casefold())
 
 
-def is_used(item: Dict[str, Any], chosen: Any = None) -> bool:
+def is_wanted(item: Dict[str, Any], chosen: Any = None) -> bool:
     """A profile either follows the common switches (no list) or has its own list of ids."""
     return item["id"] in chosen if isinstance(chosen, list) else bool(item.get("enabled", True))
+
+
+def is_used(item: Dict[str, Any], chosen: Any = None) -> bool:
+    """One that came from another computer runs nowhere, also in a profile with its own list, until a person switches it on."""
+    return not item.get("brought") and is_wanted(item, chosen)
 
 
 def enabled_paths(engine: str, chosen: Any = None) -> List[str]:
@@ -85,7 +90,7 @@ def enabled_paths(engine: str, chosen: Any = None) -> List[str]:
 
 def set_enabled(identifier: str, enabled: bool) -> None:
     with _LOCK:
-        _save([{**item, "enabled": bool(enabled)} if item["id"] == identifier else item for item in _load()])
+        _save([{**{key: value for key, value in item.items() if key != "brought" or not enabled}, "enabled": bool(enabled)} if item["id"] == identifier else item for item in _load()])
 
 
 def remove(identifier: str) -> None:

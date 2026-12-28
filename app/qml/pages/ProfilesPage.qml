@@ -776,7 +776,7 @@ Item {
                                     id: deviceGrid
                                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; columns: 2; columnSpacing: 20; rowSpacing: 8
                                     Repeater {
-                                        model: [qsTr("Graphics card"), root.glintDevice.card || "", qsTr("Processor threads"), root.glintDevice.threads || "", qsTr("Memory"), root.glintDevice.memory ? root.glintDevice.memory + qsTr(" GB") : "", qsTr("Screen"), root.glintDevice.screen || ""]
+                                        model: [qsTr("Graphics card"), root.glintDevice.card || (root.glintDevice.threads === undefined ? "" : qsTr("None, the processor draws")), qsTr("Processor threads"), root.glintDevice.threads || "", qsTr("Memory"), root.glintDevice.memory ? root.glintDevice.memory + qsTr(" GB") : "", qsTr("Screen"), root.glintDevice.screen || ""]
                                         delegate: Text { required property string modelData; required property int index; Layout.fillWidth: index % 2 === 1; textFormat: Text.PlainText; text: modelData; color: index % 2 ? Theme.text : Theme.muted; font.pixelSize: 13; font.weight: index % 2 ? Font.DemiBold : Font.Normal; elide: Text.ElideRight }
                                     }
                                 }

@@ -96,8 +96,11 @@ def about(profile_root: Path, settings: Mapping[str, Any]) -> Dict[str, str]:
     return told
 
 
-def choose_another(profile_root: Path, executable: Path) -> None:
-    """A new device at once, so that the person sees it. The previous one stays beside it as a file."""
+def choose_another(profile_root: Path, executable: Path) -> bool:
+    """A new device at once, so that the person sees it. The previous one stays beside it as a file.
+
+    False when only the drawing of text could change: a small computer without a video card has nothing else to choose from.
+    """
     from app.core import glint_install, glint_launch
 
     path = Path(profile_root) / glint_launch.DEVICE_FILE
@@ -107,12 +110,15 @@ def choose_another(profile_root: Path, executable: Path) -> None:
     path.with_suffix(".previous").write_bytes(before)
     whole, chrome = glint_install.supports_whole_device(executable), glint_install.supports_chrome_name(executable)
     try:
+        different = False
         for _ in range(20):  # the cards of one generation are few: the same one may come again
             path.unlink(missing_ok=True)
             device = glint_launch.profile_device(profile_root, None, whole, chrome)
-            if [device.gpu, device.threads, device.memory, device.scale] != seen:
+            different = [device.gpu, device.threads, device.memory, device.scale] != seen
+            if different:
                 break
         path.with_suffix(CHOSEN).touch()
+        return different
     except Exception:
         path.write_bytes(before)
         raise

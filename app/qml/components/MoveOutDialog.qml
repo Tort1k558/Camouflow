@@ -19,7 +19,7 @@ WorkspaceDialog {
     contentItem: Column {
         spacing: 14
         Text { text: qsTr("Move to another computer"); color: Theme.text; font.pixelSize: 22; font.weight: Font.Medium }
-        Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; text: qsTr("Every selected profile becomes an archive with its sign-ins, saved passwords and proxy. On the other computer choose More ways to add, Restore from a folder.") }
+        Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; text: qsTr("Every selected profile becomes an archive with its sign-ins, saved passwords and proxy. Its extensions go along. On the other computer choose More ways to add, Restore from a folder.") }
         PlainCheckBox { id: everything; objectName: "moveWorkspace"; width: parent.width; text: qsTr("Also all scenarios, the list of proxies and shared variables") }
         Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 12; text: qsTr("Turn it on only for your own computer, not for a colleague.") }
         Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.danger; font.pixelSize: 13; text: qsTr("The files are not encrypted: whoever has them can sign in to the accounts. Delete them after the move.") }

@@ -91,3 +91,14 @@ def test_a_damaged_device_is_not_taken_and_an_own_choice_stays_until_it_is_sent(
     assert not glint_about.take(tmp_path, other) and glint_about.read(tmp_path) == mine
     glint_about.sent(tmp_path)
     assert glint_about.take(tmp_path, other) and glint_about.read(tmp_path) == other
+
+
+def test_a_computer_with_nothing_to_choose_from_says_so(tmp_path, monkeypatch):
+    from app.core import glint_install
+    monkeypatch.setattr(glint_install, "supports_whole_device", lambda path: False)
+    monkeypatch.setattr(glint_install, "supports_chrome_name", lambda path: True)
+    monkeypatch.setattr(glint_launch, "profile_device", lambda root, *a: write(root, threads=4, memory=8, gpu="", scale=0) or glint_launch.GlintDevice(**glint_about.read(root)))
+    write(tmp_path, threads=4, memory=8, gpu="", scale=0)
+    assert glint_about.choose_another(tmp_path, tmp_path / "chrome.exe") is False
+    write(tmp_path, threads=8, memory=8, gpu="", scale=0)
+    assert glint_about.choose_another(tmp_path, tmp_path / "chrome.exe") is True

@@ -84,7 +84,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          cookies = payload.get("cookies")
          if isinstance(cookies, list) and cookies:
              try:
-@@ -312,6 +341,48 @@ class BrowserInterface:
+@@ -312,6 +341,64 @@ class BrowserInterface:
              finally:
                  if restore_page is not None:
                      await restore_page.close()
@@ -94,13 +94,29 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        """What sites kept in the previous browser of this profile, once. It must not block the launch."""
 +        if not self.context or self.browser_engine != "native":
 +            return
-+        from .site_storage import apply, placed
++        from . import site_storage
 +
++        place = self.profile_root, Path(self.user_data_dir)
 +        try:
-+            await asyncio.to_thread(placed, self.profile_root)
-+            await apply(Path(self.user_data_dir), self.context, self.logger)
++            if not await asyncio.to_thread(site_storage.waits, *place):
++                return
++            await site_storage.apply(place[1], self.context, self.logger)
 +        except Exception:
 +            self.logger.warning("Cannot bring the storage of sites to %s", self.profile_name, exc_info=True)
++
++        async def later() -> None:
++            await asyncio.sleep(site_storage.KEEP_SECONDS)
++            await self._forget_site_storage()
++        self._site_storage_given = asyncio.create_task(later())
++
++    async def _forget_site_storage(self) -> None:
++        from . import site_storage
++
++        self._site_storage_given = None
++        try:
++            await asyncio.to_thread(site_storage.forget, self.profile_root, Path(self.user_data_dir))
++        except OSError:
++            self.logger.warning("The storage of sites that was brought to %s is still there", self.profile_name)
 +
 +    async def _take_waiting_cookies(self) -> None:
 +        """Cookies brought from another browser, once. A bad file must not block the launch."""
@@ -133,7 +149,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
      def _probe_proxy_endpoint(self) -> bool:
          return self._proxy_service.probe_endpoint()
-@@ -326,6 +397,10 @@ class BrowserInterface:
+@@ -326,6 +413,10 @@ class BrowserInterface:
          """Type text into an element character by character with small random delays."""
          if element is None:
              return
@@ -144,7 +160,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          humanize_raw = self._browser_settings.get("humanize", True)
          humanize_enabled = (
              humanize_raw
-@@ -334,17 +409,19 @@ class BrowserInterface:
+@@ -334,17 +425,19 @@ class BrowserInterface:
          )
          if not humanize_enabled:
              if clear:
@@ -170,7 +186,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
              return
          if clear:
              try:
-@@ -389,7 +466,31 @@ class BrowserInterface:
+@@ -389,7 +482,31 @@ class BrowserInterface:
      def _detect_browser_timezone(self) -> Optional[str]:
          return self._proxy_service.detect_timezone()
  
@@ -202,7 +218,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self._last_native_close_report = None
          self._lifecycle.reset_for_start()
          self._storage_state_payload = self._load_storage_state_payload()
-@@ -402,21 +503,43 @@ class BrowserInterface:
+@@ -402,21 +519,43 @@ class BrowserInterface:
  
          if self._proxy_config:
              if not self._verify_proxy_connection():
@@ -248,7 +264,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -424,23 +547,122 @@ class BrowserInterface:
+@@ -424,23 +563,122 @@ class BrowserInterface:
              self.page = self.context.pages[0]
          else:
              self.page = await self.context.new_page()
@@ -373,7 +389,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -455,11 +677,35 @@ class BrowserInterface:
+@@ -455,11 +693,41 @@ class BrowserInterface:
              # new_context applies storage_state natively; skip the manual restore.
              self._storage_state_native = True
  
@@ -396,6 +412,12 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        return await prepare(Path(self.user_data_dir), executable, str(locale[0] if isinstance(locale, (list, tuple)) and locale else locale or ""), hidden_start)
 +
      async def _start_cloakbrowser(self) -> None:
++        from .extensions import bring_data
++
++        try:
++            await asyncio.to_thread(bring_data, Path(self.user_data_dir))
++        except OSError:
++            self.logger.warning("Data of extensions was not brought for %s", self.profile_name, exc_info=True)
          try:
              from cloakbrowser import launch_context_async, launch_persistent_context_async
 +            from .ordinary_defaults import ordinary_cloakbrowser
@@ -410,7 +432,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,7 +724,10 @@ class BrowserInterface:
+@@ -478,7 +746,10 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -421,7 +443,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
                  self.browser = getattr(self.context, "browser", None)
-@@ -494,15 +743,25 @@ class BrowserInterface:
+@@ -494,15 +765,25 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
@@ -450,7 +472,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +777,46 @@ class BrowserInterface:
+@@ -518,8 +799,46 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -499,7 +521,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +827,20 @@ class BrowserInterface:
+@@ -530,6 +849,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -520,7 +542,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,6 +898,19 @@ class BrowserInterface:
+@@ -587,11 +920,32 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -540,6 +562,19 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          teardown_timeout = (self._native_runtime.CLOSE_TIMEOUT_SECONDS if self._native_runtime is not None
                              else self.TEARDOWN_TIMEOUT_SECONDS)
          telemetry_cancelled = None
+         try:
++            given, self._site_storage_given = getattr(self, "_site_storage_given", None), None
++            if given is not None:
++                given.cancel()
+             await asyncio.wait_for(self._teardown_browser(), timeout=teardown_timeout)
++            if given is not None:
++                from .site_storage import closed_in_order
++
++                if await asyncio.to_thread(closed_in_order, Path(self.user_data_dir)):
++                    await self._forget_site_storage()
+         except asyncio.TimeoutError:
+             if native_report is not None:
+                 native_report.update(forced=True, teardown_error="timeout")
 diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
 --- a/app/core/browser_launchers.py
 +++ b/app/core/browser_launchers.py
@@ -4412,7 +4447,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              "hardware_concurrency": "" if settings.get("hardware_concurrency") in (None, "", 0) else str(settings.get("hardware_concurrency")),
 +            "start_pages": "\n".join(start_pages.stored(settings.get(start_pages.KEY))),
 +            "own_extensions": isinstance(settings.get("extension_choice"), list),
-+            "extensions": [{"id": item["id"], "name": item["name"], "used": extensions.is_used(item, settings.get("extension_choice"))}
++            "extensions": [{"id": item["id"], "name": item["name"], "used": extensions.is_wanted(item, settings.get("extension_choice"))}
 +                           for item in extensions.items() if engine in item.get("engines", [])],
          }
  
@@ -4704,7 +4739,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +            label, done, unready = browser_change.NAMES[engine], len(result["done"]), result["unready"]
 +            if unready:
 +                return f"Moved to {label}: {done}. Open and close these once, then try again: {', '.join(unready[:5])}"
-+            return f"Moved to {label}: {done}. Sign-ins and tabs will be there at the next opening" if done else f"These profiles are already in {label}"
++            return f"Moved to {label}: {done}. Sign-ins and tabs will be there at the next opening, which can take up to half a minute" if done else f"These profiles are already in {label}"
 +        self._mutate(work, names)
 +
 +    @pyqtSlot(str, result="QVariantMap")
@@ -4744,12 +4779,12 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +        settings = account.get("native_settings") or {}
 +        try:
 +            settings = {**db.db_get_native_defaults(), **(json.loads(settings) if isinstance(settings, str) else settings)}
-+            choose_another(db.checked_profile_storage(name, account.get("_storage_scope")), resolve_executable(settings))
++            different = choose_another(db.checked_profile_storage(name, account.get("_storage_scope")), resolve_executable(settings))
 +        except (OSError, ValueError, RuntimeError) as error:
 +            LOGGER.warning("Another device was not chosen: %s", type(error).__name__)
 +            self._emit_message(f"Cannot update profile: {error}")
 +            return False
-+        self._emit_message(f"From the next opening sites will see another computer in {name}")
++        self._emit_message(f"From the next opening sites will see another computer in {name}" if different else f"Only the drawing of text is another now in {name}: this computer has nothing else to choose from")
 +        return True
 +
 +    @pyqtSlot("QVariantList")
@@ -7383,4 +7418,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.42"
++APP_VERSION = "0.10.43"

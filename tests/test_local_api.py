@@ -94,3 +94,25 @@ def test_automation_address(tmp_path):
     assert BrowserInterface._read_automation_url(opened) == "ws://127.0.0.1:5123/devtools/browser/x"
     assert BrowserInterface._read_automation_url(closed) == ""
     assert BrowserInterface._read_automation_url(browser(tmp_path, "camoufox", True)) == ""
+
+
+def test_the_first_time_gets_a_port_of_its_own_and_later_nothing_changes(monkeypatch):
+    from app.ui.bridge import api as subject
+
+    settings = {}
+    monkeypatch.setattr(subject, "db_get_setting", settings.get)
+    monkeypatch.setattr(subject, "db_set_settings", settings.update)
+    started = []
+    bridge = SimpleNamespace(_start=lambda: started.append(settings.get("local_api_port")), _api=SimpleNamespace(stop=lambda: None), _error="", changed=SimpleNamespace(emit=lambda: None))
+    subject.ApiBridge.setEnabled(bridge, True)
+    port = settings["local_api_port"]
+    assert 20000 <= int(port) < 49000 and int(port) != subject.DEFAULT_PORT and started == [port]
+    subject.ApiBridge.setEnabled(bridge, False)
+    subject.ApiBridge.setEnabled(bridge, True)
+    assert settings["local_api_port"] == port
+    assert len({subject._own_port() for _ in range(5)}) > 1
+
+    settings.clear()
+    settings["local_api_key"] = "in use since an earlier version"
+    subject.ApiBridge.setEnabled(bridge, True)
+    assert "local_api_port" not in settings

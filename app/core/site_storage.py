@@ -6,6 +6,7 @@ the browser is closed. CloakBrowser is Chromium like Glint, so its folders are s
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import shutil
@@ -23,6 +24,8 @@ VERSION = "Last Version"
 # The last two hold the data of extensions, such as wallets: both browsers load an extension from the same folder, so it has the same id.
 FOLDERS = ("Local Storage", "IndexedDB", "Local Extension Settings", "Sync Extension Settings")
 MAX_SITES = 200
+KEEP_SECONDS = 60  # Chromium writes localStorage to the disk with a delay
+PAGES = 8  # at once: two hundred sites one after another took 18 seconds
 MAX_BYTES = 32 * 1024 * 1024
 Sites = List[Dict[str, Any]]
 
@@ -150,9 +153,26 @@ def place(profile_root: Path, directory: Path) -> None:
         shutil.copytree(old, new)
 
 
-def placed(profile_root: Path) -> None:
-    """The browser has started with it."""
+def waits(profile_root: Path, directory: Path) -> bool:
+    return (Path(directory) / NAME).exists() or (Path(profile_root) / STAGE).is_dir()
+
+
+def closed_in_order(directory: Path) -> bool:
+    """What Chromium itself says of its last exit; while it runs, and after a crash, the mark is Crashed."""
+    try:
+        data = json.loads((Path(directory) / "Default" / "Preferences").read_text(encoding="utf-8"))
+        return data["profile"]["exit_type"] == "Normal"
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def forget(profile_root: Path, directory: Path) -> None:
+    """The browser has written it to the disk: it was closed in order, or enough time has passed.
+
+    Until then the storage waits on. A computer switched off a second after the first opening must not cost the sign-ins.
+    """
     shutil.rmtree(Path(profile_root) / STAGE, ignore_errors=True)
+    (Path(directory) / NAME).unlink(missing_ok=True)
 
 
 async def apply(directory: Path, context: Any, logger: Any) -> int:
@@ -167,17 +187,23 @@ async def apply(directory: Path, context: Any, logger: Any) -> int:
         path.unlink(missing_ok=True)
         logger.warning("The waiting storage of sites cannot be read and is dropped")
         return 0
-    page, done = await context.new_page(), 0
-    try:
-        await page.route("**/*", lambda route: route.fulfill(status=200, content_type="text/html", body=""))
-        for site in sites:
-            try:
-                await page.goto(site["origin"], wait_until="domcontentloaded", timeout=10000)
-                await page.evaluate("items => { localStorage.clear(); for (const item of items) localStorage.setItem(item.name, item.value); }", site["localStorage"])
-                done += 1
-            except Exception:
-                logger.warning("The storage of one site was not moved")
-    finally:
-        await page.close()
-    path.unlink(missing_ok=True)
+    waiting, done = list(reversed(sites)), 0
+
+    async def give() -> None:
+        nonlocal done
+        page = await context.new_page()
+        try:
+            await page.route("**/*", lambda route: route.fulfill(status=200, content_type="text/html", body=""))
+            while waiting:
+                site = waiting.pop()
+                try:
+                    await page.goto(site["origin"], wait_until="domcontentloaded", timeout=10000)
+                    await page.evaluate("items => { localStorage.clear(); for (const item of items) localStorage.setItem(item.name, item.value); }", site["localStorage"])
+                    done += 1
+                except Exception:
+                    logger.warning("The storage of one site was not moved")
+        finally:
+            await page.close()
+
+    await asyncio.gather(*(give() for _ in range(min(PAGES, len(sites)))), return_exceptions=True)
     return done

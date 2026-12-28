@@ -47,8 +47,42 @@ def test_chromium_folders_are_copied_and_the_former_ones_are_kept(tmp_path):
     assert (tmp_path / "new/Default/Local Storage/leveldb/a.log").read_text() == "2"  # not a folder of Glint yet
     (tmp_path / "new/camouflow-native.json").touch()
     site_storage.place(tmp_path, tmp_path / "new")
-    site_storage.placed(tmp_path)
-    assert not (tmp_path / site_storage.STAGE).exists()
+    assert site_storage.waits(tmp_path, tmp_path / "new")  # until the browser has written it
+    site_storage.forget(tmp_path, tmp_path / "new")
+    assert not site_storage.waits(tmp_path, tmp_path / "new") and not (tmp_path / site_storage.STAGE).exists()
     base = tmp_path / "new/Default"
     assert (base / "Local Storage/leveldb/a.log").read_text() == "1" and (base / "Local Storage.previous/leveldb/a.log").read_text() == "2"
     assert (tmp_path / "new/Last Version").read_text() == "146.0.1.2"
+
+
+def test_what_was_given_waits_until_it_is_written(tmp_path):
+    import asyncio
+
+    given = []
+
+    class Page:
+        async def route(self, *a): pass
+        async def goto(self, origin, **k): self.origin = origin
+        async def evaluate(self, script, items): given.append((self.origin, items))
+        async def close(self): pass
+
+    class Context:
+        async def new_page(self): return Page()
+
+    sites = [{"origin": f"https://{n}.test", "localStorage": [{"name": "n", "value": str(n)}]} for n in range(20)]
+    site_storage.leave(tmp_path, sites)
+    for _ in range(2):  # the computer was switched off in between
+        given.clear()
+        assert asyncio.run(site_storage.apply(tmp_path, Context(), None)) == 20 and sorted(given) == sorted((s["origin"], s["localStorage"]) for s in sites)
+        assert site_storage.waits(tmp_path, tmp_path)
+    site_storage.forget(tmp_path, tmp_path)
+    assert not site_storage.waits(tmp_path, tmp_path) and asyncio.run(site_storage.apply(tmp_path, Context(), None)) == 0
+
+
+def test_the_mark_of_an_orderly_exit(tmp_path):
+    path = tmp_path / "Default/Preferences"
+    assert not site_storage.closed_in_order(tmp_path)
+    path.parent.mkdir()
+    for text, expected in (('{"profile": {"exit_type": "Normal"}}', True), ('{"profile": {"exit_type": "Crashed"}}', False), ("{}", False), ("{", False)):
+        path.write_text(text, encoding="utf-8")
+        assert site_storage.closed_in_order(tmp_path) is expected

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+import socket
 import time
 from concurrent.futures import Future
 from typing import Any, Callable, Dict
@@ -27,6 +28,21 @@ LOGGER = logging.getLogger(__name__)
 DEFAULT_PORT = 36120
 OPEN_SECONDS = 150
 CLOSE_SECONDS = 40
+
+
+def _own_port() -> int:
+    """A site can tell an open port of this computer from a closed one. One port for everybody would name the program."""
+    for _ in range(20):
+        port = 20000 + secrets.randbelow(29000)  # below the ports that Windows gives out by itself
+        if port == DEFAULT_PORT:
+            continue
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+        return port
+    return DEFAULT_PORT
 
 
 def _engine(account: Dict[str, Any]) -> str:
@@ -117,6 +133,8 @@ class ApiBridge(QObject):
         values = {"local_api_enabled": "true" if enabled else "false"}
         if enabled and not db_get_setting("local_api_key"):
             values["local_api_key"] = secrets.token_urlsafe(32)
+            if not db_get_setting("local_api_port"):  # the first time; scripts of those who have used it know their port
+                values["local_api_port"] = str(_own_port())
         db_set_settings(values)
         if enabled:
             self._start()

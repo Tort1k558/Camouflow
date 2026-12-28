@@ -347,13 +347,29 @@ class BrowserInterface:
         """What sites kept in the previous browser of this profile, once. It must not block the launch."""
         if not self.context or self.browser_engine != "native":
             return
-        from .site_storage import apply, placed
+        from . import site_storage
 
+        place = self.profile_root, Path(self.user_data_dir)
         try:
-            await asyncio.to_thread(placed, self.profile_root)
-            await apply(Path(self.user_data_dir), self.context, self.logger)
+            if not await asyncio.to_thread(site_storage.waits, *place):
+                return
+            await site_storage.apply(place[1], self.context, self.logger)
         except Exception:
             self.logger.warning("Cannot bring the storage of sites to %s", self.profile_name, exc_info=True)
+
+        async def later() -> None:
+            await asyncio.sleep(site_storage.KEEP_SECONDS)
+            await self._forget_site_storage()
+        self._site_storage_given = asyncio.create_task(later())
+
+    async def _forget_site_storage(self) -> None:
+        from . import site_storage
+
+        self._site_storage_given = None
+        try:
+            await asyncio.to_thread(site_storage.forget, self.profile_root, Path(self.user_data_dir))
+        except OSError:
+            self.logger.warning("The storage of sites that was brought to %s is still there", self.profile_name)
 
     async def _take_waiting_cookies(self) -> None:
         """Cookies brought from another browser, once. A bad file must not block the launch."""
@@ -696,6 +712,12 @@ class BrowserInterface:
         return await prepare(Path(self.user_data_dir), executable, str(locale[0] if isinstance(locale, (list, tuple)) and locale else locale or ""), hidden_start)
 
     async def _start_cloakbrowser(self) -> None:
+        from .extensions import bring_data
+
+        try:
+            await asyncio.to_thread(bring_data, Path(self.user_data_dir))
+        except OSError:
+            self.logger.warning("Data of extensions was not brought for %s", self.profile_name, exc_info=True)
         try:
             from cloakbrowser import launch_context_async, launch_persistent_context_async
             from .ordinary_defaults import ordinary_cloakbrowser
@@ -915,7 +937,15 @@ class BrowserInterface:
                             else self.TEARDOWN_TIMEOUT_SECONDS)
         telemetry_cancelled = None
         try:
+            given, self._site_storage_given = getattr(self, "_site_storage_given", None), None
+            if given is not None:
+                given.cancel()
             await asyncio.wait_for(self._teardown_browser(), timeout=teardown_timeout)
+            if given is not None:
+                from .site_storage import closed_in_order
+
+                if await asyncio.to_thread(closed_in_order, Path(self.user_data_dir)):
+                    await self._forget_site_storage()
         except asyncio.TimeoutError:
             if native_report is not None:
                 native_report.update(forced=True, teardown_error="timeout")

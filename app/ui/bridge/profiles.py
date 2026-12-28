@@ -816,7 +816,7 @@ class ProfilesBridge(QObject):
             "hardware_concurrency": "" if settings.get("hardware_concurrency") in (None, "", 0) else str(settings.get("hardware_concurrency")),
             "start_pages": "\n".join(start_pages.stored(settings.get(start_pages.KEY))),
             "own_extensions": isinstance(settings.get("extension_choice"), list),
-            "extensions": [{"id": item["id"], "name": item["name"], "used": extensions.is_used(item, settings.get("extension_choice"))}
+            "extensions": [{"id": item["id"], "name": item["name"], "used": extensions.is_wanted(item, settings.get("extension_choice"))}
                            for item in extensions.items() if engine in item.get("engines", [])],
         }
 
@@ -1605,7 +1605,7 @@ class ProfilesBridge(QObject):
             label, done, unready = browser_change.NAMES[engine], len(result["done"]), result["unready"]
             if unready:
                 return f"Moved to {label}: {done}. Open and close these once, then try again: {', '.join(unready[:5])}"
-            return f"Moved to {label}: {done}. Sign-ins and tabs will be there at the next opening" if done else f"These profiles are already in {label}"
+            return f"Moved to {label}: {done}. Sign-ins and tabs will be there at the next opening, which can take up to half a minute" if done else f"These profiles are already in {label}"
         self._mutate(work, names)
 
     @pyqtSlot(str, result="QVariantMap")
@@ -1645,12 +1645,12 @@ class ProfilesBridge(QObject):
         settings = account.get("native_settings") or {}
         try:
             settings = {**db.db_get_native_defaults(), **(json.loads(settings) if isinstance(settings, str) else settings)}
-            choose_another(db.checked_profile_storage(name, account.get("_storage_scope")), resolve_executable(settings))
+            different = choose_another(db.checked_profile_storage(name, account.get("_storage_scope")), resolve_executable(settings))
         except (OSError, ValueError, RuntimeError) as error:
             LOGGER.warning("Another device was not chosen: %s", type(error).__name__)
             self._emit_message(f"Cannot update profile: {error}")
             return False
-        self._emit_message(f"From the next opening sites will see another computer in {name}")
+        self._emit_message(f"From the next opening sites will see another computer in {name}" if different else f"Only the drawing of text is another now in {name}: this computer has nothing else to choose from")
         return True
 
     @pyqtSlot("QVariantList")

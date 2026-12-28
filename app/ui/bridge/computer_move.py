@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, QUrl, pyqtSlot
 
-from app.services import computer_move, workspace_move
+from app.services import computer_move, extension_move, workspace_move
 from app.services.server_client import get_server_session
 
 
@@ -38,6 +38,10 @@ class ComputerMoveBridge(QObject):
 
         def work():
             done, failed = computer_move.save(names, place, self._told)
+            try:
+                extension_move.save(names, place)
+            except (OSError, ValueError) as error:
+                failed.append((extension_move.FILE, str(error)))
             if workspace:
                 workspace_move.save(place)
             if failed:
@@ -64,14 +68,20 @@ class ComputerMoveBridge(QObject):
             names = computer_move.originals(planned)
             done, failed = computer_move.restore(planned, self._told)
             failed = [*unread, *failed]
+            brought = 0
+            try:
+                brought = extension_move.restore(place)
+            except ValueError as error:
+                failed.append((extension_move.FILE, str(error)))
+            told = f" Added extensions: {brought}. Look at them and switch them on on the Extensions page." if brought else ""
             if more:
                 try:
                     added = workspace_move.restore(place, names)
                     if not failed:
-                        return f"Restored profiles: {done}. Added scenarios: {added['scenarios']}, proxies: {added['proxies']}, variables: {added['variables']}"
+                        return f"Restored profiles: {done}. Added scenarios: {added['scenarios']}, proxies: {added['proxies']}, variables: {added['variables']}{'.' + told if told else ''}"
                 except ValueError as error:
                     failed.append((workspace_move.FILE, str(error)))
             if failed:
                 return f"Restored profiles: {done} of {len(planned) + len(unread)}. Not restored: {_failures(failed)}"
-            return f"Restored profiles: {done}"
+            return f"Restored profiles: {done}{'.' + told if told else ''}"
         self._operations._background(list(planned.values()), work)
