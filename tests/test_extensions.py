@@ -205,3 +205,19 @@ def test_the_lasting_id_differs_between_computers_and_outlives_a_removal(tmp_pat
     assert key()[1] == first
     monkeypatch.setattr(subject, "root", lambda: tmp_path / "another computer")
     assert key()[1] != first
+
+
+def test_only_extensions_with_our_id_hide_it_from_pages(tmp_path):
+    def manifest(name, **more):
+        package = tmp_path / f"{name}.zip"
+        with zipfile.ZipFile(package, "w") as archive:
+            archive.writestr("manifest.json", json.dumps({"manifest_version": 3, "name": name, "version": "1", **more}))
+        item = subject.add_from_file(package)
+        return json.loads((subject.root() / item["folder"] / "manifest.json").read_text(encoding="utf-8"))
+
+    files = [{"resources": ["a.js"], "matches": ["<all_urls>"]}, {"resources": ["b.js"], "matches": ["<all_urls>"], "use_dynamic_url": False}]
+    assert [entry["use_dynamic_url"] for entry in manifest("ours", web_accessible_resources=files)["web_accessible_resources"]] == [True, False]
+    author = base64.b64encode(b"the author's key").decode()
+    assert "use_dynamic_url" not in manifest("theirs", key=author, web_accessible_resources=files)["web_accessible_resources"][0]
+    assert "web_accessible_resources" not in manifest("none")
+    assert manifest("odd", web_accessible_resources=["a.js", 5])["web_accessible_resources"] == ["a.js", 5]

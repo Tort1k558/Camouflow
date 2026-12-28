@@ -304,6 +304,17 @@ def _engines(manifest: Dict[str, Any], origin: str) -> List[str]:
     return result
 
 
+def _changing_addresses(manifest: Dict[str, Any]) -> None:
+    """An extension that puts a file of its own into pages shows its id there. The id is the same in all profiles of
+    this computer and nowhere else, so two accounts could be linked by it. With this switch the address of such files
+    is another one in every profile and at every start. Extensions of the stores have one id for everybody."""
+    resources = manifest.get("web_accessible_resources")
+    if manifest.get("manifest_version") == 3 and isinstance(resources, list):
+        for entry in resources:
+            if isinstance(entry, dict):
+                entry.setdefault("use_dynamic_url", True)
+
+
 def _own_key(identifier: str, brought: str = "") -> str:
     """The same for every version of an extension, and another one on every computer.
 
@@ -345,6 +356,7 @@ def _register(folder: Path, origin: str, source: str, key: bytes = b"") -> Dict[
     if not key and not manifest.get("key") and {"native", "cloakbrowser"} & set(engines):
         # From a .zip or a folder: without a key the id comes from the path, and every update is a new folder. A wallet was empty after it.
         manifest["key"] = _own_key(identifier)
+        _changing_addresses(manifest)
         (folder / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     if not engines:
         raise ValueError("None of the browsers can run this extension")

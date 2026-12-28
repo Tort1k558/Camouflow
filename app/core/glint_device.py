@@ -15,7 +15,8 @@ import re
 _GENERATIONS: dict[str, tuple[dict[str, tuple[str, ...]], ...]] = {
     "1002": (
         {"73ff": ("AMD Radeon RX 6600", "AMD Radeon RX 6600 XT"), "73ef": ("AMD Radeon RX 6650 XT",),
-         "73df": ("AMD Radeon RX 6700 XT", "AMD Radeon RX 6750 XT"), "73bf": ("AMD Radeon RX 6800", "AMD Radeon RX 6800 XT")},
+         "73df": ("AMD Radeon RX 6700 XT", "AMD Radeon RX 6750 XT", "AMD Radeon RX 6700"), "73bf": ("AMD Radeon RX 6800", "AMD Radeon RX 6800 XT", "AMD Radeon RX 6900 XT"),
+         "73a5": ("AMD Radeon RX 6950 XT",), "743f": ("AMD Radeon RX 6500 XT", "AMD Radeon RX 6400")},
         {"7480": ("AMD Radeon RX 7600", "AMD Radeon RX 7600 XT"), "747e": ("AMD Radeon RX 7700 XT", "AMD Radeon RX 7800 XT"),
          "744c": ("AMD Radeon RX 7900 XT", "AMD Radeon RX 7900 XTX")},
         {"67df": ("Radeon RX 570 Series", "Radeon RX 580 Series")},

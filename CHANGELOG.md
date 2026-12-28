@@ -6,6 +6,16 @@ build attached.
 
 ## Unreleased
 
+## 0.10.44 - 2026-12-29
+
+Two profiles cannot be linked by an extension from a file, and new Glint profiles differ more.
+
+- **New Glint profiles differ more**: with a card of the Radeon RX 6000 series there are 12 cards to choose from instead of 7, and there are more pairs of processor and memory.
+  Profiles you have keep their computer. In a team everybody needs this version: an earlier one does not know the new pairs and shows sites another computer.
+- **Two profiles cannot be linked by an extension from a .zip or a folder.** An extension that puts its files into pages showed them its id, which was the same in all profiles of
+  a computer. Now the address of such files is another one in every profile and at every start. For extensions added before, it works after their next update.
+- The settings of a Glint profile say that on a modest computer two profiles can show the same processor and memory.
+
 ## 0.10.43 - 2026-12-28
 
 Extensions go along to another computer, and what was moved to Glint survives a sudden switch-off.

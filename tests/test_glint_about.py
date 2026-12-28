@@ -52,7 +52,7 @@ def test_another_computer_is_really_another(tmp_path, monkeypatch):
         old = json.loads(before)
         glint_about.choose_another(root, tmp_path / "chrome.exe")
         new = json.loads((root / glint_launch.DEVICE_FILE).read_bytes())
-        assert (old["gpu"], old["scale"]) != (new["gpu"], new["scale"]) and new["threads"] == 4 and glint_about.about(root, {})
+        assert (old["gpu"], old["scale"], old["memory"]) != (new["gpu"], new["scale"], new["memory"]) and new["threads"] == 4 and glint_about.about(root, {})
         assert (root / glint_launch.DEVICE_FILE).with_suffix(".previous").read_bytes() == before
 
 

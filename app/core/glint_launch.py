@@ -27,7 +27,7 @@ DEVICE_FILE = "glint-device.json"
 _GAMMA = range(100, 221, 5)
 _CONTRAST = range(0, 101, 5)
 # Processor threads and the memory browsers report for them, as sold in ordinary computers.
-_HARDWARE = ((4, 8), (6, 8), (6, 16), (8, 8), (8, 16), (12, 16), (16, 16))
+_HARDWARE = ((4, 8), (4, 16), (6, 8), (6, 16), (8, 8), (8, 16), (12, 8), (12, 16), (16, 16))
 
 
 _LOCALE = re.compile(r"[a-z]{2,3}-[A-Z]{2}")

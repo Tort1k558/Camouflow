@@ -46,7 +46,7 @@ Tables from a page are saved as files that open in Excel.
 
 - **Everything comes back.** Tabs, cookies and logins return after closing and after a crash.
 - **One identity.** Fingerprint, language and time zone stay the same and fit the proxy country.
-- **Its own computer.** Graphics card, processor, memory, screen and the drawing of text differ between profiles, and the settings show what sites see. A team that shares sign-ins shares the computer of a profile, too.
+- **Its own computer.** Text is drawn differently in every profile; the graphics card, processor, memory and display scale are picked from variants that suit your computer, so on a modest one they can repeat. The settings show what sites see. A team that shares sign-ins shares the computer of a profile, too.
 - **Many at once.** Select profiles to open, tag, delete or give each its own proxy.
 - **Nothing is lost by accident.** Deleted profiles can be restored for 30 days.
 - **Extensions** from the Chrome and Firefox stores, for all profiles or for one.

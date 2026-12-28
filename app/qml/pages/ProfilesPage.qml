@@ -782,7 +782,7 @@ Item {
                                 }
                             }
                             Hint { objectName: "glintDeviceLater"; visible: root.editingEngine === "native" && root.glintDevice.threads === undefined; Layout.fillWidth: true; text: qsTr("It is chosen when the profile opens for the first time, and you will see it here.") }
-                            Hint { visible: root.editingEngine === "native"; Layout.fillWidth: true; text: qsTr("It was chosen once and does not change, so that sites recognize the same computer. The text of pages is drawn in its own way, too. Profiles differ from each other.") }
+                            Hint { visible: root.editingEngine === "native"; Layout.fillWidth: true; text: qsTr("It was chosen once and does not change, so that sites recognize the same computer. The text of pages is drawn in its own way, too. The variants suit this computer, so two profiles can have the same processor and memory.") }
                             PrimaryButton {
                                 objectName: "anotherDevice"; visible: root.editingEngine === "native" && root.glintDevice.threads !== undefined; text: qsTr("Choose another computer"); icon: "refresh"; secondary: true
                                 onClicked: deviceConfirm.ask(qsTr("Sites will see another computer in this profile. If you are signed in somewhere, the site may ask you to confirm the sign-in or think that somebody else has come. It is better for a new account: clear the cookies as well."), function() { if (profilesBridge.chooseAnotherDevice(root.editingProfile)) root.glintDevice = profilesBridge.glintDevice(root.editingProfile) }, qsTr("Choose another"))
