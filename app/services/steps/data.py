@@ -220,6 +220,9 @@ class DataSteps:
         filename = self._apply_template(step.get("filename") or step.get("file") or "")
         content = self._apply_template(step.get("value") or step.get("text") or step.get("message") or "")
 
+        if isinstance(step.get("cells"), dict) and step["cells"]:  # texts of a site may have the separator or a new line in them
+            content = json.dumps([{str(column): self._apply_template(str(value)) or "" for column, value in step["cells"].items()}], ensure_ascii=False)
+
         filename = (filename or "").strip()
         if not filename:
             return StepResult.stop("File name is required for write_file action")

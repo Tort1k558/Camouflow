@@ -232,7 +232,8 @@ Item {
     Connections { target: sharedIpBridge; function onSettingsWanted(name) { root.openProfileModal(name) } }
     Connections { target: proxyTroubleBridge; function onSettingsWanted(name) { root.openProfileModal(name) } }
     SyncDialog { id: syncDialog }
-    MoveInDialog { id: moveInDialog }
+    MoveInDialog { id: moveInDialog; Component.onCompleted: Qt.callLater(function() { if (moveBridge.take()) moveInDialog.openNew() }) }
+    Connections { target: moveBridge; function onAsked() { Qt.callLater(function() { if (moveBridge.take()) moveInDialog.openNew() }) } }
     VisitSitesDialog { id: visitDialog }
     QtObject { id: importButtonState; readonly property bool allowed: profilesBridge.canManage && !profilesBridge.busy }
 
@@ -383,8 +384,9 @@ Item {
                 objectName: "profileList"
                 x: 1; y: tableHeader.visible ? 39 : 1
                 width: parent.width - 2; height: parent.height - y - 1
-                EmptyState { anchors.centerIn: parent; width: Math.min(360, parent.width); visible: profileList.count === 0 && !profilesBridge.loading; title: search.text ? qsTr("No matching profiles") : qsTr("Your first profile starts here"); description: search.text ? qsTr("Try a different name, tag or proxy.") : qsTr("Create a browser profile or import existing accounts."); icon: "user"
+                EmptyState { anchors.centerIn: parent; width: Math.min(420, parent.width); visible: profileList.count === 0 && !profilesBridge.loading; title: search.text ? qsTr("No matching profiles") : qsTr("Your first profile starts here"); description: search.text ? qsTr("Try a different name, tag or proxy.") : qsTr("Create a browser profile or import existing accounts."); icon: "user"
                     PrimaryButton { objectName: "emptyCreate"; visible: !search.text && profilesBridge.canManage; text: qsTr("Create a profile"); icon: "plus"; enabled: !profilesBridge.busy; onClicked: profilesBridge.createProfile(root.engines[newProfileEngine.currentIndex]) }
+                    PrimaryButton { objectName: "emptyMove"; visible: !search.text && profilesBridge.canManage; secondary: true; text: qsTr("Move from another browser"); icon: "folder"; enabled: !profilesBridge.busy; onClicked: moveInDialog.openNew() }
                 }
                 BusyIndicator { anchors.centerIn: parent; running: profilesBridge.loading && profileList.count === 0; visible: running }
                 model: profilesBridge.model

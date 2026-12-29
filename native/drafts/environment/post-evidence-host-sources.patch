@@ -452,7 +452,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          from .native.configuration import NativeConfiguration
 -        from .native.distribution import resolve_native_executable
 +        from .extensions import enabled_paths
-+        from .glint_install import resolve_executable, supports_chrome_name, supports_hidden_maximized, supports_whole_device
++        from .glint_install import resolve_executable, supports_chrome_name, supports_hidden_maximized, supports_whole_device, supports_windows_fonts
          from .native.runtime import NativeRuntime
 +        from . import site_storage
 +        from .extensions import bring_data
@@ -492,11 +492,11 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +            timezone = timezone or computer_timezone()
 +        from .ordinary_defaults import GLINT_UNATTENDED
 +        whole = await asyncio.to_thread(supports_whole_device, executable)
-+        device = await asyncio.to_thread(profile_device, self.profile_root, None, whole, supports_chrome_name(executable))
++        device = await asyncio.to_thread(profile_device, self.profile_root, None, whole, supports_chrome_name(executable), supports_windows_fonts(executable))
 +        configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, local_timezone=timezone,
 +                                   device=device,
 +                                   screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,
-+                                   hidden_maximized=supports_hidden_maximized(executable),
++                                   hidden_maximized=supports_hidden_maximized(executable), fonts_can_be_hidden=supports_windows_fonts(executable),
 +                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
 +                                   extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *(() if self.person_present else (GLINT_UNATTENDED,)),
 +                                                    *self._automation_arguments()))
@@ -2290,7 +2290,17 @@ diff --git a/app/services/steps/data.py b/app/services/steps/data.py
  class DataSteps:
      async def _action_log(self, step: Dict) -> StepResult:
          message = self._apply_template(step.get("value") or step.get("message") or step.get("text") or "")
-@@ -211,7 +237,13 @@ class DataSteps:
+@@ -194,6 +220,9 @@ class DataSteps:
+         filename = self._apply_template(step.get("filename") or step.get("file") or "")
+         content = self._apply_template(step.get("value") or step.get("text") or step.get("message") or "")
+ 
++        if isinstance(step.get("cells"), dict) and step["cells"]:  # texts of a site may have the separator or a new line in them
++            content = json.dumps([{str(column): self._apply_template(str(value)) or "" for column, value in step["cells"].items()}], ensure_ascii=False)
++
+         filename = (filename or "").strip()
+         if not filename:
+             return StepResult.stop("File name is required for write_file action")
+@@ -211,7 +240,13 @@ class DataSteps:
          except Exception as exc:
              return StepResult.stop(f"Cannot create folder for file {file_path}: {exc}")
  
@@ -2305,7 +2315,7 @@ diff --git a/app/services/steps/data.py b/app/services/steps/data.py
          try:
              if file_path.exists():
                  prefix = ""
-@@ -234,6 +266,7 @@ class DataSteps:
+@@ -234,6 +269,7 @@ class DataSteps:
          except Exception as exc:
              return StepResult.stop(f"Failed to write file {file_path}: {exc}")
  
@@ -2313,7 +2323,7 @@ diff --git a/app/services/steps/data.py b/app/services/steps/data.py
          return StepResult.next()
  
      async def _action_set_var(self, step: Dict) -> StepResult:
-@@ -358,10 +391,10 @@ class DataSteps:
+@@ -358,10 +394,10 @@ class DataSteps:
                  flags = 0 if case_sensitive else re.IGNORECASE
                  result = re.search(str(right or ""), str(left or ""), flags) is not None
              elif op in {"gt", ">", "gte", ">=", "lt", "<", "lte", "<="}:
@@ -2328,7 +2338,7 @@ diff --git a/app/services/steps/data.py b/app/services/steps/data.py
                  if op in {"gt", ">"}:
                      result = a_num > b_num
                  elif op in {"gte", ">="}:
-@@ -404,8 +437,17 @@ class DataSteps:
+@@ -404,8 +440,17 @@ class DataSteps:
              content = json.dumps(await extract_table(element), ensure_ascii=False)
          elif step.get("exclude_editable"):
              content = await element.evaluate("el => { if (el.matches('input,textarea,[contenteditable]')) throw new Error('Editable extraction is forbidden'); const copy = el.cloneNode(true); copy.querySelectorAll('input,textarea,[contenteditable],script,style').forEach(e => e.remove()); return (copy.textContent || '').trim(); }")
@@ -2764,6 +2774,15 @@ diff --git a/app/ui/bridge/ai.py b/app/ui/bridge/ai.py
      @pyqtSlot(str)
      def installTemplate(self, key):
          if self.busy or self.hasDraft or get_server_session().enabled:
+@@ -487,7 +519,7 @@ class AIBridge(QObject):
+         if self.hasDraft:
+             return "Save or discard the current AI draft first"
+         if not ai_configured():
+-            return "Configure the AI provider in Settings first"
++            return "Connect AI first"
+         if not ai_enabled():
+             return "Enable the AI assistant in Settings first"
+         account = self.operations.profiles._cached_account(profile)
 @@ -559,6 +591,7 @@ class AIBridge(QObject):
          client = ServerClient(session) if session.enabled else None
          profile_id = str(account.get("id") or "")
@@ -2869,7 +2888,7 @@ diff --git a/app/ui/bridge/background.py b/app/ui/bridge/background.py
 diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
 --- a/app/ui/bridge/dashboard.py
 +++ b/app/ui/bridge/dashboard.py
-@@ -3,15 +3,19 @@
+@@ -3,15 +3,20 @@
  from __future__ import annotations
  
  import json
@@ -2881,6 +2900,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
 -from app.storage.db import db_get_accounts, db_get_scenarios, db_get_setting
 +from app.storage import profile_history
 +from app.storage.db import profile_storage_to_read, db_get_accounts, db_get_scenarios, db_get_setting
++from app.services.ai_agent.templates import DEMO_SCENARIO_NAME
  from app.services.server_client import ServerClient, ServerClientError, server_enabled, get_server_session
  from app.ui.bridge.models import DictListModel
  from app.ui.bridge.background import BackgroundRead
@@ -2890,7 +2910,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
  
  
  class DashboardBridge(QObject):
-@@ -21,9 +25,9 @@ class DashboardBridge(QObject):
+@@ -21,9 +26,9 @@ class DashboardBridge(QObject):
          super().__init__(parent)
          self._profiles_bridge = profiles_bridge
          self._app_state = app_state
@@ -2902,7 +2922,19 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          self._issues = DictListModel(["type", "title", "desc", "meta", "accent"], parent=self)
          self._metrics = {}
          self._last_snapshot = None
-@@ -119,6 +123,7 @@ class DashboardBridge(QObject):
+@@ -68,6 +73,11 @@ class DashboardBridge(QObject):
+     def scenarios(self) -> int:
+         return int(self._metrics.get("scenarios", 0))
+ 
++    @pyqtProperty(bool, notify=changed)
++    def automated(self) -> bool:
++        """There is a scenario besides the built-in example."""
++        return bool(self._metrics.get("own_scenarios", 0))
++
+     @pyqtProperty(int, notify=changed)
+     def proxies(self) -> int:
+         return int(self._metrics.get("proxy_total", 0))
+@@ -119,6 +129,7 @@ class DashboardBridge(QObject):
                      scenario_runs = client.scenario_runs(limit=30)
                      try:
                          audit_rows = client.audit_log(limit=20)
@@ -2910,7 +2942,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
                      except ServerClientError:
                          audit_rows = []
                      proxy_pools = {}
-@@ -131,8 +136,21 @@ class DashboardBridge(QObject):
+@@ -131,8 +142,21 @@ class DashboardBridge(QObject):
                  scenario_runs = []
                  audit_rows = []
                  proxy_pools = {}
@@ -2932,7 +2964,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
      def _accept_refresh(self, result):
          self._snapshot_session = get_server_session()
          self._apply_refresh(result)
-@@ -145,7 +163,8 @@ class DashboardBridge(QObject):
+@@ -145,13 +169,15 @@ class DashboardBridge(QObject):
          self._last_snapshot = result
          accounts, scenarios, proxy_pools, scenario_runs, audit_rows = result
          operations = getattr(self._profiles_bridge, "operations", None)
@@ -2942,7 +2974,14 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          if not server_enabled():
              scenario_runs = [{**job, "scenario_name": job["scenario"], "profile_name": job["profile"],
                                "duration_ms": int(max(0, (job.get("finished") or job.get("started") or 0) - (job.get("started") or 0)) * 1000)}
-@@ -195,7 +214,8 @@ class DashboardBridge(QObject):
+                              for job in reversed(jobs)][:30]
+         live = self._profiles_bridge.live_browsers() if self._profiles_bridge is not None else {}
+         self._metrics = build_dashboard_metrics(accounts, scenarios, proxy_pools, live)
++        self._metrics["own_scenarios"] = sum((item.get("name") if isinstance(item, dict) else getattr(item, "name", "")) != DEMO_SCENARIO_NAME for item in scenarios)
+         self._metrics.update(self._operator_metrics(accounts, proxy_pools, scenario_runs))
+         self._activity.set_rows(self._activity_rows(audit_rows, scenario_runs))
+         rows = []
+@@ -195,7 +221,8 @@ class DashboardBridge(QObject):
                      "type": "lock",
                      "title": str(acc.get("name") or "Profile"),
                      "desc": "Locked by " + str(acc.get("lock_user_email") or "teammate"),
@@ -2952,7 +2991,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
                      "accent": "#94671c",
                  })
          for run in scenario_runs[:8]:
-@@ -203,14 +223,16 @@ class DashboardBridge(QObject):
+@@ -203,14 +230,16 @@ class DashboardBridge(QObject):
              rows.append({
                  "type": "run",
                  "title": str(run.get("scenario_name") or "Scenario"),
@@ -2972,7 +3011,7 @@ diff --git a/app/ui/bridge/dashboard.py b/app/ui/bridge/dashboard.py
          for run in scenario_runs:
              if str(run.get("status") or "").lower() == "failed":
                  rows.append({
-@@ -235,33 +257,25 @@ class DashboardBridge(QObject):
+@@ -235,33 +264,25 @@ class DashboardBridge(QObject):
                          "meta": str(pool_name),
                          "accent": "#b33d47",
                      })
@@ -5644,20 +5683,24 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
      saveFinished = pyqtSignal(object, str)
  
      def __init__(self, operations, scenarios, state, parent=None):
-@@ -42,6 +60,7 @@ class RecorderBridge(QObject):
+@@ -40,8 +58,10 @@ class RecorderBridge(QObject):
+         self._loop = None
+         self._task = None
          self._ready = False
++        self._words = {}
          self.updated.connect(self._updated)
          self.finished.connect(self._finished)
 +        self.teamNote.connect(self.state.notify)
          self.saveFinished.connect(self._save_finished)
  
      @staticmethod
-@@ -84,12 +103,24 @@ class RecorderBridge(QObject):
+@@ -84,12 +104,29 @@ class RecorderBridge(QObject):
      def recordedActions(self):  # noqa: N802
          labels = {"goto": "Open website", "click": "Click", "type": "Fill field",
                    "select_option": "Choose option", "set_checked": "Set checkbox",
 -                  "press": "Press key", "wait_for_load_state": "Wait for page"}
 +                  "press": "Press key", "wait_for_load_state": "Wait for page", "answer_dialog": "Answer the site's question",
++                  "extract_text": "Save from the page", "wait_element": "Wait until it appears", "write_file": "Write into the table",
 +                  "new_tab": "Open new tab", "switch_tab": "Switch tab", "close_tab": "Close tab"}
          return [{"number": index, "title": labels.get(step.get("action"), step.get("action", "")),
 -                 "detail": "Profile variable required" if step.get("required_variable") else
@@ -5672,6 +5715,10 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
 +            return {"own": True, "detail": f"From the profile variable {step['required_variable']}"}
 +        if step.get("action") == "answer_dialog":
 +            return {"own": True, "detail": {"accept": "OK", "dismiss": "Cancel"}.get(step.get("answer"), "")}
++        if step.get("action") == "write_file":
++            return {"own": False, "detail": str(step.get("filename") or "")}
++        if step.get("format") == "table":
++            return {"own": True, "detail": "The whole table"}
 +        label = str(step.get("field_label") or "")
 +        if label and step.get("action") in ("type", "select_option"):
 +            label += f": {step.get('value') or ''}"
@@ -5680,7 +5727,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
      @pyqtProperty(bool, notify=changed)
      def hasDraft(self):  # noqa: N802
          return len(self._steps) > 1
-@@ -111,9 +142,9 @@ class RecorderBridge(QObject):
+@@ -111,13 +148,18 @@ class RecorderBridge(QObject):
          account = self.operations.profiles._cached_account(profile)
          if not account:
              return "Choose a loaded profile"
@@ -5693,7 +5740,16 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
          if not self.operations.profiles.actionState(profile).get("startAllowed"):
              return "Profile is unavailable or you do not have permission to start it"
          return ""
-@@ -127,16 +158,17 @@ class RecorderBridge(QObject):
+ 
++    @pyqtSlot("QVariantMap")
++    def speak(self, words):
++        """The menu inside a page speaks the language of the program."""
++        self._words = {str(key): str(value) for key, value in dict(words).items()}
++
+     @pyqtSlot(str, str)
+     def start(self, profile, url):
+         if self._active or self._saving or self.hasDraft:
+@@ -127,16 +169,17 @@ class RecorderBridge(QObject):
              session = get_server_session()
              if session.enabled and not self.scenarios._ensure_allowed("operator"):
                  return
@@ -5716,7 +5772,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
              account["browser_engine"] = engine
              self.operations._reserve([account["name"]])
          except Exception as exc:
-@@ -159,6 +191,7 @@ class RecorderBridge(QObject):
+@@ -159,6 +202,7 @@ class RecorderBridge(QObject):
          client = ServerClient(session) if session.enabled else None
          profile_id = str(account.get("id") or "")
          locked = False
@@ -5724,7 +5780,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
          heartbeat_stop = threading.Event()
          heartbeat_thread = None
          heartbeat_errors = []
-@@ -173,8 +206,8 @@ class RecorderBridge(QObject):
+@@ -173,8 +217,8 @@ class RecorderBridge(QObject):
                  if fresh is None or fresh["name"] != account["name"]:
                      raise ValueError("Cloud profile was removed or renamed; refresh the profile list")
                  account = fresh
@@ -5735,7 +5791,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
                  if self._stop.is_set():
                      return
                  client.lock_profile(profile_id)
-@@ -192,6 +225,8 @@ class RecorderBridge(QObject):
+@@ -192,6 +236,8 @@ class RecorderBridge(QObject):
                              return
                  heartbeat_thread = threading.Thread(target=renew, daemon=True, name="recording-lock-heartbeat")
                  heartbeat_thread.start()
@@ -5744,7 +5800,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
              asyncio.run(self._record(account, url))
          except asyncio.CancelledError:
              pass
-@@ -205,6 +240,8 @@ class RecorderBridge(QObject):
+@@ -205,6 +251,8 @@ class RecorderBridge(QObject):
              if heartbeat_thread:
                  heartbeat_thread.join()
              if client and locked:
@@ -5753,7 +5809,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
                  try:
                      client.unlock_profile(profile_id)
                  except Exception:
-@@ -217,21 +254,27 @@ class RecorderBridge(QObject):
+@@ -217,21 +265,28 @@ class RecorderBridge(QObject):
          self._task = asyncio.current_task()
          if self._stop.is_set():
              return
@@ -5768,6 +5824,7 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
 -        recorder = ScenarioRecorder()
 +        browser.person_present = True
 +        recorder = RECORDERS[engine]()
++        recorder.speak(self._words)
          recorder._on_change = lambda: self.updated.emit(*recorder.snapshot())
          try:
              await browser.start()
@@ -5791,7 +5848,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  from PyQt6.QtCore import QThread, QObject, pyqtProperty, pyqtSignal, pyqtSlot
  from PyQt6.QtQuick import QQuickTextDocument
  
-+from app.services.market_search import matching, translated_query
++from app.services.market_search import matching, translated_query, useful_first
  from app.services.server_client import ServerClient, ServerClientError, server_enabled
  from app.storage.db import (
      Scenario,
@@ -6276,16 +6333,18 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
              except Exception as exc:
                  error = str(exc)
              self.marketLoaded.emit(key, rows, error)
-@@ -886,6 +1061,8 @@ class ScenariosBridge(QObject):
+@@ -886,6 +1061,10 @@ class ScenariosBridge(QObject):
              return
          self._market_loaded_key = key
          self._market_rows = [row for row in rows if isinstance(row, dict)]
++        if key[3] == "popular" and not key[1]:
++            self._market_rows = useful_first(self._market_rows)
 +        if not key[1] and not key[2]:
 +            self._market_filled = {str(row.get("category") or "") for row in self._market_rows}
          selected_id = str(self._selected_market.get("id") or "")
          self._selected_market = next((row for row in self._market_rows if str(row.get("id") or "") == selected_id), {})
          if not self._selected_market and self._market_rows:
-@@ -931,32 +1108,40 @@ class ScenariosBridge(QObject):
+@@ -931,32 +1110,40 @@ class ScenariosBridge(QObject):
          if not scenario_id:
              self._emit_message("Select marketplace scenario first")
              return
@@ -6348,7 +6407,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtSlot(str, str, str, str)
      def publishSelectedToMarket(self, title: str, description: str, category: str, tags: str) -> None:  # noqa: N802
-@@ -980,13 +1165,10 @@ class ScenariosBridge(QObject):
+@@ -980,13 +1167,10 @@ class ScenariosBridge(QObject):
              "source_scenario_id": self._server_scenario_ids.get(self._selected_name) or None,
              "definition": {"steps": _deepcopy_steps(self._current_steps)},
          }
@@ -6366,7 +6425,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtSlot(str, result="QVariant")
      def selectedValue(self, key: str) -> Any:  # noqa: N802
-@@ -997,91 +1179,112 @@ class ScenariosBridge(QObject):
+@@ -997,91 +1181,112 @@ class ScenariosBridge(QObject):
      def selectedStep(self) -> Dict[str, Any]:  # noqa: N802
          return dict(self._selected_step() or {})
  
@@ -6560,7 +6619,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtSlot(QQuickTextDocument)
      def highlightPython(self, document):
-@@ -1168,6 +1371,8 @@ class ScenariosBridge(QObject):
+@@ -1168,6 +1373,8 @@ class ScenariosBridge(QObject):
              return {"action": action, "selector": "button", "selector_type": "css"}
          if action == "type":
              return {"action": action, "selector": "input", "selector_type": "css", "text": "text", "value": "text", "clear": True}
@@ -7194,7 +7253,7 @@ diff --git a/app/ui/profile_resources.py b/app/ui/profile_resources.py
 diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 --- a/app/ui/qml_app.py
 +++ b/app/ui/qml_app.py
-@@ -15,6 +15,8 @@ from PyQt6.QtCore import QTimer, QUrl
+@@ -15,20 +15,47 @@ from PyQt6.QtCore import QTimer, QUrl
  from PyQt6.QtGui import QFont, QIcon
  from PyQt6.QtQml import QQmlApplicationEngine
  
@@ -7202,8 +7261,9 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +from app.ui.bridge.move_in import MoveBridge
  from app.ui.bridge.app_state import AppState
  from app.ui.bridge.ai import AIBridge
++from app.ui.bridge.ai_connect import AIConnectBridge
  from app.ui.bridge.browser_settings import BrowserSettingsBridge
-@@ -22,13 +24,37 @@ from app.ui.bridge.dashboard import DashboardBridge
+ from app.ui.bridge.dashboard import DashboardBridge
  from app.version import APP_VERSION
  from app.ui.bridge.logs import LogsBridge
  from app.ui.bridge.operations import OperationsBridge
@@ -7241,7 +7301,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  
  LOGGER = logging.getLogger(__name__)
  
-@@ -52,8 +78,15 @@ class QmlApplication:
+@@ -52,8 +79,15 @@ class QmlApplication:
          self._workspace_lock = acquire_workspace_lock()
          self.engine = QQmlApplicationEngine()
          self.root_dir = self._resource_path("app/qml")
@@ -7257,7 +7317,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.scenarios = ScenariosBridge(self.profiles, self.state)
          self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
          self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
-@@ -64,12 +97,29 @@ class QmlApplication:
+@@ -64,12 +98,30 @@ class QmlApplication:
          self.profiles.operations = self.operations
          self.scenarios.operations = self.operations
          self.app.aboutToQuit.connect(self.operations.shutdown)
@@ -7284,11 +7344,12 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.logs = LogsBridge(self.state)
          self.ai = AIBridge(self.operations, self.scenarios, self.state)
 -        self.ai.message.connect(self.logs.append)
++        self.ai_connect = AIConnectBridge()
 +        self.ai.message.connect(self.logs.report)
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +127,49 @@ class QmlApplication:
+@@ -77,12 +129,49 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
@@ -7338,7 +7399,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,11 +189,12 @@ class QmlApplication:
+@@ -102,15 +191,17 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -7352,7 +7413,12 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("operationsBridge", self.operations)
          context.setContextProperty("recorderBridge", self.recorder)
          context.setContextProperty("tasksBridge", self.tasks)
-@@ -121,10 +209,33 @@ class QmlApplication:
+         context.setContextProperty("aiBridge", self.ai)
++        context.setContextProperty("aiConnectBridge", self.ai_connect)
+         context.setContextProperty("AppState", self.state)
+         context.setContextProperty("appState", self.state)
+         context.setContextProperty("DashboardBridge", self.dashboard)
+@@ -121,10 +212,33 @@ class QmlApplication:
          context.setContextProperty("scenariosBridge", self.scenarios)
          context.setContextProperty("ProxiesBridge", self.proxies)
          context.setContextProperty("proxiesBridge", self.proxies)
@@ -7386,7 +7452,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("SettingsBridge", self.settings)
          context.setContextProperty("settingsBridge", self.settings)
          context.setContextProperty("UserBridge", self.user)
-@@ -139,6 +250,9 @@ class QmlApplication:
+@@ -139,6 +253,9 @@ class QmlApplication:
              if not self.engine.rootObjects():
                  LOGGER.error("Failed to load QML root: %s", qml_file)
                  return 1
@@ -7396,7 +7462,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
              return self.app.exec()
          finally:
              # QML bindings must be destroyed while their Python bridges are still alive.
-@@ -151,9 +265,12 @@ def run_qml_app(argv: list[str] | None = None) -> int:
+@@ -151,9 +268,12 @@ def run_qml_app(argv: list[str] | None = None) -> int:
  
      os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
      _install_qt_logging_rules()
@@ -7418,4 +7484,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.44"
++APP_VERSION = "0.10.45"

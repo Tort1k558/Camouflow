@@ -33,3 +33,15 @@ def matching(rows: List[Dict[str, Any]], query: str) -> List[Dict[str, Any]]:
         shown = [catalog.exact.get(prefix + part, "") for part in own if part for prefix in ("scenario:", "")] if catalog else []
         return " ".join(own + shown).casefold().replace("ё", "е")
     return [row for row in rows if isinstance(row, dict) and all(word.search(text(row)) for word in words)]
+
+
+FIRST = ("Save a table from a page", "Watch a price", "See which profiles are still signed in", "Find a phrase on a page")
+ENOUGH = 50  # downloads of all scenarios together: fewer say nothing about what is popular
+
+
+def useful_first(rows: list) -> list:
+    """The popular ones. While hardly anything has been downloaded, those that most people come for stand first."""
+    if sum(int(row.get("downloads") or 0) for row in rows) >= ENOUGH:
+        return rows
+    place = {title: number for number, title in enumerate(FIRST)}
+    return sorted(rows, key=lambda row: place.get(str(row.get("title") or ""), len(FIRST)))

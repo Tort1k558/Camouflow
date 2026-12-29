@@ -65,6 +65,7 @@ Item {
     }
     AIWorkflowDialog { id: workflowDialog }
     ConfirmDialog { id: discardDialog }
+    AIConnectDialog { id: connectDialog; onClosed: root.sessionProblem = aiBridge.sessionIssue(profile.currentText) }
 
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 28; spacing: 22
@@ -154,12 +155,14 @@ Item {
                             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.warning; visible: root.sessionProblem !== ""; text: language.shown(root.sessionProblem, language.current) }
                             RowLayout {
                                 Layout.fillWidth: true
+                                PrimaryButton { objectName: "aiConnectOpen"; visible: !aiBridge.configured; text: qsTr("Connect AI"); icon: "zap"; onClicked: connectDialog.openNew() }
                                 PrimaryButton {
+                                    visible: aiBridge.configured
                                     id: startButton; objectName: "aiStartButton"; text: qsTr("Start task"); icon: "play"
                                     enabled: !aiBridge.busy && !aiBridge.hasDraft && aiBridge.configured && profile.currentIndex >= 0 && root.sessionProblem === "" && taskInput.text.trim().length > 0 && taskInput.text.length <= 4000 && (!stayOnHost.checked || startUrl.text.trim() !== "") && Number(stepsField.text) >= 5 && Number(stepsField.text) <= 100
                                     onClicked: root.startTask()
                                 }
-                                Text { text: qsTr("Ctrl + Enter"); color: Theme.dim; font.pixelSize: 11 }
+                                Text { visible: aiBridge.configured; text: qsTr("Ctrl + Enter"); color: Theme.dim; font.pixelSize: 11 }
                                 Item { Layout.fillWidth: true }
                                 Text { text: taskInput.text.length + " / 4000"; color: taskInput.text.length > 4000 ? Theme.danger : Theme.dim; font.pixelSize: 11 }
                             }

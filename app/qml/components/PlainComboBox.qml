@@ -7,6 +7,8 @@ ComboBox {
     property bool plain: false  // names given by people are shown as they are
     property bool roles: false
     property bool scenarios: false  // the built-in examples have names in both languages
+    property bool takeOnly: false  // the only choice there is needs no choosing: the first profile has just been created here
+    onCountChanged: if (takeOnly) Qt.callLater(function() { if (root.count === 1 && root.currentIndex < 0) root.currentIndex = 0 })
     property var notes: []  // a line about each choice, shown in the open list
     function shownText(text) { return scenarios ? language.scenario(text, language.current) : plain ? text : roles ? language.role(text, language.current) : language.shown(text, language.current) }
     implicitHeight: 38

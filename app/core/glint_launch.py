@@ -56,10 +56,13 @@ class GlintDevice:
     chrome: bool = False
     # The language of the computer, for starts without a proxy. Profiles made before 0.10.14 have none and stay English.
     locale: str = ""
+    # Sites see the fonts of Windows only (since Glint 1.4). The own fonts of a computer are the same in all its profiles
+    # and nowhere else. Profiles made before keep what sites have already seen.
+    windows_fonts: bool = False
 
     @property
     def valid(self) -> bool:
-        return (type(self.chrome) is bool and type(self.locale) is str and (not self.locale or _LOCALE.fullmatch(self.locale) is not None) and type(self.gpu) is str and len(self.gpu) <= 80 and type(self.scale) is int and (self.scale == 0 or self.scale in range(100, 501, 25))
+        return (type(self.chrome) is bool and type(self.windows_fonts) is bool and type(self.locale) is str and (not self.locale or _LOCALE.fullmatch(self.locale) is not None) and type(self.gpu) is str and len(self.gpu) <= 80 and type(self.scale) is int and (self.scale == 0 or self.scale in range(100, 501, 25))
                 and all(type(value) is int for value in (self.text_gamma, self.text_contrast, self.threads, self.memory))
                 and self.text_gamma in _GAMMA and self.text_contrast in _CONTRAST and (self.threads, self.memory) in _HARDWARE)
 
@@ -79,7 +82,7 @@ def _text_settings(profile_root: Path) -> tuple[int, int]:
     return max(free[:40], key=lambda pair: min((abs(pair[0] - gamma) + abs(pair[1] - contrast) for gamma, contrast in taken), default=0))
 
 
-def profile_device(profile_root: Path, host_threads: int | None = None, whole: bool = False, chrome: bool = False) -> GlintDevice:
+def profile_device(profile_root: Path, host_threads: int | None = None, whole: bool = False, chrome: bool = False, windows_fonts: bool = False) -> GlintDevice:
     """The device of one profile, chosen once.
 
     Canvas text differs between profiles because it is drawn differently. Changing pixels after
@@ -91,14 +94,14 @@ def profile_device(profile_root: Path, host_threads: int | None = None, whole: b
     path = Path(profile_root) / DEVICE_FILE
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        device = GlintDevice(**{field.name: data[field.name] for field in fields(GlintDevice) if field.name in data or field.name not in ("gpu", "scale", "chrome", "locale")})
+        device = GlintDevice(**{field.name: data[field.name] for field in fields(GlintDevice) if field.name in data or field.name not in ("gpu", "scale", "chrome", "locale", "windows_fonts")})
         if device.valid:
             return device
     except (OSError, ValueError, KeyError, TypeError):
         pass
     available = host_threads or os.cpu_count() or 4
     threads, memory = random.choice([pair for pair in _HARDWARE if pair[0] <= available] or [_HARDWARE[0]])
-    device = GlintDevice(*_text_settings(profile_root), threads, memory, chrome=chrome, locale=computer_locale())
+    device = GlintDevice(*_text_settings(profile_root), threads, memory, chrome=chrome, locale=computer_locale(), windows_fonts=windows_fonts)
     if whole:
         cards = [f"{identifier}:{name}" for identifier, name in gpu_choices(host_gpu())]
         device = replace(device, gpu=random.choice(cards or [""]), scale=random.choice(scale_choices(host_screen())))
@@ -218,6 +221,7 @@ class GlintLaunch(NativeConfiguration):
     extensions: tuple[str, ...] = ()
     extra_arguments: tuple[str, ...] = ()
     hidden_maximized: bool = False
+    fonts_can_be_hidden: bool = False
 
     def context_options(self, *, admission=None) -> dict:
         options = super().context_options(admission=admission)
@@ -266,6 +270,9 @@ class GlintLaunch(NativeConfiguration):
             arguments.append(f"--camouflow-hardware-concurrency={self.device.threads}")
         if self.device and not policy.memory_limit:
             arguments.append(f"--camouflow-device-memory={self.device.memory}")
+        if self.device and self.device.windows_fonts and self.fonts_can_be_hidden and not policy.fonts:
+            from .windows_fonts import argument
+            arguments.append(argument())
         if self.extensions:
             folders = ",".join(self.extensions)
             arguments += [f"--disable-extensions-except={folders}", f"--load-extension={folders}"]
@@ -301,7 +308,7 @@ def usable_settings(settings: dict) -> tuple[dict, bool]:
 def for_launch(configuration: NativeConfiguration, *, proxied: bool, headless: bool,
                proxy_locale: str = "", local_timezone: str = "", device: GlintDevice | None = None,
                screen: tuple[int, int, int, float] | None = None, extensions: tuple[str, ...] = (),
-               extra_arguments: tuple[str, ...] = (), hidden_maximized: bool = False) -> GlintLaunch:
+               extra_arguments: tuple[str, ...] = (), hidden_maximized: bool = False, fonts_can_be_hidden: bool = False) -> GlintLaunch:
     """Match an unchanged default environment to the proxy exit and use the real window."""
     values = {field.name: getattr(configuration, field.name) for field in fields(NativeConfiguration)}
     if proxied and proxy_locale and configuration.locale == "en-US":
@@ -314,6 +321,6 @@ def for_launch(configuration: NativeConfiguration, *, proxied: bool, headless: b
     real_window = (configuration.environment == "desktop" and configuration.device_scale_factor == 1
                    and (configuration.width, configuration.height) == (1366, 768))
     result = GlintLaunch(**values, proxied=proxied, real_window=real_window, hidden=headless, device=device, screen=screen, extensions=tuple(extensions),
-                         extra_arguments=tuple(extra_arguments), hidden_maximized=hidden_maximized)
+                         extra_arguments=tuple(extra_arguments), hidden_maximized=hidden_maximized, fonts_can_be_hidden=fonts_can_be_hidden)
     result.validate()
     return result

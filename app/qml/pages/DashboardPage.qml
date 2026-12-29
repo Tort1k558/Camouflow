@@ -125,6 +125,19 @@ Flickable {
             }
         }
 
+        ColumnLayout {
+            objectName: "overviewWays"
+            Layout.fillWidth: true; spacing: 10
+            visible: !root.cloud && !!root.bridge && !root.bridge.automated
+            Text { Layout.fillWidth: true; Layout.topMargin: 4; text: qsTr("Automate your own site, without code"); color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 12
+                ChoiceCard { objectName: "wayReady"; Layout.preferredWidth: 1; Layout.fillHeight: true; icon: "globe"; title: qsTr("Take a ready one"); description: qsTr("A price, stock, a table for Excel. Enter the address of your page."); onClicked: appState.setPage("Marketplace") }
+                ChoiceCard { objectName: "wayRecord"; Layout.preferredWidth: 1; Layout.fillHeight: true; icon: "plus"; title: qsTr("Show it with the mouse"); description: qsTr("Do it once in the browser. Your actions become steps."); onClicked: appState.setPage("ScenarioRecord") }
+                ChoiceCard { objectName: "wayWords"; Layout.preferredWidth: 1; Layout.fillHeight: true; icon: "zap"; title: qsTr("Describe it in words"); description: qsTr("AI does it and saves the steps. You need a key of an AI provider."); onClicked: appState.setPage("ScenarioAI") }
+            }
+        }
+
         RowLayout {
             Layout.fillWidth: true; spacing: 12
             Counter { label: qsTr("Profiles"); value: root.bridge ? root.bridge.profiles : 0; note: root.bridge && root.bridge.locked > 0 ? root.bridge.locked + qsTr(" locked") : ""; page: "Profiles" }

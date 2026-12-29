@@ -9,6 +9,7 @@ import asyncio
 import time
 from urllib.parse import urlsplit
 
+from app.services.saving_menu import KINDS, Saved, with_menu
 from app.services.scenario_recorder import RECORDER_SCRIPT, ScenarioRecorder
 
 # Firefox does not tell the program how a question was answered, so the page itself does while it is recorded.
@@ -54,12 +55,13 @@ _WORDS = r"""    const words = root => {
     };
 """
 NAMED_SCRIPT = RECORDER_SCRIPT.replace(_LABEL, _NAMED).replace(_EMIT, _WORDS + _EMIT)
+MENU_SCRIPT = with_menu(NAMED_SCRIPT)
 
 SAME_MOMENT = 2.5  # Camoufox sometimes tells about a click a second later
 
 
 class QuestionRecorder(ScenarioRecorder):
-    PAGE_SCRIPT = NAMED_SCRIPT  # safe to repeat; in a window of Firefox the marks may outlive the listeners
+    PAGE_SCRIPT = MENU_SCRIPT  # safe to repeat; in a window of Firefox the marks may outlive the listeners
 
     def __init__(self, on_change=None):
         super().__init__(on_change)
@@ -70,6 +72,12 @@ class QuestionRecorder(ScenarioRecorder):
         self._clicks = []
         self._by_site = set()  # tabs known to come from another page
         self._setting_up = set()
+        self._saved = Saved()
+
+    def speak(self, words):
+        """The words of the menu in the language of the program; before the recording begins."""
+        self._saved = Saved(words)
+        self.PAGE_SCRIPT = self.PAGE_SCRIPT.replace(MENU_SCRIPT, with_menu(NAMED_SCRIPT, words))
 
     async def attach(self, page):
         self._tabs = [page]
@@ -105,6 +113,10 @@ class QuestionRecorder(ScenarioRecorder):
                 except Exception:
                     pass
         await self._leave_questions()
+        last = self._saved.last_step()
+        self._saved = Saved()
+        if last is not None:
+            self._append(last)
 
     def _new_page(self, page):
         """Instead of a warning: the scripts are already in every page of the browser, only the listeners are missing."""
@@ -217,21 +229,35 @@ class QuestionRecorder(ScenarioRecorder):
             task.add_done_callback(self._setting_up.discard)
 
     async def _receive_event(self, source, payload):
-        if isinstance(payload, dict) and payload.get("action"):
+        if isinstance(payload, dict) and (payload.get("action") or payload.get("save")):
             await self._ask_origin(source["page"])
             async with self._event_lock:
                 if self.active:
                     self._go_to(source["page"])
-                    if payload["action"] in {"click", "press"}:
+                    if payload.get("action") in {"click", "press"}:
                         self._clicks = [*self._clicks[-20:], time.monotonic()]
         await super()._receive_event(source, payload)
 
     def receive(self, source, payload, *, frame_selectors=None):
+        if isinstance(payload, dict) and payload.get("save"):
+            self._save(source, payload, frame_selectors)
+            return
         question = payload.get("question") if isinstance(payload, dict) else None
         if not isinstance(question, dict):
             super().receive(source, payload, frame_selectors=frame_selectors)
         elif source["page"] in self._tabs or source["page"] == self.page:
             self.answered(question.get("accepted") is True, question.get("reply"))
+
+    def _save(self, source, payload, frame_selectors):
+        kind, selector, sample = payload.get("save"), payload.get("selector"), payload.get("sample")
+        if not self.active or source["page"] != self.page or kind not in KINDS:
+            return
+        if not isinstance(selector, str) or not selector or len(selector) > 2000 or "{{" in selector:
+            self.warn("An unsupported selector was skipped.")
+            return
+        sample = sample.strip()[:60] if isinstance(sample, str) and "{{" not in sample else ""
+        for step in self._saved.steps(kind, selector, sample, frame_selectors):
+            self._append(step)
 
     def _asked(self, dialog):
         """Listening is enough for the question to stay on the screen until the person answers."""

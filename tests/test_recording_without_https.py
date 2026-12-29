@@ -21,8 +21,8 @@ def record(monkeypatch, message):
         closed.append(True)
     page = SimpleNamespace(goto=goto, is_closed=lambda: False)
     monkeypatch.setattr(module, "BrowserInterface", lambda *_, **__: SimpleNamespace(start=nothing, close=close, page=page))
-    monkeypatch.setitem(module.RECORDERS, "native", lambda: SimpleNamespace(attach=nothing, stop=nothing, active=True, snapshot=lambda: ([], [])))
-    bridge = SimpleNamespace(_stop=stop, _ready=False, _loop=None, _task=None, updated=SimpleNamespace(emit=lambda *_: None))
+    monkeypatch.setitem(module.RECORDERS, "native", lambda: SimpleNamespace(attach=nothing, stop=nothing, speak=lambda words: None, active=True, snapshot=lambda: ([], [])))
+    bridge = SimpleNamespace(_words={}, _stop=stop, _ready=False, _loop=None, _task=None, updated=SimpleNamespace(emit=lambda *_: None))
 
     async def run():
         task = asyncio.create_task(module.RecorderBridge._record(bridge, {"name": "p", "_browser_engine": "native"}, "http://shop.test/"))

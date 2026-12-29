@@ -98,8 +98,8 @@ Rectangle {
             textFormat: Text.PlainText; text: root.direct ? qsTr("No proxy") : root.exitAddress || root.proxy
             color: root.exitShared ? Theme.danger : root.direct ? Theme.dim : Theme.text; font.pixelSize: 13; elide: Text.ElideRight
             HoverHandler { id: proxyHover }
-            ToolTip.visible: proxyHover.hovered && (truncated || root.exitAddress !== "" || root.exitShared !== "")
-            ToolTip.text: root.direct && root.exitShared ? qsTr("Sites see the address of this computer") + "\n" + qsTr("Also used by: ") + root.exitShared : root.exitAddress ? qsTr("Sites see this address: ") + root.exitAddress + "\n" + qsTr("Proxy: ") + root.proxy + (root.exitShared ? "\n" + qsTr("Also used by: ") + root.exitShared : "") : root.proxy
+            ToolTip.visible: proxyHover.hovered && (truncated || root.direct || root.exitAddress !== "" || root.exitShared !== "")
+            ToolTip.text: root.direct && !root.exitShared ? qsTr("Without a proxy, sites see your own address.") : root.direct && root.exitShared ? qsTr("Sites see the address of this computer") + "\n" + qsTr("Also used by: ") + root.exitShared : root.exitAddress ? qsTr("Sites see this address: ") + root.exitAddress + "\n" + qsTr("Proxy: ") + root.proxy + (root.exitShared ? "\n" + qsTr("Also used by: ") + root.exitShared : "") : root.proxy
             ToolTip.delay: 500
         }
         Text {

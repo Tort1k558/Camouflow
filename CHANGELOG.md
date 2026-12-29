@@ -6,6 +6,22 @@ build attached.
 
 ## Unreleased
 
+## 0.10.45 - 2026-12-29
+
+Prices and tables are saved from pages with the right mouse button, and AI is connected in one window.
+
+- **A recording takes data from pages.** Press the right mouse button on a price, a text or a table while you record: Save this text, Save the whole table, Wait until this appears.
+  The answers of all profiles come as one table. Shift and the right button open the usual menu.
+- **The overview shows how to automate your own site without code**: take a ready scenario, show the task with the mouse or describe it in words. It is there until you have a scenario of your own.
+- **A profile is created right where you need it**: a task, a recording and a run no longer send you to another page for it.
+- "Several profiles" of a task ticks them all when there are up to five. A profile without a proxy says in the list that sites see your own address.
+- **Moving from Dolphin, AdsPower or another browser is in the first window** and on the empty page of profiles. Folders and files can be dragged into the window of moving.
+- **AI is connected in one window**: choose a provider, press Get a key, choose a model from its list. The program asks a test question before it saves anything, and says in plain words what is wrong.
+- [Open checks](checks/README.md): anybody can run them and see whether Glint sends anything past its proxy and whether profiles differ.
+- The market of scenarios begins with the most useful ones: saving a table, watching a price, checking sign-ins.
+- **An update is found behind a shared VPN, too.** GitHub answers sixty questions an hour from one address, and when others had asked them, the program did not learn of a new version.
+  Now it asks the ordinary pages of the release as well; the package is checked by the same checksum.
+
 ## 0.10.44 - 2026-12-29
 
 Two profiles cannot be linked by an extension from a file, and new Glint profiles differ more.

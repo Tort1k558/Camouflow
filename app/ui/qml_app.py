@@ -19,6 +19,7 @@ from app.ui.language import LanguageBridge
 from app.ui.bridge.move_in import MoveBridge
 from app.ui.bridge.app_state import AppState
 from app.ui.bridge.ai import AIBridge
+from app.ui.bridge.ai_connect import AIConnectBridge
 from app.ui.bridge.browser_settings import BrowserSettingsBridge
 from app.ui.bridge.dashboard import DashboardBridge
 from app.version import APP_VERSION
@@ -119,6 +120,7 @@ class QmlApplication:
         self.browser_settings = BrowserSettingsBridge(self.state)
         self.logs = LogsBridge(self.state)
         self.ai = AIBridge(self.operations, self.scenarios, self.state)
+        self.ai_connect = AIConnectBridge()
         self.ai.message.connect(self.logs.report)
         self.app.aboutToQuit.connect(self.ai.shutdown)
         self.settings = SettingsBridge(self.state)
@@ -199,6 +201,7 @@ class QmlApplication:
         context.setContextProperty("recorderBridge", self.recorder)
         context.setContextProperty("tasksBridge", self.tasks)
         context.setContextProperty("aiBridge", self.ai)
+        context.setContextProperty("aiConnectBridge", self.ai_connect)
         context.setContextProperty("AppState", self.state)
         context.setContextProperty("appState", self.state)
         context.setContextProperty("DashboardBridge", self.dashboard)

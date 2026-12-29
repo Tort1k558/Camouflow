@@ -1,0 +1,34 @@
+name: open checks
+
+# Anybody can read the results. To run them yourself: fork the repository, open Actions, choose "open checks", Run workflow.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  glint:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ["proxy_leak.py 5", "profiles_differ.py 12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - name: ${{ matrix.check }}
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python checks/${{ matrix.check }} | Tee-Object result.txt
+          $code = $LASTEXITCODE
+          @("### ${{ matrix.check }}", "``````", (Get-Content result.txt -Raw), "``````") | Add-Content $env:GITHUB_STEP_SUMMARY
+          exit $code

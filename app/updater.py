@@ -85,7 +85,47 @@ def latest_release() -> Release:
         response.raise_for_status()
         return parse_release(response.json())
     except httpx.HTTPError as error:
-        raise UpdateError(f"GitHub cannot be reached: {type(error).__name__}") from error
+        # GitHub answers sixty questions an hour from one address, and behind a shared VPN others have asked them.
+        try:
+            return parse_release(_described_by_pages())
+        except (httpx.HTTPError, UpdateError):
+            raise UpdateError(f"GitHub cannot be reached: {type(error).__name__}") from error
+
+
+def _described_by_pages() -> dict:
+    """The same description without the API, from the ordinary pages of the release. It is checked in the same way."""
+    import httpx
+
+    base = f"https://github.com/{REPOSITORY}/releases/"
+    with httpx.Client(timeout=20) as client:
+        page = str(client.get(base + "latest").headers.get("location") or "")
+        if not page.startswith(base + "tag/v"):
+            raise UpdateError("The latest release is not described correctly")
+        version = ".".join(map(str, version_key(page.rsplit("/", 1)[1])))
+        name = f"CamouFlow-v{version}-windows.zip"
+        url = f"{base}download/v{version}/{name}"
+        digest = client.get(url + ".sha256", follow_redirects=True).raise_for_status().text.split()
+        size = client.head(url, follow_redirects=True).raise_for_status().headers.get("content-length", "")
+    if len(digest) != 2 or digest[1] != name:
+        raise UpdateError("The latest release is not described correctly")
+    told = next((item["body"] for item in _changes(version) if item["tag_name"] == f"v{version}"), "")
+    return {"tag_name": f"v{version}", "name": f"CamouFlow {version}", "body": told, "html_url": page,
+            "assets": [{"name": name, "digest": f"sha256:{digest[0].lower()}", "browser_download_url": url, "size": int(size) if size.isdecimal() else 0}]}
+
+
+def _changes(version: str) -> list[dict]:
+    """Every version told in the lists of changes, in the form of the API. Nothing when they cannot be read: the update matters more."""
+    import httpx
+
+    parts: dict[str, dict[str, str]] = {}
+    for place, language in (("CHANGELOG.md", "en"), ("docs/CHANGELOG.ru.md", "ru")):
+        try:
+            text = httpx.get(f"https://raw.githubusercontent.com/{REPOSITORY}/v{version}/{place}", timeout=20).raise_for_status().text
+        except httpx.HTTPError:
+            continue
+        for match in re.finditer(r"^## (\d+\.\d+\.\d+)[^\n]*\n(.*?)(?=^## |\Z)", text.replace("\r\n", "\n"), re.M | re.S):
+            parts.setdefault(match[1], {})[language] = match[2].strip()
+    return [{"tag_name": f"v{key}", "body": told.get("en", "") + (f"\n\n{RUSSIAN}\n\n{told['ru']}" if told.get("ru") else "")} for key, told in parts.items()]
 
 
 def skipped_notes(release: Release, current: str, data: object, in_russian: bool = False) -> str:
@@ -100,7 +140,7 @@ def skipped_notes(release: Release, current: str, data: object, in_russian: bool
         except (UpdateError, KeyError, TypeError):
             continue  # releases of Glint have names of their own
         if version_key(current) < key <= version_key(release.version) and not item.get("draft") and not item.get("prerelease"):
-            english = str(item.get("body") or "").replace("\r\n", "\n").split("\nVerification:")[0].strip()
+            english = str(item.get("body") or "").replace("\r\n", "\n").split("\nVerification:")[0].split(RUSSIAN)[0].strip()
             parts[key] = in_russian and russian(item.get("body")) or english
     if len(parts) < 2:
         return ""
@@ -114,8 +154,7 @@ def with_skipped(release: Release, current: str) -> Release:
 
     try:
         response = httpx.get(RECENT, headers={"Accept": "application/vnd.github+json"}, timeout=20, follow_redirects=True)
-        response.raise_for_status()
-        data = response.json()
+        data = response.json() if response.is_success else _changes(release.version)
         notes, notes_ru = skipped_notes(release, current, data), skipped_notes(release, current, data, True)
     except (httpx.HTTPError, ValueError):
         return release

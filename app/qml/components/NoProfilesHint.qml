@@ -12,6 +12,6 @@ RowLayout {
     PrimaryButton {
         objectName: "noProfilesCreate"
         visible: profilesBridge.canManage; secondary: true; icon: "plus"; text: qsTr("Create a profile"); enabled: !profilesBridge.busy
-        onClicked: { appState.setPage("Profiles"); profilesBridge.createProfile("") }
+        onClicked: profilesBridge.createProfile("")  // stays here: what the person was doing is on this page
     }
 }

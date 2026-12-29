@@ -87,6 +87,11 @@ def supports_hidden_maximized(executable: Path) -> bool:
     return _build(executable) >= (1, 3)
 
 
+def supports_windows_fonts(executable: Path) -> bool:
+    """Glint 1.4 and later can hide the fonts that did not come with Windows."""
+    return _build(executable) >= (1, 4)
+
+
 def _build(executable: Path) -> tuple[int, ...]:
     try:
         metadata = json.loads((Path(executable).parent / "native-release.json").read_text(encoding="utf-8"))

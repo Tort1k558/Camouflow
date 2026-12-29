@@ -8,6 +8,8 @@ Flickable {
     objectName: "scenarioRecorderPanel"
     property string recordingProblem: "Choose a profile"
     property string candidateSignature: ""
+    readonly property var menuWords: ({text: qsTr("Save this text"), table: qsTr("Save the whole table"), wait: qsTr("Wait until this appears"), saved: qsTr("Added to the task"),
+                                       none: qsTr("This element cannot be found again. Click something next to it."), time: qsTr("Time"), profile: qsTr("Profile"), value: qsTr("Value")})
     function syncCandidates() {
         if (recorderBridge.active) return
         var signature = JSON.stringify(recorderBridge.parameterCandidates)
@@ -40,7 +42,7 @@ Flickable {
         PageHeader { title: qsTr("Record a task"); subtitle: qsTr("1. Show the actions   →   2. Choose changing inputs   →   3. Save your task"); Layout.fillWidth: true }
         Text {
             Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted
-            text: qsTr("A browser opens, you do the task once, and your clicks and typing become steps. Several tabs and answers to questions of the site are recorded, too; files that you upload are not. Close the profile before starting.")
+            text: qsTr("A browser opens, you do the task once, and your clicks and typing become steps. Several tabs and answers to questions of the site are recorded, too; files that you upload are not. Close the profile before starting.") + "\n\n" + qsTr("To take a price, a text or a whole table from the page, press the right mouse button on it.")
         }
         RowLayout {
             Layout.fillWidth: true; spacing: 12
@@ -48,7 +50,7 @@ Flickable {
                 visible: profile.count > 0 || recorderBridge.active || recorderBridge.hasDraft
                 Layout.preferredWidth: 220
                 Text { text: qsTr("Profile"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
-                PlainComboBox { plain: true; id: profile; onCurrentTextChanged: root.recordingProblem = recorderBridge.recordingIssue(currentText); Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name"; visible: count > 0 && !recorderBridge.active && !recorderBridge.hasDraft }
+                PlainComboBox { plain: true; takeOnly: true; objectName: "recordProfile"; id: profile; onCurrentTextChanged: root.recordingProblem = recorderBridge.recordingIssue(currentText); Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name"; visible: count > 0 && !recorderBridge.active && !recorderBridge.hasDraft }
                 Text { textFormat: Text.PlainText; text: recorderBridge.profileName; visible: recorderBridge.active || recorderBridge.hasDraft; Layout.fillWidth: true; Layout.preferredHeight: 38; color: Theme.text; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
             }
             FormField { id: startUrl; Layout.fillWidth: true; label: qsTr("Website address"); text: recorderBridge.startUrl; placeholder: "https://example.com"; enabled: !recorderBridge.active && !recorderBridge.hasDraft }
@@ -56,7 +58,7 @@ Flickable {
         Text { Layout.fillWidth: true; visible: profile.count > 0 && !recorderBridge.active && !recorderBridge.hasDraft && root.recordingProblem !== ""; textFormat: Text.PlainText; text: language.shown(root.recordingProblem, language.current); color: Theme.warning; wrapMode: Text.WordWrap }
         NoProfilesHint { Layout.fillWidth: true; count: profile.count }
         RowLayout {
-            PrimaryButton { text: qsTr("Start recording"); icon: "play"; enabled: !recorderBridge.active && !recorderBridge.hasDraft && profile.currentIndex >= 0 && root.recordingProblem === "" && startUrl.text.trim() !== ""; onClicked: recorderBridge.start(profile.currentText, startUrl.text) }
+            PrimaryButton { text: qsTr("Start recording"); icon: "play"; enabled: !recorderBridge.active && !recorderBridge.hasDraft && profile.currentIndex >= 0 && root.recordingProblem === "" && startUrl.text.trim() !== ""; onClicked: { recorderBridge.speak(root.menuWords); recorderBridge.start(profile.currentText, startUrl.text) } }
             PrimaryButton { text: qsTr("Stop"); secondary: true; enabled: recorderBridge.active; onClicked: recorderBridge.stop() }
             Text { visible: profile.count > 0 || recorderBridge.active || recorderBridge.hasDraft; textFormat: Text.PlainText; text: language.shown(recorderBridge.status, language.current); color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         }

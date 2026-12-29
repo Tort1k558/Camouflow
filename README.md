@@ -15,22 +15,22 @@
   <a href="https://camouflow.site/changelog">What's new</a>
 </h3>
 
-CamouFlow is a free desktop app that opens separate browser profiles and repeats your
-actions in them. Describe a task in words or record it with the mouse, check the steps,
-then run it on as many profiles as you need. The model is needed once, not on every run.
+**An antidetect browser for people who do not write code.** Every account gets its own profile
+with its own cookies, fingerprint and proxy. Show a task once with the mouse, and CamouFlow repeats
+it on all profiles and puts the answers into one table. Free, with no limit on profiles.
 
-## Three ways to make a task
+![Recording a task: right-click the price, Save this text, run on three profiles, one table](images/demo-record-en.gif)
 
-| Say it | Show it | Build it |
+## Automation without code
+
+| Take a ready one | Show it with the mouse | Describe it in words |
 | --- | --- | --- |
-| Write “collect the names and prices”. The agent does it in the browser and saves the answer as a step. | Press **Record** and do it once. Clicks, text and choices become steps; passwords do not. | Put steps on a canvas: open, read, compare, write to a file. A Python step covers the rest. |
+| Save a table, watch a price, see where you were signed out. Enter the address of your page and run. | Press **Record** and do it once. A right click saves a text, a price or a whole table. Passwords are not recorded. | Write “collect the names and prices”. AI does it in the browser and saves the steps. It is needed once, not on every run. You need a key of an AI provider. |
+
+You can edit what was recorded on a canvas of steps. No CSS selectors to write: press
+**Show on the page** and click the element you need. A Python step covers the rest.
 
 ![A price-watching scenario: open the catalog, read the price, compare it with 100 and write it to a file](images/scenarios.webp)
-
-No CSS selectors to write: press **Show on the page** and click the element you need.
-Tables from a page are saved as files that open in Excel.
-
-![Click a price in the browser, and CamouFlow watches it](images/demo-price-en.gif)
 
 ## One task, every profile
 
@@ -102,14 +102,14 @@ and [CLI, MCP and n8n](docs/AI_WORKFLOWS.md#local-cli).
 
 - **Windows only** for now.
 - **No promise of being unnoticed.** Every site checks differently. [See what sites see](https://camouflow.site/check) in any browser, including your profiles.
+- **You can check for leaks yourself.** [Open checks](checks/README.md) read every packet that Glint sends, and the results of the runs on GitHub are public.
 - **Your data stays with you.** Profiles and cookies live on your disk. Page content goes only to the AI provider you choose, during an AI task. Profile archives and traces are not encrypted, so keep them private.
 - **A server is optional** and only for teams. It is not in this repository.
 
 ## Documentation
 
 [Desktop reference](docs/DESKTOP_REFERENCE.md) · [AI tasks](docs/AI_WORKFLOWS.md) ·
-[Python steps](docs-site/docs/python-scripting.md) · [Browser engines](docs/ENGINES.md) ·
-[Hosted tasks](docs-site/docs/hosted-tasks.md) · [Team center](docs-site/docs/team-center.md)
+[Python steps](docs-site/docs/python-scripting.md) · [Browser engines](docs/ENGINES.md)
 
 <details>
 <summary><b>Run or build from source</b></summary>

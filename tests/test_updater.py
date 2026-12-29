@@ -193,3 +193,43 @@ def test_russian_descriptions():
     assert updater.skipped_notes(release, "1.0.0", data, True) == "### 1.0.2\n\n\u043d\u043e\u0432\u043e\u0435\n\n### 1.0.1\n\nold"
     assert updater.skipped_notes(release, "1.0.0", data) == "### 1.0.2\n\nnew\n\n### 1.0.1\n\nold"
     assert updater.parse_release({**described(), "body": body}).notes_ru == "\u043d\u043e\u0432\u043e\u0435"
+
+
+def pages(monkeypatch, **changes):
+    """GitHub with an exhausted API and working pages."""
+    import httpx
+
+    name = "CamouFlow-v1.0.2-windows.zip"
+    answers = {updater.LATEST: httpx.Response(403), updater.RECENT: httpx.Response(403), BASE + "latest": httpx.Response(302, headers={"location": BASE + "tag/v1.0.2"}),
+               BASE + f"download/v1.0.2/{name}.sha256": httpx.Response(200, text="A" * 64 + f"  {name}\n"), BASE + f"download/v1.0.2/{name}": httpx.Response(200, headers={"content-length": "7"}),
+               f"https://raw.githubusercontent.com/{updater.REPOSITORY}/v1.0.2/CHANGELOG.md": httpx.Response(200, text="# x\n\n## 1.0.2 - 2026-12-29\n\nnew\n\n## 1.0.1 - 2026-12-28\n\nold\n\n## 1.0.0 - x\n\nfirst\n"),
+               f"https://raw.githubusercontent.com/{updater.REPOSITORY}/v1.0.2/docs/CHANGELOG.ru.md": httpx.Response(200, text="## 1.0.2\n\n\u043d\u043e\u0432\u043e\u0435\n")}
+    answers.update({(BASE + key if key == "latest" else BASE + f"download/v1.0.2/{name}{key}"): value for key, value in changes.items()})
+
+    def answer(request):
+        found = answers.get(str(request.url), httpx.Response(404))
+        return httpx.Response(found.status_code, headers=found.headers, content=found.content)
+    real = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **options: real(transport=httpx.MockTransport(answer), **options))
+    monkeypatch.setattr(httpx, "get", lambda url, **options: real(transport=httpx.MockTransport(answer), follow_redirects=options.pop("follow_redirects", False)).get(url, headers=options.get("headers")))
+
+
+def test_an_update_is_found_without_the_api(monkeypatch):
+    pages(monkeypatch)
+    release = updater.latest_release()
+    assert (release.version, release.sha256, release.size, release.notes_ru) == ("1.0.2", "a" * 64, 7, "\u043d\u043e\u0432\u043e\u0435")
+    told = updater.with_skipped(release, "1.0.0")
+    assert told.notes == "### 1.0.2\n\nnew\n\n### 1.0.1\n\nold" and told.notes_ru.startswith("### 1.0.2\n\n\u043d\u043e\u0432\u043e\u0435")
+
+
+def test_pages_that_say_something_else_offer_nothing(monkeypatch):
+    import httpx
+
+    wrong = [{"latest": httpx.Response(302, headers={"location": "https://evil.example/tag/v9.9.9"})}, {"latest": httpx.Response(200)},
+             {"latest": httpx.Response(302, headers={"location": BASE + "tag/glint-159"})}, {".sha256": httpx.Response(200, text="A" * 64 + "  other.zip")},
+             {".sha256": httpx.Response(200, text="x  CamouFlow-v1.0.2-windows.zip")}, {".sha256": httpx.Response(404)}, {"": httpx.Response(404)}, {"": httpx.Response(200)}]
+    for change in wrong:
+        with monkeypatch.context() as patch:
+            pages(patch, **change)
+            with pytest.raises(updater.UpdateError):
+                updater.latest_release()

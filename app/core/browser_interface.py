@@ -769,7 +769,7 @@ class BrowserInterface:
         from .glint_launch import claim_folder, computer_timezone, for_launch, host_screen, profile_device, set_aside_unfinished, usable_settings, whole_device_arguments
         from .native.configuration import NativeConfiguration
         from .extensions import enabled_paths
-        from .glint_install import resolve_executable, supports_chrome_name, supports_hidden_maximized, supports_whole_device
+        from .glint_install import resolve_executable, supports_chrome_name, supports_hidden_maximized, supports_whole_device, supports_windows_fonts
         from .native.runtime import NativeRuntime
         from . import site_storage
         from .extensions import bring_data
@@ -813,11 +813,11 @@ class BrowserInterface:
             timezone = timezone or computer_timezone()
         from .ordinary_defaults import GLINT_UNATTENDED
         whole = await asyncio.to_thread(supports_whole_device, executable)
-        device = await asyncio.to_thread(profile_device, self.profile_root, None, whole, supports_chrome_name(executable))
+        device = await asyncio.to_thread(profile_device, self.profile_root, None, whole, supports_chrome_name(executable), supports_windows_fonts(executable))
         configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, local_timezone=timezone,
                                    device=device,
                                    screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,
-                                   hidden_maximized=supports_hidden_maximized(executable),
+                                   hidden_maximized=supports_hidden_maximized(executable), fonts_can_be_hidden=supports_windows_fonts(executable),
                                    extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
                                    extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *(() if self.person_present else (GLINT_UNATTENDED,)),
                                                     *self._automation_arguments()))

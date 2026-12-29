@@ -8,7 +8,7 @@ WorkspaceDialog {
     objectName: "welcomeDialog"
     anchors.centerIn: Overlay.overlay
     width: Math.min(880, Overlay.overlay.width - 64)
-    height: 520
+    height: Math.min(600, Overlay.overlay.height - 24)
     padding: 0
     closePolicy: Popup.NoAutoClose
     visible: settingsBridge ? settingsBridge.onboardingRequired : false
@@ -42,7 +42,8 @@ WorkspaceDialog {
             }
             ChoiceCard { objectName: "welcomeProfilesButton"; main: true; icon: "user"; title: qsTr("Keep several accounts apart"); description: qsTr("Create the first browser profile with its own cookies, fingerprint and proxy."); onClicked: { settingsBridge.startLocalMode(); appState.setPage("Profiles"); profilesBridge.createProfile("") } }
             ChoiceCard { objectName: "welcomeDemoButton"; icon: "play"; title: qsTr("Automate a task"); description: qsTr("See a ready example: it reads a table and saves it to a file. It needs no accounts and no network access."); onClicked: { settingsBridge.startLocalMode(); aiBridge.openStarterDemo() } }
-            ChoiceCard { icon: "folder"; title: qsTr("Look around first"); description: qsTr("Open an empty workspace on this computer."); onClicked: settingsBridge.startLocalMode() }
+            ChoiceCard { objectName: "welcomeMove"; icon: "folder"; title: qsTr("Move from Dolphin, AdsPower or another browser"); description: qsTr("Sign-ins come along. From AdsPower the proxies do, too."); onClicked: { settingsBridge.startLocalMode(); appState.setPage("Profiles"); moveBridge.ask() } }
+            ChoiceCard { icon: "dashboard"; title: qsTr("Look around first"); description: qsTr("Open an empty workspace on this computer."); onClicked: settingsBridge.startLocalMode() }
             ChoiceCard { icon: "logs"; title: qsTr("Join my team"); description: qsTr("Sign in to get shared profiles and assignments."); onClicked: { userBridge.wantLogin(); settingsBridge.openUserLogin() } }
             Text { Layout.fillWidth: true; text: qsTr("An account is needed only for a team. Your profiles, proxies and scenarios stay on this computer."); color: Theme.dim; font.pixelSize: 12; wrapMode: Text.WordWrap; lineHeight: 1.3 }
             Item { Layout.fillHeight: true }

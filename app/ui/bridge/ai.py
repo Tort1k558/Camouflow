@@ -519,7 +519,7 @@ class AIBridge(QObject):
         if self.hasDraft:
             return "Save or discard the current AI draft first"
         if not ai_configured():
-            return "Configure the AI provider in Settings first"
+            return "Connect AI first"
         if not ai_enabled():
             return "Enable the AI assistant in Settings first"
         account = self.operations.profiles._cached_account(profile)

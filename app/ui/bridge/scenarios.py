@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from PyQt6.QtCore import QThread, QObject, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtQuick import QQuickTextDocument
 
-from app.services.market_search import matching, translated_query
+from app.services.market_search import matching, translated_query, useful_first
 from app.services.server_client import ServerClient, ServerClientError, server_enabled
 from app.storage.db import (
     Scenario,
@@ -1061,6 +1061,8 @@ class ScenariosBridge(QObject):
             return
         self._market_loaded_key = key
         self._market_rows = [row for row in rows if isinstance(row, dict)]
+        if key[3] == "popular" and not key[1]:
+            self._market_rows = useful_first(self._market_rows)
         if not key[1] and not key[2]:
             self._market_filled = {str(row.get("category") or "") for row in self._market_rows}
         selected_id = str(self._selected_market.get("id") or "")

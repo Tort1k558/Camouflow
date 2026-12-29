@@ -31,7 +31,7 @@ WorkspaceDialog {
         Column {
             width: parent.width; spacing: 7; visible: profile.count > 0
             Text { text: qsTr("Profile"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
-            PlainComboBox { id: profile; objectName: "pickProfile"; plain: true; width: parent.width; model: profilesBridge.selectionModel; textRole: "name" }
+            PlainComboBox { id: profile; objectName: "pickProfile"; plain: true; takeOnly: true; width: parent.width; model: profilesBridge.selectionModel; textRole: "name" }
         }
         NoProfilesHint { width: parent.width; count: profile.count }
         FormField { id: address; objectName: "pickAddress"; width: parent.width; label: qsTr("Page address") }

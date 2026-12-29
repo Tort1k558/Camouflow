@@ -20,6 +20,7 @@ from app.ui.bridge.models import DictListModel
 class MoveBridge(QObject):
     changed = pyqtSignal()
     done = pyqtSignal()
+    asked = pyqtSignal()
     _read = pyqtSignal(int, object, str)
 
     def __init__(self, profiles, parent=None) -> None:
@@ -30,6 +31,7 @@ class MoveBridge(QObject):
         self._error = ""
         self._reading = 0
         self._request = 0
+        self._wanted = False
         self._read.connect(self._finish_read)
 
     @pyqtProperty(QObject, constant=True)
@@ -47,6 +49,17 @@ class MoveBridge(QObject):
     @pyqtProperty(int, notify=changed)
     def ready(self) -> int:
         return sum(not row["problem"] for row in self._rows)
+
+    @pyqtSlot()
+    def ask(self) -> None:
+        """Somebody chose moving on another page; the page of profiles has the window and may not be there yet."""
+        self._wanted = True
+        self.asked.emit()
+
+    @pyqtSlot(result=bool)
+    def take(self) -> bool:
+        wanted, self._wanted = self._wanted, False
+        return wanted
 
     @pyqtSlot()
     def clear(self) -> None:

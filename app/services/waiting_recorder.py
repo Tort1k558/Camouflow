@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 
-from app.services.question_recorder import NAMED_SCRIPT, QuestionRecorder
+from app.services.question_recorder import MENU_SCRIPT, QuestionRecorder
 
 QUEUE_SCRIPT = r"""
 (() => {
@@ -33,7 +33,7 @@ SETTLE = 0.15
 
 
 class WaitingRecorder(QuestionRecorder):
-    PAGE_SCRIPT = QUEUE_SCRIPT + "if (window.__camouflowRecordingDocument !== document) {" + NAMED_SCRIPT + "}"
+    PAGE_SCRIPT = QUEUE_SCRIPT + "if (window.__camouflowRecordingDocument !== document) {" + MENU_SCRIPT + "}"
 
     def __init__(self, on_change=None):
         super().__init__(on_change)
@@ -44,10 +44,10 @@ class WaitingRecorder(QuestionRecorder):
         self._tabs = [page]
         self.active = True
         await self._watch_questions(page)
-        await page.context.add_init_script(QUEUE_SCRIPT + NAMED_SCRIPT)
+        await page.context.add_init_script(self.PAGE_SCRIPT)
         for frame in page.frames:
             try:
-                await frame.evaluate(QUEUE_SCRIPT + NAMED_SCRIPT)
+                await frame.evaluate(self.PAGE_SCRIPT)
             except Exception:
                 self.warn("A frame could not be instrumented; review its actions before replay.")
             self._listen_to(frame)

@@ -58,6 +58,7 @@ class RecorderBridge(QObject):
         self._loop = None
         self._task = None
         self._ready = False
+        self._words = {}
         self.updated.connect(self._updated)
         self.finished.connect(self._finished)
         self.teamNote.connect(self.state.notify)
@@ -104,6 +105,7 @@ class RecorderBridge(QObject):
         labels = {"goto": "Open website", "click": "Click", "type": "Fill field",
                   "select_option": "Choose option", "set_checked": "Set checkbox",
                   "press": "Press key", "wait_for_load_state": "Wait for page", "answer_dialog": "Answer the site's question",
+                  "extract_text": "Save from the page", "wait_element": "Wait until it appears", "write_file": "Write into the table",
                   "new_tab": "Open new tab", "switch_tab": "Switch tab", "close_tab": "Close tab"}
         return [{"number": index, "title": labels.get(step.get("action"), step.get("action", "")),
                  **self._detail(step)}
@@ -116,6 +118,10 @@ class RecorderBridge(QObject):
             return {"own": True, "detail": f"From the profile variable {step['required_variable']}"}
         if step.get("action") == "answer_dialog":
             return {"own": True, "detail": {"accept": "OK", "dismiss": "Cancel"}.get(step.get("answer"), "")}
+        if step.get("action") == "write_file":
+            return {"own": False, "detail": str(step.get("filename") or "")}
+        if step.get("format") == "table":
+            return {"own": True, "detail": "The whole table"}
         label = str(step.get("field_label") or "")
         if label and step.get("action") in ("type", "select_option"):
             label += f": {step.get('value') or ''}"
@@ -148,6 +154,11 @@ class RecorderBridge(QObject):
         if not self.operations.profiles.actionState(profile).get("startAllowed"):
             return "Profile is unavailable or you do not have permission to start it"
         return ""
+
+    @pyqtSlot("QVariantMap")
+    def speak(self, words):
+        """The menu inside a page speaks the language of the program."""
+        self._words = {str(key): str(value) for key, value in dict(words).items()}
 
     @pyqtSlot(str, str)
     def start(self, profile, url):
@@ -263,6 +274,7 @@ class RecorderBridge(QObject):
                                    storage_scope=account.get("_storage_scope"))
         browser.person_present = True
         recorder = RECORDERS[engine]()
+        recorder.speak(self._words)
         recorder._on_change = lambda: self.updated.emit(*recorder.snapshot())
         try:
             await browser.start()

@@ -109,11 +109,12 @@ def choose_another(profile_root: Path, executable: Path) -> bool:
     seen = [known.get(key) for key in ("gpu", "threads", "memory", "scale")]
     path.with_suffix(".previous").write_bytes(before)
     whole, chrome = glint_install.supports_whole_device(executable), glint_install.supports_chrome_name(executable)
+    fonts = glint_install.supports_windows_fonts(executable)
     try:
         different = False
         for _ in range(20):  # the cards of one generation are few: the same one may come again
             path.unlink(missing_ok=True)
-            device = glint_launch.profile_device(profile_root, None, whole, chrome)
+            device = glint_launch.profile_device(profile_root, None, whole, chrome, fonts)
             different = [device.gpu, device.threads, device.memory, device.scale] != seen
             if different:
                 break

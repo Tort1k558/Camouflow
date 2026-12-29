@@ -10,6 +10,7 @@ from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 from app.core.proxy_utils import proxy_display_address
 from app.storage import profile_history
 from app.storage.db import profile_storage_to_read, db_get_accounts, db_get_scenarios, db_get_setting
+from app.services.ai_agent.templates import DEMO_SCENARIO_NAME
 from app.services.server_client import ServerClient, ServerClientError, server_enabled, get_server_session
 from app.ui.bridge.models import DictListModel
 from app.ui.bridge.background import BackgroundRead
@@ -71,6 +72,11 @@ class DashboardBridge(QObject):
     @pyqtProperty(int, notify=changed)
     def scenarios(self) -> int:
         return int(self._metrics.get("scenarios", 0))
+
+    @pyqtProperty(bool, notify=changed)
+    def automated(self) -> bool:
+        """There is a scenario besides the built-in example."""
+        return bool(self._metrics.get("own_scenarios", 0))
 
     @pyqtProperty(int, notify=changed)
     def proxies(self) -> int:
@@ -171,6 +177,7 @@ class DashboardBridge(QObject):
                              for job in reversed(jobs)][:30]
         live = self._profiles_bridge.live_browsers() if self._profiles_bridge is not None else {}
         self._metrics = build_dashboard_metrics(accounts, scenarios, proxy_pools, live)
+        self._metrics["own_scenarios"] = sum((item.get("name") if isinstance(item, dict) else getattr(item, "name", "")) != DEMO_SCENARIO_NAME for item in scenarios)
         self._metrics.update(self._operator_metrics(accounts, proxy_pools, scenario_runs))
         self._activity.set_rows(self._activity_rows(audit_rows, scenario_runs))
         rows = []

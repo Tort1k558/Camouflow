@@ -19,6 +19,13 @@ Item {
         for (var i = 0; i < profile.count; i++) if (profile.textAt(i).toLowerCase().indexOf(wanted) >= 0) found.push(profile.textAt(i))
         return found
     }
+    // Up to five are all in sight, so they are ticked at once; in a longer list somebody could miss what was chosen for him.
+    function toggleMany() {
+        many = !many
+        if (!many) return
+        batch.expanded = false
+        if (chosen.length === 0 && profile.count <= 5) operationsBridge.selectProfiles(shownProfiles(""), true)
+    }
     function inputs() {
         var filled = {}
         for (var i = 0; i < fields.count; i++) filled[fields.get(i).name] = fields.get(i).value
@@ -120,9 +127,10 @@ Item {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text { Layout.fillWidth: true; text: root.many ? qsTr("Selected profiles: ") + root.chosen.length : qsTr("Browser profile"); color: Theme.muted; font.pixelSize: 12 }
-                                PrimaryButton { objectName: "taskManyProfiles"; visible: profile.count > 1; Layout.preferredHeight: 28; secondary: true; text: root.many ? qsTr("One profile") : qsTr("Several profiles"); onClicked: { root.many = !root.many; if (root.many) batch.expanded = false } }
+                                PrimaryButton { objectName: "taskAddProfile"; visible: profile.count > 0 && profilesBridge.canManage; Layout.preferredHeight: 28; secondary: true; icon: "plus"; text: qsTr("New Profile"); enabled: !profilesBridge.busy; onClicked: profilesBridge.createProfile("") }
+                                PrimaryButton { objectName: "taskManyProfiles"; visible: profile.count > 1; Layout.preferredHeight: 28; secondary: true; text: root.many ? qsTr("One profile") : qsTr("Several profiles"); onClicked: root.toggleMany() }
                             }
-                            PlainComboBox { plain: true; id: profile; objectName: "taskProfileSelector"; visible: count > 0 && !root.many; Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name" }
+                            PlainComboBox { plain: true; takeOnly: true; id: profile; objectName: "taskProfileSelector"; visible: count > 0 && !root.many; Layout.fillWidth: true; model: profilesBridge.selectionModel; textRole: "name" }
                             Rectangle {
                                 visible: root.many
                                 Layout.fillWidth: true; Layout.preferredHeight: Math.min(216, 60 + profile.count * 32)
