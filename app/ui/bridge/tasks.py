@@ -6,31 +6,14 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QDesktopServices
 
-from app.services.task_inputs import csv_rows, csv_template, element_inputs, first_address, input_fields
-from app.services.server_client import ServerClientError, get_server_session, normalize_server_url
+from app.services import site_visits
+from app.services.task_inputs import address_input, csv_rows, csv_template, element_inputs, first_address, input_fields
 from app.storage import db
 from app.ui.bridge.models import DictListModel
 
 
 class TasksBridge(QObject):
     changed = pyqtSignal()
-
-    @pyqtSlot()
-    def openHostedTasks(self):
-        self._open_console("hosted", "hosted tasks")
-
-    @pyqtSlot()
-    def openTeamCenter(self):
-        self._open_console("team-center", "team center")
-
-    def _open_console(self, path, label):
-        try:
-            url = normalize_server_url(get_server_session().url) + "/console/" + path
-        except ServerClientError as exc:
-            self.state.notify(str(exc))
-            return
-        if not QDesktopServices.openUrl(QUrl(url)):
-            self.state.notify(f"Could not open {label} in your browser")
 
     def __init__(self, operations, scenarios, state, parent=None):
         super().__init__(parent)
@@ -89,7 +72,7 @@ class TasksBridge(QObject):
 
     @pyqtProperty("QVariantMap", notify=changed)
     def editing(self):
-        return {key: self._editing[key] for key in ("id", "profiles", "minutes")} if self._editing else {}
+        return {**{key: self._editing[key] for key in ("id", "profiles", "minutes")}, "addresses": "\n".join(self._editing.get("addresses") or [])} if self._editing else {}
 
     @pyqtSlot(str, result=bool)
     def editRepeat(self, repeat_id):  # noqa: N802
@@ -208,6 +191,30 @@ class TasksBridge(QObject):
     def runOn(self, names, inputs):  # noqa: N802
         return self._ready() and self.operations.run_task([str(name) for name in names], self._selected, inputs)
 
+    @pyqtProperty(str, notify=changed)
+    def addressField(self):  # noqa: N802
+        return address_input(self._steps) if self._steps and not self._problem else ""
+
+    @pyqtSlot(str, result="QVariantMap")
+    def addressesIn(self, text):  # noqa: N802
+        """How many addresses are in the list, or what is wrong with it."""
+        try:
+            found = site_visits.addresses(text)
+            return {"count": len(found), "first": found[0] if found else "", "error": ""}
+        except ValueError as problem:
+            return {"count": 0, "first": "", "error": str(problem)}
+
+    @pyqtSlot("QVariantList", "QVariantMap", str, result=bool)
+    def runAddresses(self, names, inputs, text):  # noqa: N802
+        if not self._ready() or not self.addressField:
+            return False
+        try:
+            addresses = site_visits.addresses(text)
+        except ValueError as problem:
+            self.state.notify(str(problem))
+            return False
+        return self.operations.run_addresses([str(name) for name in names], self._selected, dict(inputs), self.addressField, addresses)
+
     @pyqtSlot("QVariantList", "QVariantMap", int, result=bool)
     def repeatOn(self, names, inputs, minutes):  # noqa: N802
         if not self._ready():
@@ -216,6 +223,23 @@ class TasksBridge(QObject):
         if not self._editing:
             return self.operations.add_repeat(names, self._selected, inputs, minutes)
         saved = self.operations.change_repeat(self._editing["id"], names, inputs, minutes)
+        if saved:
+            self.stopEditing()
+        return saved
+
+    @pyqtSlot("QVariantList", "QVariantMap", int, str, result=bool)
+    def repeatAddresses(self, names, inputs, minutes, text):  # noqa: N802
+        if not self._ready() or not self.addressField:
+            return False
+        try:
+            addresses = site_visits.addresses(text)
+        except ValueError as problem:
+            self.state.notify(str(problem))
+            return False
+        names, what = [str(name) for name in names], (dict(inputs), minutes, self.addressField, addresses)
+        if not self._editing:
+            return self.operations.add_repeat(names, self._selected, *what)
+        saved = self.operations.change_repeat(self._editing["id"], names, *what)
         if saved:
             self.stopEditing()
         return saved

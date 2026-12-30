@@ -90,7 +90,7 @@ def records_of_sheet(lines: List[List[str]]) -> List[Dict[str, str]]:
         if len({name for name in names if name in FIELDS}) >= 2:
             found = [{name: cell.strip() for name, cell in zip(names, row) if name in FIELDS and cell.strip()} for row in lines[number + 1:]]
             return [row for row in found if row]
-    raise ValueError("This is not a list of profiles from AdsPower")
+    raise ValueError("This is not a list of profiles from AdsPower or Dolphin")
 
 
 def rows_of(found: List[Dict[str, str]]) -> List[Dict[str, Any]]:

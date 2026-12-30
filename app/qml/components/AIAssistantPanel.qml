@@ -240,9 +240,9 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 6
                                 Text { text: qsTr("Make this task reusable"); color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-                                Text { Layout.fillWidth: true; text: qsTr("Set inputs, check a read-only replay, then save in the editor."); color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                                Text { Layout.fillWidth: true; text: qsTr("Save the steps as a task: it repeats them without AI, on other pages and on many profiles."); color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
                             }
-                            PrimaryButton { objectName: "aiCreateWorkflow"; text: qsTr("Create scenario"); icon: "workflow"; enabled: !aiBridge.busy; onClicked: workflowDialog.open() }
+                            PrimaryButton { objectName: "aiCreateWorkflow"; text: qsTr("Save as a task"); icon: "save"; enabled: !aiBridge.busy; onClicked: workflowDialog.open() }
                         }
                     }
                     RowLayout {

@@ -34,6 +34,8 @@ def _cookie(source: Dict[str, Any]) -> Dict[str, Any]:
                 break
     if "expires" in cookie:
         cookie["expires"] = -1 if cookie["expires"] is None else _expires(cookie["expires"])
+        if cookie["expires"] == 0 and not isinstance(cookie["expires"], bool):
+            cookie["expires"] = -1  # Dolphin writes so what lives until the browser is closed; as a date it would be 1970
     if cookie.get("session") is True:
         # AdsPower marks every cookie so and gives its date as well: then the date is true.
         dated = cookie.get("expires")

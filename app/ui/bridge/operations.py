@@ -6,6 +6,7 @@ import os
 import asyncio
 import copy
 import json
+import random
 import logging
 import threading
 import time
@@ -46,6 +47,11 @@ def _folder(name) -> str:
     return _folder_in(str(db.PROFILES_DIR), str(name))
 
 
+def _job_again(job):
+    """The same run once more, in its place of the same launch."""
+    return {k: job[k] for k in ("profile", "profile_id", "scenario", "workspace", "steps", "description", "policy", "pool", "library", "inputs", "debug", "hidden", "batch_id", "batch_row", "batch_size", "launch_id", "launched", "launch_item", "launch_place") if k in job}
+
+
 class OperationsBridge(QObject):
     pythonApprovalRequested = pyqtSignal(str)
     selectorRepairApprovalRequested = pyqtSignal(str)
@@ -60,8 +66,8 @@ class OperationsBridge(QObject):
     def __init__(self, profiles, scenarios, state, parent=None):
         super().__init__(parent)
         self.profiles, self.scenarios, self.state = profiles, scenarios, state
-        self._model = DictListModel(["id", "scenario", "profile", "status", "due", "error", "artifacts", "duration", "files"], parent=self)
-        self._history_model = DictListModel(["id", "scenario", "profile", "status", "started", "finished", "duration", "error", "artifacts", "files"], parent=self)
+        self._model = DictListModel(["id", "scenario", "profile", "status", "due", "error", "artifacts", "duration", "files", "launch_item"], parent=self)
+        self._history_model = DictListModel(["id", "scenario", "profile", "status", "started", "finished", "duration", "error", "artifacts", "files", "launch_item"], parent=self)
         self._run_query = ""
         self._run_status = ""
         self._debug_windows = {}
@@ -112,20 +118,20 @@ class OperationsBridge(QObject):
                 repeats.discard(old)
             return
         if job.get("repeat_id") and job.get("status") == "failed":
-            failed = str(job["repeat_id"]), str(job["profile"]), str(job.get("error") or "")
+            failed = str(job["repeat_id"]), repeats.who(job), str(job.get("error") or "")
             self.uiCall.emit(lambda: self._keep_failure(*failed))
         try:
             news = repeats.keep(job)
             if news:
-                repeat_id, text = str(job["repeat_id"]), f"{job['profile']}: {news}"
+                repeat_id, text = str(job["repeat_id"]), repeats.told(job, news)
                 self.uiCall.emit(lambda: self._keep_news(repeat_id, text))  # this is the thread of the run
-                self.answerChanged.emit(str(job["scenario"]), str(job["profile"]), news)
+                self.answerChanged.emit(str(job["scenario"]), repeats.who(job), news)
         except (OSError, ValueError) as problem:
             LOGGER.warning("The table of a repeating task was not updated: %s", type(problem).__name__)
         if job.get("repeat_id") and job.get("status") == "success":
-            good = {key: job.get(key) for key in ("repeat_id", "profile", "artifacts", "scenario")}
+            good = {key: job.get(key) for key in ("repeat_id", "profile", "launch_item", "artifacts", "scenario")}
             answer = repeats.answer_of(good, self.scenarios._get_scenario(good["scenario"]))  # before old recordings are removed
-            self.uiCall.emit(lambda: self._keep_check(str(good["repeat_id"]), str(good["profile"]), answer))
+            self.uiCall.emit(lambda: self._keep_check(str(good["repeat_id"]), repeats.who(good), answer))
         for old in self.history.record(job) or []:
             repeats.discard(old)
 
@@ -159,12 +165,12 @@ class OperationsBridge(QObject):
             LOGGER.warning("The news of a repeating task was not kept: %s", type(problem).__name__)
         self.changed.emit()
 
-    def add_repeat(self, names, scenario_name, inputs, minutes):
+    def add_repeat(self, names, scenario_name, inputs, minutes, field="", addresses=()):
         try:
             if not self.scenarios._ensure_allowed("operator"):
                 return False
-            self._repeat_specs({"scenario": scenario_name, "profiles": names, "inputs": inputs, "id": ""})  # what is wrong is told now, not at night
-            self.repeating.add(self._workspace(), scenario_name, names, inputs, int(minutes))
+            self._repeat_specs({"scenario": scenario_name, "profiles": names, "inputs": {**inputs, field: addresses[0]} if addresses else inputs, "address_field": field, "addresses": addresses, "id": ""})  # what is wrong is told now, not at night
+            self.repeating.add(self._workspace(), scenario_name, names, inputs, int(minutes), field, addresses)
         except Exception as problem:
             self._notify(str(problem))
             return False
@@ -172,15 +178,15 @@ class OperationsBridge(QObject):
         self._tick_repeats()
         return True
 
-    def change_repeat(self, repeat_id, names, inputs, minutes):
+    def change_repeat(self, repeat_id, names, inputs, minutes, field="", addresses=()):
         row = next((row for row in self.repeating.rows if row["id"] == repeat_id and row["workspace"] == self._workspace()), None)
         try:
             if row is None:
                 raise ValueError("Unknown repeating task")
             if not self.scenarios._ensure_allowed("operator"):
                 return False
-            self._repeat_specs({**row, "profiles": names, "inputs": inputs})
-            self.repeating.change(repeat_id, names, inputs, int(minutes))
+            self._repeat_specs({**row, "profiles": names, "inputs": {**inputs, field: addresses[0]} if addresses else inputs, "address_field": field, "addresses": addresses})
+            self.repeating.change(repeat_id, names, inputs, int(minutes), field, addresses)
         except Exception as problem:
             self._notify(str(problem))
             return False
@@ -210,10 +216,15 @@ class OperationsBridge(QObject):
         names = [name for name in row["profiles"] if name in accounts]
         if not names:
             raise ValueError("Select existing profiles")
-        launch = {"launch_id": uuid.uuid4().hex, "launched": time.time()} if len(names) > 1 else {}
+        field = str(row.get("address_field") or "")
+        each = [{field: address} for address in row.get("addresses") or []] if field else []
+        if len(names) * len(each) > 200:
+            raise ValueError("Up to 200 runs at a time: take fewer addresses or profiles")
+        places = [({"launch_item": one[field], "launch_place": place}, validate_inputs(scenario.steps, {**inputs, **one})) for place, one in enumerate(each)] or [({}, inputs)]
+        launch = {"launch_id": uuid.uuid4().hex, "launched": time.time()} if len(names) * len(places) > 1 else {}
         return [{"profile": name, "scenario": scenario.name, "workspace": self._workspace(), "profile_id": str(accounts[name].get("id") or ""),
                  "steps": copy.deepcopy(scenario.steps), "description": scenario.description or "", "policy": "unchanged", "pool": "",
-                 "library": library, "debug": False, "inputs": dict(inputs), "repeat_id": row["id"], **launch} for name in names]
+                 "library": library, "debug": False, "inputs": dict(filled), "repeat_id": row["id"], **launch, **item} for item, filled in places for name in names]
 
     def _tick_repeats(self):
         workspace, now = self._workspace(), time.time()
@@ -255,8 +266,8 @@ class OperationsBridge(QObject):
     @pyqtProperty("QVariantList", notify=changed)
     def repeats(self):
         workspace = self._workspace()
-        return [{"id": row["id"], "scenario": row["scenario"], "profiles": len(row["profiles"]), "every": repeats.EVERY[row["minutes"]], "note": row["note"], "failedIn": row.get("failed_in") or "", "failedWhy": row.get("failed_why") or "", "news": row.get("news") or "",
-                 "checked": self._clock(row.get("checked") or 0), "answer": row.get("answer") or "" if len(row["profiles"]) == 1 else "",
+        return [{"id": row["id"], "scenario": row["scenario"], "profiles": len(row["profiles"]), "addresses": len(row.get("addresses") or []), "every": repeats.EVERY[row["minutes"]], "note": row["note"], "failedIn": row.get("failed_in") or "", "failedWhy": row.get("failed_why") or "", "news": row.get("news") or "",
+                 "checked": self._clock(row.get("checked") or 0), "answer": row.get("answer") or "" if len(row["profiles"]) == 1 and len(row.get("addresses") or []) < 2 else "",
                  "newsTime": datetime.fromtimestamp(row.get("news_time") or 0).strftime("%Y-%m-%d %H:%M"),
                  "next": "" if row["note"] == OFFLINE else datetime.fromtimestamp(row["next"]).strftime("%H:%M" if row["next"] - time.time() < 43200 else "%Y-%m-%d %H:%M"),
                  "table": bool(repeats.tables(row["id"]))} for row in getattr(getattr(self, "repeating", None), "rows", []) if row["workspace"] == workspace]
@@ -417,7 +428,7 @@ class OperationsBridge(QObject):
         if self._run_status and row.get("status") != self._run_status:
             return False
         query = self._run_query.strip().casefold()
-        return not query or any(query in str(row.get(key) or "").casefold() for key in ("scenario", "profile", "error"))
+        return not query or any(query in str(row.get(key) or "").casefold() for key in ("scenario", "profile", "error", "launch_item"))
 
     @pyqtSlot(str)
     def prepareRun(self, names):
@@ -475,7 +486,7 @@ class OperationsBridge(QObject):
 
     @pyqtProperty("QVariantMap", notify=changed)
     def lastLaunch(self):  # noqa: N802
-        return launch_results.summary(getattr(self, "_launch", []))
+        return {**launch_results.summary(getattr(self, "_launch", [])), "again": len(self._failed_of_launch())}
 
     @staticmethod
     def _time_label(value):
@@ -528,12 +539,12 @@ class OperationsBridge(QObject):
         """The same task with the same inputs on every profile."""
         return self._run_at_once("\n".join(names), scenario_name, "unchanged", "", inputs)
 
-    def _run_at_once(self, names, scenario_name, policy, pool, inputs=None):
+    def _run_at_once(self, names, scenario_name, policy, pool, inputs=None, each=None):
         """Queue the jobs and let the queue run; Python scenarios start after their approval."""
         earlier = self._pending_python
         self._start_after_enqueue = True
         try:
-            return self._enqueue(names, scenario_name, "", policy, pool, inputs)
+            return self._enqueue(names, scenario_name, "", policy, pool, inputs, **({"each": each} if each else {}))
         finally:
             self._start_after_enqueue = False
             # Remember which approval request belongs to this run, not to an older one.
@@ -585,7 +596,11 @@ class OperationsBridge(QObject):
     def enqueue_batch(self, profile, scenario_name, rows):
         return self._enqueue(profile, scenario_name, "", "unchanged", "", batch_rows=rows)
 
-    def _enqueue(self, names, scenario_name, when, policy, pool, inputs=None, batch_rows=None):
+    def run_addresses(self, names, scenario_name, inputs, field, addresses):
+        """The same task for every address of a list, with one table of all the answers."""
+        return self._run_at_once("\n".join(names), scenario_name, "unchanged", "", {**inputs, field: addresses[0]}, [{field: address} for address in addresses])
+
+    def _enqueue(self, names, scenario_name, when, policy, pool, inputs=None, batch_rows=None, each=None):
         try:
             if not self.scenarios._ensure_allowed("operator"):
                 return False
@@ -629,6 +644,10 @@ class OperationsBridge(QObject):
             if inputs is not None:
                 for spec in specs:
                     spec["inputs"] = dict(inputs)
+            if each:
+                if len(each) * len(specs) > 200:
+                    raise ValueError("Up to 200 runs at a time: take fewer addresses or profiles")
+                specs = [{**copy.deepcopy(spec), "inputs": validate_inputs(scenario.steps, {**inputs, **one}), "launch_item": next(iter(one.values())), "launch_place": place} for place, one in enumerate(each) for spec in specs]
             if len(specs) > 1:
                 launch = {"launch_id": uuid.uuid4().hex, "launched": time.time()}
                 specs = [{**spec, **launch} for spec in specs]
@@ -856,8 +875,10 @@ class OperationsBridge(QObject):
                 if job.get("hidden"):
                     account["_browser_settings"] = {**(account["_browser_settings"] or {}), "headless": True}
                 runner = ScenarioExecutor(account, account_proxy(account), scenario, keep_browser_open=False, cancel_event=cancel, debug_session=debug_session)
-                from app.services.task_inputs import configure_task_run
+                from app.services.task_inputs import configure_task_run, one_window
+                clean = dict(runner.variables)
                 configure_task_run(runner, job, db.OUTPUTS_DIR)
+                keep = client is None and one_window(job)
                 if debug_session:
                     runner.add_process_exit_callback(debug_session.notify_browser_closed)
                 runner._scenario_library = {name: db.Scenario(name, row["steps"], row.get("description")) for name, row in job.get("library", {}).items()}
@@ -865,9 +886,30 @@ class OperationsBridge(QObject):
                     runner._tag_updater = lambda tag: client.update_profile(account["id"], {"group_name": tag})
                 try:
                     await runner.start()
-                    await runner.start_run_capture()
-                    ok, reason = await runner._execute_steps(scenario.steps, scenario.name, scenario_path=None)
-                    return {"status": "success" if ok else "failed", "error": reason or "", "artifacts": str(runner._run_artifact_dir or "")}
+                    current = job
+                    while True:
+                        runner.hold_window = keep and self.queue.has_follower(current["id"])
+                        await runner.start_run_capture()
+                        ok, reason = await runner._execute_steps(scenario.steps, scenario.name, scenario_path=None)
+                        result = {"status": "success" if ok else "failed", "error": reason or "", "artifacts": str(runner._run_artifact_dir or "")}
+                        # After a failure the next page gets a new browser, as every run did before.
+                        if not keep or not ok or cancel.is_set() or not self.queue.has_follower(current["id"]):
+                            return result
+                        await runner.stop_run_capture()
+                        try:
+                            await runner.fresh_tab(clean)
+                            # A shop that gets page after page without a breath takes it for an attack.
+                            until = time.monotonic() + random.uniform(1, 3)
+                            while time.monotonic() < until and not cancel.is_set():
+                                await asyncio.sleep(0.1)
+                        except Exception:
+                            LOGGER.warning("The window cannot go on with the list; the next page opens a new one")
+                            return result
+                        following = self.queue.hand_over(current["id"], result)
+                        if following is None:
+                            return result
+                        current = following
+                        configure_task_run(runner, current, db.OUTPUTS_DIR)
                 except Exception as exc:
                     return {"status": "failed", "error": str(exc), "artifacts": str(runner._run_artifact_dir or "")}
                 finally:
@@ -1092,6 +1134,26 @@ class OperationsBridge(QObject):
                     self.uiCall.emit(lambda error=str(exc): self._notify("Cannot launch trace viewer: " + error))
             threading.Thread(target=viewer, daemon=True, name="trace-viewer").start()
 
+    def _failed_of_launch(self):
+        """Runs of the last launch that did not work and are still in the queue: the history does not keep their steps."""
+        ids = {job["id"] for job in getattr(self, "_launch", []) if job.get("status") in TERMINAL and job["status"] != "success"}
+        return [job for job in self.queue.snapshot() if job["id"] in ids] if ids else []
+
+    @pyqtSlot(result=bool)
+    def retryFailed(self):  # noqa: N802
+        """Once more, but only what did not work; the answers join the table of the same launch."""
+        failed = self._failed_of_launch()
+        if not failed or not self.scenarios._ensure_allowed("operator"):
+            return False
+        try:
+            self.queue.enqueue([_job_again(job) for job in failed], time.time())
+            self.queue.configure(self.queue.parallelism, False)
+        except Exception as problem:
+            self._notify(str(problem))
+            return False
+        self._notify(f"Started {len(failed)} run(s). Keep the application open.")
+        return True
+
     @pyqtSlot(str)
     def retry(self, job_id):
         job = next((j for j in self.queue.snapshot() if j["id"] == job_id), None)
@@ -1102,7 +1164,7 @@ class OperationsBridge(QObject):
             self._notify("Switch to the original workspace before retrying")
             return
         try:
-            self.queue.enqueue([{k: job[k] for k in ("profile", "profile_id", "scenario", "workspace", "steps", "description", "policy", "pool", "library", "inputs", "debug", "hidden", "batch_id", "batch_row", "batch_size", "launch_id", "launched") if k in job}], time.time())
+            self.queue.enqueue([_job_again(job)], time.time())
         except Exception as exc:
             self._notify(str(exc))
 

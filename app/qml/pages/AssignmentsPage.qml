@@ -26,10 +26,15 @@ Item {
         function onChanged() { if (root.opened && root.item.id !== root.shownId) { root.shownId = root.item.id; root.picked = []; root.values = ({}) } }
     }
     ConfirmDialog { id: confirm; width: Math.min(520, root.width - 48) }
+    AssignmentDialog { id: giving }
 
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 28; spacing: 18
-        PageHeader { Layout.fillWidth: true; title: qsTr("Assignments"); subtitle: qsTr("Work your team gave you. Start it here, and the result goes back by itself") }
+        RowLayout {
+            Layout.fillWidth: true; spacing: 12
+            PageHeader { Layout.fillWidth: true; title: qsTr("Assignments"); subtitle: bridge.canGive ? qsTr("Who does what in the team. The person gets it here, and the result comes back by itself") : qsTr("Work your team gave you. Start it here, and the result goes back by itself") }
+            PrimaryButton { objectName: "newAssignment"; Layout.alignment: Qt.AlignTop; visible: bridge.canGive; text: qsTr("New assignment"); icon: "plus"; onClicked: giving.start() }
+        }
 
         Rectangle {
             Layout.fillWidth: true
@@ -72,7 +77,7 @@ Item {
                     contentItem: ColumnLayout {
                         spacing: 6
                         Text { Layout.fillWidth: true; text: modelData.title; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
-                        Text { Layout.fillWidth: true; text: language.shown(modelData.state, language.current) + (modelData.person ? " · " + modelData.person : "") + (modelData.urgent ? qsTr(" · urgent") : ""); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                        Text { Layout.fillWidth: true; text: language.shown(modelData.state, language.current) + (modelData.person ? " · " + language.shown(modelData.person, language.current) : "") + (modelData.urgent ? qsTr(" · urgent") : ""); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
                         Text { visible: modelData.due !== ""; text: (modelData.late ? qsTr("Overdue: ") : qsTr("Due ")) + modelData.due; color: modelData.late ? Theme.danger : Theme.muted; font.pixelSize: 12 }
                     }
                     onClicked: bridge.select(modelData.id)
@@ -149,7 +154,7 @@ Item {
                                     required property var modelData
                                     required property int index
                                     objectName: "move_" + modelData.to
-                                    text: modelData.text; secondary: index > 0; enabled: !bridge.busy
+                                    text: language.shown(modelData.text, language.current); secondary: index > 0 || modelData.to === "canceled"; enabled: !bridge.busy
                                     onClicked: bridge.move(modelData.to)
                                 }
                             }

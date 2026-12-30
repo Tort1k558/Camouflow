@@ -24,7 +24,7 @@ LANGUAGES = {"en": "English", "ru": "Русский"}
 SETTING = "interface_language"
 # Forms for 1, 2 and 5 things.
 COUNTED = {
-    "ru": {"profile": ("профиль", "профиля", "профилей"), "row": ("строка", "строки", "строк"), "column": ("столбец", "столбца", "столбцов"),
+    "ru": {"profile": ("профиль", "профиля", "профилей"), "row": ("строка", "строки", "строк"), "column": ("столбец", "столбца", "столбцов"), "address": ("адрес", "адреса", "адресов"),
            "step": ("шаг", "шага", "шагов"), "download": ("скачивание", "скачивания", "скачиваний")},
 }
 
@@ -33,7 +33,7 @@ def counted(number: int, word: str, language: str) -> str:
     """5 profiles, 5 профилей."""
     forms = COUNTED.get(language, {}).get(word)
     if forms is None:
-        return f"{number} {word}" + ("" if number == 1 else "s")
+        return f"{number} {word}" + ("" if number == 1 else "es" if word.endswith("s") else "s")
     last, tens = abs(number) % 10, abs(number) % 100
     return f"{number} " + (forms[0] if last == 1 and tens != 11 else forms[1] if 2 <= last <= 4 and not 12 <= tens <= 14 else forms[2])
 

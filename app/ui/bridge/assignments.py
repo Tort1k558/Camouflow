@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, List
 
 from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
@@ -15,6 +15,7 @@ from app.services.server_client import ServerClient, ServerClientError, get_serv
 
 LOGGER = logging.getLogger(__name__)
 CALM_MS, BUSY_MS = 30_000, 5_000
+MANAGERS, WORKERS = ("manager", "admin", "owner"), ("operator", "manager", "admin", "owner")
 STATES = {"ready": "To do", "in_progress": "In progress", "in_review": "In review", "completed": "Done", "canceled": "Cancelled"}
 NOTICES = {"assigned": "{who} gave you an assignment", "review": "{who} sent work for review", "returned": "{who} sent an assignment back", "accepted": "{who} accepted your work",
            "canceled": "{who} cancelled an assignment", "comment": "{who} commented", "joined": "New person in the team", "launch_failed": "A run for your assignment failed"}
@@ -50,6 +51,8 @@ class AssignmentsBridge(QObject):
         self._unread = 0
         self._detail: Dict[str, Any] = {}
         self._names: Dict[str, str] = {}
+        self._people: List[Dict[str, str]] = []
+        self._scenarios: List[Dict[str, str]] = []
         self._known: set[str] | None = None
         self._answer.connect(self._deliver)
         state.cloudChanged.connect(self._session_changed)
@@ -92,7 +95,7 @@ class AssignmentsBridge(QObject):
         item = self._detail
         if not item or item["id"] != self._selected_id:
             return {}
-        manager, mine = self._role in ("manager", "admin", "owner"), item["assignee_id"] == self._me
+        manager, mine = self._role in MANAGERS, item["assignee_id"] == self._me
         status, active = item["status"], bool(item["activity"])
         write = mine or manager
         moves = []
@@ -103,6 +106,8 @@ class AssignmentsBridge(QObject):
                 moves.append({"to": "in_review", "text": "Send for review"})
         if manager and status == "in_review":
             moves += [{"to": "completed", "text": "Accept"}, {"to": "in_progress", "text": "Send back"}]
+        if manager and not active and status in ("ready", "in_progress", "in_review"):
+            moves.append({"to": "canceled", "text": "Cancel assignment"})
         overview = item.get("overview") or {}
         scenario = next((row for row in overview.get("scenarios", []) if row["id"] == item["scenario_id"]), {})
         return {**self._row(item), "description": item["description"], "moves": moves, "canLaunch": bool(write and item["scenario_id"] and status in ("ready", "in_progress") and not active),
@@ -115,7 +120,7 @@ class AssignmentsBridge(QObject):
     def _row(self, item: Dict[str, Any]) -> Dict[str, Any]:
         return {"id": item["id"], "title": item["title"], "status": item["status"], "running": bool(item["activity"]), "urgent": item["priority"] == "high",
                 "state": "Running" if item["activity"] == "running" else "Needs help" if item["activity"] else STATES.get(item["status"], item["status"]),
-                "due": _moment(item["due_at"]) if item["due_at"] else "", "late": bool(item["due_at"]) and _late(item["due_at"]), "person": "" if item["assignee_id"] == self._me else self._name(item["assignee_id"])}
+                "due": _moment(item["due_at"]) if item["due_at"] else "", "late": bool(item["due_at"]) and _late(item["due_at"]), "person": "" if item["assignee_id"] == self._me else self._name(item["assignee_id"]) if item["assignee_id"] else "Nobody yet"}
 
     @staticmethod
     def _reason(error: str) -> str:
@@ -209,10 +214,11 @@ class AssignmentsBridge(QObject):
         self._me = str(data["context"]["user"]["id"])
         self._role = next((str(team["role"]) for team in data["context"]["teams"] if team["id"] == data["team"]), "")
         self._names = {row["user_id"]: row["full_name"] or row["email"].split("@")[0] for row in data["members"]}
-        manager = self._role in ("manager", "admin", "owner")
+        self._people = [{"id": row["user_id"], "name": self._names[row["user_id"]]} for row in data["members"] if row.get("role") in WORKERS]
+        manager = self._role in MANAGERS
         open_ones = [item for item in data["items"] if item["status"] in ("ready", "in_progress", "in_review")]
-        self._items = sorted((item for item in open_ones if item["assignee_id"] == self._me or (manager and item["status"] == "in_review")),
-                             key=lambda item: (item["status"] == "in_review" and item["assignee_id"] == self._me, not item["due_at"], str(item["due_at"])))
+        self._items = sorted((item for item in open_ones if manager or item["assignee_id"] == self._me),
+                             key=lambda item: (item["assignee_id"] != self._me and item["status"] != "in_review", item["status"] == "in_review" and item["assignee_id"] == self._me, not item["due_at"], str(item["due_at"])))
         self._available, self._unread, self._notices = True, int(data["notices"]["unread"]), data["notices"]["items"]
         if self._selected_id and data.get("detail"):
             if data["detail"]["id"] == self._selected_id:
@@ -285,6 +291,45 @@ class AssignmentsBridge(QObject):
     def comment(self, text: str) -> None:
         if text.strip():
             self._act(lambda client, path, item: client.request("POST", path + "/comments", {"body": text.strip()[:2000]}))
+
+    @pyqtProperty(bool, notify=changed)
+    def canGive(self) -> bool:  # noqa: N802
+        return self._available and self._role in MANAGERS
+
+    @pyqtProperty("QVariantList", notify=changed)
+    def people(self) -> list:
+        return self._people
+
+    @pyqtProperty("QVariantList", notify=changed)
+    def scenarios(self) -> list:
+        return self._scenarios
+
+    @pyqtSlot()
+    def prepare(self) -> None:
+        """Scenarios of the team for the window of a new assignment; without them it can still be given."""
+        def done(result: Any) -> None:
+            self._scenarios = [] if isinstance(result, Exception) else [{"id": row["id"], "name": row["name"]} for row in result]
+            self.changed.emit()
+        self._run(lambda client, base: client.request("GET", base + "/scenarios"), done)
+
+    @pyqtSlot(str, str, str, str, int, bool)
+    def give(self, title: str, details: str, person: str, scenario: str, days: int, urgent: bool) -> None:
+        """days: 0 is today, a negative number is no date. The day ends in the time of this computer."""
+        if self._busy or not self.canGive or not title.strip():
+            return
+        end = (datetime.now().astimezone() + timedelta(days=days)).replace(hour=23, minute=59, second=0, microsecond=0)
+        body = {"title": title.strip()[:160], "description": details.strip()[:4000], "assignee_id": person or None, "scenario_id": scenario or None, "hosted_task_id": None, "profile_id": None,
+                "priority": "high" if urgent else "normal", "due_at": end.isoformat() if days >= 0 else None}
+        self._busy, self._error = True, ""
+        self.changed.emit()
+
+        def done(result: Any) -> None:
+            if not isinstance(result, Exception):
+                self._selected_id = str(result["id"])
+                self._state.notify("Assignment created")
+            self._changed_by(result, self._selected_id)
+
+        self._run(lambda client, base: self._read(client, base, client.request("POST", base + "/assignments", body)["id"]), done)
 
     @pyqtProperty(bool, notify=changed)
     def runsHere(self) -> bool:  # noqa: N802

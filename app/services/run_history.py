@@ -60,6 +60,7 @@ class RunHistory:
                 "batch_size",
                 "launch_id",
                 "launched",
+    "launch_item", "launch_place",
                 "repeat_id",
             )
             if key in job

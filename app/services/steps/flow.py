@@ -47,6 +47,8 @@ class FlowSteps:
         return StepResult.next()
 
     async def _action_end(self, step: Dict) -> StepResult:
+        if getattr(self, "hold_window", False):  # the next page of a list goes on in this window; whoever runs the list closes it
+            return StepResult.end()
         self.logger.info("End step triggered; closing browser for %s", self.profile_name)
         try:
             try:

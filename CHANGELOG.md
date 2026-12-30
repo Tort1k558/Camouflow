@@ -6,6 +6,24 @@ build attached.
 
 ## Unreleased
 
+## 0.10.46 - 2026-12-30
+
+One task goes through a whole list of pages, and what the AI has done is saved as an ordinary task.
+
+- **One task for many pages**: press Several addresses and paste them, one in a line. The answers come as one table that tells the page of each. The list can repeat on a schedule, and you are told which page has changed. The whole list goes through one browser window, with a short pause between pages. It works with your recordings and with ready scenarios of the market, on one profile or on several at once.
+- **Assignments are given in the program.** An owner, admin or manager presses New assignment, sees the work of the whole team and can cancel it. Before, they were created on the site only.
+- **What the AI has done is saved as an ordinary task**: with the page address in a field and the answers in a table. It repeats the steps without AI, on other pages and on many profiles. Before, it opened the scenario editor and asked for variables.
+- **Moving from Dolphin**: a table filled in by their template is read with names, proxies and cookies. Cookies that live until the browser is closed are no longer dropped as expired, so more sign-ins survive the move. Files with local storage are named as such.
+- The button that runs a task stays in sight on small screens, and an empty field is brought into view and waits for typing.
+- The columns of a recorded task have names: a price is recognised, and you can call every column as you like.
+- After a recording the page shows only what is needed to save the task.
+- The answer of the AI is shown in words first, with everything it found below it.
+- After saving a recording its own task is shown. Before, the task chosen earlier stayed open, and Run started that one.
+- Every run of a list tells its page, and **Repeat what failed** runs only the pages that did not work; their answers join the same table.
+- The common table of a run lists the profiles by name, so Shop 2 goes before Shop 10.
+- Cancel works while the page for choosing an element is still loading; before, the browser stayed open.
+- Hosted tasks and Team center are gone from the Tasks page together with their pages on the site: nobody used them.
+
 ## 0.10.45 - 2026-12-29
 
 Prices and tables are saved from pages with the right mouse button, and AI is connected in one window.

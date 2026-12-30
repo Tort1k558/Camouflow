@@ -224,7 +224,7 @@ Flickable {
                           : remoteBridge.enabled ? qsTr("Working as ") + remoteBridge.computer + qsTr(". Keep the application open. Only runs you start yourself come here, not those of your teammates.")
                           : qsTr("Only runs you start yourself will come here, not those of your teammates. The application must be open.")
                 }
-                PrimaryButton { visible: remoteBridge.enabled; text: qsTr("Open the console"); secondary: true; onClicked: Qt.openUrlExternally("https://camouflow.site/console/remote") }
+                PrimaryButton { visible: remoteBridge.enabled; text: qsTr("Open the console"); secondary: true; onClicked: Qt.openUrlExternally("https://camouflow.site/console") }
             }
         }
 

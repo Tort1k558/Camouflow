@@ -29,6 +29,7 @@ class RunQueue:
         self._lock = threading.RLock()
         self._active: dict[str, threading.Event] = {}
         self._workers: dict[str, threading.Thread] = {}
+        self._handed: dict[str, dict] = {}  # a worker began with this run and goes on with that one
         self.paused = True
         self.parallelism = 1
         self.jobs: list[dict] = []
@@ -171,6 +172,45 @@ class RunQueue:
         if launched:
             self.changed()
 
+    def _follower(self, job):
+        """The next page of the same list for the same profile."""
+        if self.paused or not job.get("launch_item") or not job.get("launch_id"):
+            return None
+        same = ("launch_id", "profile", "workspace", "scenario")
+        return next((other for other in self.jobs if other is not job and other["status"] == "queued" and other["due"] <= time.time() and all(other.get(key) == job.get(key) for key in same)), None)
+
+    def has_follower(self, job_id: str) -> bool:
+        with self._lock:
+            return any(job["id"] == job_id and self._follower(job) is not None for job in self.jobs)
+
+    def hand_over(self, job_id: str, result: dict):
+        """End a successful run and begin the next page of its list in the same worker; None when there is nothing to go on with."""
+        with self._lock:
+            job = next((item for item in self.jobs if item["id"] == job_id), None)
+            event = self._active.get(job_id)
+            if job is None or event is None or event.is_set() or result.get("status") != "success":
+                return None
+            following = self._follower(job)
+            if following is None:
+                return None
+            before = dict(job), dict(following)
+            job.update({key: result[key] for key in ("status", "error", "artifacts", "step") if key in result}, finished=time.time())
+            following.update(status="running", started=time.time())
+            try:
+                self._save()
+            except Exception:
+                job.update(before[0])
+                following.update(before[1])
+                return None
+            self._active[following["id"]] = self._active.pop(job_id)
+            if job_id in self._workers:
+                self._workers[following["id"]] = self._workers.pop(job_id)
+            self._handed[next((first for first, now in self._handed.items() if now is job), job_id)] = following
+            finished_job, next_job = copy.deepcopy(job), copy.deepcopy(following)
+        self._record_finished(finished_job)
+        self.changed()
+        return next_job
+
     def _execute(self, job, event):
         try:
             result = self.runner(copy.deepcopy(job), event)
@@ -181,6 +221,7 @@ class RunQueue:
         except Exception as exc:
             result = {"status": "canceled" if event.is_set() else "failed", "error": str(exc)}
         with self._lock:
+            job = self._handed.pop(job["id"], job)
             job.update({key: result[key] for key in ("status", "error", "artifacts", "step") if key in result}, finished=time.time())
             finished_job = copy.deepcopy(job)
             self._active.pop(job["id"], None)

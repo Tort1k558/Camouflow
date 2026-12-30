@@ -14,6 +14,7 @@ from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 from app.core.browser_interface import BrowserInterface
 from app.services.proxy_policy import account_proxy
 from app.services.question_recorder import QuestionRecorder
+from app.services.saving_menu import columns_of, with_names
 from app.services.scenario_recorder import RECORDING_ENGINES
 from app.services.waiting_recorder import WaitingRecorder
 from app.services.task_inputs import prepare_recording, recording_candidates
@@ -41,6 +42,7 @@ class RecorderBridge(QObject):
     finished = pyqtSignal(str)
     teamNote = pyqtSignal(str)  # from a worker thread to the message line
     saveFinished = pyqtSignal(object, str)
+    taskSaved = pyqtSignal(str)  # the page of tasks shows the new one, whatever was chosen there before
 
     def __init__(self, operations, scenarios, state, parent=None):
         super().__init__(parent)
@@ -110,6 +112,16 @@ class RecorderBridge(QObject):
         return [{"number": index, "title": labels.get(step.get("action"), step.get("action", "")),
                  **self._detail(step)}
                 for index, step in enumerate(self._steps[1:], 1)]
+
+    @pyqtProperty("QVariantList", notify=changed)
+    def savedColumns(self):  # noqa: N802
+        return columns_of(self._steps)
+
+    @pyqtSlot("QVariantList")
+    def nameColumns(self, names):  # noqa: N802
+        """Just before saving: while somebody types, nothing on the page is rebuilt."""
+        if not self._active and not self._saving:
+            self._steps = with_names(self._steps, [str(name) for name in names])
 
     @staticmethod
     def _detail(step):
@@ -387,6 +399,8 @@ class RecorderBridge(QObject):
             if scenario_id:
                 self.scenarios._server_scenario_ids[scenario.name] = scenario_id
             self.scenarios._set_selected(scenario)
+            if as_task:
+                self.taskSaved.emit(scenario.name)
             self.state.setPage("Tasks" if as_task else "Scenarios")
         self.state.notify(f"Recording saved: {scenario.name}")
 

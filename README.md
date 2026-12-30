@@ -25,18 +25,19 @@ it on all profiles and puts the answers into one table. Free, with no limit on p
 
 | Take a ready one | Show it with the mouse | Describe it in words |
 | --- | --- | --- |
-| Save a table, watch a price, see where you were signed out. Enter the address of your page and run. | Press **Record** and do it once. A right click saves a text, a price or a whole table. Passwords are not recorded. | Write “collect the names and prices”. AI does it in the browser and saves the steps. It is needed once, not on every run. You need a key of an AI provider. |
+| Save a table, watch a price, see where you were signed out. Enter the address of your page and run. | Press **Record** and do it once. A right click saves a text, a price or a whole table. Passwords are not recorded. | Write “collect the names and prices”. AI finds the answer, and you save its steps as a task. From then on it works without AI. You need a key of an AI provider. |
 
 You can edit what was recorded on a canvas of steps. No CSS selectors to write: press
 **Show on the page** and click the element you need. A Python step covers the rest.
 
 ![A price-watching scenario: open the catalog, read the price, compare it with 100 and write it to a file](images/scenarios.webp)
 
-## One task, every profile
+## One task, every profile and page
 
 ![One task ran on three profiles, repeats every three hours and gives one table](images/many-en.webp)
 
 - **Fill it in once.** Tick the profiles and run. The answers of all of them come as one table, no Excel needed.
+- **Paste a list of pages,** up to 100 at a time. Every profile goes through it in one window, and the table tells which answer is from which page.
 - **Let it repeat,** from every 15 minutes to once a day. CamouFlow tells you when an answer changes: a price dropped, or a profile was signed out.
 - **It goes on at night and after a restart.** A switch keeps the computer awake, and when your own internet is gone, the task waits instead of raising a false alarm.
 
@@ -50,7 +51,7 @@ You can edit what was recorded on a canvas of steps. No CSS selectors to write: 
 - **Many at once.** Select profiles to open, tag, delete or give each its own proxy.
 - **Nothing is lost by accident.** Deleted profiles can be restored for 30 days.
 - **Extensions** from the Chrome and Firefox stores, for all profiles or for one.
-- **Moving in is easy.** One file exported from AdsPower brings names, sign-ins and proxies of all profiles; cookies of other browsers come as JSON or cookies.txt.
+- **Moving in is easy.** One file exported from AdsPower brings names, sign-ins and proxies of all profiles. A table made from Dolphin's template is read too, and so are cookies of other browsers in JSON or cookies.txt.
 
 ![The settings of a profile: which graphics card, processor, memory and screen sites see](images/computer-en.webp)
 
@@ -109,7 +110,8 @@ and [CLI, MCP and n8n](docs/AI_WORKFLOWS.md#local-cli).
 ## Documentation
 
 [Desktop reference](docs/DESKTOP_REFERENCE.md) · [AI tasks](docs/AI_WORKFLOWS.md) ·
-[Python steps](docs-site/docs/python-scripting.md) · [Browser engines](docs/ENGINES.md)
+[Python steps](docs-site/docs/python-scripting.md) · [Browser engines](docs/ENGINES.md) ·
+[Assignments in a team](docs-site/docs/assignments.md)
 
 <details>
 <summary><b>Run or build from source</b></summary>

@@ -26,7 +26,7 @@ WorkspaceDialog {
         ColumnLayout {
             anchors.fill: parent; anchors.margins: 24; spacing: 12
             Text { Layout.fillWidth: true; text: qsTr("Move from another browser"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; lineHeight: 1.25; text: qsTr("Export the cookies of every account from the old browser into its own file and put the files into one folder. The name of a file becomes the name of a profile. JSON and cookies.txt are understood. From AdsPower one file is enough: select the profiles there, press Export and choose Text file. It holds all profiles with their proxies.") + " " + qsTr("In Dolphin select the profiles and press Export cookies; it needs their Starter plan.") }
+            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; lineHeight: 1.25; text: qsTr("Export the cookies of every account from the old browser into its own file and put the files into one folder. The name of a file becomes the name of a profile. JSON and cookies.txt are understood. From AdsPower one file is enough: select the profiles there, press Export and choose Text file. It holds all profiles with their proxies.") + " " + qsTr("In Dolphin select the profiles and press Export cookies; it needs their Starter plan. A table filled in by the template of Dolphin is read as well.") }
             RowLayout {
                 Layout.fillWidth: true; spacing: 8
                 PrimaryButton { objectName: "moveFolder"; text: qsTr("Choose folder"); icon: "plus"; secondary: moveBridge.ready > 0; onClicked: folderDialog.open() }

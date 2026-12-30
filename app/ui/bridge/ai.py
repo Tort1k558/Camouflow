@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import re
 import threading
 import time
 import uuid
@@ -21,6 +22,7 @@ from app.services.ai_agent.llm import LLMClient, LLMConfig, configured_llm_confi
 from app.services.ai_agent.loop import DOM_JS_PATH, AgentSession, check_navigation_url, save_transcript
 from app.services.run_history import RunHistory
 from app.services.ai_agent.to_steps import compile_workflow, scenario_description, session_to_scenario_steps
+from app.services.task_inputs import prepare_ai
 from app.services.proxy_policy import account_proxy
 from app.services.server_client import ServerClient, get_server_session
 from app.services.profile_trash import make_room
@@ -56,6 +58,7 @@ class AIBridge(QObject):
     finished = pyqtSignal(str)
     teamNote = pyqtSignal(str)  # from a worker thread to the message line
     saveFinished = pyqtSignal(object, str)
+    taskSaved = pyqtSignal(str)  # the page of tasks shows the new one, whatever was chosen there before
     resultReady = pyqtSignal(object, str)
     validationReady = pyqtSignal(str, str)
     demoPrepared = pyqtSignal(str, str, str)
@@ -500,6 +503,10 @@ class AIBridge(QObject):
         return self._result_text
 
     @pyqtProperty(str, notify=changed)
+    def answerText(self):  # noqa: N802
+        return answer_text(self._result_text)
+
+    @pyqtProperty(str, notify=changed)
     def artifactsDir(self):  # noqa: N802
         return self._artifacts
 
@@ -833,8 +840,13 @@ class AIBridge(QObject):
 
     # --- save as scenario ----------------------------------------------------------
 
+    @pyqtProperty(str, notify=changed)
+    def suggestedName(self):  # noqa: N802
+        return task_name(self._task)
+
     @pyqtSlot(str)
-    def save(self, name):
+    @pyqtSlot(str, "QVariantMap")
+    def save(self, name, words=None):
         if self._active or self._saving or not self.hasDraft:
             return
         session = get_server_session()
@@ -848,11 +860,12 @@ class AIBridge(QObject):
             self.state.notify("Enter a scenario name (1-100 characters)")
             return
         try:
-            steps = compile_workflow(self._draft_steps, self._inputs, self._outputs)
+            checked = compile_workflow(self._draft_steps, self._inputs, self._outputs)
+            steps = prepare_ai(self._draft_steps, self._inputs, self._outputs, {str(key): str(value) for key, value in dict(words or {}).items()})
         except ValueError as exc:
             self.state.notify(str(exc))
             return
-        steps[0]["_ai_replay_checked"] = bool(self._verified_signature and self._verified_signature == json.dumps(steps, sort_keys=True))
+        steps[0]["_ai_replay_checked"] = bool(self._verified_signature and self._verified_signature == json.dumps(checked, sort_keys=True))
         description = scenario_description(self._task)
         self._saving = True
         self._status = "Saving AI draft..."
@@ -896,10 +909,11 @@ class AIBridge(QObject):
         if scenario_id:
             self.scenarios._server_scenario_ids[scenario.name] = scenario_id
         self.scenarios._set_selected(scenario)
-        self.state.setPage("Scenarios")
-        notice = f"AI draft saved: {scenario.name}. Set required inputs in profile variables; replay in Runs to verify outputs."
+        self.taskSaved.emit(scenario.name)
+        self.state.setPage("Tasks")
+        notice = f"Task saved: {scenario.name}"
         if secrets:
-            notice += f". Fill the profile variable(s) {', '.join(sorted(secrets))} before replay"
+            notice = f"Task saved: {scenario.name}. Passwords are not kept in it: add to the profile the variables {', '.join(sorted(secrets))}"
         self.state.notify(notice)
 
     @pyqtSlot()
@@ -913,6 +927,21 @@ class AIBridge(QObject):
             loop.call_soon_threadsafe(task.cancel)
         if self._thread is not None:
             self._thread.join(timeout=10)
+
+
+def answer_text(result: str) -> str:
+    """What the AI said to the person: without the word of its status, and without tables, which are shown as tables."""
+    text = re.sub(r"^[a-z_]+: ?", "", result, count=1)
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("|")).strip()
+
+
+def task_name(task: str) -> str:
+    """A short name out of what was asked; a long one ends where a thought does."""
+    text = " ".join(re.sub(r"https?://\S+", "", task).split()).strip(" .,:;")
+    if len(text) <= 60:
+        return text
+    ends = [found.start() for found in re.finditer(r"[.,:;] | (?:и|а|или|and|or|then) ", text[:61]) if found.start() >= 20]
+    return text[:ends[-1]] if ends else text[:60].rsplit(" ", 1)[0].rstrip(" .,:;")
 
 
 def _outcome_text(outcome: str, steps: int) -> str:

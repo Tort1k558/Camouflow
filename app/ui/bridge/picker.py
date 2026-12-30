@@ -21,6 +21,7 @@ class PickerBridge(QObject):
         super().__init__(parent)
         self._state, self._profiles = state, profiles
         self._job: dict = {}
+        self._choice: Any = None  # the choice that goes on in the browser
         self.uiCall.connect(lambda call: call())
         self._timer = QTimer(self)
         self._timer.setInterval(200)
@@ -66,6 +67,7 @@ class PickerBridge(QObject):
         if browser is not None and browser.ready:
             self._timer.stop()
             future = asyncio.run_coroutine_threadsafe(self._choose(browser, dict(self._job)), browser.loop)
+            self._choice = future
             browser.add_close_callback(future.cancel)
             later(self.uiCall.emit, lambda: self._wait(future), self._done, self._failed)
         elif browser is None and name not in self._profiles._pending_starts and name not in self._profiles._start_waiting:
@@ -112,7 +114,7 @@ class PickerBridge(QObject):
         self._state.notify(f"The element was not chosen: {text}")
 
     def _end(self) -> None:
-        job, self._job = self._job, {}
+        job, self._job, self._choice = self._job, {}, None
         self.changed.emit()
         if job.get("own") and job["profile"] in self._profiles._live_browsers:
             self._profiles.stopProfile(job["profile"])
@@ -121,16 +123,17 @@ class PickerBridge(QObject):
     def cancel(self) -> None:
         name = self._job.get("profile", "")
         browser = self._profiles._live_browsers.get(name)
-        if browser is not None and browser.ready and browser.loop is not None:
-            asyncio.run_coroutine_threadsafe(self._leave(browser), browser.loop)
+        if self._choice is not None and browser is not None and browser.loop is not None:
+            asyncio.run_coroutine_threadsafe(self._leave(browser, self._choice), browser.loop)
         elif self._job:
             self._timer.stop()
             self._end()
 
     @staticmethod
-    async def _leave(browser: Any) -> None:
+    async def _leave(browser: Any, choice: Any) -> None:
         for page in browser.context.pages:
             try:
-                await page.evaluate("window.__camouflowPick && window.__camouflowPick(null)")
+                await asyncio.wait_for(page.evaluate("window.__camouflowPick && window.__camouflowPick(null)"), 1)
             except Exception:
                 pass
+        choice.cancel()  # the page may still be loading, and then there was nobody to tell

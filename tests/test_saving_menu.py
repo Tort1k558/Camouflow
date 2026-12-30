@@ -5,8 +5,10 @@ import io
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from app.services.question_recorder import MENU_SCRIPT, NAMED_SCRIPT, QuestionRecorder
-from app.services.saving_menu import WORDS, with_menu
+from app.services.saving_menu import WORDS, Saved, columns_of, with_menu, with_names
 from app.services.waiting_recorder import WaitingRecorder
 from app.ui.bridge.recorder import RecorderBridge
 
@@ -28,7 +30,7 @@ def test_texts_of_a_run_become_one_row():
     steps = made.steps[1:]
     assert [step["action"] for step in steps] == ["extract_text", "wait_element", "extract_text", "write_file"]
     assert steps[0]["field_label"] == "34 EUR" and "field_label" not in steps[2]
-    assert steps[-1]["cells"] == {"Время": "{{timestamp}}", "Профиль": "{{name}}", "Значение 1": "{{saved_1}}", "Значение 2": "{{saved_2}}"}
+    assert steps[-1]["cells"] == {"Время": "{{timestamp}}", "Профиль": "{{name}}", "Price": "{{saved_1}}", "Значение 2": "{{saved_2}}"}
     assert len({step["tag"] for step in steps}) == 4
     asyncio.run(made.stop())
     assert len(made.steps) == 5  # a second stop adds nothing
@@ -80,3 +82,35 @@ def test_the_list_of_actions_tells_what_is_saved():
     assert RecorderBridge._detail({"action": "write_file", "filename": "answers.csv"}) == {"own": False, "detail": "answers.csv"}
     assert RecorderBridge._detail({"action": "extract_text", "format": "table", "selector": "table"}) == {"own": True, "detail": "The whole table"}
     assert RecorderBridge._detail({"action": "extract_text", "selector": "#p", "field_label": "34 EUR"}) == {"own": False, "detail": "34 EUR"}
+
+
+def test_a_price_is_recognised_and_names_never_collide():
+    saved = Saved({"price": "Цена"})
+    for sample in ("€34.00", "1 299,50 zł", "In stock", "12 pieces", "120 EUR", "Room 34"):
+        saved.steps("text", "#a", sample, None)
+    assert saved.names == ["Цена", "Цена 2", "Value 3", "Value 4", "Цена 3", "Value 6"]
+
+
+def recorded():
+    saved = Saved()
+    steps = [step for sample in ("€34.00", "In stock") for step in saved.steps("text", "#a", sample, None)]
+    return [{"action": "start"}, *steps, saved.last_step()]
+
+
+def test_columns_get_the_names_of_the_person():
+    steps = recorded()
+    assert columns_of(steps) == [{"name": "Price", "sample": "€34.00"}, {"name": "Value 2", "sample": "In stock"}]
+    named = with_names(steps, ["  Lamp; new\n", "Time"])
+    assert list(named[-1]["cells"]) == ["Time", "Profile", "Lamp new", "Time 2"]
+    assert named[-1]["columns"] == "Time;Profile;Lamp new;Time 2" and named[-1]["cells"]["Lamp new"] == "{{saved_1}}"
+    assert steps[-1]["columns"] == "Time;Profile;Price;Value 2"  # what was recorded is not changed in place
+
+
+@pytest.mark.parametrize("names", [["", " "], ["only one"], []])
+def test_strange_names_change_nothing(names):
+    assert with_names(recorded(), names) == recorded()
+
+
+def test_without_saved_texts_there_is_nothing_to_name():
+    steps = [{"action": "start"}, {"action": "write_file", "filename": "tables.csv", "value": "{{table_1}}"}]
+    assert columns_of(steps) == [] and with_names(steps, []) is steps

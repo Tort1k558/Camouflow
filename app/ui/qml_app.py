@@ -92,6 +92,7 @@ class QmlApplication:
         self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
         self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
         self.tasks = TasksBridge(self.operations, self.scenarios, self.state)
+        self.recorder.taskSaved.connect(self.tasks.select)
         self.profiles.recorder = self.recorder
         self.recorder.changed.connect(self.profiles._render_accounts)
         self.app.aboutToQuit.connect(self.recorder.shutdown)
@@ -120,6 +121,7 @@ class QmlApplication:
         self.browser_settings = BrowserSettingsBridge(self.state)
         self.logs = LogsBridge(self.state)
         self.ai = AIBridge(self.operations, self.scenarios, self.state)
+        self.ai.taskSaved.connect(self.tasks.select)
         self.ai_connect = AIConnectBridge()
         self.ai.message.connect(self.logs.report)
         self.app.aboutToQuit.connect(self.ai.shutdown)

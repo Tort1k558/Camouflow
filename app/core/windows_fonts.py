@@ -177,5 +177,9 @@ FAMILIES = (
 )
 
 
+# Windows counts these as faces of its own Arial and Franklin Gothic, but they come with Office.
+FOREIGN_FACES = ("Arial Narrow", "Franklin Gothic Book", "Franklin Gothic Demi", "Franklin Gothic Demi Cond", "Franklin Gothic Heavy", "Franklin Gothic Medium Cond")
+
+
 def argument() -> str:
-    return "--camouflow-font-families=" + ",".join(FAMILIES)
+    return "--camouflow-font-families=" + ",".join([*FAMILIES, *("!" + name for name in FOREIGN_FACES)])

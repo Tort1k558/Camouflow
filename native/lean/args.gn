@@ -22,3 +22,6 @@ concurrent_links = 1
 use_remoteexec = false
 # Bind the build to the actual source revision, not the dummy stamp.
 use_dummy_lastchange = false
+
+# The hot paths of real browsing, as in Chrome; the profiles are downloaded from Google for this exact version (chrome/build/*.pgo.txt, v8/tools/builtins-pgo).
+chrome_pgo_phase = 2

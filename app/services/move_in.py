@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List
 
-from app.services import adspower_file, sheet_file
+from app.services import adspower_file, dolphin_file, sheet_file
 
 MAX_FILES = 500
 MAX_BYTES = 8 * 1024 * 1024
@@ -49,7 +50,10 @@ def read(paths: Iterable[Path], clean: Callable[[str], List[Dict[str, Any]]], ex
     for path in files_of(paths):
         if path.suffix.lower() == ".xlsx":
             try:
-                _read_list(path, adspower_file.records_of_sheet(sheet_file.rows(path)), clean, known, seen, rows, address)
+                lines = sheet_file.rows(path)
+                dolphin = dolphin_file.is_list(lines)
+                listed_rows = dolphin_file.rows_of(lines) if dolphin else adspower_file.rows_of(adspower_file.records_of_sheet(lines))
+                _read_list(path, listed_rows, clean, known, seen, rows, address, dolphin_file.PROXY if dolphin else _ADSPOWER_PROXY)
             except (OSError, ValueError) as error:  # a workbook about something else may lie in the folder
                 rows.append({"file": path.name, "name": path.stem, "cookies": [], "sites": "", "problem": str(error), "exists": False, "proxy": "", "link": ""})
             continue
@@ -59,14 +63,19 @@ def read(paths: Iterable[Path], clean: Callable[[str], List[Dict[str, Any]]], ex
         except (OSError, UnicodeDecodeError):
             listed = False
         if listed:
-            _read_list(path, None, clean, known, seen, rows, address)
+            if path.stat().st_size > MAX_LIST_BYTES:
+                raise ValueError("The file is too large for cookies")
+            _read_list(path, adspower_file.rows_of(adspower_file.records(path.read_text(encoding="utf-8-sig"))), clean, known, seen, rows, address)
             continue
         row: Dict[str, Any] = {"file": path.name, "name": profile_name(path) or path.stem, "cookies": [], "sites": "", "problem": "", "exists": False, "proxy": ""}
         rows.append(row)
         try:
             if path.stat().st_size > MAX_BYTES:
                 raise ValueError("The file is too large for cookies")
-            cookies = clean(path.read_text(encoding="utf-8-sig"))
+            text = path.read_text(encoding="utf-8-sig")
+            if _is_local_storage(path, text):
+                raise ValueError("This is local storage. Export the cookies of this profile: sign-ins are usually in them")
+            cookies = clean(text)
         except UnicodeDecodeError:
             row["problem"] = "The file is not a text"
             continue
@@ -89,6 +98,18 @@ def read(paths: Iterable[Path], clean: Callable[[str], List[Dict[str, Any]]], ex
     return rows
 
 
+def _is_local_storage(path: Path, text: str) -> bool:
+    """Dolphin puts such files into the same folder as cookies."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return False
+    first = data[0] if isinstance(data, list) and data else data
+    if not isinstance(first, dict) or "cookies" in first or {"name", "domain"} <= set(first):
+        return False
+    return "localStorage" in first or all(str(key).startswith(("http://", "https://")) for key in first) and bool(first) or bool(re.search(r"local[ _-]?storage", path.stem, re.IGNORECASE))
+
+
 def _sites(cookies: List[Dict[str, Any]]) -> str:
     counts: Dict[str, int] = {}
     for cookie in cookies:
@@ -97,12 +118,13 @@ def _sites(cookies: List[Dict[str, Any]]) -> str:
     return ", ".join(sorted(counts, key=lambda site: -counts[site])[:3])
 
 
-def _read_list(path: Path, records: Any, clean: Callable[[str], List[Dict[str, Any]]], known: Dict[str, str], seen: set, rows: List[Dict[str, Any]], address: Callable[[str], bool]) -> None:
+_ADSPOWER_PROXY = "Its proxy cannot be moved. In AdsPower change it to HTTP or SOCKS5 and export again"
+
+
+def _read_list(path: Path, listed: List[Dict[str, Any]], clean: Callable[[str], List[Dict[str, Any]]], known: Dict[str, str], seen: set, rows: List[Dict[str, Any]], address: Callable[[str], bool], wrong_proxy: str = _ADSPOWER_PROXY) -> None:
     """One file with many profiles. A profile without cookies is moved as well: it has a name and a proxy."""
-    if path.stat().st_size > MAX_LIST_BYTES:
-        raise ValueError("The file is too large for cookies")
     now = time.time()
-    for found in adspower_file.rows_of(adspower_file.records(path.read_text(encoding="utf-8-sig")) if records is None else records):
+    for found in listed:
         title = safe_name(found["title"]) or "AdsPower"
         name, number = title, 2
         while name.casefold() in seen:  # names repeat there
@@ -113,7 +135,7 @@ def _read_list(path: Path, records: Any, clean: Callable[[str], List[Dict[str, A
         if row["problem"]:
             continue
         if row["proxy"] and not address(row["proxy"]):
-            row["problem"] = "Its proxy cannot be moved. In AdsPower change it to HTTP or SOCKS5 and export again"
+            row["problem"] = wrong_proxy
             continue
         try:
             cookies = clean(found["cookies"]) if found["cookies"] else []

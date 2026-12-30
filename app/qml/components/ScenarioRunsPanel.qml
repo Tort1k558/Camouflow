@@ -78,6 +78,8 @@ Flickable {
         property string moment: ""
         property string duration: ""
         property string error: ""
+        property string page: ""  // of a list of pages
+        readonly property string place: [page.replace(/^https?:\/\/(www\.)?/, ""), profileName].filter(part => part !== "").join(" · ")
         property int files: 0
         property bool first: false
         height: 56
@@ -90,7 +92,7 @@ Flickable {
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 2
                 Text { Layout.fillWidth: true; text: language.scenario(runRow.scenarioName, language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                Text { Layout.fillWidth: true; text: runRow.error ? language.shown(runRow.error, language.current) : runRow.profileName; textFormat: Text.PlainText; color: runRow.error ? Theme.danger : Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
+                Text { Layout.fillWidth: true; objectName: "runPlace"; text: runRow.place + (runRow.error ? " · " + language.shown(runRow.error, language.current) : ""); textFormat: Text.PlainText; color: runRow.error ? Theme.danger : Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
             }
             PrimaryButton { objectName: "openRunResult"; Layout.preferredHeight: 32; visible: runRow.files > 0; icon: "folder"; text: qsTr("Open result"); onClicked: operationsBridge.openResults(runRow.jobId) }
             Text { text: runRow.moment; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
@@ -199,7 +201,7 @@ Flickable {
                     anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 10; spacing: 10
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
-                        Text { Layout.fillWidth: true; text: language.scenario(repeatRow.modelData.scenario, language.current) + " · " + language.counted(repeatRow.modelData.profiles, "profile", language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; text: language.scenario(repeatRow.modelData.scenario, language.current) + " · " + (repeatRow.modelData.addresses > 1 ? language.counted(repeatRow.modelData.addresses, "address", language.current) : language.counted(repeatRow.modelData.profiles, "profile", language.current)); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         Text { objectName: "repeatNews"; Layout.fillWidth: true; visible: repeatRow.modelData.news !== ""; text: qsTr("Changed ") + repeatRow.modelData.newsTime + " · " + language.answer(repeatRow.modelData.scenario, repeatRow.modelData.news, language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 13; elide: Text.ElideRight }
                         Text { Layout.fillWidth: true; text: language.shown(repeatRow.modelData.every, language.current) + (repeatRow.modelData.next ? qsTr(", next at ") + repeatRow.modelData.next : "") + (repeatRow.modelData.note ? ". " + language.shown(repeatRow.modelData.note, language.current) : ""); textFormat: Text.PlainText; color: repeatRow.modelData.note ? Theme.warning : Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
                         Text { objectName: "repeatChecked"; Layout.fillWidth: true; visible: repeatRow.shownCheck; text: qsTr("Checked at ") + repeatRow.modelData.checked + (repeatRow.modelData.answer ? ": " + language.answer(repeatRow.modelData.scenario, language.shown(repeatRow.modelData.answer, language.current), language.current) : ""); textFormat: Text.PlainText; color: Theme.success; font.pixelSize: 12; elide: Text.ElideRight }
@@ -235,8 +237,14 @@ Flickable {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 10; spacing: 10
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 2
-                    Text { Layout.fillWidth: true; text: language.scenario(parent.parent.parent.launch.scenario, language.current) + " · " + language.counted(parent.parent.parent.launch.total, "profile", language.current); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Text { Layout.fillWidth: true; text: language.scenario(parent.parent.parent.launch.scenario, language.current) + " · " + (parent.parent.parent.launch.addresses > 1 ? language.counted(parent.parent.parent.launch.addresses, "address", language.current) : language.counted(parent.parent.parent.launch.total, "profile", language.current)); textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Text { objectName: "launchState"; Layout.fillWidth: true; readonly property var launch: parent.parent.parent.launch; text: [qsTr("ready: ") + launch.ready, launch.failed ? qsTr("with an error: ") + launch.failed : "", launch.waiting ? qsTr("still going: ") + launch.waiting : ""].filter(function(part) { return part !== "" }).join(", "); color: launch.failed ? Theme.danger : Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
+                }
+                PrimaryButton {
+                    objectName: "retryFailed"; Layout.preferredHeight: 36; secondary: true; icon: "refresh"
+                    readonly property var launch: parent.parent.launch
+                    visible: launch.again > 0 && launch.waiting === 0; text: qsTr("Repeat what failed: ") + launch.again
+                    onClicked: confirmation.ask(qsTr("Run once more only what did not work? What it managed to do on the site before the error will be done again."), function() { operationsBridge.retryFailed() }, qsTr("Run again"))
                 }
                 PrimaryButton { objectName: "openLaunch"; Layout.preferredHeight: 36; visible: parent.parent.launch.files > 0; icon: "folder"; text: qsTr("Open the result of all"); onClicked: operationsBridge.openLaunch() }
             }
@@ -294,7 +302,7 @@ Flickable {
                 delegate: RunRow {
                     width: ListView.view.width; first: index === 0
                     jobId: model.id; scenarioName: model.scenario; profileName: model.profile; status: model.status
-                    inQueue: true; moment: model.due; duration: model.duration; error: model.error || ""; files: model.files || 0
+                    inQueue: true; moment: model.due; duration: model.duration; error: model.error || ""; files: model.files || 0; page: model.launch_item || ""
                 }
             }
         }
@@ -345,7 +353,7 @@ Flickable {
                 delegate: RunRow {
                     width: ListView.view.width; first: index === 0
                     jobId: model.id; scenarioName: model.scenario; profileName: model.profile; status: model.status
-                    moment: model.finished; duration: model.duration; error: model.error || ""; files: model.files || 0
+                    moment: model.finished; duration: model.duration; error: model.error || ""; files: model.files || 0; page: model.launch_item || ""
                 }
             }
         }

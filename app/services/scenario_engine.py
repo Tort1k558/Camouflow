@@ -86,6 +86,7 @@ class ScenarioExecutor(
         self.debug_session = debug_session
         self._scenario_path = scenario_path
         self._cancel_event = cancel_event
+        self.hold_window = False
         self._run_artifact_dir: Optional[Path] = None
         self._trace_started = False
         self._browser_events: List[Dict[str, str]] = []
@@ -911,6 +912,17 @@ class ScenarioExecutor(
             except Exception as exc:
                 self.logger.warning("Could not save Playwright trace: %s", exc)
             self._trace_started = False
+
+    async def fresh_tab(self, variables: Dict[str, str]) -> None:
+        """Ready for the next page of a list: a clean tab, and nothing that was read on the page before."""
+        page = await self.context.new_page()
+        for old in list(self.context.pages):
+            if old is not page:
+                await old.close()
+        self.page = page
+        self.variables = dict(variables)
+        self._run_artifact_dir = None
+        self._browser_events = []
 
     async def _handle_step_error(
         self,

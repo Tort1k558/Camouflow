@@ -29,6 +29,22 @@ _TABLES = threading.Lock()
 NOTHING = "Nothing to write down"
 
 
+def who(job: dict) -> str:
+    """Whose answer it is. With a list of addresses every page has an answer of its own, or each would look like a change."""
+    return " · ".join(str(part) for part in (job["profile"], job.get("launch_item")) if part)
+
+
+def told(job: dict, news: str) -> str:
+    """The line on the page of runs. An address can be long, so what has changed comes before it."""
+    if not job.get("launch_item"):
+        return f"{job['profile']}: {news}"
+    return f"{news} · {str(job['launch_item']).split('://', 1)[-1]} · {job['profile']}"
+
+
+def _many(inputs: dict, field: str, addresses) -> dict:
+    return {"inputs": {**inputs, field: addresses[0]}, "address_field": field, "addresses": list(addresses)} if field and addresses else {"inputs": dict(inputs), "address_field": "", "addresses": []}
+
+
 class Repeats:
     def __init__(self, path: Path):
         self.path = path
@@ -42,23 +58,23 @@ class Repeats:
         _atomic_write_text(self.path, json.dumps({"version": 1, "repeats": rows}, ensure_ascii=False, indent=1))
         self.rows = rows
 
-    def add(self, workspace: str, scenario: str, profiles: List[str], inputs: dict, minutes: int) -> dict:
+    def add(self, workspace: str, scenario: str, profiles: List[str], inputs: dict, minutes: int, field: str = "", addresses=()) -> dict:
         if minutes not in EVERY:
             raise ValueError("Choose how often to repeat")
         if len(self.rows) >= LIMIT:
             raise ValueError(f"Up to {LIMIT} repeating tasks. Stop one first")
-        row = {"id": uuid.uuid4().hex, "workspace": workspace, "scenario": scenario, "profiles": list(profiles), "inputs": dict(inputs),
+        row = {"id": uuid.uuid4().hex, "workspace": workspace, "scenario": scenario, "profiles": list(profiles), **_many(inputs, field, addresses),
                "minutes": minutes, "next": time.time(), "last": 0, "note": ""}
         self._save([*self.rows, row])
         return row
 
-    def change(self, repeat_id: str, profiles: List[str], inputs: dict, minutes: int) -> None:
+    def change(self, repeat_id: str, profiles: List[str], inputs: dict, minutes: int, field: str = "", addresses=()) -> None:
         """The same task goes on with its table: a shop has changed its page, and the price is shown again."""
         if minutes not in EVERY:
             raise ValueError("Choose how often to repeat")
         if not any(row["id"] == repeat_id for row in self.rows):
             raise ValueError("Unknown repeating task")
-        self._save([{**row, "profiles": list(profiles), "inputs": dict(inputs), "minutes": minutes, "next": time.time(), "note": "", "failed_in": "", "failed_why": "", "failing": [], "checked": 0, "answer": ""}
+        self._save([{**row, "profiles": list(profiles), **_many(inputs, field, addresses), "minutes": minutes, "next": time.time(), "note": "", "failed_in": "", "failed_why": "", "failing": [], "checked": 0, "answer": ""}
                     if row["id"] == repeat_id else row for row in self.rows])
 
     def remove(self, repeat_id: str) -> None:
@@ -138,17 +154,19 @@ def keep(job: dict) -> str:
                 continue
             dated = any(_DATE.search(cell) for row in rows for cell in row)
             named = any(job["profile"] in row for row in rows)
-            answers += [" · ".join(cell for cell in row if cell and cell != job["profile"] and not _DATE.search(cell)) for row in rows]
-            rows = [([] if dated else [moment]) + ([] if named else [job["profile"]]) + row for row in rows]
+            page = str(job.get("launch_item") or "")
+            placed = not page or all(page in row for row in rows)
+            answers += [" · ".join(cell for cell in row if cell and cell not in (job["profile"], job.get("launch_item")) and not _DATE.search(cell)) for row in rows]
+            rows = [([] if dated else [moment]) + ([] if named else [job["profile"]]) + ([] if placed else [page]) + row for row in rows]
             place = target / path.relative_to(root)
             place.parent.mkdir(parents=True, exist_ok=True)
             fresh = not place.exists()
             if fresh and columns:
-                rows.insert(0, ([] if dated else ["Time"]) + ([] if named else ["Profile"]) + columns)
+                rows.insert(0, ([] if dated else ["Time"]) + ([] if named else ["Profile"]) + ([] if placed else ["URL"]) + columns)
             with place.open("a", encoding="utf-8", newline="") as stream:
                 stream.write(MARK if fresh else "")
                 csv.writer(stream, delimiter=delimiter, lineterminator="\n").writerows(rows)
-        return _news(target / "last.json", job["profile"], answers)
+        return _news(target / "last.json", who(job), answers)
 
 
 def _news(place: Path, profile: str, answers: List[str]) -> str:
@@ -171,7 +189,7 @@ def answer_of(job: dict, scenario) -> str:
     """What a good run has found, in one line. "Nothing to write down" only where a table was to be written."""
     if run_results.files(str(job.get("artifacts") or "")):
         try:
-            answers = json.loads((folder(str(job["repeat_id"])) / "last.json").read_text(encoding="utf-8")).get(job["profile"]) or []
+            answers = json.loads((folder(str(job["repeat_id"])) / "last.json").read_text(encoding="utf-8")).get(who(job)) or []
         except (OSError, ValueError, AttributeError):
             answers = []
         return next((str(answer) for answer in answers if answer), "")
