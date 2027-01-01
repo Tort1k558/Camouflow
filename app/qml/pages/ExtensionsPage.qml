@@ -56,11 +56,13 @@ Item {
             clip: true; spacing: 10
             model: extensionsBridge.items
             ScrollBar.vertical: ScrollBar {}
-            EmptyState { anchors.centerIn: parent; width: 360; icon: "blocks"; visible: list.count === 0; title: qsTr("No extensions yet"); description: qsTr("Paste a store link above to add the first one.") }
+            EmptyState { anchors.centerIn: parent; width: 360; icon: "blocks"; visible: list.count === 0; title: qsTr("No extensions yet"); description: qsTr("Find one in the store, copy the address of its page and paste it above.")
+                PrimaryButton { objectName: "openStore"; text: qsTr("Open the Chrome store"); secondary: true; onClicked: Qt.openUrlExternally("https://chromewebstore.google.com/category/extensions") }
+            }
             delegate: Rectangle {
                 id: row
                 required property var modelData
-                width: list.width; height: 78
+                width: list.width; height: row.modelData.changesProxy ? 98 : 78
                 radius: Theme.radius; color: Theme.card; border.color: Theme.border
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 18; anchors.rightMargin: 14; spacing: 14
@@ -76,6 +78,7 @@ Item {
                         opacity: row.modelData.enabled ? 1 : 0.55
                         Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: row.modelData.name + "  " + row.modelData.version; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         Text { Layout.fillWidth: true; visible: text !== ""; textFormat: Text.PlainText; text: row.modelData.description.replace(/\s+/g, " "); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
+                        Text { objectName: "changesProxy"; Layout.fillWidth: true; visible: row.modelData.changesProxy; text: qsTr("It can change the proxy, so it does not load in profiles that have their own"); color: Theme.warning; font.pixelSize: 12; elide: Text.ElideRight }
                     }
                     Text { textFormat: Text.PlainText; text: row.modelData.browsers; color: Theme.primaryLight; font.pixelSize: 12 }
                     PrimaryButton { visible: row.modelData.source !== ""; text: qsTr("Update"); secondary: true; tooltip: qsTr("Download the current version from the store"); enabled: !extensionsBridge.busy; onClicked: extensionsBridge.addLink(row.modelData.source) }

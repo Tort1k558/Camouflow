@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from pathlib import Path
 
 from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QDesktopServices, QGuiApplication
@@ -31,6 +32,7 @@ class UpdateBridge(QObject):
         self._stage = ""
         self._percent = 0
         self._error = ""
+        self._unreachable = False
         self._checking = False
         self._cancel = threading.Event()
         self._cleaning = None
@@ -149,12 +151,29 @@ class UpdateBridge(QObject):
         if self._release:
             QDesktopServices.openUrl(QUrl(self._release.page))
 
+    @pyqtProperty(bool, notify=changed)
+    def unreachable(self) -> bool:
+        """This network does not give the package: it can come another way."""
+        return self._unreachable and self._release is not None and self._folder is not None and not self.running
+
+    @pyqtSlot()
+    def openDownload(self) -> None:  # noqa: N802
+        if self._release:
+            QDesktopServices.openUrl(QUrl(self._release.url))
+
+    @pyqtSlot(str)
+    def installFrom(self, address: str) -> None:  # noqa: N802
+        self._install(Path(QUrl(address).toLocalFile() or address))
+
     @pyqtSlot()
     def cancel(self) -> None:
         self._cancel.set()
 
     @pyqtSlot()
     def install(self) -> None:
+        self._install()
+
+    def _install(self, source: Path | None = None) -> None:
         if self.running or self._release is None or self._folder is None:
             return
         self._error = self._busy()
@@ -162,7 +181,7 @@ class UpdateBridge(QObject):
             self.changed.emit()
             return
         self._cancel.clear()
-        self._stage, self._percent = "Downloading", 0
+        self._stage, self._percent = "Checking" if source else "Downloading", 0
         self.changed.emit()
         release = self._release
 
@@ -181,7 +200,7 @@ class UpdateBridge(QObject):
             try:
                 if self._cleaning is not None:
                     self._cleaning.join()  # it empties the folder that the new version is unpacked into
-                program = updater.prepare(release, self._folder, APP_VERSION, progress, stage, self._cancel.is_set)
+                program = updater.prepare(release, self._folder, APP_VERSION, progress, stage, self._cancel.is_set, source=source)
             except ValueError as exc:
                 error = str(exc)
             except Exception as exc:
@@ -204,6 +223,7 @@ class UpdateBridge(QObject):
                 QGuiApplication.quit()
                 return
         self._stage, self._error = "", "" if self._cancel.is_set() else error
+        self._unreachable = self._unreachable or self._error.startswith("The update was not downloaded")
         self.changed.emit()
 
     def shutdown(self) -> None:

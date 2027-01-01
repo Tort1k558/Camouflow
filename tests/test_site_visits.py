@@ -102,3 +102,37 @@ def test_what_is_not_loaded(kind, answer):
     route = SimpleNamespace(request=SimpleNamespace(resource_type=kind), abort=lambda: note("abort"), fallback=lambda: note("fallback"))
     asyncio.run(site_visits.without_pictures(route))
     assert done == [answer]
+
+
+@pytest.mark.parametrize("answer", ["never", "error", "at once"])
+def test_a_browser_that_does_not_confirm_does_not_hold_the_run(answer):
+    async def unroute(*_):
+        if answer == "never":
+            await asyncio.Event().wait()
+        if answer == "error":
+            raise RuntimeError("closed")
+
+    async def run():
+        await asyncio.wait_for(site_visits.with_pictures_again(SimpleNamespace(unroute=unroute), 0.05), 2)
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("errors, opened, asked", [([], True, 1), (["interrupted by another navigation"], True, 2), (["interrupted by another navigation"] * 3, False, 3), (["net::ERR_CONNECTION_REFUSED"], False, 1)])
+def test_an_opening_broken_by_the_previous_site_is_repeated(monkeypatch, errors, opened, asked):
+    calls, real = [], asyncio.sleep
+    monkeypatch.setattr(site_visits.asyncio, "sleep", lambda _: real(0))
+
+    async def goto(address, **how):
+        calls.append(address)
+        if len(calls) <= len(errors):
+            raise RuntimeError(errors[len(calls) - 1])
+        return "answer"
+
+    async def run():
+        return await site_visits.open_page(SimpleNamespace(goto=goto), "https://a.example", timeout=1)
+    if opened:
+        assert asyncio.run(run()) == "answer"
+    else:
+        with pytest.raises(RuntimeError):
+            asyncio.run(run())
+    assert len(calls) == asked

@@ -4,11 +4,13 @@ is_component_build = false
 is_chrome_branded = false
 generate_about_credits = true
 
-# An official build needs link-time optimization, which does not fit into 24 GB of memory.
-is_official_build = false
-# Non-official builds enable internal debug checks by default. They made pages several times
-# slower than in Chrome and stop the browser where a released one continues.
+# The settings of released browsers: cheap checks, fast allocator, locals filled with zeroes.
+# Without them the work with pages was twice as slow as in Chrome.
+is_official_build = true
 dcheck_always_on = false
+# Link-time optimization does not fit into 24 GB of memory, and control-flow integrity needs it.
+is_cfi = false
+use_thin_lto = false
 
 # H.264 and AAC, as in Chrome: many sites offer no other video.
 proprietary_codecs = true
@@ -25,3 +27,6 @@ use_dummy_lastchange = false
 
 # The hot paths of real browsing, as in Chrome; the profiles are downloaded from Google for this exact version (chrome/build/*.pgo.txt, v8/tools/builtins-pgo).
 chrome_pgo_phase = 2
+
+# Trials that Chromium switches on only for its own testing: one of them kept the browser from loading pages when it was started by hand.
+disable_fieldtrial_testing_config = true

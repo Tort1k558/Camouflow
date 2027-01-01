@@ -29,7 +29,7 @@ class ExtensionsBridge(QObject):
     @pyqtProperty("QVariantList", notify=changed)
     def items(self) -> list:
         return [{"id": item["id"], "name": item["name"], "version": item["version"], "description": item.get("description", ""),
-                 "enabled": bool(item.get("enabled", True)), "source": item.get("source", ""),
+                 "enabled": bool(item.get("enabled", True)), "changesProxy": extensions.guarded(item["id"]), "source": item.get("source", ""),
                  "browsers": ", ".join(extensions.ENGINE_NAMES[engine] for engine in item["engines"] if engine in extensions.ENGINE_NAMES)}
                 for item in self._items]
 

@@ -5,8 +5,10 @@ from __future__ import annotations
 import logging
 import os
 import threading
+from pathlib import Path
 
-from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QDesktopServices
 
 from app.core import engine_download, glint_install
 from app.storage import db
@@ -150,8 +152,26 @@ class GlintBridge(QObject):
     def error(self) -> str:
         return self._error
 
+    @pyqtProperty(bool, notify=changed)
+    def unreachable(self) -> bool:
+        """Whoever tried: the button, a profile that was opened, or the download in advance."""
+        return glint_install.UNREACHABLE.is_set() and not self.running
+
+    @pyqtSlot()
+    def openDownload(self) -> None:  # noqa: N802
+        """In the person's own browser: it may have a VPN, and the link can be opened on another computer."""
+        if glint_install.RELEASE:
+            QDesktopServices.openUrl(QUrl(glint_install.RELEASE.url))
+
+    @pyqtSlot(str)
+    def installFrom(self, address: str) -> None:  # noqa: N802
+        self._install(Path(QUrl(address).toLocalFile() or address))
+
     @pyqtSlot()
     def install(self) -> None:
+        self._install()
+
+    def _install(self, source: Path | None = None) -> None:
         if self.running:
             return
         self._cancel.clear()
@@ -171,7 +191,7 @@ class GlintBridge(QObject):
         def work() -> None:
             error = ""
             try:
-                glint_install.install(progress, stage, self._cancel.is_set)
+                glint_install.install(progress, stage, self._cancel.is_set, source=source)
             except glint_install.Cancelled:
                 error = ""
             except (ValueError, OSError) as exc:

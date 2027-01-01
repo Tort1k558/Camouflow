@@ -221,3 +221,30 @@ def test_only_extensions_with_our_id_hide_it_from_pages(tmp_path):
     assert "use_dynamic_url" not in manifest("theirs", key=author, web_accessible_resources=files)["web_accessible_resources"][0]
     assert "web_accessible_resources" not in manifest("none")
     assert manifest("odd", web_accessible_resources=["a.js", 5])["web_accessible_resources"] == ["a.js", 5]
+
+
+@pytest.mark.parametrize("module", [False, True])
+def test_the_welcome_page_is_held_by_a_file_before_the_worker(tmp_path, module):
+    background = {"service_worker": "js/worker.js", **({"type": "module"} if module else {})}
+    add(tmp_path, package({**MANIFEST, "background": background}, **{"js/worker.js": "// theirs"}))
+    folder = subject.Path(subject.enabled_paths("native")[0])
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["background"] == {**background, "service_worker": "js/camouflow-start.js"} and manifest["key"]
+    text = (folder / "js/camouflow-start.js").read_text(encoding="utf-8")
+    assert text.endswith('import "./worker.js"\n' if module else 'importScripts("./worker.js")\n')
+    assert (folder / "js/worker.js").read_text(encoding="utf-8") == "// theirs"
+    assert subject.enabled_paths("native") == [str(folder)] and (folder / "js/camouflow-start.js").read_text(encoding="utf-8") == text
+
+
+def test_an_extension_without_such_a_worker_is_left_alone(tmp_path):
+    add(tmp_path, package({**MANIFEST, "background": {"service_worker": "missing.js"}}))
+    folder = subject.Path(subject.enabled_paths("native")[0])
+    assert json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["background"] == {"service_worker": "missing.js"}
+
+
+@pytest.mark.parametrize("where,kept", [("permissions", 0), ("optional_permissions", 0), ("host_permissions", 1)])
+def test_one_that_changes_the_proxy_stays_out_of_a_profile_with_a_proxy(tmp_path, where, kept):
+    item = add(tmp_path, package({**MANIFEST, where: ["storage", "proxy"]}))
+    assert len(subject.enabled_paths("native")) == 1
+    assert len(subject.enabled_paths("native", None, True)) == kept
+    assert subject.guarded(item["id"]) is (not kept)

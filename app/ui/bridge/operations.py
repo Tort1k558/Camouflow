@@ -1217,7 +1217,7 @@ class OperationsBridge(QObject):
             table = table_view.read(place, limit=200_000) if self.opensWorkbooks else None
             if table is not None:
                 try:
-                    place = workbook.beside(table, db.OUTPUTS_DIR / "opened")
+                    place = workbook.beside(table_view.in_words(table, getattr(self, "language", None)), db.OUTPUTS_DIR / "opened")
                 except OSError as problem:  # then the file itself, as before
                     LOGGER.warning("The workbook was not made: %s", type(problem).__name__)
             self._open_outside([place])
@@ -1229,7 +1229,7 @@ class OperationsBridge(QObject):
     @pyqtSlot(str)
     def copyTable(self, path):  # noqa: N802
         place = Path(path).resolve()
-        text = table_view.as_text(place) if place.is_relative_to(db.OUTPUTS_DIR.resolve()) else ""
+        text = table_view.as_text(place, getattr(self, "language", None)) if place.is_relative_to(db.OUTPUTS_DIR.resolve()) else ""
         if text:
             QGuiApplication.clipboard().setText(text)
             self._notify("The table is copied. Paste it into Excel or Google Sheets")

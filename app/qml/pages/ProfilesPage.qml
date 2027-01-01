@@ -121,8 +121,9 @@ Item {
     property var proxyReport: ({})
     property bool ownExtensions: false
     property var extensionRows: []
+    readonly property string keptOut: editProxyChoice.currentIndex > 0 || editProxy.text.trim() !== "" ? extensionRows.filter(function(row) { return row.used && row.changesProxy }).map(function(row) { return row.name }).join(", ") : ""
     function useExtension(id, used) {
-        extensionRows = extensionRows.map(function(row) { return row.id === id ? {id: row.id, name: row.name, used: used} : row })
+        extensionRows = extensionRows.map(function(row) { return row.id === id ? {id: row.id, name: row.name, used: used, changesProxy: row.changesProxy} : row })
     }
     property string formError: ""
     function proxyText() {
@@ -284,6 +285,18 @@ Item {
                     }
                     MouseArea { id: tagMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: profilesBridge.setStageFilter(model.name) }
                 }
+            }
+        }
+        Rectangle {
+            objectName: "glintBlocked"
+            visible: glintBridge.unreachable && !glintBridge.installed
+            Layout.fillWidth: true; Layout.preferredHeight: glintBlockedWords.implicitHeight + 28
+            radius: Theme.radiusSm; color: Theme.card; border.color: Theme.danger
+            ColumnLayout {
+                id: glintBlockedWords
+                x: 16; y: 14; width: parent.width - 32; spacing: 6
+                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; text: qsTr("The Glint browser could not be downloaded, so its profiles do not open yet") }
+                GlintAnotherWay { Layout.fillWidth: true }
             }
         }
         Rectangle {
@@ -831,6 +844,7 @@ Item {
                                     onToggled: root.useExtension(modelData.id, checked)
                                 }
                             }
+                            Text { objectName: "keptOut"; Layout.fillWidth: true; visible: root.keptOut !== ""; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: Theme.warning; font.pixelSize: 12; text: qsTr("Not loaded here, because it can change the proxy of this profile: ") + root.keptOut }
                             Hint { Layout.fillWidth: true; visible: root.extensionRows.length > 0; text: qsTr("Changes apply the next time this profile opens.") }
                         }
                         ColumnLayout {

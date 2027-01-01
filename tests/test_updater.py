@@ -233,3 +233,55 @@ def test_pages_that_say_something_else_offer_nothing(monkeypatch):
             pages(patch, **change)
             with pytest.raises(updater.UpdateError):
                 updater.latest_release()
+
+
+def mine(body, **changes):
+    return Release(**{"version": "9.9.9", "title": "", "notes": "", "page": "", "url": "http://127.0.0.1:1/never", "sha256": hashlib.sha256(body).hexdigest(), "size": len(body), **changes})
+
+
+def test_a_file_downloaded_by_the_person_is_prepared_without_the_network(folder, tmp_path):
+    body, chosen = package(), tmp_path / "from another computer.zip"
+    chosen.write_bytes(body)
+    program = updater.prepare(mine(body), folder, "1.0.0", source=chosen)
+    assert program.read_text(encoding="utf-8") == "9.9.9" and chosen.read_bytes() == body and contents(folder) == OLD
+
+
+def test_another_file_never_becomes_the_program(folder, tmp_path):
+    body, chosen = package(), tmp_path / "other.zip"
+    started = folder / updater.FOLDER / "kept"
+    started.parent.mkdir()
+    started.touch()
+    for other in (body[:-1] + b"x", b"short", package(version="8.8.8")):
+        chosen.write_bytes(other)
+        with pytest.raises(UpdateError, match="This is not the file of CamouFlow 9.9.9"):
+            updater.prepare(mine(body), folder, "1.0.0", source=chosen)
+    with pytest.raises(UpdateError, match="cannot be read"):
+        updater.prepare(mine(body), folder, "1.0.0", source=tmp_path / "gone.zip")
+    assert contents(folder) == OLD and started.exists()
+
+
+def test_our_site_describes_the_release_when_github_does_not_open(monkeypatch):
+    import httpx
+
+    def answer(url, **options):
+        if url != updater.SPARE:
+            raise httpx.ConnectError("closed")
+        return httpx.Response(200, json=described(), request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", answer)
+    monkeypatch.setattr(updater, "_described_by_pages", lambda: (_ for _ in ()).throw(httpx.ConnectError("closed")))
+    assert updater.latest_release().version == "1.2.3"
+    monkeypatch.setattr(updater, "_described_by_site", lambda: described(asset={"browser_download_url": "https://evil.example/a.zip"}))
+    with pytest.raises(UpdateError, match="GitHub cannot be reached: ConnectError"):
+        updater.latest_release()
+
+
+def test_everything_an_update_can_say_is_translated():
+    import json
+    import re
+
+    root = Path(updater.__file__).parent
+    russian = json.loads((root / "qml/i18n/ru.json").read_text(encoding="utf-8"))
+    said = {re.sub(r"\{[^}]*\}", "{}", text).replace("\\\\", "\\") for name in ("updater.py", "ui/bridge/updates.py")
+            for text in re.findall(r'(?:UpdateError\(|error = |error or \()f?"((?:[^"\\]|\\.)+)"', (root / name).read_text(encoding="utf-8"))}
+    assert len(said) > 20 and not said - set(russian)

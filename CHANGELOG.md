@@ -6,6 +6,30 @@ build attached.
 
 ## Unreleased
 
+## 0.10.47 - 2027-01-01
+
+Glint 1.4 works with heavy pages almost twice as fast, prices of large shops are read as numbers, an extension cannot take a profile off its proxy, and CamouFlow and Glint install from a file where GitHub does not open.
+
+- **Glint 1.4 works with heavy pages almost twice as fast** and starts sooner. It downloads by itself; existing profiles stay the same computers for sites. New profiles no longer show fonts that you have installed yourself.
+- **Extensions greet once.** Glint and CloakBrowser took every extension for a newly installed one at each start of a profile, and MetaMask or an ad blocker opened its welcome page again. Now it opens at the first start only.
+- **Glint can be installed from a file.** When GitHub cannot be reached, the program offers, also on the page of profiles, to download the browser elsewhere and choose the file; it is checked as before.
+- **One proxy no longer goes to two profiles.** A list with the same proxy written in two ways, or one that a profile already has, gave it out twice, and sites could connect the accounts.
+- **CamouFlow itself can be updated from a file, too.** Where GitHub does not open, the program learns about a new version from our site, and you can download the file another way. Only the published file is accepted.
+- **Prices of Ozon and Yandex Market are read as numbers.** They part thousands with special narrow spaces, and Watch a price finished without saving anything.
+- **A task says when it could not read the number**, for example "Sold out" in place of a price. Before, it said Ready and saved nothing. Scenarios of your own that go on to the next item work as they did.
+- **An extension cannot take a profile off its proxy.** A free VPN and the like changed the proxy silently, and sites saw another address. Such extensions no longer load in profiles with a proxy, and the page of extensions says so.
+- The page of browsers no longer meets a newcomer with expert fields: they are behind Fine settings, and open at once if you have changed any. The empty page of proxies explains what a proxy is for.
+- 39 more messages are translated into Russian: about updates, downloads of browsers and folders of profiles.
+- A result opened in Excel or copied has the same words as in the program, in your language: Price and Signed in instead of codes.
+- Prices are numbers in Excel, with their currency, so a column can be added up and sorted.
+- Messages of the program appear at the top and no longer cover Install and other buttons.
+- The empty page of extensions opens the Chrome store, and a profile tells which extension it does not load because of its proxy.
+- A walk over sites no longer stays "running" for ever after some of them, such as mail.ru, and the next profiles get their turn.
+- Steps after Run scenario are carried out: the end of the called scenario used to close the browser.
+- New in the library of scenarios really opens an empty one. The steps of the scenario that was open used to get into it.
+- A site that did not open no longer spoils the next ones: a walk over sites goes on with them.
+- A scenario no longer leaves the name of the automation driver on the pages it opens. The record of a run keeps pictures, steps and the network, without copies of the pages.
+
 ## 0.10.46 - 2026-12-30
 
 One task goes through a whole list of pages, and what the AI has done is saved as an ordinary task.

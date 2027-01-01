@@ -22,6 +22,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from urllib.parse import urlsplit
 
+from app.core.extension_start import SCRIPT
 from app.storage.db import DATA_ROOT, _atomic_write_text, _unsafe_windows_name
 
 LOGGER = logging.getLogger(__name__)
@@ -78,14 +79,66 @@ def is_used(item: Dict[str, Any], chosen: Any = None) -> bool:
     return not item.get("brought") and is_wanted(item, chosen)
 
 
-def enabled_paths(engine: str, chosen: Any = None) -> List[str]:
-    """Folders to load in this browser for a profile with this choice."""
+def changes_proxy(folder: Optional[Path]) -> bool:
+    """A free VPN, for example. It silently takes a profile off its own proxy, and sites see another address."""
+    try:
+        manifest = _json(folder / "manifest.json") if folder else {}
+    except (OSError, ValueError):
+        return False
+    return any("proxy" in (manifest.get(name) or []) for name in ("permissions", "optional_permissions"))
+
+
+def guarded(identifier: str) -> bool:
+    with _LOCK:
+        return any(changes_proxy(_folder(item)) for item in _load() if item["id"] == identifier)
+
+
+def enabled_paths(engine: str, chosen: Any = None, proxied: bool = False) -> List[str]:
+    """Folders to load in this browser for a profile with this choice. One that changes the proxy stays out where there is one."""
     with _LOCK:
         found = [(item, _folder(item)) for item in _load() if is_used(item, chosen) and engine in item.get("engines", [])]
     for item, path in found:
         if path is None:
             LOGGER.warning("Extension %s is missing on disk and is skipped", item.get("name"))
-    return [str(path) for _, path in found if path is not None]
+    paths = []
+    for item, path in found:
+        if path is not None and proxied and changes_proxy(path):
+            LOGGER.warning("Extension %s can change the proxy and is not loaded in a profile that has its own", item.get("name"))
+        elif path is not None:
+            paths.append(path)
+    if engine != "camoufox":
+        for path in paths:
+            try:
+                _greet_once(path)
+            except (OSError, ValueError):  # it works as before, with its page at every start
+                LOGGER.warning("The start of an extension is left as it is")
+    return [str(path) for path in paths]
+
+
+START = "camouflow-start.js"
+
+
+def _greet_once(folder: Path) -> None:
+    """Put our few lines before the background worker. They stand next to it, so that its relative addresses stay true."""
+    with _LOCK:
+        manifest = _json(folder / "manifest.json")
+        background = manifest.get("background")
+        worker = background.get("service_worker") if isinstance(background, dict) else None
+        if not isinstance(worker, str) or PurePosixPath(worker).name == START:
+            return
+        parts = PurePosixPath(worker.lstrip("/")).parts
+        if not parts or ".." in parts or not folder.joinpath(*parts).is_file():
+            return
+        name = json.dumps("./" + parts[-1])
+        if background.get("type") == "module":  # imports run in their order, before anything else in the file
+            quiet = START.replace(".js", "-quiet.js")
+            _atomic_write_text(folder.joinpath(*parts[:-1], quiet), SCRIPT)
+            text = f'import "./{quiet}"\nimport {name}\n'
+        else:
+            text = f"{SCRIPT}importScripts({name})\n"
+        _atomic_write_text(folder.joinpath(*parts[:-1], START), text)
+        manifest["background"] = {**background, "service_worker": "/".join([*parts[:-1], START])}
+        _atomic_write_text(folder / "manifest.json", json.dumps(manifest, ensure_ascii=False))
 
 
 def set_enabled(identifier: str, enabled: bool) -> None:

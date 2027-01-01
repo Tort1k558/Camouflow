@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Collection, Dict, List, Optional, Set, Tuple
 
 from app.services import profile_trash
 from app.services.proxy_policy import is_proxy_quarantined
@@ -62,15 +62,32 @@ def _release(pools: Dict[str, Any], names: List[str]) -> None:
                 entry["assigned_to"] = ""
 
 
-def _free(pools: Dict[str, Any], pool: str, parse: Callable[[str], Dict[str, Any]]) -> List[Dict[str, Any]]:
-    free = [entry for entry in _entries(pools, pool)
-            if not str(entry.get("assigned_to") or "").strip() and not is_proxy_quarantined(entry) and parse(str(entry.get("value") or ""))]
-    return sorted(free, key=lambda entry: (entry.get("last_check") or {}).get("status") == "fail")  # one that did not work comes last
+def identity(fields: Dict[str, Any]) -> Optional[Tuple[str, ...]]:
+    """One proxy written as address:port:login:password and as a link is still one address for sites."""
+    host = str(fields.get("proxy_host") or "").strip().lower()
+    return (host, *(str(fields.get(key) or "") for key in ("proxy_port", "proxy_user", "proxy_password"))) if host else None
+
+
+def used_proxies(besides: Collection[str] = ()) -> Set[Tuple[str, ...]]:
+    """What profiles have now, from groups or written by hand."""
+    return {found for row in db.db_get_accounts() if row.get("name") not in besides and (found := identity(row))}
+
+
+def _free(pools: Dict[str, Any], pool: str, parse: Callable[[str], Dict[str, Any]], used: Collection[Tuple[str, ...]]) -> List[Dict[str, Any]]:
+    """Every address once, and none that another profile has."""
+    free = [entry for entry in _entries(pools, pool) if not str(entry.get("assigned_to") or "").strip() and not is_proxy_quarantined(entry)]
+    found, seen = [], set(used)
+    for entry in sorted(free, key=lambda entry: (entry.get("last_check") or {}).get("status") == "fail"):  # one that did not work comes last
+        address = identity(parse(str(entry.get("value") or "")))
+        if address and address not in seen:
+            seen.add(address)
+            found.append(entry)
+    return found
 
 
 def working(pool: str, parse: Callable[[str], Dict[str, Any]]) -> int:
     """Free ones of the group that have not failed their last check."""
-    return sum((entry.get("last_check") or {}).get("status") != "fail" for entry in _free(_pools(), pool, parse))
+    return sum((entry.get("last_check") or {}).get("status") != "fail" for entry in _free(_pools(), pool, parse, used_proxies()))
 
 
 def values_of(name: str, pool: str) -> List[str]:
@@ -78,8 +95,8 @@ def values_of(name: str, pool: str) -> List[str]:
 
 
 def groups(parse: Callable[[str], Dict[str, Any]]) -> List[Dict[str, Any]]:
-    pools = _pools()
-    return [{"name": pool, "free": len(_free(pools, pool, parse))} for pool in sorted(pools)]
+    pools, used = _pools(), used_proxies()
+    return [{"name": pool, "free": len(_free(pools, pool, parse, used))} for pool in sorted(pools)]
 
 
 def set_tag(names: List[str], tag: str) -> int:
@@ -120,8 +137,9 @@ def set_proxies(names: List[str], pool: str, parse: Callable[[str], Dict[str, An
         changes = {name: dict(NO_PROXY) for name in names}
         if pool:
             # Another proxy is asked for: the one that has just been given back comes last.
-            free = sorted(_free(pools, pool, parse), key=lambda entry: str(entry.get("value") or "") in had)
-            others = [entry for entry in free if all(entry is not own for own in kept.values())]
+            free = sorted(_free(pools, pool, parse, used_proxies(names)), key=lambda entry: str(entry.get("value") or "") in had)
+            own = {identity(parse(str(entry["value"]))) for entry in kept.values()}
+            others = [entry for entry in free if identity(parse(str(entry["value"]))) not in own]
             chosen = {**kept, **dict(zip([name for name in names if name not in kept], others))}
             if len(chosen) < len(names):
                 raise ValueError(f"{pool} has {len(free)} free proxies for {len(names)} profiles. Add proxies or select fewer profiles")

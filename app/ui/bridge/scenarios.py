@@ -763,9 +763,7 @@ class ScenariosBridge(QObject):
             name = f"{base} {index}"
             index += 1
         self._save_scenario(name, [{"action": "start", "tag": "Start"}], "")
-        self._selected_name = name
-        self._selected_description = ""
-        self._selected_step_index = 0
+        self.selectScenario(name)  # with its own steps: those of the one that was open went into it with the first change
         self.refresh()
         self._emit_message(f"Scenario {name} created")
 

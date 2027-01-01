@@ -90,6 +90,7 @@ class QmlApplication:
         self.downloads.changed.connect(self.profiles._render_accounts)
         self.scenarios = ScenariosBridge(self.profiles, self.state)
         self.operations = OperationsBridge(self.profiles, self.scenarios, self.state)
+        self.operations.language = self.language
         self.recorder = RecorderBridge(self.operations, self.scenarios, self.state)
         self.tasks = TasksBridge(self.operations, self.scenarios, self.state)
         self.recorder.taskSaved.connect(self.tasks.select)

@@ -38,6 +38,7 @@ You can edit what was recorded on a canvas of steps. No CSS selectors to write: 
 
 - **Fill it in once.** Tick the profiles and run. The answers of all of them come as one table, no Excel needed.
 - **Paste a list of pages,** up to 100 at a time. Every profile goes through it in one window, and the table tells which answer is from which page.
+- **Prices in shops.** On 30 December 2026 we tried Ozon, Wildberries, Yandex Market and DNS, four products each: all 16 prices were read. Avito did not let us in. [How to do it](https://camouflow.site/guides/ozon-prices).
 - **Let it repeat,** from every 15 minutes to once a day. CamouFlow tells you when an answer changes: a price dropped, or a profile was signed out.
 - **It goes on at night and after a restart.** A switch keeps the computer awake, and when your own internet is gone, the task waits instead of raising a false alarm.
 
@@ -50,7 +51,7 @@ You can edit what was recorded on a canvas of steps. No CSS selectors to write: 
 - **Its own computer.** Text is drawn differently in every profile; the graphics card, processor, memory and display scale are picked from variants that suit your computer, so on a modest one they can repeat. The settings show what sites see. A team that shares sign-ins shares the computer of a profile, too.
 - **Many at once.** Select profiles to open, tag, delete or give each its own proxy.
 - **Nothing is lost by accident.** Deleted profiles can be restored for 30 days.
-- **Extensions** from the Chrome and Firefox stores, for all profiles or for one.
+- **Extensions** from the Chrome and Firefox stores, for all profiles or for one. An extension that can change the proxy, such as a free VPN, does not load in a profile that has its own.
 - **Moving in is easy.** One file exported from AdsPower brings names, sign-ins and proxies of all profiles. A table made from Dolphin's template is read too, and so are cookies of other browsers in JSON or cookies.txt.
 
 ![The settings of a profile: which graphics card, processor, memory and screen sites see](images/computer-en.webp)
@@ -75,6 +76,8 @@ Choose a browser for every profile. It downloads by itself:
 1. [Download](https://github.com/Tort1k558/Camouflow/releases/latest) the file that ends with `-setup.exe` and run it. Windows may warn that the program is not signed: **More info → Run anyway**.
 2. Press **Next**. No administrator rights are needed. Prefer an archive? Take `-windows.zip` and unpack it before the start.
 3. Choose what you want to do: keep several accounts apart or automate a task. The browser downloads once.
+
+Does GitHub open badly where you are? The program tells how to get the browser and updates another way, and takes a file from your disk only if it is the real one.
 
 Not sure what to automate? Install a [ready scenario](https://camouflow.site/scenarios):
 watch a price, save a table, check that a site works, find a phrase, or see the IP of every profile.

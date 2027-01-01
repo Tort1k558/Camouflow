@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import random
 from typing import Any, Dict, List, Tuple
 from urllib.parse import urlsplit
@@ -54,9 +55,33 @@ async def without_pictures(route: Any) -> None:
         await route.fallback()
 
 
+async def with_pictures_again(page: Any, seconds: float = 3) -> None:
+    """After some sites (mail.ru) the browser never confirms it, and the run would stay "running" for ever.
+
+    The handler itself is taken away before the browser is asked, so pictures load in any case.
+    """
+    asked = asyncio.ensure_future(page.unroute("**/*", without_pictures))
+    asked.add_done_callback(lambda done: done.cancelled() or done.exception())  # it may fail later, when the browser closes
+    await asyncio.wait({asked}, timeout=seconds)
+
+
+async def open_page(page: Any, address: str, **how: Any) -> Any:
+    """After a site that did not open the browser shows its page of errors a moment later, and that breaks the next opening.
+
+    Without a second try one dead site spoils all that follow: each is broken by the one before it.
+    """
+    for left in (2, 1, 0):
+        try:
+            return await page.goto(address, **how)
+        except Exception as error:
+            if not left or "interrupted by another navigation" not in str(error):
+                raise
+            await asyncio.sleep(0.5)
+
+
 async def visit(page: Any, site: str, seconds: float, canceled, sleep) -> None:
     """Open a page and read it: scroll down in uneven portions, sometimes back a little."""
-    await page.goto(site, wait_until="domcontentloaded", timeout=40_000)
+    await open_page(page, site, wait_until="domcontentloaded", timeout=40_000)
     left, moved = seconds, False
     while left > 0 and not canceled():
         pause = min(left, random.uniform(0.8, 3.5 if moved else 2))

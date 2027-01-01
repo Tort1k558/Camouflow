@@ -26,6 +26,7 @@ from typing import Callable, Optional
 REPOSITORY = "Tort1k558/Camouflow"
 LATEST = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 RECENT = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=50"
+SPARE = "https://camouflow.site/assets/latest.json"  # the same description on our own site, for networks where GitHub does not open
 RUSSIAN = "<!-- ru -->"
 PROGRAM = "CamouFlow.exe"
 PARTS = ("_internal", PROGRAM)
@@ -86,10 +87,18 @@ def latest_release() -> Release:
         return parse_release(response.json())
     except httpx.HTTPError as error:
         # GitHub answers sixty questions an hour from one address, and behind a shared VPN others have asked them.
-        try:
-            return parse_release(_described_by_pages())
-        except (httpx.HTTPError, UpdateError):
-            raise UpdateError(f"GitHub cannot be reached: {type(error).__name__}") from error
+        for other in (_described_by_pages, _described_by_site):
+            try:
+                return parse_release(other())
+            except (httpx.HTTPError, UpdateError, ValueError, AttributeError):
+                continue
+        raise UpdateError(f"GitHub cannot be reached: {type(error).__name__}") from error
+
+
+def _described_by_site() -> dict:
+    import httpx
+
+    return httpx.get(SPARE, timeout=20).raise_for_status().json()
 
 
 def _described_by_pages() -> dict:
@@ -198,12 +207,24 @@ def _report_version(program: Path, folder: Path) -> str:
 
 
 def prepare(release: Release, folder: Path, current: str, progress: Callable[[int, int], None] = lambda done, total: None,
-            stage: Callable[[str], None] = lambda text: None, cancelled: Callable[[], bool] = lambda: False) -> Path:
-    """Download and check a release. Returns the new program, ready to replace the one in the folder."""
+            stage: Callable[[str], None] = lambda text: None, cancelled: Callable[[], bool] = lambda: False, source: Optional[Path] = None) -> Path:
+    """Download and check a release. Returns the new program, ready to replace the one in the folder.
+
+    `source`: a person has downloaded the package. It must be the published one, byte for byte.
+    """
     import httpx
 
     if version_key(release.version) <= version_key(current):
         raise UpdateError("This version is already installed")
+    if source is not None:
+        stage("Checking")
+        try:
+            with source.open("rb") as chosen:
+                right = source.stat().st_size == release.size and hashlib.file_digest(chosen, "sha256").hexdigest() == release.sha256
+        except OSError as error:
+            raise UpdateError("The chosen file cannot be read") from error
+        if not right:
+            raise UpdateError(f"This is not the file of CamouFlow {release.version}. Download it with the button here")
     work = folder / FOLDER
     if shutil.disk_usage(folder).free < release.size * 8:
         raise UpdateError(f"Not enough disk space: {release.size * 8 / 2**30:.1f} GB is needed")
@@ -215,18 +236,25 @@ def prepare(release: Release, folder: Path, current: str, progress: Callable[[in
         raise UpdateError("The program folder cannot be changed. Move it out of Program Files or start CamouFlow with enough rights") from error
     package, digest, received = work / "package.zip", hashlib.sha256(), 0
     try:
-        stage("Downloading")
-        with httpx.stream("GET", release.url, follow_redirects=True, timeout=httpx.Timeout(30, read=60)) as response, package.open("wb") as output:
-            response.raise_for_status()
-            for chunk in response.iter_bytes(1024 * 1024):
-                if cancelled():
-                    raise UpdateError("Update cancelled")
-                received += len(chunk)
-                if received > release.size:
-                    break
-                digest.update(chunk)
-                output.write(chunk)
-                progress(received, release.size)
+        if source is None:
+            stage("Downloading")
+            with httpx.stream("GET", release.url, follow_redirects=True, timeout=httpx.Timeout(30, read=60)) as response, package.open("wb") as output:
+                response.raise_for_status()
+                for chunk in response.iter_bytes(1024 * 1024):
+                    if cancelled():
+                        raise UpdateError("Update cancelled")
+                    received += len(chunk)
+                    if received > release.size:
+                        break
+                    digest.update(chunk)
+                    output.write(chunk)
+                    progress(received, release.size)
+        else:  # the copy is checked again: the file could have changed since
+            with source.open("rb") as chosen, package.open("wb") as output:
+                while chunk := chosen.read(1024 * 1024):
+                    received += len(chunk)
+                    digest.update(chunk)
+                    output.write(chunk)
         if received != release.size or digest.hexdigest() != release.sha256:
             raise UpdateError("The downloaded file differs from the published one")
         stage("Checking")

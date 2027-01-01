@@ -3,7 +3,7 @@ import random
 from pathlib import Path
 from typing import Dict
 
-from app.services.site_visits import visit, without_pictures
+from app.services.site_visits import visit, with_pictures_again, without_pictures
 
 from .base import StepResult
 from .data import keep_run_result
@@ -24,7 +24,7 @@ class VisitSteps:
             return await self._walk(sites, low, high, canceled)
         finally:
             if step.get("light") and not self.page.is_closed():
-                await self.page.unroute("**/*", without_pictures)
+                await with_pictures_again(self.page)
 
     async def _walk(self, sites, low, high, canceled) -> StepResult:
         opened = 0

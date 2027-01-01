@@ -53,6 +53,7 @@ def server():
 def workspace(tmp_path, monkeypatch):
     monkeypatch.setattr(glint_install, "DATA_ROOT", tmp_path)
     monkeypatch.setattr(glint_install, "_pause", lambda seconds: None)
+    monkeypatch.setattr(glint_install, "UNREACHABLE", threading.Event())
     calls = []
 
     def install_archive(self, archive, digest):
@@ -199,3 +200,38 @@ def test_a_program_closed_in_the_middle_goes_on_at_the_next_start(server, worksp
     seen = []
     assert glint_install.install(lambda have, total: seen.append(have), release=published(server[0]))
     assert seen[0] > 200_000 and server[1].asked[-1].startswith("bytes=") and workspace[1][0][0] == PAYLOAD and leftovers(workspace[0]) == []
+
+
+def test_a_file_downloaded_by_the_person_is_installed_without_the_network(workspace, tmp_path):
+    root, calls = workspace
+    mine = tmp_path / "from another computer.tar.gz"
+    mine.write_bytes(PAYLOAD)
+    result = glint_install.install(release=published("https://127.0.0.1:1/never"), source=mine)
+    assert result["version"] == "159.0.1.2" and calls[0][0] == PAYLOAD
+    assert mine.read_bytes() == PAYLOAD and leftovers(root) == []
+
+
+@pytest.mark.parametrize("content", [b"another file", PAYLOAD[:-1] + b"x"], ids=["short", "same size"])
+def test_another_file_is_refused_and_a_begun_download_stays(workspace, tmp_path, content):
+    root, calls = workspace
+    release = published("https://127.0.0.1:1/never")
+    begun = root / "engines" / f"glint-download-{release.sha256[:16]}.part"
+    begun.parent.mkdir(parents=True)
+    begun.write_bytes(b"begun")
+    mine = tmp_path / "x.gz"
+    mine.write_bytes(content)
+    with pytest.raises(ValueError, match="not the Glint file"):
+        glint_install.install(release=release, source=mine)
+    assert not calls and mine.read_bytes() == content and begun.read_bytes() == b"begun"
+
+
+def test_the_program_remembers_that_the_network_gives_nothing_until_the_file_is_here(server, workspace, tmp_path):
+    server[1].failures = 99
+    release = published(server[0])
+    with pytest.raises(OSError, match="Cannot download"):
+        glint_install.install(release=release)
+    assert glint_install.UNREACHABLE.is_set()
+    mine = tmp_path / "x.gz"
+    mine.write_bytes(PAYLOAD)
+    glint_install.install(release=release, source=mine)
+    assert not glint_install.UNREACHABLE.is_set()

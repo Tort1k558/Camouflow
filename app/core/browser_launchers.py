@@ -290,7 +290,7 @@ class CamoufoxLaunchBuilder:
         os_payload = self._target_systems(merged.get("os"), self.user_data_dir)
 
         fonts_list = split_setting_list(merged.get("fonts"))
-        addons_list = [*split_setting_list(merged.get("addons")), *enabled_paths("camoufox", merged.get("extension_choice"))]
+        addons_list = [*split_setting_list(merged.get("addons")), *enabled_paths("camoufox", merged.get("extension_choice"), bool(self.proxy_config))]
         exclude_list = self._normalize_exclude_addons(split_setting_list(merged.get("exclude_addons")))
         window_tuple = self._window_tuple(merged.get("window_width"), merged.get("window_height"))
 
@@ -658,7 +658,7 @@ class CloakBrowserLaunchBuilder:
         if webrtc_ip:
             args.append(f"--fingerprint-webrtc-ip={webrtc_ip}")
 
-        extension_paths = [*split_setting_list(merged.get("extension_paths")), *enabled_paths("cloakbrowser", merged.get("extension_choice"))]
+        extension_paths = [*split_setting_list(merged.get("extension_paths")), *enabled_paths("cloakbrowser", merged.get("extension_choice"), bool(self.proxy_config))]
         if extension_paths:
             extension_arg = ",".join(extension_paths)
             args.extend(

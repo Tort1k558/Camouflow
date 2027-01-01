@@ -177,11 +177,12 @@ ApplicationWindow {
         z: 100
         property string text: ""
         visible: text !== ""
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: 18
+        // In the empty middle of the top strip: at the bottom right it covered Install and the buttons of windows.
+        anchors.top: parent.top
+        anchors.topMargin: 8
+        x: Math.max(18, Math.round(updateBridge.available && parent.width < 1300 ? 240 : 228 + (parent.width - 228 - width) / 2))  // Update to ... stands in the strip, too
         width: Math.min(440, parent.width - 36)
-        height: Math.max(40, toastText.implicitHeight + 24)
+        height: Math.max(40, toastText.implicitHeight + 20)
         radius: 10
         color: "#222e25"
 

@@ -818,7 +818,7 @@ class BrowserInterface:
                                    device=device,
                                    screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,
                                    hidden_maximized=supports_hidden_maximized(executable), fonts_can_be_hidden=supports_windows_fonts(executable),
-                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"))),
+                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"), proxied)),
                                    extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *(() if self.person_present else (GLINT_UNATTENDED,)),
                                                     *self._automation_arguments()))
         proxy = self._prepare_chromium_proxy()

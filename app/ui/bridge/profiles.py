@@ -346,6 +346,7 @@ class ProfilesBridge(QObject):
             pools = {}
         pool = pools.get(pool_name) if isinstance(pools, dict) else None
         proxies = pool.get("proxies", []) if isinstance(pool, dict) else []
+        used = profile_bulk.used_proxies()
         for entry in proxies:
             if not isinstance(entry, dict):
                 continue
@@ -354,7 +355,7 @@ class ProfilesBridge(QObject):
             if is_proxy_quarantined(entry):
                 continue
             details = self._parse_proxy_value(str(entry.get("value") or ""))
-            if not details:
+            if not details or profile_bulk.identity(details) in used:
                 continue
             entry["assigned_to"] = profile_name
             db_set_setting("proxy_pools", json.dumps(pools, ensure_ascii=False))
@@ -816,7 +817,7 @@ class ProfilesBridge(QObject):
             "hardware_concurrency": "" if settings.get("hardware_concurrency") in (None, "", 0) else str(settings.get("hardware_concurrency")),
             "start_pages": "\n".join(start_pages.stored(settings.get(start_pages.KEY))),
             "own_extensions": isinstance(settings.get("extension_choice"), list),
-            "extensions": [{"id": item["id"], "name": item["name"], "used": extensions.is_wanted(item, settings.get("extension_choice"))}
+            "extensions": [{"id": item["id"], "name": item["name"], "used": extensions.is_wanted(item, settings.get("extension_choice")), "changesProxy": extensions.guarded(item["id"])}
                            for item in extensions.items() if engine in item.get("engines", [])],
         }
 

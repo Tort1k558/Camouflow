@@ -47,6 +47,9 @@ try:
     QMetaObject.invokeMethod(find(page, 'label', 'Glint'), 'clicked')
     pump()
     section = find(page, 'objectName', 'nativeConfigurationSection')
+    assert not section.isVisible()
+    QMetaObject.invokeMethod(find(page, 'objectName', 'fineSettings'), 'clicked')
+    pump()
     assert section.isVisible()
     assert section.property('title') == 'Glint'
     QMetaObject.invokeMethod(find(section, 'label', 'Mobile Web'), 'clicked')
@@ -287,6 +290,8 @@ try:
     glint.forceActiveFocus()
     press(Qt.Key.Key_Return)
     assert ui.browser_settings.engine == 'native'
+    page.setProperty('fineOpen', True)
+    pump()
     scroll = find(page, 'objectName', 'browserSettingsScroll')
     permissions = None
     for _ in range(40):

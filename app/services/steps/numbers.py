@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 
-_NUMBER = re.compile(r"[-\u2212]?\s?\d(?:[\d.,'\u2019 \u00a0\u202f]*\d)?")
+# Shops part thousands with different spaces: Ozon with a thin one, Yandex Market with one sixth of an em.
+_SPACES = r" \u00a0\u2000-\u200a\u202f\u205f\u3000"
+_NUMBER = re.compile(rf"[-\u2212]?\s?\d(?:[\d.,'\u2019{_SPACES}]*\d)?")
 
 
 def _plain(token: str) -> str:
-    token = re.sub(r"[ \u00a0\u202f'\u2019]", "", token.replace("\u2212", "-"))
+    token = re.sub(rf"[{_SPACES}'\u2019]", "", token.replace("\u2212", "-"))
     dot, comma = token.rfind("."), token.rfind(",")
     if dot >= 0 and comma >= 0:  # the later one separates the fraction
         thousands = "," if dot > comma else "."

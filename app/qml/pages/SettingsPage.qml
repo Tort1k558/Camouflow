@@ -183,7 +183,7 @@ Flickable {
                     Text { text: qsTr("Tell me about new versions"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     PlainCheckBox { objectName: "automaticUpdates"; Accessible.name: qsTr("Tell me about new versions"); checked: updateBridge.automatic; onToggled: updateBridge.setAutomatic(checked) }
                 }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("The application asks GitHub for the latest version twice a day and sends nothing about you or your profiles. Nothing is installed without your click.") }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("The application asks GitHub for the latest version twice a day, or our site when GitHub does not open, and sends nothing about you or your profiles. Nothing is installed without your click.") }
                 PrimaryButton { text: updateBridge.checking ? qsTr("Checking...") : qsTr("Check now"); secondary: true; enabled: !updateBridge.checking && !updateBridge.running; onClicked: updateBridge.check() }
             }
         }

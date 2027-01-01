@@ -17,6 +17,16 @@ Item {
     function isAdBlocker(name) { return name.split(".").pop().toUpperCase() === "UBO" }
     readonly property bool isCamoufox: browserSettingsBridge.engine === "camoufox"
     readonly property bool isNative: browserSettingsBridge.engine === "native"
+    // A newcomer needs none of the fine settings of Glint; whoever has changed one sees them at once.
+    readonly property bool fineChanged: browserSettingsBridge.nativeBinarySource !== "explicit" || browserSettingsBridge.nativeExecutable !== "" || !nativeFields.ownWindow
+        || ["", "en-US"].indexOf(browserSettingsBridge.locale) < 0 || ["", "UTC"].indexOf(browserSettingsBridge.timezone) < 0 || browserSettingsBridge.permissionsText !== "" || (isNative && browserSettingsBridge.headlessMode !== "standard")
+        || Object.values(browserSettingsBridge.nativeMediaPreferences).some(function(value) { return value !== "" })
+    property bool fineOpen: false
+    function openChanged() { if (root.isNative && root.fineChanged) root.fineOpen = true }
+    // Later: while the engine is being switched, some values are still those of the former one.
+    onFineChangedChanged: Qt.callLater(openChanged)
+    onIsNativeChanged: Qt.callLater(openChanged)
+    Component.onCompleted: Qt.callLater(openChanged)
 
     function ensureFocusedControlVisible() {
         var window = root.Window.window
@@ -201,8 +211,9 @@ Item {
                                   : glintBridge.updateAvailable ? qsTr("A newer build is available (") + glintBridge.downloadSize + qsTr("). Profiles keep their data and what sites know about them.")
                                   : glintBridge.installed ? qsTr("Installed and ready. New Glint profiles use it automatically.")
                                   : glintBridge.available ? qsTr("CamouFlow's own Chromium. Download ") + glintBridge.downloadSize + qsTr(" once and use it for any number of profiles.")
-                                  : qsTr("This version of CamouFlow has no Glint package yet. You can point to your own build below.")
+                                  : qsTr("This version of CamouFlow has no Glint package yet. You can point to your own build in the fine settings.")
                         }
+                        GlintAnotherWay { Layout.fillWidth: true; visible: glintBridge.unreachable }
                         Rectangle {
                             visible: glintBridge.running
                             Layout.fillWidth: true; Layout.preferredHeight: 6; Layout.topMargin: 4
@@ -214,9 +225,15 @@ Item {
                     PrimaryButton { objectName: "glintCancel"; visible: glintBridge.running && glintBridge.canCancel; text: qsTr("Cancel"); secondary: true; onClicked: glintBridge.cancel() }
                 }
             }
+            RowLayout {
+                visible: root.isNative && root.tab === "Runtime"
+                width: parent.width; spacing: 16
+                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.muted; text: qsTr("Nothing here has to be set up: every profile gets its own computer, and its language and time follow the proxy.") }
+                PrimaryButton { objectName: "fineSettings"; secondary: true; text: root.fineOpen ? qsTr("Hide fine settings") : qsTr("Fine settings"); onClicked: root.fineOpen = !root.fineOpen }
+            }
             SettingsSection {
                 objectName: "nativeConfigurationSection"
-                visible: root.isNative && root.tab === "Runtime"
+                visible: root.isNative && root.tab === "Runtime" && root.fineOpen
                 width: parent.width; height: nativeFields.implicitHeight + 100
                 title: qsTr("Glint"); subtitle: qsTr("Settings for new Glint profiles. Leave the browser path empty to use the installed Glint."); icon: "play"
                 Column {
@@ -256,7 +273,7 @@ Item {
             }
             SettingsSection {
                 objectName: "nativeMediaPreferencesSection"
-                visible: root.isNative && root.tab === "Runtime"
+                visible: root.isNative && root.tab === "Runtime" && root.fineOpen
                 width: parent.width; height: nativeMediaFields.implicitHeight + 100
                 title: qsTr("Page preferences")
                 subtitle: qsTr("Per-profile CSS preferences, not OS or hardware emulation")

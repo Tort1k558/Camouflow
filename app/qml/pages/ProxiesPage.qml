@@ -152,7 +152,7 @@ Item {
                 objectName: "proxyList"
                 x: 1; y: header.visible ? 39 : 1; width: parent.width - 2; height: parent.height - y - 1
                 BusyIndicator { anchors.centerIn: parent; running: root.bridge && root.bridge.loading && proxyList.count === 0; visible: running }
-                EmptyState { anchors.centerIn: parent; width: Math.min(400, parent.width); visible: proxyList.count === 0 && root.bridge && !root.bridge.loading; title: root.filtersActive ? qsTr("No matching proxies") : qsTr("No proxies yet"); description: root.filtersActive ? qsTr("Change the search or reset filters.") : qsTr("Press Add proxies and paste the list from your provider."); icon: "network" }
+                EmptyState { anchors.centerIn: parent; width: Math.min(400, parent.width); visible: proxyList.count === 0 && root.bridge && !root.bridge.loading; title: root.filtersActive ? qsTr("No matching proxies") : qsTr("No proxies yet"); description: root.filtersActive ? qsTr("Change the search or reset filters.") : qsTr("With a proxy a profile gets its own address, and without one sites see yours. Proxies are bought from a provider: press Add proxies and paste the lines it gives you."); icon: "network" }
                 model: root.bridge ? root.bridge.model : null
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds

@@ -56,10 +56,20 @@ def read(path: Path, limit: int = ROWS) -> Optional[Dict[str, Any]]:
     return {"path": str(path), "name": path.name, "head": head, "rows": body[-limit:], "total": len(body), "columns": width}
 
 
-def as_text(path: Path) -> str:
+def in_words(table: dict, language: Any) -> dict:
+    """The words that the window shows, for Excel and the clipboard. The file itself stays as it is: repeats compare it."""
+    if language is None:
+        return table
+    head = table["head"]
+    return {**table, "head": [language.shown(name, "") for name in head],
+            "rows": [[language.cell(head[place], cell, "") if place < len(head) else cell for place, cell in enumerate(row)] for row in table["rows"]]}
+
+
+def as_text(path: Path, language: Any = None) -> str:
     """The whole table for the clipboard, as spreadsheets paste it."""
     table = read(path, limit=200_000)
     if table is None:
         return ""
+    table = in_words(table, language)
     lines = ([table["head"]] if table["head"] else []) + table["rows"]
     return "\n".join("\t".join(cell.replace("\t", " ").replace("\r", "").replace("\n", " ") for cell in row) for row in lines)

@@ -518,7 +518,7 @@ class ScenarioExecutor(
                 outcome = await watch(self._run_step(step, tags, scenario_name=label, step_index=idx), self._step_limit(step), canceled, lambda: getattr(self, "_file_until", 0.0))
                 if outcome.status == "stop":
                     outcome = await watch(self._handle_step_error(
-                        step,
+                        _told_when_unread(step, steps, tags),
                         tags,
                         scenario_name=label,
                         step_index=idx,
@@ -894,7 +894,8 @@ class ScenarioExecutor(
         tracing = getattr(self.context, "tracing", None)
         if tracing is not None:
             try:
-                await tracing.start(screenshots=True, snapshots=True, sources=True)
+                # Snapshots of pages would leave a variable named after the driver in the window of every site.
+                await tracing.start(screenshots=True, snapshots=False, sources=True)
                 self._trace_started = True
             except Exception as exc:
                 self.logger.warning("Could not start Playwright trace: %s", exc)
@@ -982,6 +983,18 @@ class ScenarioExecutor(
             return StepResult.stop(f"Error step {target} not found{suffix}")
 
         return StepResult.stop(formatted)
+
+
+def _told_when_unread(step: Dict, steps: List[Dict], tags: Dict[str, int]) -> Dict:
+    """A comparison that could not read its number is not the answer "no".
+
+    It took that branch and a task said Ready with nothing saved. A branch that goes on, for example to the next
+    item of a loop, is still taken; one that only ends the scenario would hide the problem.
+    """
+    if step.get("action") != "compare":
+        return step
+    place = tags.get(str(step.get("next_error_step") or ""))
+    return {**step, "next_error_step": ""} if place is not None and (steps[place] or {}).get("action") == "end" else step
 
 
 async def _run_for_account(

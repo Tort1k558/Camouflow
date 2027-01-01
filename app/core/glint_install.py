@@ -25,7 +25,9 @@ ATTEMPTS = 6  # breaks in a row, about a minute
 _pause = time.sleep
 NOT_INSTALLED = "Glint is not installed. Open Browser engines, choose Glint and press Install."
 ALREADY = "Glint is already being installed"
+WRONG_FILE = "This is not the Glint file of this version. Download it with the button here"
 _LOCK = threading.Lock()
+UNREACHABLE = threading.Event()  # this network does not give the package
 CLOSING = threading.Event()  # the program is closing: what has come stays for the next start
 MOVE_SECONDS = 90.0
 
@@ -41,9 +43,9 @@ class GlintRelease:
 # Set together with the published package. None means this build of the app offers no download.
 RELEASE: Optional[GlintRelease] = GlintRelease(
     "159.0.8154.113",
-    "https://github.com/Tort1k558/Camouflow/releases/download/glint-159.0.8154.113-r4/glint-159.0.8154.113-r4-windows-x64.tar.gz",
-    "f4de62e9043b03fc02e912d25c6cd3ac328aafd03ce59e7795834afd1578aea2",
-    209981473,
+    "https://github.com/Tort1k558/Camouflow/releases/download/glint-159.0.8154.113-r6/glint-159.0.8154.113-r6-windows-x64.tar.gz",
+    "4e7bab84134d7b2dcc728ec656e1dc6e50eae0f47b8b33b834a92dd8f364c9d1",
+    195729562,
 )
 
 
@@ -174,6 +176,7 @@ def _download_patiently(release: GlintRelease, target: Path, progress: Callable[
             failures = 1 if have > most else failures + 1
             most = max(most, have)
             if failures >= ATTEMPTS:
+                UNREACHABLE.set()
                 raise OSError(f"Cannot download Glint: {type(error).__name__}") from error
         for _ in range(2 ** failures * 4):
             if cancelled():
@@ -238,8 +241,8 @@ def _forget_unfinished(root: Path, package: Path) -> None:
 
 
 def install(progress: Callable[[int, int], None] = lambda done, total: None, stage: Callable[[str], None] = lambda text: None,
-            cancelled: Callable[[], bool] = lambda: False, release: Optional[GlintRelease] = None) -> dict:
-    """Download, verify, try to start and activate the published browser."""
+            cancelled: Callable[[], bool] = lambda: False, release: Optional[GlintRelease] = None, source: Optional[Path] = None) -> dict:
+    """Download, verify, try to start and activate the published browser. `source`: a person has downloaded the package."""
     from .native.distribution import NativeBinaryStore
 
     release = release or RELEASE
@@ -256,9 +259,19 @@ def install(progress: Callable[[int, int], None] = lambda done, total: None, sta
             raise OSError(f"Not enough disk space: {needed / 2**30:.1f} GB is needed during installation")
         # The name stays the same: what has come before the program was closed is not downloaded again.
         package = root.parent / f"glint-download-{release.sha256[:16]}.part"
+        if source is not None:  # looked at before anything here is touched
+            stage("Checking and unpacking")
+            if source.stat().st_size != release.size:
+                raise ValueError(WRONG_FILE)
+            with source.open("rb") as chosen:
+                if hashlib.file_digest(chosen, "sha256").hexdigest() != release.sha256:
+                    raise ValueError(WRONG_FILE)
         _forget_unfinished(root, package)
         try:
-            _download_patiently(release, package, progress, stage, cancelled)
+            if source is None:
+                _download_patiently(release, package, progress, stage, cancelled)
+            else:
+                shutil.copyfile(source, package)
             stage("Checking and unpacking")
             store = _patient_store(NativeBinaryStore, root)
             metadata = store.install_archive(package, release.sha256)
@@ -266,6 +279,7 @@ def install(progress: Callable[[int, int], None] = lambda done, total: None, sta
             if not (isinstance(error, Cancelled) and CLOSING.is_set()):
                 package.unlink(missing_ok=True)
             raise
+        UNREACHABLE.clear()  # it is here
         package.unlink(missing_ok=True)
         if cancelled():
             raise Cancelled("Installation cancelled")

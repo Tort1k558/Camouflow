@@ -22,6 +22,7 @@ class FlowSteps:
         if any(existing.lower() == scenario_lower for existing in self._scenario_stack):
             return StepResult.stop(f"Recursive scenario call detected for {display_name}")
         self._scenario_stack.append(display_name)
+        self._nested = getattr(self, "_nested", 0) + 1
         try:
             ok, reason = await self._execute_steps(
                 nested.steps or [],
@@ -29,6 +30,7 @@ class FlowSteps:
                 scenario_path=db_get_scenario_path(scenario_name),
             )
         finally:
+            self._nested -= 1
             self._scenario_stack.pop()
         if not ok:
             return StepResult.stop(f"Nested scenario {display_name} failed: {reason or 'unknown reason'}")
@@ -47,6 +49,8 @@ class FlowSteps:
         return StepResult.next()
 
     async def _action_end(self, step: Dict) -> StepResult:
+        if getattr(self, "_nested", 0):  # only the called scenario ends; the one that called it still needs the browser
+            return StepResult.end()
         if getattr(self, "hold_window", False):  # the next page of a list goes on in this window; whoever runs the list closes it
             return StepResult.end()
         self.logger.info("End step triggered; closing browser for %s", self.profile_name)
