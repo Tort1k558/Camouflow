@@ -157,11 +157,11 @@ Item {
                                 width: parent.width
                                 spacing: 8
                                 Text { textFormat: Text.PlainText; text: language.shown(model.status, language.current); color: model.accent; font.pixelSize: 11; font.weight: Font.DemiBold }
-                                Text { textFormat: Text.PlainText; text: model.duration; color: Theme.dim; font.pixelSize: 11 }
+                                Text { textFormat: Text.PlainText; text: language.took(model.duration, language.current); color: Theme.dim; font.pixelSize: 11 }
                                 Text { textFormat: Text.PlainText; text: model.started; color: Theme.dim; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width - 120 }
                             }
                             Text { textFormat: Text.PlainText; text: model.scenario + " / " + model.profile; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
-                            Text { visible: model.error !== ""; textFormat: Text.PlainText; text: model.error; color: Theme.danger; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width }
+                            Text { visible: model.error !== ""; textFormat: Text.PlainText; text: language.shown(model.error, language.current); color: Theme.danger; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width }
                         }
                     }
                 }
@@ -388,6 +388,7 @@ Item {
                                 ScrollView {
                                     anchors.fill: parent; anchors.margins: 6; clip: true
                                     TextArea {
+                                        id: stepArea; objectName: "stepArea-" + fieldRow.modelData.key
                                         text: fieldRow.modelData.kind === "multiline" ? String(fieldRow.modelData.value) : ""
                                         textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
                                         placeholderText: language.shown(fieldRow.modelData.hint, language.current); placeholderTextColor: Theme.dim
@@ -396,6 +397,13 @@ Item {
                                         onTextChanged: if (fieldRow.modelData.kind === "multiline" && text !== root.stepValues[fieldRow.modelData.key]) root.setStepValue(fieldRow.modelData.key, text)
                                     }
                                 }
+                            }
+                            VariableOffer {
+                                objectName: "variableOffer-" + fieldRow.modelData.key
+                                width: parent.width
+                                visible: !fieldRow.chooses && fieldRow.modelData.kind !== "boolean" && fieldRow.modelData.key !== "selector"
+                                field: fieldRow.modelData.kind === "multiline" ? stepArea : stepInput
+                                empty: scenariosBridge.stepAction === "type" && fieldRow.modelData.kind === "multiline"
                             }
                             PlainCheckBox {
                                 visible: fieldRow.modelData.kind === "boolean"
@@ -451,9 +459,10 @@ Item {
                 PrimaryButton { Layout.preferredWidth: 104; text: qsTr("Close"); secondary: true; onClicked: variablesDialog.close() }
             }
 
+            Text { id: sharedHint; width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12; text: qsTr("Values that all scenarios can use, for example the text of one message for every profile. In a step write the name in double braces: {{message}}.") }
             RowLayout {
                 width: parent.width
-                height: parent.height - 54
+                height: parent.height - 70 - sharedHint.height
                 spacing: 16
 
                 Rectangle {
@@ -464,8 +473,10 @@ Item {
                     border.color: Theme.border
 
                     ListView {
+                        id: sharedList
                         anchors.fill: parent
                         anchors.margins: 10
+                        Text { anchors.centerIn: parent; width: parent.width - 40; visible: sharedList.count === 0; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 12; text: qsTr("Nothing here yet. Write a name and a value on the right and press Save.") }
                         model: settingsBridge ? settingsBridge.variablesModel : null
                         Component.onDestruction: model = null
                         spacing: 8
@@ -481,7 +492,7 @@ Item {
                                 anchors.leftMargin: 12
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 92
-                                text: "[" + model.type + "] " + model.key + ": " + model.value
+                                text: model.key + ": " + model.value
                                 textFormat: Text.PlainText
                                 color: Theme.muted
                                 font.pixelSize: 12
@@ -513,13 +524,14 @@ Item {
                     Layout.fillHeight: true
                     spacing: 14
 
-                    FormField { id: sharedVarKey; width: parent.width; label: qsTr("Key") }
+                    FormField { id: sharedVarKey; objectName: "sharedVarKey"; width: parent.width; label: qsTr("Name"); placeholder: "message"; readonly property bool fits: text.trim() === "" || /^[^\s{}<>()\[\]:;,\/\\|"'`!?@#$%^&*+=~]+$/.test(text.trim()) }
+                    Text { objectName: "sharedVarWrong"; visible: !sharedVarKey.fits; width: parent.width; wrapMode: Text.WordWrap; color: Theme.warning; font.pixelSize: 12; text: qsTr("A step cannot use a name with spaces or other signs. Write it with letters, digits, dots and dashes") }
                     Row {
                         width: parent.width
                         spacing: 10
-                        PrimaryButton { width: (parent.width - 20) / 3; text: "string"; secondary: sharedVarType.text !== "string"; onClicked: sharedVarType.text = "string" }
-                        PrimaryButton { width: (parent.width - 20) / 3; text: "number"; secondary: sharedVarType.text !== "number"; onClicked: sharedVarType.text = "number" }
-                        PrimaryButton { width: (parent.width - 20) / 3; text: "list"; secondary: sharedVarType.text !== "list"; onClicked: sharedVarType.text = "list" }
+                        PrimaryButton { width: (parent.width - 20) / 3; text: qsTr("Text"); secondary: sharedVarType.text !== "string"; onClicked: sharedVarType.text = "string" }
+                        PrimaryButton { width: (parent.width - 20) / 3; text: qsTr("Number"); secondary: sharedVarType.text !== "number"; onClicked: sharedVarType.text = "number" }
+                        PrimaryButton { width: (parent.width - 20) / 3; text: qsTr("List"); secondary: sharedVarType.text !== "list"; onClicked: sharedVarType.text = "list" }
                     }
                     FormField { id: sharedVarType; visible: false; text: "string" }
                     Text { text: qsTr("Value"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
@@ -543,7 +555,7 @@ Item {
                     }
                     Row {
                         spacing: 10
-                        PrimaryButton { width: 130; text: qsTr("Save"); icon: "save"; enabled: scenariosBridge.canManage; onClicked: if (settingsBridge) settingsBridge.saveVariable(sharedVarKey.text, sharedVarType.text, sharedVarValue.text) }
+                        PrimaryButton { width: 130; text: qsTr("Save"); icon: "save"; enabled: scenariosBridge.canManage && sharedVarKey.text.trim() !== "" && sharedVarKey.fits; onClicked: if (settingsBridge) settingsBridge.saveVariable(sharedVarKey.text, sharedVarType.text, sharedVarValue.text) }
                         PrimaryButton { width: 110; text: qsTr("Clear"); secondary: true; onClicked: root.openVariableEditor("") }
                     }
                 }
@@ -568,8 +580,8 @@ Item {
             Row {
                 width: parent.width
                 spacing: 12
-                PrimaryButton { width: 110; text: qsTr("New"); icon: "plus"; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.createScenario() }
-                PrimaryButton { width: 110; text: qsTr("Duplicate"); secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.duplicateSelected() }
+                PrimaryButton { width: 110; text: qsTr("New"); icon: "plus"; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.createScenario(qsTr("New scenario")) }
+                PrimaryButton { width: 110; text: qsTr("Duplicate"); secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.duplicateSelected(qsTr("copy")) }
                 PrimaryButton { width: 110; text: qsTr("Market"); icon: "globe"; secondary: true; onClicked: appState.setPage("Marketplace") }
                 PrimaryButton {
                     width: 110
@@ -585,7 +597,7 @@ Item {
                         publishDialog.open()
                     }
                 }
-                PrimaryButton { width: 100; text: qsTr("Delete"); danger: true; enabled: scenariosBridge.canAdmin; onClicked: scenariosBridge.deleteSelected() }
+                PrimaryButton { objectName: "deleteScenario"; width: 100; text: qsTr("Delete"); danger: true; enabled: scenariosBridge.canAdmin && scenariosBridge.selectedName !== ""; onClicked: confirmDialog.ask(qsTr("Delete the scenario \"") + language.scenario(scenariosBridge.selectedName, language.current) + qsTr("\"? It cannot be brought back."), function() { scenariosBridge.deleteSelected() }) }
                 PrimaryButton {
                     width: 90
                     text: root.scenarioSaved ? qsTr("Saved") : qsTr("Save")
@@ -615,7 +627,7 @@ Item {
                         radius: 12
                         color: scenariosBridge.selectedName === model.name ? Theme.selection : Theme.subtle
                         border.color: scenariosBridge.selectedName === model.name ? Theme.primary : Theme.border
-                        Text { anchors.left: parent.left; anchors.leftMargin: 14; anchors.top: parent.top; anchors.topMargin: 8; textFormat: Text.PlainText; text: model.name; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width - 70 }
+                        Text { anchors.left: parent.left; anchors.leftMargin: 14; anchors.top: parent.top; anchors.topMargin: 8; textFormat: Text.PlainText; text: language.scenario(model.name, language.current); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width - 70 }
                         Text { anchors.left: parent.left; anchors.leftMargin: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 8; textFormat: Text.PlainText; text: language.counted(model.steps, "step", language.current); color: Theme.dim; font.pixelSize: 11 }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: scenariosBridge.selectScenario(model.name) }
                     }
@@ -638,7 +650,7 @@ Item {
         objectName: "publishDialog"
         modal: true
         width: Math.min(520, root.width - 80)
-        height: Math.min(520, root.height - 80)
+        height: Math.min(540, Overlay.overlay.height - 40)
         anchors.centerIn: Overlay.overlay
         padding: 0
         background: Rectangle { color: Theme.elevated; radius: Theme.radiusLg; border.color: Theme.border }

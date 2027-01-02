@@ -25,7 +25,9 @@ def parse_account_line(line: str, template: str = DEFAULT_ACCOUNT_TEMPLATE) -> D
         if part:
             delim = part
             break
-    values = [p.strip() for p in line.split(delim)]
+    if delim == ":":  # the address of a site has a colon of its own
+        line = line.replace("://", "\0//")
+    values = [p.strip().replace("\0//", "://") for p in line.split(delim)]
     if len(values) != len(placeholders):
         raise ValueError(f"Expected {len(placeholders)} fields, got {len(values)} with delimiter '{delim}'")
     data = dict(zip(placeholders, values))

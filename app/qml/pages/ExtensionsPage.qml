@@ -44,7 +44,7 @@ Item {
                     objectName: "extensionError"
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 12
                     color: extensionsBridge.error !== "" ? Theme.danger : Theme.muted
-                    text: extensionsBridge.error !== "" ? extensionsBridge.error
+                    text: extensionsBridge.error !== "" ? language.shown(extensionsBridge.error, language.current)
                           : qsTr("Chrome extensions work in CloakBrowser and Glint, Firefox add-ons in Camoufox. An extension can read the pages you open, and some sites can detect it, so add only what you need and trust.")
                 }
             }

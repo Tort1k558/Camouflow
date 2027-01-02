@@ -6,6 +6,7 @@ import hashlib
 import json
 import threading
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Dict, List
 
 from PyQt6.QtCore import QObject, QThread, pyqtProperty, pyqtSignal, pyqtSlot
@@ -24,6 +25,9 @@ from app.storage.db import db_get_setting, db_set_setting
 from app.ui.bridge.background import BackgroundRead, later
 from app.ui.bridge.cloud_permissions import allows, deny_message
 from app.ui.bridge.models import DictListModel
+from app.ui.language import place_in
+from app.services import profile_bulk
+from app.services.proxy_text import proxy_fields, proxy_line, why_not
 
 
 def _proxy_workspace_matches(cached, current) -> bool:
@@ -35,6 +39,8 @@ def _local_proxy_snapshot(entry) -> tuple[str, str, str]:
     if isinstance(entry, dict):
         return str(entry.get("name") or ""), str(entry.get("value") or ""), str(entry.get("assigned_to") or "")
     return "", str(entry), ""
+
+I18N = Path(__file__).resolve().parents[2] / "qml/i18n"
 
 
 class ProxiesBridge(QObject):
@@ -445,7 +451,7 @@ class ProxiesBridge(QObject):
                 }
                 if self._proxy_status and status.lower() != self._proxy_status:
                     continue
-                if query and not any(query in str(row[key]).casefold() for key in ("name", "address", "location", "pool", "type")):
+                if query and not any(query in str(row[key]).casefold() for key in ("name", "address", "location", "pool", "type")) and query not in place_in(I18N, location, "ru").casefold():
                     continue
                 rows.append(row)
         self._active, self._checking, self._failed, self._locations = active, checking, failed, len(locations)
@@ -554,6 +560,7 @@ class ProxiesBridge(QObject):
         pools[new_name] = pools.pop(old_name)
         self._selected_pool = new_name
         self._save(pools)
+        profile_bulk.rename_group(old_name, new_name)
         self._emit_message(f"Proxy pool renamed to {new_name}")
         self.refresh()
 
@@ -579,14 +586,18 @@ class ProxiesBridge(QObject):
         self._emit_message(f"Proxy pool {name} deleted")
         self.refresh()
 
-    @pyqtSlot(str)
-    def addProxies(self, values: str) -> None:  # noqa: N802
+    @pyqtSlot(str, result=str)
+    def addProxies(self, values: str) -> str:  # noqa: N802
+        """Add the lines that are proxies and return the others, so that the person sees and corrects them."""
         if not self._ensure_allowed("manager"):
-            return
-        lines = [line.strip() for line in str(values or "").replace("\r", "\n").split("\n") if line.strip()]
+            return str(values or "")
+        written = [line.strip() for line in str(values or "").replace("\r", "\n").split("\n") if line.strip()]
+        lines = [line for line in map(proxy_line, written) if line]
+        unread = "\n".join(line for line in written if not proxy_line(line))
         if not lines:
-            self._emit_message("Proxy list is empty")
-            return
+            if not written:
+                self._emit_message("Proxy list is empty")
+            return unread
         client = self._server_client()
         if server_enabled() and client:
             pool_name = self._selected_pool or "Default"
@@ -607,7 +618,7 @@ class ProxiesBridge(QObject):
                 if added:
                     self._check_team_entries(client, added)
             threading.Thread(target=worker, daemon=True, name="proxies-add").start()
-            return
+            return unread
         pools = self._load()
         pool_name = self._selected_pool or "Default"
         pool = pools.setdefault(pool_name, {"proxies": []})
@@ -624,6 +635,7 @@ class ProxiesBridge(QObject):
         self._save(pools)
         self._emit_message(f"Added {added} proxies to {pool_name}")
         self.refresh()
+        return unread
 
     @pyqtSlot(str)
     def addProxy(self, value: str) -> None:  # noqa: N802
@@ -681,6 +693,16 @@ class ProxiesBridge(QObject):
             "assigned_to": str(entry.get("assigned_to") or ""),
         }
 
+    @pyqtSlot(str, result=str)
+    def whyUnread(self, text: str) -> str:  # noqa: N802
+        return why_not(text)
+
+    @pyqtSlot(str, str, result=str)
+    def readProxy(self, value: str, before: str) -> str:  # noqa: N802
+        """What the person has written, in the usual form; empty when it is not a proxy. Without a change it stays as it was."""
+        value = str(value or "").strip()
+        return value if value and value == str(before or "").strip() else proxy_line(value)
+
     @pyqtSlot(str, int, str, str)
     @pyqtSlot(str, int, str, str, str)
     def saveProxy(self, pool_name: str, index: int, name: str, value: str, expected_id: str = "") -> None:  # noqa: N802
@@ -730,13 +752,15 @@ class ProxiesBridge(QObject):
                 self._emit_message("Proxy changed; reopen proxy settings")
                 self.refresh()
                 return
-            if str(entry.get("value") or "") != value:
+            before, owner = str(entry.get("value") or ""), str(entry.get("assigned_to") or "")
+            if before != value:
                 for field in ("last_check", "check_history", "health_score"):
                     entry.pop(field, None)
             entry["name"] = str(name or "").strip()
             entry["value"] = value
             self._save(pools)
-        self._emit_message("Proxy saved")
+            followed = bool(owner) and before != value and profile_bulk.follow_correction(owner, before, value, proxy_fields)
+        self._emit_message(f"Proxy saved. Profile {owner} uses it from the next opening" if followed else "Proxy saved")
         self.refresh()
 
     @pyqtSlot(str, int)

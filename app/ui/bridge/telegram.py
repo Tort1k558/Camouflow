@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from typing import Any, Callable
 
-from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QDesktopServices
 
 from app.services import telegram
 from app.storage.db import db_get_setting, db_set_settings
 
 LOGGER = logging.getLogger(__name__)
 KEY, CHAT, NAME = "telegram_bot_key", "telegram_chat", "telegram_name"
+WAIT_SECONDS, ASK_SECONDS = 180, 3
 
 
 class TelegramBridge(QObject):
@@ -23,6 +26,8 @@ class TelegramBridge(QObject):
         super().__init__(parent)
         self._state, self._translate = state, translate
         self._busy, self._error = False, ""
+        self._bot = self._key = ""  # a right key that waits for the first message
+        self._stop = threading.Event()
         self._finished.connect(self._done)
 
     @pyqtProperty(bool, notify=changed)
@@ -40,6 +45,42 @@ class TelegramBridge(QObject):
     @pyqtProperty(str, notify=changed)
     def error(self) -> str:
         return self._error
+
+    @pyqtProperty(str, notify=changed)
+    def bot(self) -> str:
+        """The bot that the person has to open now, or nothing."""
+        return self._bot
+
+    @pyqtSlot()
+    def openBot(self) -> None:  # noqa: N802
+        """Open the bot and wait: the first word in it finishes the connection."""
+        if not self._bot or self._busy:
+            return
+        QDesktopServices.openUrl(QUrl(f"https://t.me/{self._bot}"))
+        key, self._stop = self._key, threading.Event()
+        self._work(lambda: self._join(key, self._stop))
+
+    @pyqtSlot()
+    def stopWaiting(self) -> None:  # noqa: N802
+        self._stop.set()
+
+    def _join(self, key: str, stop: Any = None) -> Callable[[], None]:
+        until = time.monotonic() + (WAIT_SECONDS if stop is not None else 0)
+        while True:
+            try:
+                chat, name = telegram.find_chat(key)
+                break
+            except telegram.NobodyWrote:
+                if stop is not None and stop.wait(ASK_SECONDS):
+                    return lambda: None  # given up by the person
+                if stop is None or time.monotonic() >= until:
+                    raise
+        telegram.send(key, chat, self._translate("CamouFlow is connected. News of repeating tasks will come here."))
+
+        def then() -> None:
+            db_set_settings({KEY: key, CHAT: chat, NAME: name})
+            self._bot = self._key = ""
+        return then
 
     def _work(self, work: Callable[[], Any]) -> None:
         """work returns what to do in the window afterwards."""
@@ -70,10 +111,18 @@ class TelegramBridge(QObject):
     @pyqtSlot(str)
     def connectBot(self, text: str) -> None:  # noqa: N802
         def work():
+            self._bot = self._key = ""
             key = telegram.key_of(text)
-            chat, name = telegram.find_chat(key)
-            telegram.send(key, chat, self._translate("CamouFlow is connected. News of repeating tasks will come here."))
-            return lambda: db_set_settings({KEY: key, CHAT: chat, NAME: name})
+            bot = telegram.bot_name(key)
+            try:
+                return self._join(key)
+            except telegram.NobodyWrote:
+                if not bot:
+                    raise
+
+                def then() -> None:  # not a mistake: the next step is in Telegram
+                    self._bot, self._key = bot, key
+                return then
         self._work(work)
 
     @pyqtSlot()
@@ -88,7 +137,8 @@ class TelegramBridge(QObject):
     @pyqtSlot()
     def disconnectBot(self) -> None:  # noqa: N802
         db_set_settings({KEY: "", CHAT: "", NAME: ""})
-        self._error = ""
+        self._stop.set()
+        self._error = self._bot = self._key = ""
         self.changed.emit()
 
     def tell(self, title: str, text: str) -> None:
@@ -106,5 +156,6 @@ class TelegramBridge(QObject):
                     return
                 except telegram.TelegramError as problem:
                     last = str(problem)
+            LOGGER.warning("News did not reach Telegram: %s", last)
             self._finished.emit(None, last)
         threading.Thread(target=run, daemon=True, name="telegram-news").start()

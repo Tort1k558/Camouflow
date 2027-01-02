@@ -67,3 +67,21 @@ def test_a_long_failure_is_told_once_and_again_after_it_worked(tmp_path):
     store.worked(row, "A")
     told.append(store.failed(row, "A", "down"))
     assert told == [True, False, True, False, True]
+
+
+@pytest.mark.parametrize("code, words", [(409, "Another program"), (429, "wait")])
+def test_a_bot_in_use_is_told(monkeypatch, code, words):
+    answer(monkeypatch, {"ok": False, "error_code": code})
+    with pytest.raises(telegram.TelegramError, match=words):
+        telegram.find_chat(KEY)
+
+
+@pytest.mark.parametrize("name, wanted", [("anna_news_bot", "anna_news_bot"), ("../evil?x=1", ""), (None, "")])
+def test_only_a_plain_name_gets_into_the_link(monkeypatch, name, wanted):
+    answer(monkeypatch, {"ok": True, "result": {"username": name}})
+    assert telegram.bot_name(KEY) == wanted
+
+
+def test_a_word_that_sticks_to_the_key_is_left_out():
+    assert telegram.key_of(f"HTTP API:{KEY}Keep your token secure") == KEY
+    assert telegram.key_of("123456789:" + "b" * 40) == "123456789:" + "b" * 40  # another shape of a key is taken as it is

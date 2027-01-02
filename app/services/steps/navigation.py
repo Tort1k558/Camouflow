@@ -3,15 +3,20 @@ from typing import Dict
 
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
+from app.services.site_visits import open_page
+
 from .base import StepResult
 
 
 class NavigationSteps:
     async def _action_goto(self, step: Dict) -> StepResult:
+        lacking = self._lacking(step.get("value") or step.get("url"))
+        if lacking:
+            return StepResult.stop(lacking)
         url = self._apply_template(step.get("value") or step.get("url") or "")
         wait_until = step.get("wait_until") or "load"
         timeout = step.get("timeout_ms")
-        await self.page.goto(url, wait_until=wait_until, timeout=timeout)
+        await open_page(self.page, url, wait_until=wait_until, timeout=timeout)
         return StepResult.next()
 
     async def _action_wait_for_load_state(self, step: Dict) -> StepResult:
@@ -46,6 +51,9 @@ class NavigationSteps:
         return StepResult.next()
 
     async def _action_new_tab(self, step: Dict) -> StepResult:
+        lacking = self._lacking(step.get("value") or step.get("url"))
+        if lacking:
+            return StepResult.stop(lacking)
         url = self._apply_template(step.get("value") or step.get("url") or "")
         page = await self.context.new_page()
         self.page = page

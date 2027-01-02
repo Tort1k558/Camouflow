@@ -6,6 +6,32 @@ build attached.
 
 ## Unreleased
 
+## 0.10.48 - 2027-01-02
+
+Recording and scenarios leave no names on pages, AI is easier to begin with, variables need no code, and a list of accounts or an Excel table goes in as it is. With Glint 1.5.
+
+- **Glint 1.5: test pages no longer see the connected program.** rebrowser finds none of its 24 signs, and deviceandbrowserinfo.com answers as for ordinary Chrome. Hidden tabs in profiles that you open yourself say that they are hidden. Nobody can promise that a site never notices anything.
+- **Recording and scenarios leave no names on pages.** Before, a page could read the name of CamouFlow after a recording and the names of the automation driver during a scenario.
+- **Windows side by side, and a different text in every window.** One button places the windows of the selected profiles. While windows repeat after you, press Different texts and paste a line for every profile: names, reviews, descriptions.
+- **AI is easier to begin with.** Examples put a ready task into the field, and you add the address. It asks for permission in plain words, such as: Type “Ivan” into the field “Name”. The log is readable, and a table is saved for Excel.
+- **AI connects to models that refused before**, such as the reasoning models of OpenAI and services with the Responses API. The address may be pasted whole.
+- **Settings answer.** Saving start pages, bookmarks and the test of AI said nothing before, even when something was wrong. AI is connected there in one window, and the technical fields are folded. For news in Telegram the program opens your bot itself and waits until you press Start.
+- **A list of accounts is imported as you received it.** CamouFlow recognizes the e-mail, the password, the 2FA key, a proxy at the end of the line and cookies by itself: with cookies that still work the profile is signed in at its first opening. Create several profiles needs no name any more.
+- **Variables need no memory and no code.** They are a table of names and values, and the editor offers the names in a step. A misspelt or missing one stops the task and is named; an empty text used to be typed instead.
+- **Proxies are understood in more forms**, such as login:password:host:port, and lines that were not read are shown with the reason: a key of a VPN, a proxy of Telegram, a missing port. A proxy corrected on the Proxies page is corrected in its profile, too. CamouFlow asks before it takes proxies away.
+- **Saved passwords and settings survive a power cut.** A copy of a profile can be saved over an earlier one, and a wrong or broken archive is named in plain words. Of several archives of one profile the newest is restored under its name. CamouFlow keeps a good copy of the settings of the browser and of the key of the passwords, also when a cleaning program deletes them. Such a profile opens at once instead of after half a minute.
+- **Sites keep all their data in profiles of a team and in those with long names.** Their folders were too deep for Windows, and some sites hung while loading. The folders move to short ones at the first start, with the sign-ins.
+- The demo gives a table that opens in Excel instead of a JSON file, and a deleted demo no longer comes back.
+- Errors are told in plain words with advice: there is no table on the page, the price is gone, this is not an address. When a browser closes right at its start, the likely cause and the profile are named. Errors of extensions, of recent runs and of the API port are translated. How long a run took is told in minutes and hours. The log names the profile of a failed task and no longer says that a scenario was not found when only a table was missing.
+- New Glint profiles no longer leave failed sign-ins in Windows. Ten in a row could lock the account for ten minutes.
+- The window of a Glint profile opens where you left it and as large. Shared bookmarks are there from the first opening.
+- The mouse, the keyboard and the wheel of a scenario behave more like a hand.
+- One failed connection no longer cuts off all profiles with an encrypted (https) proxy. A proxy that a closed VPN program has left in Windows no longer stops updates.
+- In the settings of a profile a city is enough for the time zone, and a word for the language. UTC+3 was accepted there before, and the profile did not open.
+- A price that a shop repeats in its header, as DNS does, no longer stops the task. A task takes an Excel file as it is, without saving it as CSV; extra columns do not matter. A deleted variable no longer comes back.
+- Countries of proxies are shown and found in Russian, too. A profile from the trash takes its proxy back.
+- CamouFlow asks before it opens several profiles without a proxy at once: sites would see one address for all of them. It warns when less than 1 GB is left on the disk, and asks before it deletes a scenario. The window Bulk edit is removed: Tag and Proxy above the list do it properly.
+
 ## 0.10.47 - 2027-01-01
 
 Glint 1.4 works with heavy pages almost twice as fast, prices of large shops are read as numbers, an extension cannot take a profile off its proxy, and CamouFlow and Glint install from a file where GitHub does not open.

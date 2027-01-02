@@ -9,6 +9,7 @@ import asyncio
 import time
 from urllib.parse import urlsplit
 
+from app.services.page_names import forget, new_start, take_back, under
 from app.services.saving_menu import KINDS, Saved, with_menu
 from app.services.scenario_recorder import RECORDER_SCRIPT, ScenarioRecorder
 
@@ -73,6 +74,14 @@ class QuestionRecorder(ScenarioRecorder):
         self._by_site = set()  # tabs known to come from another page
         self._setting_up = set()
         self._saved = Saved()
+        self._start = new_start()
+        self._scripts = []  # what every new page gets
+
+    def _hidden(self, script):
+        return under(self._start, script)
+
+    async def _for_new_pages(self, context, script):
+        self._scripts.append(await context.add_init_script(self._hidden(script)))
 
     def speak(self, words):
         """The words of the menu in the language of the program; before the recording begins."""
@@ -84,12 +93,12 @@ class QuestionRecorder(ScenarioRecorder):
         await self._watch_questions(page)
         self.page = page
         self.active = True
-        await page.context.expose_binding("__camouflowRecord", self._receive_event)
-        await page.evaluate("window.__camouflowRecord({})")
-        await page.context.add_init_script(self.PAGE_SCRIPT)
+        await page.context.expose_binding(self._hidden("__camouflowRecord"), self._receive_event)
+        await page.evaluate(self._hidden("window.__camouflowRecord({})"))
+        await self._for_new_pages(page.context, self.PAGE_SCRIPT)
         for frame in page.frames:
             try:
-                await frame.evaluate(self.PAGE_SCRIPT)
+                await frame.evaluate(self._hidden(self.PAGE_SCRIPT))
             except Exception:
                 self.warn("A frame could not be instrumented; review its actions before replay.")
         page.on("framenavigated", self._frame_navigated)
@@ -99,10 +108,12 @@ class QuestionRecorder(ScenarioRecorder):
         if self._setting_up:
             await asyncio.wait(self._setting_up, timeout=SAME_MOMENT + 1)
         for page in self._tabs:
-            if self.active and page != self.page and not page.is_closed():
+            if self.active and not page.is_closed():
                 try:
-                    await asyncio.wait_for(asyncio.gather(*[frame.evaluate("window.__camouflowStopRecording?.()") for frame in page.frames],
-                                                          return_exceptions=True), timeout=2)
+                    results = await asyncio.wait_for(asyncio.gather(*[frame.evaluate(self._hidden("window.__camouflowStopRecording?.()")) for frame in page.frames],
+                                                                    return_exceptions=True), timeout=2)
+                    if page == self.page and any(isinstance(result, Exception) or result for result in results):
+                        self.warn("Some browser events could not be delivered. Review this draft before replay.")
                 except Exception:
                     self.warn("Could not flush the last browser events. Review the final steps.")
         await super().stop()
@@ -113,10 +124,17 @@ class QuestionRecorder(ScenarioRecorder):
                 except Exception:
                     pass
         await self._leave_questions()
+        await take_back(self._scripts)
+        await self._forget()
         last = self._saved.last_step()
         self._saved = Saved()
         if last is not None:
             self._append(last)
+
+    async def _forget(self):
+        for page in self._tabs:
+            if not page.is_closed():
+                await forget(self._start, page.frames)
 
     def _new_page(self, page):
         """Instead of a warning: the scripts are already in every page of the browser, only the listeners are missing."""
@@ -182,7 +200,7 @@ class QuestionRecorder(ScenarioRecorder):
         """The page may be replaced at this very moment; the next one is asked a little later."""
         for pause in (0.1, 0.4, 0):
             try:
-                await frame.evaluate(self.PAGE_SCRIPT)
+                await frame.evaluate(self._hidden(self.PAGE_SCRIPT))
                 return
             except Exception:
                 if not self.active or frame.is_detached():
@@ -296,7 +314,7 @@ class QuestionRecorder(ScenarioRecorder):
     async def _watch_questions(self, page):
         page.context.on("dialog", self._asked)
         if not await self._watch_page(page):  # Firefox
-            await page.context.add_init_script(QUESTION_SCRIPT)
+            await self._for_new_pages(page.context, QUESTION_SCRIPT)
 
     async def _watch_page(self, page):
         """Chromium itself tells how the person has answered. Returns False in Firefox."""

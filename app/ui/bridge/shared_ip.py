@@ -28,7 +28,11 @@ LOGGER = logging.getLogger(__name__)
 
 def ago(seconds: float) -> str:
     hours = int(seconds // 3600)
-    return "less than an hour ago" if hours < 1 else f"{hours} h ago" if hours < 48 else f"{hours // 24} days ago"
+    if hours < 1:
+        return "less than an hour ago"
+    if hours == 1:
+        return "1 hour ago"
+    return f"{hours} hours ago" if hours < 48 else f"{hours // 24} days ago"
 
 
 class SharedIpBridge(QObject):

@@ -38,8 +38,30 @@ def test_errors_that_were_not_collected():
 
 
 def test_the_folder_and_the_protocol_are_not_shown():
-    assert explain("Element not found for click (artifacts: C:\\Users\\me\\outputs\\runs\\a)") == "Element not found for click"
+    assert explain("Element not found for click (artifacts: C:\\Users\\me\\outputs\\runs\\a)").startswith("The button or link of this step is not on the page")
     log = "\nCall log:\n  - navigating to \"http://127.0.0.1:9/\"\n (artifacts: C:/a)"
     assert explain("playwright_error: Page.goto: net::ERR_UNSAFE_PORT at http://127.0.0.1:9/" + log) == "The page could not be opened (ERR_UNSAFE_PORT)"
     assert explain("Step 2: playwright_error: Locator.fill: Error: Element is not an <input>" + log) == "Step 2: Error: Element is not an <input>"
     assert explain("timeout: slow (artifacts: C:/a)") == "slow" and explain("A note\nof two lines") == "A note\nof two lines"
+
+
+@pytest.mark.parametrize("error, russian", [
+    ("Selector table >> nth=0 not found", "На этой странице нет таблицы"), ("selector_changed: Selector #price not found", "На странице этого нет: #price"),
+    ("Element not found for extract_text", "На странице нет того, что читает этот шаг"), ("Element not found for typing", "На странице нет поля из этого шага"),
+    ("Protocol error (Page.navigate): Cannot navigate to invalid URL", "Это не адрес сайта. Напишите его так: example.com")])
+def test_a_person_without_code_learns_what_to_do(error, russian):
+    catalog = load_catalog("ru", ROOT / "app/qml/i18n")
+    assert catalog.message(explain(error)).startswith(russian)
+    assert "elector" not in explain(error) and "Protocol" not in explain(error)
+
+
+@pytest.mark.parametrize("error, russian", [
+    ("BrowserType.launch_persistent_context: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> C:\\x\\chrome.exe --a", "Браузер закрылся сразу после запуска"),
+    ("Page.goto: net::ERR_PROXY_CONNECTION_FAILED at https://a.test/", "Прокси не отвечает"), ("Invalid timezone ID: UTC+3", "Браузеры не знают часового пояса")])
+def test_the_profile_that_did_not_open_is_named(error, russian):
+    said = load_catalog("ru", ROOT / "app/qml/i18n").message(explain(f"Cannot start Магазин: 2: {error}"))
+    assert "Магазин: 2" in said and russian in said and "launching" not in said
+
+
+def test_a_reason_of_our_own_stays_whole():
+    assert explain("Cannot start Shop: The proxy is empty: add one") == "Cannot start Shop: The proxy is empty: add one"

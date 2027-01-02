@@ -96,7 +96,7 @@ Flickable {
             }
             PrimaryButton { objectName: "openRunResult"; Layout.preferredHeight: 32; visible: runRow.files > 0; icon: "folder"; text: qsTr("Open result"); onClicked: operationsBridge.openResults(runRow.jobId) }
             Text { text: runRow.moment; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
-            Text { Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight; text: runRow.duration; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
+            Text { Layout.preferredWidth: 72; horizontalAlignment: Text.AlignRight; text: language.took(runRow.duration, language.current); textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: 12 }
             PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Details"); secondary: true; onClicked: operationsBridge.selectJob(runRow.jobId) }
             PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Cancel"); secondary: true; readonly property bool possible: runRow.status === "queued" || runRow.status === "running"; visible: possible || runRow.inQueue; opacity: possible ? 1 : 0; enabled: possible; onClicked: operationsBridge.cancel(runRow.jobId) }
         }
@@ -178,6 +178,13 @@ Flickable {
                     }
                     FormField { id: pool; Layout.fillWidth: true; label: qsTr("Pool for replacement"); enabled: policy.currentIndex === 2 }
                     PlainCheckBox { Layout.columnSpan: 3; text: qsTr("Debug step by step in a separate window"); checked: operationsBridge.debugEnabled; onToggled: operationsBridge.setDebugEnabled(checked) }
+                }
+                Text {
+                    objectName: "runsOneAddress"
+                    readonly property int bare: several ? profilesBridge.openWithoutProxy(root.chosen) : 0
+                    readonly property bool several: root.chosen.length > 1
+                    visible: bare > 0; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; color: Theme.warning; font.pixelSize: 12
+                    text: qsTr("Profiles without a proxy: ") + bare + qsTr(". Sites will see one address for all of them and can connect the accounts.")
                 }
                 RowLayout {
                     Layout.fillWidth: true; spacing: 8

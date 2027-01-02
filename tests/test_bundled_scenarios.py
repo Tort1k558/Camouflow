@@ -25,3 +25,32 @@ def test_demo_scenario_needs_no_network_inputs_or_credentials():
     assert set(re.findall(r"\{\{\s*([\w.]+)\s*\}\}", text)) == {"catalog", "timestamp"}
     assert "_required_inputs" not in steps[0]
     assert not {step["action"] for step in steps} & {"type", "click", "pop_shared", "run_scenario", "python"}
+
+
+def test_the_demo_comes_once_and_in_the_language_of_the_program(monkeypatch, tmp_path):
+    from app.storage import db
+
+    for name, place in (("SETTINGS_DIR", "settings"), ("PROFILES_DIR", "profiles"), ("SCENARIOS_DIR", "scenaries"), ("OUTPUTS_DIR", "outputs")):
+        monkeypatch.setattr(db, name, tmp_path / place)
+    monkeypatch.setattr(db, "ACCOUNTS_FILE", tmp_path / "settings/accounts.json")
+    monkeypatch.setattr(db, "SETTINGS_FILE", tmp_path / "settings/settings.json")
+    monkeypatch.setenv("CAMOUFLOW_LANGUAGE", "ru")
+    db.init_db()
+    demo = tmp_path / "scenaries/demo_scenario.json"
+    assert json.loads(demo.read_text(encoding="utf-8")) == demo_scenario("ru")
+    demo.unlink()
+    db.init_db()
+    assert not list((tmp_path / "scenaries").iterdir())  # deleted by the person
+
+
+def test_a_workspace_with_profiles_gets_nothing_new(monkeypatch, tmp_path):
+    from app.storage import db
+
+    for name, place in (("SETTINGS_DIR", "settings"), ("PROFILES_DIR", "profiles"), ("SCENARIOS_DIR", "scenaries"), ("OUTPUTS_DIR", "outputs")):
+        monkeypatch.setattr(db, name, tmp_path / place)
+    monkeypatch.setattr(db, "ACCOUNTS_FILE", tmp_path / "settings/accounts.json")
+    monkeypatch.setattr(db, "SETTINGS_FILE", tmp_path / "settings/settings.json")
+    (tmp_path / "settings").mkdir()
+    (tmp_path / "settings/accounts.json").write_text('[{"name": "A"}]', encoding="utf-8")
+    db.init_db()
+    assert not list((tmp_path / "scenaries").iterdir())

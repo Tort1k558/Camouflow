@@ -11,7 +11,6 @@ import re
 import shutil
 import sys
 import tempfile
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -32,18 +31,6 @@ def _serialized_write(func):
 
 APP_NAME = "CamouFlow"
 CODE_ROOT = Path(__file__).resolve().parents[2]
-
-
-def _resource_root() -> Path:
-    """
-    Return the directory where bundled resources live.
-
-    - Source run: repo root.
-    - PyInstaller: sys._MEIPASS (temp unpack dir).
-    """
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        return Path(getattr(sys, "_MEIPASS")).resolve()
-    return CODE_ROOT
 
 
 def _portable_root() -> Path:
@@ -208,17 +195,6 @@ NATIVE_DEFAULTS: Dict[str, Any] = {
 BROWSER_ENGINES = {"camoufox", "cloakbrowser", "native"}
 DEFAULT_BROWSER_ENGINE = "camoufox"
 
-SAMPLE_SCENARIO = {
-    "name": "Demo scenario",
-    "description": "Sample scenario",
-    "steps": [
-        {"action": "goto", "url": "https://example.com", "wait_until": "load", "label": "start"},
-        {"action": "wait_element", "selector": "body", "selector_type": "css", "timeout_ms": 10000},
-        {"action": "sleep", "seconds": 1.5},
-    ],
-}
-sample_steps = SAMPLE_SCENARIO["steps"]
-
 
 def get_defined_stages() -> List[str]:
     """
@@ -254,32 +230,70 @@ def _old_profile_folder(name: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_.-]", "_", name or "profile")
 
 
-def _safe_profile_name(email: str) -> str:
-    """Folder name of a profile. Letters outside English become "_", so such names also get a mark:
-    without it all names of the same length would share one folder."""
-    folder = _old_profile_folder(email)
-    if (email or "").isascii():
+def _full_profile_folder(name: str) -> str:
+    """Letters outside English become "_", so such names also get a mark: without it all names of the same length would share one folder."""
+    folder = _old_profile_folder(name)
+    if (name or "").isascii():
         return folder
-    key = unicodedata.normalize("NFC", email).casefold()
-    return _OLD_FOLDERS.get(key) or f"{folder[:60]}-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:10]}"
+    return f"{folder[:60]}-{_name_mark(name)}"
+
+
+def _name_key(name: str) -> str:
+    return unicodedata.normalize("NFC", name or "").casefold()
+
+
+def _name_mark(name: str) -> str:
+    return hashlib.sha256(_name_key(name).encode("utf-8")).hexdigest()[:10]
+
+
+def _short_profile_folder(name: str) -> str:
+    """Windows gives a path 260 characters and Chromium goes about 130 deeper: in a long folder sites cannot keep their data."""
+    folder = _full_profile_folder(name)
+    return folder if len(folder) <= 40 else f"{_old_profile_folder(name)[:24]}-{_name_mark(name)}"
+
+
+def _safe_profile_name(email: str) -> str:
+    """Folder name of a profile."""
+    waiting = _OLD_FOLDERS.get(_name_key(email))
+    return waiting if waiting and (PROFILES_DIR / waiting).is_dir() else _short_profile_folder(email)
 
 
 def _move_old_profile_folders() -> None:
-    """Once, for profiles created before names got a mark. A folder in use is moved at a later start."""
+    """Once, for profiles whose folders were named by the earlier rules. A folder in use is moved at a later start."""
     for account in _load_accounts_raw(strict=False):
         name = str(account.get("name") or "").strip()
-        if not name or name.isascii():
+        if not name:
             continue
-        key = unicodedata.normalize("NFC", name).casefold()
-        _OLD_FOLDERS.pop(key, None)
-        old, new = PROFILES_DIR / _old_profile_folder(name), PROFILES_DIR / _safe_profile_name(name)
-        if not old.is_dir() or old.is_symlink() or old.is_junction() or new.exists():
+        _OLD_FOLDERS.pop(_name_key(name), None)
+        short = _short_profile_folder(name)
+        earlier = [folder for folder in dict.fromkeys((_full_profile_folder(name), _old_profile_folder(name))) if folder != short]
+        if not earlier or (PROFILES_DIR / short).exists():
             continue
-        try:
-            old.rename(new)
-        except OSError:
-            _OLD_FOLDERS[key] = old.name
-            LOGGER.warning("A profile folder is in use and keeps its old name for now")
+        for folder in earlier:
+            old = PROFILES_DIR / folder
+            if not old.is_dir() or old.is_symlink() or old.is_junction():
+                continue
+            try:
+                old.rename(PROFILES_DIR / short)
+            except OSError:
+                _OLD_FOLDERS[_name_key(name)] = old.name
+                LOGGER.warning("A profile folder is in use and keeps its old name for now")
+            break
+
+
+def _move_long_team_folders() -> None:
+    """The same for profiles of a team, whose folders had names of 64 characters."""
+    place = PROFILES_DIR / ".cloud"
+    if not place.is_dir() or place.is_symlink() or place.is_junction():
+        return
+    for old in list(place.iterdir()):
+        if not re.fullmatch(r"[0-9a-f]{64}", old.name) or not old.is_dir() or old.is_symlink() or old.is_junction():
+            continue
+        if not (place / old.name[:32]).exists():
+            try:
+                old.rename(place / old.name[:32])
+            except OSError:
+                LOGGER.warning("The folder of a team profile is in use and keeps its old name for now")
 
 
 def profile_dir_for_email(email: str) -> Path:
@@ -348,7 +362,9 @@ def profile_storage_to_read(name: str, scope: Optional[Dict[str, str]] = None) -
     import hashlib
 
     identity = cloud_profile_scope(scope["server_url"], scope["team_id"], scope["profile_id"])
-    return PROFILES_DIR / ".cloud" / hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    mark = hashlib.sha256(json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    short, long = PROFILES_DIR / ".cloud" / mark[:32], PROFILES_DIR / ".cloud" / mark
+    return long if long.is_dir() and not short.exists() else short  # it was in use when the program started
 
 
 def checked_profile_storage(name: str, scope: Optional[Dict[str, str]] = None) -> Path:
@@ -388,26 +404,32 @@ def _scenario_file_for_name(name: str) -> Path:
     return direct
 
 
-def _ensure_storage() -> None:
+def _ensure_storage() -> bool:
+    """True when this folder has just become a workspace. The demo is put only there: a deleted one does not come back."""
     SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
     PROFILES_DIR.mkdir(exist_ok=True)
     SCENARIOS_DIR.mkdir(exist_ok=True)
     OUTPUTS_DIR.mkdir(exist_ok=True)
+    new = not ACCOUNTS_FILE.exists() and not any(SCENARIOS_DIR.glob("*.json"))
     if not ACCOUNTS_FILE.exists():
         _atomic_write_text(ACCOUNTS_FILE, "[]", encoding="utf-8")
     if not SETTINGS_FILE.exists():
         _atomic_write_text(SETTINGS_FILE, "{}", encoding="utf-8")
 
-    # Seed bundled scenarios to user storage (best-effort).
+    if new:
+        _put_demo()
+    return new
+
+
+def _put_demo() -> None:
+    """The first task of a person: made-up goods in a table for Excel, in the language of the program."""
     try:
-        bundled_dir = _resource_root() / "scenaries"
-        if bundled_dir.exists():
-            for src in bundled_dir.glob("*.json"):
-                dst = SCENARIOS_DIR / src.name
-                if not dst.exists():
-                    shutil.copy2(str(src), str(dst))
+        from app.services.ai_agent.templates import demo_scenario
+        from app.ui.language import system_language
+
+        _atomic_write_text(SCENARIOS_DIR / "demo_scenario.json", json.dumps(demo_scenario(system_language()), ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception:
-        LOGGER.exception("Failed to seed bundled scenarios")
+        LOGGER.exception("Failed to put the demo")
 
 
 def _next_profile_name(existing: List[Dict[str, Any]]) -> str:
@@ -433,19 +455,7 @@ def init_db() -> None:
     """
     _ensure_storage()
     _move_old_profile_folders()
-
-    # Seed sample scenario in filesystem storage if none exist
-    if not any(SCENARIOS_DIR.glob("*.json")):
-        sample_path = SCENARIOS_DIR / "demo_scenario.json"
-        sample_payload = {
-            "name": "Demo scenario",
-            "description": "Sample scenario",
-            "steps": sample_steps,
-        }
-        try:
-            sample_path.write_text(json.dumps(sample_payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        except Exception:
-            pass
+    _move_long_team_folders()
 
 
 def _load_accounts_raw(*, strict: bool = False) -> List[Dict]:

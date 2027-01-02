@@ -11,12 +11,8 @@ Flickable {
     contentHeight: body.implicitHeight + 56
     clip: true
     ScrollBar.vertical: ScrollBar {}
-    property string mode: "bulk"
+    property string mode: "backup"
     ConfirmDialog { id: confirmation; width: Math.min(460, root.width - 32) }
-    FolderDialog {
-        id: bulkExportDialog
-        onAccepted: operationsBridge.exportSelected(bulkNames.text, selectedFolder.toString())
-    }
     FileDialog {
         id: exportDialog
         fileMode: FileDialog.SaveFile
@@ -34,23 +30,18 @@ Flickable {
         id: body
         x: 24; y: 20; width: parent.width - 48; spacing: 16
         ColumnLayout {
-            visible: root.mode === "bulk"; Layout.fillWidth: true; spacing: 12
-            Text { text: qsTr("Local profiles only. Stop their browsers first. Preview is required; changed profiles invalidate the preview."); color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-            MultiField { id: bulkNames; text: operationsBridge.selectedProfiles; Layout.fillWidth: true; label: qsTr("Profile names — one per line"); fieldHeight: 90 }
-            PlainComboBox { id: bulkAction; model: ["Replace tag", "Assign proxy URL", "Replace engine settings JSON"] }
-            MultiField { id: bulkValue; Layout.fillWidth: true; label: bulkAction.currentIndex === 2 ? qsTr('Value: {"engine":"camoufox","settings":{...}}') : qsTr("New value"); fieldHeight: 110 }
-            RowLayout {
-                PrimaryButton { text: qsTr("Preview changes"); enabled: !operationsBridge.busy; onClicked: operationsBridge.previewBulk(bulkNames.text, ["tag", "proxy", "settings"][bulkAction.currentIndex], bulkValue.text) }
-                PrimaryButton { text: qsTr("Apply preview"); enabled: !operationsBridge.busy; onClicked: confirmation.ask(qsTr("Apply the previewed changes to all selected local profiles?"), function() { operationsBridge.applyBulk() }, qsTr("Apply changes")) }
-                PrimaryButton { text: qsTr("Export selected…"); secondary: true; enabled: !operationsBridge.busy; onClicked: bulkExportDialog.open() }
-            }
-            Text { Layout.fillWidth: true; text: qsTr("Bulk export saves identity metadata without secrets or browser sessions. Use Backup & restore for full profile archives."); wrapMode: Text.WordWrap; color: Theme.muted }
-            ScrollView { Layout.fillWidth: true; Layout.preferredHeight: 300; TextArea { text: operationsBridge.preview; readOnly: true; color: Theme.text; wrapMode: TextEdit.Wrap } }
-        }
-        ColumnLayout {
-            visible: root.mode !== "bulk"; Layout.fillWidth: true; spacing: 16
+            Layout.fillWidth: true; spacing: 16
             Text { Layout.fillWidth: true; text: qsTr("The archive is not encrypted. With the browser directory it holds cookies and saved passwords: whoever has the file can sign in to the accounts. Close the browser before export. Sign-ins and passwords work on another Windows computer, too."); color: Theme.muted; wrapMode: Text.WordWrap }
-            FormField { visible: root.mode === "backup"; id: backupName; text: operationsBridge.selectedProfiles.split("\n")[0] || ""; Layout.fillWidth: true; label: qsTr("Local profile to export") }
+            Text { visible: root.mode === "backup"; text: qsTr("Local profile to export"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
+            PlainComboBox {
+                id: backupName; objectName: "backupName"
+                readonly property string text: currentText
+                visible: root.mode === "backup"; plain: true; takeOnly: true; Layout.fillWidth: true; Layout.preferredHeight: 40
+                model: profilesBridge.selectionModel; textRole: "name"; Accessible.name: qsTr("Local profile to export")
+                function choose() { currentIndex = Math.max(0, find(operationsBridge.selectedProfiles.split("\n")[0] || "")) }
+                onVisibleChanged: if (visible) choose()
+                Component.onCompleted: choose()
+            }
             PlainCheckBox { visible: root.mode === "backup"; id: sessions; text: qsTr("Include browser directory, cookies and sessions (sensitive)") }
             PlainCheckBox { visible: root.mode === "backup"; id: secrets; text: qsTr("Include profile secrets, scenarios and engine defaults (sensitive)") }
             PrimaryButton { visible: root.mode === "backup"; text: qsTr("Export archive…"); enabled: !operationsBridge.busy && backupName.text.trim() !== ""; onClicked: confirmation.ask(qsTr("Create an unencrypted archive with the selected data? Store it securely. Existing files are never overwritten."), function() { exportDialog.open() }, qsTr("Export")) }

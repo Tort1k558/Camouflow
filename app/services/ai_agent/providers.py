@@ -7,7 +7,7 @@ from typing import List
 
 import httpx
 
-from app.services.ai_agent.llm import LLMError
+from app.services.ai_agent.llm import LLMError, base_address
 
 # Addresses were checked on 28 December 2026. Every provider lists its models at /models.
 PROVIDERS = (
@@ -23,6 +23,7 @@ PROVIDERS = (
 NO_KEY = "The provider did not accept the key"
 NO_MONEY = "The provider refuses: check the balance and the limits of your account"
 NO_ANSWER = "The provider does not answer. Check the address and your internet"
+THEIR_TROUBLE = "The provider has a failure or too many requests now. Try again in a few minutes"
 NO_MODELS = "The provider did not send a list of models. Check the address"
 NOT_USEFUL = "This model does not follow the instructions. Choose another one"
 
@@ -40,7 +41,9 @@ def explain(error: Exception) -> str:
         return NO_MONEY
     if "invalid actions" in text or "empty content" in text:
         return NOT_USEFUL
-    if "request failed" in text or "HTTP 5" in text:
+    if re.search(r"HTTP 5\d\d\b", text):
+        return THEIR_TROUBLE
+    if "request failed" in text:
         return NO_ANSWER
     return text[:300]
 
@@ -54,7 +57,7 @@ def usable(names: List[str]) -> List[str]:
 def list_models(url: str, key: str, transport: httpx.BaseTransport | None = None) -> List[str]:
     try:
         with httpx.Client(timeout=30, transport=transport) as client:
-            answer = client.get(url.rstrip("/") + "/models", headers={"Authorization": f"Bearer {key}"} if key else {})
+            answer = client.get(base_address(url) + "/models", headers={"Authorization": f"Bearer {key}"} if key else {})
     except (httpx.HTTPError, OSError, ValueError) as error:
         raise LLMError(NO_ANSWER) from error
     if answer.status_code != 200:

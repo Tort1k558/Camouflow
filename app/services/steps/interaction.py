@@ -28,6 +28,9 @@ class InteractionSteps:
         required = step.get("required_variable")
         if required and not self.variables.get(str(required)):
             return StepResult.stop(f"Required profile variable is missing: {required}")
+        lacking = self._lacking(step.get("value") or step.get("text"))
+        if lacking:
+            return StepResult.stop(lacking)
         element = await self._locate_element(step, wait=True)
         if element is None:
             return StepResult.stop("Element not found for typing")
@@ -44,6 +47,9 @@ class InteractionSteps:
         element = await self._locate_element(step, wait=True)
         if element is None:
             return StepResult.stop("Element not found for selection")
+        lacking = self._lacking(step.get("value"))
+        if lacking:
+            return StepResult.stop(lacking)
         await select_option(element, self._apply_template(step.get("value", "")), **_limit(step))
         return StepResult.next()
 

@@ -10,6 +10,7 @@ Column {
     property string label: qsTr("Label")
     property alias text: input.text
     property alias validator: input.validator
+    property alias cursorPosition: input.cursorPosition
     property string placeholder: ""
     property int echoMode: TextInput.Normal
     signal editingFinished()

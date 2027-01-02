@@ -1,6 +1,6 @@
 {
-  "name": "Demo: catalog to JSON",
-  "description": "Opens a built-in sample page without network access, extracts its table and saves JSON to outputs.",
+  "name": "Demo: goods to an Excel table",
+  "description": "Opens a page with made-up goods and saves its table for Excel. It needs no network and no accounts.",
   "steps": [
     {
       "action": "start",
@@ -27,13 +27,13 @@
     },
     {
       "action": "write_file",
-      "filename": "demo-catalog-{{timestamp}}.json",
+      "filename": "demo-{{timestamp}}.csv",
       "value": "{{catalog}}",
       "tag": "Step4"
     },
     {
       "action": "log",
-      "message": "Demo finished: the sample catalog was saved to the outputs folder.",
+      "message": "Done: the table is saved. Open it with the button on the page of runs.",
       "tag": "Step5"
     }
   ]

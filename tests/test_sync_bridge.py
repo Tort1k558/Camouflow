@@ -82,3 +82,32 @@ def test_stop_and_failed_start(kit):
     kit.fail = True
     kit.bridge.start("A", ["B"])
     assert not kit.bridge.active and not kit.bridge.busy and "did not start" in kit.said[-1]
+
+
+def test_windows_side_by_side_leave_cloakbrowser_alone(kit, monkeypatch):
+    from app.services import window_places
+
+    asked = []
+    monkeypatch.setattr(window_places, "arrange", lambda folders: asked.append(list(folders)) or len(folders))
+    for name, engine in (("A", "native"), ("B", "cloakbrowser"), ("C", "camoufox")):
+        kit.live[name].user_data_dir, kit.live[name].browser_engine = name, engine
+    kit.bridge.arrange(["A"])
+    assert not asked and "at least two" in kit.said[-1]
+    kit.bridge.arrange(["A", "B", "C"])
+    assert asked == [["A", "C"]] and "CloakBrowser" in kit.said[-1]
+    kit.bridge.arrange(["A", "B"])
+    assert len(asked) == 1  # one window has nothing to stand beside
+    kit.bridge.start("C", ["A", "C"])
+    kit.bridge.arrange([])
+    assert asked[-1] == ["C", "A"]  # where the person works comes first
+
+
+def test_every_profile_gets_the_line_beside_its_name(kit):
+    given = []
+    assert not kit.bridge.typeEach(["x"]) and kit.bridge.field() == ""
+    kit.bridge.start("B", ["A", "B", "C"])
+    work = kit.made[-1]
+    work.field, work.each = "Name", lambda own, texts: given.append((own, texts)) or True
+    assert kit.bridge.members == ["B", "A", "C"] and kit.bridge.field() == "Name"
+    assert not kit.bridge.typeEach(["one", "two"]) and not given  # a line is missing
+    assert kit.bridge.typeEach(["one", "two", "three"]) and given == [("one", {"A": "two", "C": "three"})]

@@ -204,3 +204,35 @@ def test_a_tls_server_that_also_answers_to_plain_words(certificate, monkeypatch)
     port, _ = server(context=context)
     monkeypatch.setattr(subject, "_answers_as_http", lambda *_: True)
     assert subject.usable(written(port)).port != port
+
+
+@pytest.mark.parametrize("trouble", ["network", "thread"])
+def test_one_failure_does_not_close_the_pipe_for_everyone(monkeypatch, trouble):
+    """After it every open profile would have a proxy at an address where nobody answers."""
+    pipe = subject._Pipe.__new__(subject._Pipe)
+    real, failures, carried = socket.create_server(("127.0.0.1", 0)), [1], threading.Event()
+
+    class Listener:
+        fileno = staticmethod(real.fileno)
+
+        def accept(self):
+            if trouble == "network" and failures:
+                failures.pop()
+                raise ConnectionResetError(10054, "reset")
+            return real.accept()
+
+    class Thread(threading.Thread):
+        def start(self):
+            if trouble == "thread" and self.name == "https-proxy-connection" and failures:
+                failures.pop()
+                raise RuntimeError("can't start new thread")
+            super().start()
+
+    pipe._listener = Listener()
+    pipe._carry = lambda client: (client.close(), carried.set())
+    threading.Thread(target=pipe._accept, daemon=True).start()
+    monkeypatch.setattr(subject.threading, "Thread", Thread)
+    for _ in range(2):
+        socket.create_connection(real.getsockname(), timeout=2).close()
+    assert carried.wait(3) and not failures
+    real.close()

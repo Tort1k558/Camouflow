@@ -74,3 +74,22 @@ def test_a_busy_or_other_database_is_left_alone(tmp_path):
     base.commit()
     assert B.add("camoufox", tmp_path, tmp_path, [MAIL]) == 0 and base.execute("SELECT count(*) FROM moz_places").fetchone() == (0,)
     assert not (tmp_path / B.MARK).exists()
+
+
+def test_a_new_glint_profile_has_them_at_once(tmp_path):
+    place, root = tmp_path / "native", tmp_path
+    assert B.add_before_first_start(place, root, [MAIL], (159, 0, 8154, 113)) == 1
+    assert (place / "Last Version").read_text(encoding="utf-8") == "159.0.8154.113" and (place / "camouflow-native.json").is_file() and (place / "Default/Bookmarks").is_file()
+    assert not (place / "Default/Preferences").exists()  # the browser makes its own
+    (place / "Default/Preferences").write_text('{"own": 1}', encoding="utf-8")
+    assert B.add("native", place, root, [MAIL]) == 0  # once only
+    assert json.loads((place / "Default/Preferences").read_text(encoding="utf-8")) == {"own": 1, "bookmark_bar": {"show_on_all_tabs": True}} and not (place / B.FIRST).exists()
+    assert B.add_before_first_start(place, root, [MAIL], (159, 0, 8154, 113)) == 0
+
+
+@pytest.mark.parametrize("name", ["Default", "Local State", "strange.txt"])
+def test_a_folder_with_data_is_left_alone(tmp_path, name):
+    place = tmp_path / "native"
+    (place / name).mkdir(parents=True)
+    assert B.add_before_first_start(place, tmp_path, [MAIL], (159, 0, 0, 1)) == 0 and [path.name for path in place.iterdir()] == [name]
+    assert B.add_before_first_start(tmp_path / "none", tmp_path, [], (159, 0, 0, 1)) == 0 and not (tmp_path / "none").exists()

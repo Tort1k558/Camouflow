@@ -5,6 +5,7 @@ import logging
 import os
 import random
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import urlsplit
@@ -20,6 +21,7 @@ from app.storage.db import (
     checked_profile_storage,
 )
 
+from .driver_names import hide_names
 from .browser_launchers import (
     CamoufoxLaunchBuilder,
     CloakBrowserLaunchBuilder,
@@ -74,6 +76,9 @@ WITHOUT_GRAPHICS_PROCESS = {"layers.gpu-process.enabled": False}
 
 class OpeningDeclined(RuntimeError):
     """A person has looked at the address and does not want to open the profile."""
+
+
+hide_names()
 
 
 class BrowserInterface:
@@ -413,9 +418,16 @@ class BrowserInterface:
         """Type text into an element character by character with small random delays."""
         if element is None:
             return
-        if self.browser_engine == BROWSER_ENGINE_NATIVE and clear and hasattr(element, "page"):
+        if self.browser_engine == BROWSER_ENGINE_NATIVE and hasattr(element, "page"):
             # Glint has no humanized mode to turn on. Text without a single key press is noticeable; a long one looks pasted.
-            await type_text(element, text, (0.03, 0.11), 400)
+            if clear:
+                await type_text(element, text, (0.03, 0.11), 400)
+            else:
+                await native(element).focus()
+                if len(text) > 400:
+                    await native(element.page).keyboard.insert_text(text)
+                else:
+                    await press_keys(element.page, text, (0.03, 0.11))
             return
         humanize_raw = self._browser_settings.get("humanize", True)
         humanize_enabled = (
@@ -766,7 +778,7 @@ class BrowserInterface:
 
     async def _start_native(self) -> None:
         from .glint_device import scaled_screen
-        from .glint_launch import claim_folder, computer_timezone, for_launch, host_screen, profile_device, set_aside_unfinished, usable_settings, whole_device_arguments
+        from .glint_launch import claim_folder, computer_timezone, for_launch, host_screen, profile_device, set_aside_unfinished, usable_settings, whole_device_arguments, window_was_placed
         from .native.configuration import NativeConfiguration
         from .extensions import enabled_paths
         from .glint_install import resolve_executable, supports_chrome_name, supports_hidden_maximized, supports_whole_device, supports_windows_fonts
@@ -811,7 +823,8 @@ class BrowserInterface:
             except asyncio.TimeoutError:
                 self.logger.warning("The time zone of %s was not learned in time; the one of the computer is used", self.profile_name)
             timezone = timezone or computer_timezone()
-        from .ordinary_defaults import GLINT_UNATTENDED
+        from .ordinary_defaults import GLINT_ATTENDED, GLINT_UNATTENDED
+        from .settings_rescue import mend
         whole = await asyncio.to_thread(supports_whole_device, executable)
         device = await asyncio.to_thread(profile_device, self.profile_root, None, whole, supports_chrome_name(executable), supports_windows_fonts(executable))
         configuration = for_launch(configuration, proxied=proxied, headless=headless, proxy_locale=locale, local_timezone=timezone,
@@ -819,8 +832,10 @@ class BrowserInterface:
                                    screen=scaled_screen(host_screen(), device.scale if whole else 0) if headless else None,
                                    hidden_maximized=supports_hidden_maximized(executable), fonts_can_be_hidden=supports_windows_fonts(executable),
                                    extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"), proxied)),
-                                   extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), *(() if self.person_present else (GLINT_UNATTENDED,)),
+                                   extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), (GLINT_ATTENDED if self.person_present else GLINT_UNATTENDED),
                                                     *self._automation_arguments()))
+        if self.person_present and await asyncio.to_thread(window_was_placed, Path(self.user_data_dir)):
+            configuration = replace(configuration, placed=True)
         proxy = self._prepare_chromium_proxy()
         for attempt in (1, 2):
             await self._forget_unfinished_start(set_aside_unfinished)
@@ -830,6 +845,19 @@ class BrowserInterface:
                 await asyncio.to_thread(bring_data, Path(self.user_data_dir))
             except OSError:
                 self.logger.warning("The storage of sites was not placed for %s", self.profile_name, exc_info=True)
+            try:
+                damaged = await asyncio.to_thread(mend, Path(self.user_data_dir))
+                if damaged:
+                    self.logger.warning("Settings of the browser were damaged for %s and came back from the copy: %s", self.profile_name, ", ".join(damaged))
+            except OSError:
+                self.logger.warning("Settings of the browser were not looked at for %s", self.profile_name, exc_info=True)
+            if self.person_present and self.bookmarks:
+                from .native.profile_version import windows_binary_version
+                from .shared_bookmarks import add_before_first_start
+                try:
+                    await asyncio.to_thread(lambda: add_before_first_start(Path(self.user_data_dir), Path(self.profile_root), self.bookmarks, windows_binary_version(executable)))
+                except (OSError, ValueError):
+                    self.logger.warning("Shared bookmarks were not added for %s", self.profile_name, exc_info=True)
             self._native_runtime = NativeRuntime(Path(self.user_data_dir), executable, configuration)
             try:
                 self.context = await self._native_runtime.start(headless=headless, proxy=proxy)

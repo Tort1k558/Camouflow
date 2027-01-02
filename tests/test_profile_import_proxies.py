@@ -173,3 +173,16 @@ def test_many_profiles_of_a_team_read_the_proxies_once(monkeypatch):
     assert len(asked) == 1 and [row["proxy_id"] for row in made] == ["0", "1", "2"] and given == [(str(n), {"assigned_profile_id": f"p{n + 1}"}) for n in range(3)]
     assert bridge._emit_message.call_args.args[0] == "Imported 3 profile(s), 1 failed"
     bridge.profilesImportFinished.emit.assert_called_once_with("a3;x")
+
+
+def test_a_team_profile_gets_the_proxy_of_its_line(monkeypatch):
+    monkeypatch.setattr(profiles, "server_enabled", lambda: True)
+    monkeypatch.setattr(profiles, "db_get_browser_engine", lambda: "native")
+    made = []
+    client = SimpleNamespace(profiles=lambda: [], proxies=lambda: [], create_proxy=Mock(return_value={"id": "p1"}), update_proxy=Mock(),
+                             create_profile=lambda payload: made.append(payload) or {"id": "x1"})
+    bridge = SimpleNamespace(_server_client=lambda: client, _ensure_allowed=lambda _: True, _emit_message=Mock(), profilesImportFinished=SimpleNamespace(emit=Mock()))
+    in_place(bridge)
+    profiles.ProfilesBridge.importProfiles(bridge, "a@b.com:qwerty:192.0.2.5:8000:u:p", "{email}:{password}", "", "")
+    assert made[0]["proxy_id"] == "p1" and made[0]["settings"]["variables"] == {"email": "a@b.com", "password": "qwerty"}
+    assert "192.0.2.5:8000" in client.create_proxy.call_args.args[0]["value"]

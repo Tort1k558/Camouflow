@@ -17,21 +17,21 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 12
 
-    FileDialog { id: importDialog; title: qsTr("Import task inputs"); nameFilters: ["CSV (*.csv)"]; onAccepted: tasksBridge.importCsv(selectedFile.toString(), root.delimiter) }
+    FileDialog { id: importDialog; title: qsTr("Import task inputs"); nameFilters: [qsTr("Tables") + " (*.xlsx *.xlsm *.csv *.txt)"]; onAccepted: tasksBridge.importCsv(selectedFile.toString(), root.delimiter) }
     FileDialog { id: templateDialog; title: qsTr("Save CSV template"); fileMode: FileDialog.SaveFile; nameFilters: ["CSV (*.csv)"]; onAccepted: tasksBridge.exportCsvTemplate(selectedFile.toString(), root.delimiter) }
-    ConfirmDialog { id: confirmation; objectName: "taskBatchConfirmation"; width: Math.min(560, root.width) }
+    ConfirmDialog { id: confirmation; objectName: "taskBatchConfirmation"; destructive: false }
 
     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
-    PrimaryButton { objectName: "expandTaskBatch"; text: root.expanded ? qsTr("Hide CSV batch") : qsTr("Run from CSV"); secondary: true; onClicked: root.expanded = !root.expanded }
+    PrimaryButton { objectName: "expandTaskBatch"; text: root.expanded ? qsTr("Hide the table") : qsTr("Run from a table"); secondary: true; onClicked: root.expanded = !root.expanded }
     ColumnLayout {
         Layout.fillWidth: true; visible: root.expanded; spacing: 12
         Text { Layout.fillWidth: true; text: qsTr("One row, one run"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
-        Text { Layout.fillWidth: true; text: qsTr("Download the headers, fill your inputs and import a UTF-8 CSV. Up to 200 rows / 1 MiB. Every row is checked before queuing."); color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+        Text { Layout.fillWidth: true; text: qsTr("Take a table from Excel: its first line has the names of the fields, every other line is one run. Save the template to see the names. Up to 200 lines, and every line is checked before the start."); color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
         RowLayout {
             Layout.fillWidth: true
-            PlainComboBox { id: separator; objectName: "taskCsvSeparator"; model: ["Comma (,)", "Semicolon (;)"]; enabled: root.rows.length === 0 }
-            PrimaryButton { text: qsTr("CSV template"); secondary: true; onClicked: templateDialog.open() }
-            PrimaryButton { text: root.rows.length ? qsTr("Replace CSV") : qsTr("Import CSV"); secondary: true; onClicked: importDialog.open() }
+            PlainComboBox { id: separator; objectName: "taskCsvSeparator"; model: ["Comma (,)", "Semicolon (;)"]; enabled: root.rows.length === 0; Component.onCompleted: currentIndex = tasksBridge.excelDivider() === ";" ? 1 : 0 }
+            PrimaryButton { text: qsTr("Save the template"); secondary: true; onClicked: templateDialog.open() }
+            PrimaryButton { text: root.rows.length ? qsTr("Choose another table") : qsTr("Choose a table"); secondary: true; onClicked: importDialog.open() }
         }
         Text { Layout.fillWidth: true; visible: root.rows.length > 0; text: tasksBridge.csvName + " · " + language.counted(root.rows.length, "row", language.current) + " · " + root.duplicateCount + qsTr(" duplicates"); textFormat: Text.PlainText; color: Theme.text; wrapMode: Text.WordWrap }
         ListView {

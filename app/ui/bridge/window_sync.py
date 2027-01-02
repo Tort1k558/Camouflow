@@ -18,6 +18,7 @@ class SyncBridge(QObject):
     _reported = pyqtSignal(object, str, str)
     _noted = pyqtSignal(object, str)
     _begun = pyqtSignal(object, str)
+    _arranged = pyqtSignal(int)
 
     def __init__(self, profiles, app_state=None, parent=None) -> None:
         super().__init__(parent)
@@ -30,6 +31,7 @@ class SyncBridge(QObject):
         self._reported.connect(self._on_report)
         self._noted.connect(self._on_note)
         self._begun.connect(self._on_begun)
+        self._arranged.connect(self._on_arranged)
         self._timer = QTimer(self)
         self._timer.setInterval(700)
         self._timer.timeout.connect(self._check)
@@ -58,11 +60,60 @@ class SyncBridge(QObject):
     def problems(self) -> list:
         return [{"name": name, "text": text} for name, text in self._problems.items() if text]
 
+    @pyqtProperty("QStringList", notify=changed)
+    def members(self) -> List[str]:
+        """The leading profile and those that repeat."""
+        return [self._lead, *[name for name in self._browsers if name != self._lead]] if self._lead else []
+
+    @pyqtSlot(result=str)
+    def field(self) -> str:
+        """The field that waits for different texts; asked when the window opens."""
+        return self._work.field if self._work is not None and not self._busy else ""
+
+    @pyqtSlot("QVariantList", result=bool)
+    def typeEach(self, texts) -> bool:  # noqa: N802
+        names, texts = self.members, [str(text) for text in texts]
+        if self._work is None or len(texts) != len(names) or not self._work.each(texts[0], dict(zip(names[1:], texts[1:]))):
+            self._say("Click the field in your window first")
+            return False
+        return True
+
     @pyqtSlot("QVariantList", result="QVariantList")
     def ready(self, names) -> List[str]:
         """Those of the profiles whose browsers are open."""
         live = self._profiles._live_browsers
         return [str(name) for name in names if str(name) in live and live[str(name)].ready]
+
+    @pyqtSlot("QVariantList")
+    def arrange(self, names) -> None:
+        """The windows of these profiles side by side; the leading one of a synchronization is the first."""
+        chosen = self.ready([str(name) for name in names] or list(self._browsers))
+        live = self._profiles._live_browsers
+        if self._lead in chosen:
+            chosen = [self._lead, *[name for name in chosen if name != self._lead]]
+        if len(chosen) < 2:
+            self._say("Open at least two of the selected profiles first")
+            return
+        # Pages of CloakBrowser have a fixed size: in a smaller window a part of them would be out of reach.
+        folders = {name: live[name].user_data_dir for name in chosen if getattr(live[name], "browser_engine", "") != "cloakbrowser"}
+        if len(folders) < len(chosen):
+            self._say("Windows of CloakBrowser stay as they are: their pages do not become smaller")
+        if len(folders) < 2:
+            return
+
+        def work() -> None:
+            from app.services import window_places
+            try:
+                moved = window_places.arrange(folders)
+            except Exception:
+                LOGGER.warning("The windows were not arranged", exc_info=True)
+                moved = 0
+            self._arranged.emit(moved)
+        threading.Thread(target=work, daemon=True, name="window-places").start()
+
+    def _on_arranged(self, moved: int) -> None:
+        if not moved:
+            self._say("The windows could not be arranged")
 
     @pyqtSlot(str, "QVariantList")
     def start(self, lead: str, names) -> None:

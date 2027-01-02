@@ -19,7 +19,7 @@ def test_the_switches_are_those_of_the_installed_driver():
 def test_glint():
     launch = for_launch(NativeConfiguration.from_settings({}), proxied=False, headless=False)
     assert launch.context_options()["ignore_default_args"] == list(defaults.CHROMIUM_WITHOUT)
-    assert [a for a in launch.launch_arguments() if a.startswith("--disable-features=")] == [defaults.CHROMIUM_WITH]
+    assert [a for a in launch.launch_arguments() if a.startswith("--disable-features=")] == [defaults.GLINT_WITH[0]]
     assert set(defaults.GLINT_WITH) <= set(launch.launch_arguments())
 
 
@@ -61,5 +61,24 @@ def test_cloakbrowser_has_the_storage_of_an_ordinary_profile(tmp_path, monkeypat
 
 
 def test_a_scenario_is_not_asked_about_sites_without_https():
-    usual, alone = (set(switch.partition("=")[2].split(",")) for switch in (defaults.CHROMIUM_WITH, defaults.GLINT_UNATTENDED))
+    usual, alone = (set(switch.partition("=")[2].split(",")) for switch in (defaults.GLINT_WITH[0], defaults.GLINT_UNATTENDED))
     assert alone - usual == {"HttpsFirstBalancedMode", "HttpsFirstBalancedModeAutoEnable"} and usual - alone == {"HttpsUpgrades"}
+
+
+def test_a_new_glint_profile_does_not_try_to_sign_in_to_windows():
+    for switch in (defaults.GLINT_WITH[0], defaults.GLINT_UNATTENDED):
+        assert {"AutofillAiWalletPrivatePasses", "AutofillAmbientAutofill"} <= set(switch.partition("=")[2].split(","))
+
+
+def test_only_a_profile_of_a_person_tells_the_truth_about_hidden_tabs():
+    assert defaults.GLINT_ATTENDED == "--glint-natural-focus"
+    assert defaults.GLINT_ATTENDED not in defaults.GLINT_UNATTENDED and defaults.GLINT_ATTENDED not in defaults.GLINT_WITH
+
+
+def test_hidden_tabs_of_a_person_are_slow_and_a_flood_of_calls_is_stopped():
+    from dataclasses import replace
+
+    launch = for_launch(NativeConfiguration.from_settings({}), proxied=False, headless=False)
+    person = replace(launch, extra_arguments=(defaults.GLINT_ATTENDED,)).context_options()["ignore_default_args"]
+    scenario = launch.context_options()["ignore_default_args"]
+    assert "--disable-ipc-flooding-protection" in scenario and set(person) - set(scenario) == set(defaults.GLINT_ATTENDED_WITHOUT)

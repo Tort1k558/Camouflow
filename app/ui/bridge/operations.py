@@ -20,7 +20,7 @@ from PyQt6.QtGui import QDesktopServices, QGuiApplication
 
 from app.services import site_visits
 from app.services.cloud_sync import CloudWorkspaceSync
-from app.services.profile_backup import export_profile, restore_profile
+from app.services.profile_backup import export_over, restore_profile
 from app.services.proxy_policy import account_proxy, choose_proxy
 from app.services.run_history import RunHistory
 from app.services.run_queue import RunQueue, TERMINAL
@@ -77,8 +77,6 @@ class OperationsBridge(QObject):
         self._pending_selector_repair = None
         self._selector_repair = None
         self._editor_drafts_present = False
-        self._preview = ""
-        self._plan = None
         self._selected = ""
         self._details = ""
         self._selection_workspace = self._workspace()
@@ -383,10 +381,6 @@ class OperationsBridge(QObject):
         return self._busy
 
     @pyqtProperty(str, notify=changed)
-    def preview(self):
-        return self._preview
-
-    @pyqtProperty(str, notify=changed)
     def details(self):
         return self._details
 
@@ -585,6 +579,10 @@ class OperationsBridge(QObject):
             return str(problem)
         self._notify(f"Started {len(specs)} run(s). Keep the application open.")
         return ""
+
+    @pyqtSlot(str, result=str)
+    def visitExamples(self, language):  # noqa: N802
+        return "\n".join(site_visits.examples(language))
 
     @pyqtSlot(str, str, result=int)
     def visitMinutes(self, text, pace):  # noqa: N802
@@ -1283,85 +1281,13 @@ class OperationsBridge(QObject):
             self.uiCall.emit(done)
         threading.Thread(target=worker, daemon=True, name="workspace-operation").start()
 
-    @pyqtSlot(str, str, str)
-    def previewBulk(self, names, action, value):
-        self._plan = None
-        try:
-            if get_server_session().enabled:
-                raise ValueError("Bulk local edits require local mode; cloud profiles are not modified")
-            selected = self._names(names)
-            accounts = {a["name"]: a for a in db.db_get_accounts()}
-            if not selected or any(n not in accounts for n in selected):
-                raise ValueError("Select existing local profiles")
-            if action == "tag":
-                updates = {"stage": value.strip()}
-            elif action == "proxy":
-                updates = CloudWorkspaceSync._proxy_fields(value.strip())
-                if not updates:
-                    raise ValueError("Enter a valid proxy URL, including scheme and port")
-            elif action == "settings":
-                payload = json.loads(value)
-                if set(payload) != {"engine", "settings"} or payload["engine"] not in {"camoufox", "cloakbrowser"} or not isinstance(payload["settings"], dict):
-                    raise ValueError('Expected {"engine":"camoufox","settings":{...}}')
-                updates = {"_browser_engine": payload["engine"], payload["engine"] + "_settings": payload["settings"]}
-            else:
-                raise ValueError("Unknown bulk action")
-            self._plan = {"names": selected, "before": {n: accounts[n] for n in selected}, "updates": updates}
-            self._preview = json.dumps({"profiles": selected, "changes": updates}, ensure_ascii=False, indent=2)
-        except Exception as exc:
-            self._preview = str(exc)
-        self.changed.emit()
-
-    @pyqtSlot()
-    def applyBulk(self):
-        plan = copy.deepcopy(self._plan)
-        if not plan or get_server_session().enabled:
-            self._notify("Create a local changes preview first")
-            return
-        def apply():
-            with db._STORAGE_LOCK:
-                accounts = db._load_accounts_raw()
-                current = {a["name"]: a for a in db.db_get_accounts()}
-                if any(current.get(n) != plan["before"][n] for n in plan["names"]):
-                    raise ValueError("Profiles changed after preview. Review a new preview.")
-                changed = [db._normalize_account({**a, **plan["updates"]}) if a["name"] in plan["names"] else a for a in accounts]
-                db._save_accounts_raw(changed)
-            return f"Updated {len(plan['names'])} profile(s)"
-        self._plan = None
-        self._background(plan["names"], apply)
-
     @pyqtSlot(str, str, bool, bool)
     def exportBackup(self, name, destination, sessions, secrets):
         if get_server_session().enabled:
             self._notify("Switch to local mode to export local browser files")
             return
         path = QUrl(destination).toLocalFile() if destination.startswith("file:") else destination
-        self._background([name], lambda: (export_profile(name, Path(path), sessions, secrets), "Archive saved and checksummed")[1])
-
-    @pyqtSlot(str, str)
-    def exportSelected(self, names, destination):
-        if get_server_session().enabled:
-            self._notify("Switch to local mode to export local profiles")
-            return
-        selected = self._names(names)
-        if not selected:
-            self._notify("Select profiles first")
-            return
-        folder = Path(QUrl(destination).toLocalFile())
-        def work():
-            import uuid
-            if not folder.is_dir():
-                raise ValueError("Select an existing output directory")
-            completed = []
-            for name in selected:
-                path = folder / f"{db._safe_profile_name(name)[:80]}-{uuid.uuid4().hex[:8]}.zip"
-                try:
-                    export_profile(name, path, False, False)
-                except Exception as exc:
-                    return f"Exported {len(completed)}/{len(selected)} profiles; stopped at {name}: {exc}. Existing exports were retained."
-                completed.append(path)
-            return f"Exported {len(completed)} metadata archives without secrets or sessions"
-        self._background(selected, work)
+        self._background([name], lambda: (export_over(name, Path(path), sessions, secrets), "Archive saved and checksummed")[1])
 
     @pyqtSlot(str, str, bool)
     def restoreBackup(self, source, new_name, import_scenarios):
@@ -1369,7 +1295,7 @@ class OperationsBridge(QObject):
             self._notify("Switch to local mode to restore a local profile")
             return
         path = QUrl(source).toLocalFile() if source.startswith("file:") else source
-        self._background([new_name], lambda: f"Restored to {restore_profile(Path(path), new_name, import_scenarios)}")
+        self._background([new_name], lambda: (restore_profile(Path(path), new_name, import_scenarios), f"Profile {new_name.strip()} restored")[1])
 
     def shutdown(self):
         self.timer.stop()

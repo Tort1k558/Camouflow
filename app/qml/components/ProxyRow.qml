@@ -46,15 +46,15 @@ Rectangle {
             onClicked: root.selectionToggled(root.pool, root.proxyIndex, checked)
         }
         Column {
-            Layout.preferredWidth: 170; spacing: 2
+            Layout.preferredWidth: root.wide ? 170 : 120; Layout.maximumWidth: root.wide ? 170 : 120; spacing: 2
             Text { width: parent.width; textFormat: Text.PlainText; text: root.name; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
             Text { width: parent.width; textFormat: Text.PlainText; text: root.pool === "Default" ? qsTr("Default") : root.pool; color: Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
         }
-        Text { Layout.fillWidth: true; Layout.minimumWidth: 130; textFormat: Text.PlainText; text: root.address; color: Theme.text; font.pixelSize: 13; elide: Text.ElideMiddle }
-        Text { visible: root.wide; Layout.preferredWidth: 140; textFormat: Text.PlainText; text: root.location || qsTr("Unknown"); color: root.location ? Theme.text : Theme.dim; font.pixelSize: 13; elide: Text.ElideRight }
-        Text { Layout.preferredWidth: 60; textFormat: Text.PlainText; text: root.latency === "?" ? "" : root.latency; color: Theme.muted; font.pixelSize: 13; horizontalAlignment: Text.AlignRight }
+        Text { Layout.fillWidth: true; Layout.minimumWidth: 130; textFormat: Text.PlainText; text: language.shown(root.address, language.current); color: root.address === "Invalid proxy" ? Theme.danger : Theme.text; font.pixelSize: 13; elide: Text.ElideMiddle }
+        Text { visible: root.wide; Layout.preferredWidth: 140; textFormat: Text.PlainText; text: language.place(root.location, language.current) || qsTr("Unknown"); color: root.location ? Theme.text : Theme.dim; font.pixelSize: 13; elide: Text.ElideRight }
+        Text { Layout.preferredWidth: root.wide ? 60 : 52; textFormat: Text.PlainText; text: root.latency === "?" ? "" : root.latency.replace("ms", qsTr(" ms")); color: Theme.muted; font.pixelSize: 13; horizontalAlignment: Text.AlignRight }
         RowLayout {
-            Layout.preferredWidth: root.wide ? 190 : 150; Layout.maximumWidth: root.wide ? 190 : 150; spacing: 8
+            Layout.preferredWidth: 204; Layout.minimumWidth: 204; Layout.maximumWidth: 204; spacing: 8
             Rectangle { Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 4; color: root.accent }
             Column {
                 Layout.fillWidth: true; spacing: 1

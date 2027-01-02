@@ -235,6 +235,8 @@ class RunQueue:
         self.changed()
 
     def _record_finished(self, job):
+        if job.get("status") == "failed":  # the reason is in the log already, but not whose it was
+            LOGGER.info("Task %s failed in profile %s", job.get("scenario"), job.get("profile"))
         try:
             self.finished(copy.deepcopy(job))
         except Exception as exc:

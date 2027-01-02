@@ -107,7 +107,7 @@ Item {
                         anchors.left: parent.left; anchors.leftMargin: 118
                         anchors.verticalCenter: parent.verticalCenter
                         width: 116
-                        text: model.time
+                        text: language.current === "ru" ? model.time.replace(/^(\d\d)-(\d\d)/, "$2.$1") : model.time
                         color: Theme.dim
                         elide: Text.ElideRight
                         font.family: Theme.monoFamily

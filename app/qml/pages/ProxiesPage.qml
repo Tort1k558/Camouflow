@@ -107,7 +107,7 @@ Item {
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 5; spacing: 6
                 Text { Layout.fillWidth: true; text: qsTr("Selected: ") + (root.bridge ? root.bridge.selectedCount : 0); color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
-                PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Unassign from profiles"); secondary: true; enabled: root.bridge && root.bridge.canManage; onClicked: root.bridge.releaseSelected() }
+                PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Unassign from profiles"); secondary: true; enabled: root.bridge && root.bridge.canManage; onClicked: confirmDialog.ask(qsTr("Take the selected proxies away from their profiles? Without a proxy sites see the address of this computer."), function() { root.bridge.releaseSelected() }, qsTr("Unassign")) }
                 PrimaryButton { objectName: "quarantineRelease"; Layout.preferredHeight: 32; text: qsTr("Remove quarantine"); secondary: true; visible: root.bridge && root.bridge.canReleaseQuarantine; enabled: visible; onClicked: root.bridge.releaseQuarantineSelected() }
                 PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Delete"); danger: true; enabled: root.bridge && root.bridge.canAdmin; onClicked: confirmDialog.ask(qsTr("Delete the selected proxies? This action cannot be undone."), function() { root.bridge.removeSelected() }) }
                 PrimaryButton { Layout.preferredHeight: 32; text: qsTr("Clear selection"); secondary: true; onClicked: root.bridge.clearSelection() }
@@ -138,12 +138,12 @@ Item {
                             checkState = Qt.binding(function() { return wanted })
                         }
                     }
-                    Heading { Layout.preferredWidth: 170; text: qsTr("Name") }
+                    Heading { Layout.preferredWidth: header.wide ? 170 : 120; text: qsTr("Name") }
                     Heading { Layout.fillWidth: true; Layout.minimumWidth: 130; text: qsTr("Address") }
                     Heading { visible: header.wide; Layout.preferredWidth: 140; text: qsTr("Location") }
-                    Heading { Layout.preferredWidth: 60; text: qsTr("Speed"); horizontalAlignment: Text.AlignRight }
-                    Heading { Layout.preferredWidth: header.wide ? 190 : 150; text: qsTr("Status") }
-                    Heading { Layout.preferredWidth: 220; text: proxyList.count + (proxyList.count === 1 ? qsTr(" proxy") : qsTr(" proxies")); horizontalAlignment: Text.AlignRight }
+                    Heading { Layout.preferredWidth: header.wide ? 60 : 52; text: qsTr("Speed"); horizontalAlignment: Text.AlignRight }
+                    Heading { Layout.preferredWidth: 204; text: qsTr("Status") }
+                    Heading { Layout.fillWidth: true; Layout.minimumWidth: 150; Layout.preferredWidth: 220; Layout.maximumWidth: 220; text: proxyList.count + (proxyList.count === 1 ? qsTr(" proxy") : qsTr(" proxies")); horizontalAlignment: Text.AlignRight }
                 }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
             }
@@ -221,6 +221,8 @@ Item {
     WorkspaceDialog {
         id: proxyImportDialog
         objectName: "proxyImportDialog"
+        property bool unread: false
+        onOpened: unread = false
         anchors.centerIn: Overlay.overlay
         width: Math.min(640, root.width - 48); height: 440; padding: 0
         background: Rectangle { color: Theme.card; radius: Theme.radiusLg; border.color: Theme.border }
@@ -228,7 +230,7 @@ Item {
             anchors.fill: parent; anchors.margins: 22; spacing: 12
             Text { text: qsTr("Add proxies"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12
-                text: qsTr("One per line, in the format your provider gives. HTTP or SOCKS5 is recognized by itself. They go to ") + (root.bridge && root.bridge.selectedPool ? qsTr("the group \"") + root.bridge.selectedPool + "\"." : qsTr("the Default group.")) }
+                text: qsTr("One per line, in the format your provider gives. HTTP or SOCKS5 is recognized by itself. They go to ") + (root.bridge && root.bridge.selectedPool ? qsTr("the group \"") + (root.bridge.selectedPool === "Default" ? qsTr("Default") : root.bridge.selectedPool) + "\"." : qsTr("the Default group.")) }
             Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true; radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
                 ScrollView {
@@ -236,11 +238,17 @@ Item {
                     TextArea { id: proxyInput; objectName: "proxyInput"; color: Theme.text; placeholderText: "203.0.113.10:1080:user:password\nhttp://user:password@203.0.113.11:8080"; placeholderTextColor: Theme.dim; background: Item {} font.family: Theme.monoFamily; font.pixelSize: 12 }
                 }
             }
+            Text { objectName: "proxyUnread"; Layout.fillWidth: true; visible: proxyImportDialog.unread; wrapMode: Text.WordWrap; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12; text: language.shown(root.bridge ? root.bridge.whyUnread(proxyInput.text) : "", language.current) }
             RowLayout {
                 Layout.fillWidth: true; spacing: 8
                 Item { Layout.fillWidth: true }
                 PrimaryButton { text: qsTr("Cancel"); secondary: true; onClicked: proxyImportDialog.close() }
-                PrimaryButton { objectName: "confirmImport"; text: qsTr("Add and check"); enabled: root.bridge && root.bridge.canManage && proxyInput.text.trim() !== ""; onClicked: { root.bridge.addProxies(ipChangeBridge.takeLinks(proxyInput.text)); proxyInput.text = ""; proxyImportDialog.close(); root.bridge.checkUnchecked() } }
+                PrimaryButton { objectName: "confirmImport"; text: qsTr("Add and check"); enabled: root.bridge && root.bridge.canManage && proxyInput.text.trim() !== ""; onClicked: {
+                    var left = root.bridge.addProxies(ipChangeBridge.takeLinks(proxyInput.text))
+                    proxyInput.text = left; proxyImportDialog.unread = left !== ""
+                    if (left === "") proxyImportDialog.close()
+                    root.bridge.checkUnchecked()
+                } }
             }
         }
     }
@@ -267,10 +275,12 @@ Item {
         id: proxyEditDialog
         property string proxyId: ""
         property string valueBefore: ""
+        property bool wrong: false
+        onOpened: wrong = false
         objectName: "proxyEditDialog"
         modal: true
         width: 560
-        height: 404
+        height: wrong ? 436 : 404
         anchors.centerIn: Overlay.overlay
         padding: 0
         background: Rectangle { color: Theme.elevated; radius: 18; border.color: Theme.border }
@@ -282,7 +292,8 @@ Item {
             FormField { id: proxyEditPool; visible: false; width: parent.width; label: qsTr("Pool") }
             FormField { id: proxyEditIndex; visible: false; width: parent.width; label: qsTr("Index") }
             FormField { id: proxyEditName; width: parent.width; label: qsTr("Name"); placeholder: qsTr("Optional display name") }
-            FormField { id: proxyEditValue; width: parent.width; label: qsTr("Proxy"); placeholder: "socks5://host:port:user:password" }
+            FormField { id: proxyEditValue; objectName: "proxyEditValue"; width: parent.width; label: qsTr("Proxy"); placeholder: "socks5://host:port:user:password" }
+            Text { objectName: "proxyEditWrong"; visible: proxyEditDialog.wrong; width: parent.width; wrapMode: Text.WordWrap; color: Theme.danger; font.pixelSize: 12; text: language.shown(root.bridge ? root.bridge.whyUnread(proxyEditValue.text) : "", language.current) }
             FormField { id: proxyEditLink; objectName: "proxyEditLink"; width: parent.width; label: qsTr("Link to change IP (mobile proxies)"); placeholder: "https://provider.example/change?key=..." }
             Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 11; text: qsTr("Your provider gives it. It stays on this computer. A button to change the IP appears next to the proxy and in the menu of its profiles.") }
             Row {
@@ -293,8 +304,10 @@ Item {
                     icon: "save"
                     enabled: root.bridge && root.bridge.canManage
                     onClicked: {
-                        if (!ipChangeBridge.saveLink(proxyEditDialog.valueBefore, proxyEditValue.text, proxyEditLink.text)) return
-                        if (root.bridge) root.bridge.saveProxy(proxyEditPool.text, parseInt(proxyEditIndex.text), proxyEditName.text, proxyEditValue.text, proxyEditDialog.proxyId)
+                        var value = root.bridge.readProxy(proxyEditValue.text, proxyEditDialog.valueBefore)
+                        proxyEditDialog.wrong = value === ""
+                        if (value === "" || !ipChangeBridge.saveLink(proxyEditDialog.valueBefore, value, proxyEditLink.text)) return
+                        root.bridge.saveProxy(proxyEditPool.text, parseInt(proxyEditIndex.text), proxyEditName.text, value, proxyEditDialog.proxyId)
                         proxyEditDialog.close()
                     }
                 }

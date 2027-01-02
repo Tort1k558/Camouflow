@@ -18,7 +18,7 @@ Three reviewed starters are included: HTML catalog → JSON; one page → text r
 
 ## CSV batch runs
 
-In **Tasks**, select a task with inputs and expand **Run from CSV**. Choose comma or semicolon, save a **CSV template**, fill the headers' columns and import it. UTF-8 (including BOM) is supported; maximum 200 data rows / 1 MiB. All rows must match the declared inputs. Preview identifies identical rows; they are included unless you explicitly enable skipping duplicates.
+In **Tasks**, select a task with inputs and expand **Run from a table**. Choose an Excel file (.xlsx) or a CSV file: the first line has the names of the fields, every other line is one run. **Save the template** gives a file with these names. Columns that the task does not use are ignored and named. Maximum 200 data rows. Preview identifies identical rows; they are included unless you explicitly enable skipping duplicates.
 
 Queuing captures the imported values and scenario version; it does not start a paused queue. Resume **Runs** explicitly. Each row is an independent job, sequential on the selected profile. Failed rows do not stop later rows and are never automatically retried. Latest batch statuses remain visible in Tasks after queue cleanup, within the existing 500-run history limit. Manual retry preserves the original inputs.
 

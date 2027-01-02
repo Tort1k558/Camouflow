@@ -275,8 +275,9 @@ class AIBridge(QObject):
         mutating = action["name"] in {"click", "type", "press", "set_checked", "select_option"}
         if not ask and not (mutating and self._options["confirm_actions"]):
             return ""
-        from app.services.ai_agent.actions import describe_action
-        question = action["question"] if ask else "Approve this browser action? " + describe_action(action, elements)
+        from app.services.ai_agent.words import question as in_words
+        from app.ui.language import chosen_language
+        question = action["question"] if ask else in_words(action, elements, chosen_language())
         self._decision.clear()
         self._answer = ""
         self.eventFired.emit({"type": "approval", "text": question})
@@ -290,6 +291,8 @@ class AIBridge(QObject):
         self._outcome = result["status"]
         self._result_text = f"{result['status']}: {result.get('result', '')}"
         self._draft_steps = session_to_scenario_steps(result["steps"])
+        if not any(step.get("action") not in ("start", "goto", "sleep", "wait_for_load_state") for step in self._draft_steps):
+            self._draft_steps = []  # an address alone is nothing to repeat without AI
         self._secrets = dict(result.get("secrets", {}))
         self._outputs = result.get("outputs", {})
         self._sources = result.get("output_sources", {})
@@ -369,18 +372,26 @@ class AIBridge(QObject):
             return
         try:
             path = Path(QUrl(destination).toLocalFile() if destination.startswith("file:") else destination)
-            if path.suffix.lower() == ".csv":
+            if path.suffix.lower() in (".csv", ".xlsx"):
                 from app.services.ai_agent.extraction import table_csv
                 tables = [self._outputs[variable]] if variable in self._outputs and isinstance(self._outputs[variable], list) else []
                 if not variable:
                     tables = [value for value in self._outputs.values() if isinstance(value, list)]
                 if len(tables) != 1:
                     raise ValueError("CSV export needs exactly one extracted table; use JSON otherwise")
+                if path.suffix.lower() == ".xlsx":
+                    from app.services import workbook
+                    head = list(dict.fromkeys(column for row in tables[0] for column in row))
+                    workbook.write(path, [str(column) for column in head], [["" if row.get(column) is None else str(row.get(column)) for column in head] for row in tables[0]])
+                    self.state.notify("Results exported")
+                    return
                 content = table_csv(tables[0])
+            elif path.suffix.lower() == ".txt" and isinstance(self._outputs.get(variable), str):
+                content = self._outputs[variable]
             elif path.suffix.lower() == ".json":
                 content = self.outputsJson
             else:
-                raise ValueError("Choose a .json or .csv file")
+                raise ValueError("Choose a .xlsx, .csv, .txt or .json file")
             path.write_text(content, encoding="utf-8", newline="")
             self.state.notify("Results exported")
         except Exception as exc:
@@ -396,18 +407,20 @@ class AIBridge(QObject):
             return
         try:
             from app.services.ai_agent.templates import DemoServer
+            from app.ui.language import chosen_language
+            ru = chosen_language() == "ru"
             if self._demo is None:
-                self._demo = DemoServer()
+                self._demo = DemoServer("ru" if ru else "en")
             existing = {account["name"] for account in db.db_get_accounts()}
-            name = "AI demo"
+            first = name = "Учебный профиль AI" if ru else "AI demo"
             serial = 1
             while name in existing:
                 serial += 1
-                name = f"AI demo {serial}"
+                name = f"{first} {serial}"
             make_room(name)
             db.db_add_account({"name": name, "browser_engine": db.db_get_browser_engine()})
             self.operations.profiles.refresh()
-            self.demoPrepared.emit(name, self._demo.url, "Extract the catalog table into the catalog variable using table format. Report the number of rows. Do not change the page.")
+            self.demoPrepared.emit(name, self._demo.url, "Собери товары с этой страницы в таблицу: название, цена, ссылка. Скажи, сколько их. Страницу не меняй." if ru else "Extract the catalog table into the catalog variable using table format. Report the number of rows. Do not change the page.")
             self.state.notify("Isolated demo prepared. Start explicitly; the selected provider may charge for API requests.")
         except Exception as exc:
             self.state.notify(f"Cannot prepare demo: {exc}")
@@ -420,7 +433,9 @@ class AIBridge(QObject):
             return
         try:
             from app.services.ai_agent.templates import demo_scenario
-            item = demo_scenario()
+            from app.ui.language import chosen_language
+            language = chosen_language()
+            item = demo_scenario(language)
             with db._STORAGE_LOCK:
                 if db.db_get_scenario(item["name"]) is None:
                     db.db_save_scenario(item["name"], item["steps"], item["description"])
@@ -429,7 +444,7 @@ class AIBridge(QObject):
             if accounts:
                 profile = str(accounts[0]["name"])
             else:
-                profile = "Demo profile"
+                profile = "Учебный профиль" if language == "ru" else "Demo profile"
                 make_room(profile)
                 db.db_add_account({"name": profile, "browser_engine": db.db_get_browser_engine()})
                 self.operations.profiles.refresh()
@@ -504,7 +519,11 @@ class AIBridge(QObject):
 
     @pyqtProperty(str, notify=changed)
     def answerText(self):  # noqa: N802
-        return answer_text(self._result_text)
+        text = answer_text(self._result_text)
+        if self._outcome != "error":
+            return text
+        from app.services.ai_agent.providers import explain
+        return explain(RuntimeError(text))
 
     @pyqtProperty(str, notify=changed)
     def artifactsDir(self):  # noqa: N802
@@ -781,12 +800,16 @@ class AIBridge(QObject):
             self._question = ""
         row = {role: str(event.get(role, "")) for role in EVENT_ROLES}
         row["step"] = int(event.get("step") or 0)
-        self._rows.append(row)
+        from app.services.ai_agent.words import line
+        from app.ui.language import chosen_language
+        row["text"] = line(event, chosen_language())
+        if row["text"] and not (self._rows and self._rows[-1]["text"] == row["text"]):
+            self._rows.append(row)
         if len(self._rows) > MAX_EVENT_ROWS:
             self._rows = self._rows[-MAX_EVENT_ROWS:]
         if self._events_model is not None:
             self._events_model.set_rows(list(self._rows))
-        self._status = _event_status(event, self._rows)
+        self._status = _event_status({**event, "text": row["text"] or event.get("text", "")}, self._rows)
         self.changed.emit()
 
     @pyqtSlot(str)
@@ -801,7 +824,7 @@ class AIBridge(QObject):
             self._status = f"Session failed: {error}"
         elif was_validation:
             pass
-        elif self._draft_steps:
+        elif self._draft_steps or self._outcome:
             self._status = _outcome_text(self._outcome, len(self._draft_steps) - 1)
         else:
             self._status = "Session finished"

@@ -43,9 +43,9 @@ class GlintRelease:
 # Set together with the published package. None means this build of the app offers no download.
 RELEASE: Optional[GlintRelease] = GlintRelease(
     "159.0.8154.113",
-    "https://github.com/Tort1k558/Camouflow/releases/download/glint-159.0.8154.113-r6/glint-159.0.8154.113-r6-windows-x64.tar.gz",
-    "4e7bab84134d7b2dcc728ec656e1dc6e50eae0f47b8b33b834a92dd8f364c9d1",
-    195729562,
+    "https://github.com/Tort1k558/Camouflow/releases/download/glint-159.0.8154.113-r7/glint-159.0.8154.113-r7-windows-x64.tar.gz",
+    "5a1c7842e501bbbad3d8301a4c167585da68e88ce67f5e8e06a7ae0ac3e224d9",
+    195731636,
 )
 
 

@@ -195,8 +195,19 @@ def describe_action(action: Dict[str, Any], elements: Optional[List[Dict[str, An
     if name == "ask_user":
         return action["question"]
     if name == "find":
-        return f"Find {action["text"]!r}"
+        return f"Look for {action["text"]!r}"
     return "done"
+
+
+async def typed_note(page, action: Dict[str, Any], elements: List[Dict[str, Any]]) -> str:
+    """The model never sees what is in fields. The program compares by itself and tells only whether it is the same."""
+    if action["name"] != "type" or action.get("submit"):
+        return ""
+    try:
+        same = await page.locator(elements[action["index"]]["selector"]).input_value(timeout=1000) == action["text"]
+    except Exception:
+        return ""  # not an input, or the page has gone on
+    return "CHECKED: the field now holds exactly the text you typed." if same else "CHECKED: the field holds something else than you typed; the page may have changed it."
 
 
 async def _click(page, selector: str) -> None:

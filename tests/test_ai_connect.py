@@ -31,7 +31,7 @@ def test_without_a_key_nothing_is_sent_as_a_key():
 
 
 @pytest.mark.parametrize("status, body, told", [(401, {}, providers.NO_KEY), (403, {}, providers.NO_KEY), (402, {}, providers.NO_MONEY), (429, {}, providers.NO_MONEY),
-                                               (503, {}, providers.NO_ANSWER), (404, {}, providers.NO_MODELS), (200, {"x": 1}, providers.NO_MODELS), (200, {"data": [{"id": "tts-1"}]}, providers.NO_MODELS)])
+                                               (503, {}, providers.THEIR_TROUBLE), (404, {}, providers.NO_MODELS), (200, {"x": 1}, providers.NO_MODELS), (200, {"data": [{"id": "tts-1"}]}, providers.NO_MODELS)])
 def test_a_failure_says_what_to_do(status, body, told):
     with pytest.raises(LLMError) as caught:
         providers.list_models("https://ai.example/v1", "k", answering(status, body)[0])

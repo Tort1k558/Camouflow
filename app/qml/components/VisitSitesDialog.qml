@@ -21,12 +21,17 @@ WorkspaceDialog {
     contentItem: ColumnLayout {
         id: body
         anchors.fill: parent; anchors.margins: 24; spacing: 12
-        Text { Layout.fillWidth: true; text: qsTr("Visit sites"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+        Text { Layout.fillWidth: true; text: qsTr("Warm up: visit sites"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; lineHeight: 1.25; text: qsTr("A new profile has no cookies and no history. Every selected profile opens these sites in its own order, scrolls and reads for a while. Nothing is clicked or written.") }
         Rectangle {
             Layout.fillWidth: true; Layout.preferredHeight: 170
             radius: Theme.radiusSm; color: Theme.input; border.color: sites.activeFocus ? Theme.primaryInk : Theme.border
-            ScrollView { anchors.fill: parent; anchors.margins: 4; TextArea { id: sites; objectName: "visitText"; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; placeholderText: "wikipedia.org\nyoutube.com\nbooking.com"; placeholderTextColor: Theme.dim; background: Item {} onTextChanged: root.error = "" } }
+            ScrollView { anchors.fill: parent; anchors.margins: 4; TextArea { id: sites; objectName: "visitText"; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; placeholderText: "wikipedia.org\nbbc.com\nebay.com"; placeholderTextColor: Theme.dim; background: Item {} onTextChanged: root.error = "" } }
+        }
+        RowLayout {
+            Layout.fillWidth: true; spacing: 12
+            PrimaryButton { objectName: "visitExamples"; secondary: true; text: qsTr("Insert examples"); onClicked: sites.text = operationsBridge.visitExamples(language.current) }
+            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 11; text: qsTr("Better sites of the country where the proxy is. A walk does not promise that a site will trust the profile.") }
         }
         RowLayout {
             Layout.fillWidth: true; spacing: 10

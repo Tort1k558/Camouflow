@@ -8,6 +8,7 @@ from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
 from app.services import ip_change
 from app.services.proxy_policy import account_proxy
+from app.services.proxy_text import proxy_line
 
 
 class IpChangeBridge(QObject):
@@ -73,6 +74,7 @@ class IpChangeBridge(QObject):
         lines = []
         for line in text.splitlines():
             proxy, link = ip_change.split_line(line)
+            proxy = proxy_line(proxy) or proxy
             if link and ip_change.key(proxy):
                 ip_change.save_link(proxy, link)
                 lines.append(proxy)

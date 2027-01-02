@@ -18,11 +18,11 @@ def test_csv_import_preserves_bom_unicode_quotes_and_duplicate_identity():
     rows = csv_rows(STEPS, '\ufeffurl;period\r\nhttps://a;"Oct;Nov"\r\nhttps://a;"Oct;Nov"\r\nhttps://b;December\r\n'.encode("utf-8"), ";")
     assert [row["duplicate_of"] for row in rows] == [0, 1, 0]
     assert rows[0]["inputs"] == {"url": "https://a", "period": "Oct;Nov"}
-    assert csv_template(STEPS) == "period,url\r\n"
+    assert csv_template(STEPS) == "Period,Url\r\n"  # as the page of tasks calls the fields
 
 
 @pytest.mark.parametrize("payload", [b"period,url\n", b"url,url\na,b\n", b"period,url\na\n",
-                                    b"period,url\na,b,c\n", b"period,url\n ,b\n", b"period,url\na,\xff\n",
+                                    b"period,url\na,b,c\n", b"period,url\n ,b\n", b"period,url\na,\x98\n",
                                     b'period,url\n"unterminated,b', b"x" * (1024 * 1024 + 1),
                                     b"period,url\n" + b"a,b\n" * 201],
                          ids=["empty", "headers", "short", "wide", "blank", "encoding", "quotes", "size", "rows"])

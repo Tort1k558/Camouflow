@@ -5,10 +5,13 @@ from __future__ import annotations
 from contextlib import contextmanager, nullcontext
 import hashlib
 import json
+import secrets as secrets_module
 import shutil
 import stat
 import tempfile
+import time
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 
 from PyQt6.QtCore import QLockFile
@@ -43,6 +46,15 @@ def _native_session_guard(root: Path):
         lock.unlock()
 
 
+def _place() -> str:
+    """A random name of this workspace: two archives of one profile are told from two profiles with one name."""
+    place = db.db_get_setting("workspace_mark")
+    if not place:
+        place = secrets_module.token_hex(8)
+        db.db_set_setting("workspace_mark", place)
+    return str(place)
+
+
 def export_profile(name: str, target: Path, sessions: bool, secrets: bool, without: tuple = (),
                    scenarios: bool = True) -> None:
     """`without`: folders of the profile that stay behind, such as caches. `scenarios`: all of the workspace, with secrets."""
@@ -64,7 +76,7 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
                            native_guarded: bool, without: tuple = (), scenarios: bool = True) -> None:
     if not secrets:
         account = {k: v for k, v in account.items() if k in {"name", "stage", "_browser_engine", "browser_engine"}}
-    metadata = {"profile": account, "sessions": sessions, "secrets": secrets, "scenarios": [], "settings": {}}
+    metadata = {"profile": account, "sessions": sessions, "secrets": secrets, "scenarios": [], "settings": {}, "made": {"place": _place(), "at": time.time()}}
     if secrets and scenarios:
         metadata["scenarios"] = [{"name": s.name, "steps": s.steps, "description": s.description} for s in db.db_get_scenarios()]
     if secrets:
@@ -119,7 +131,27 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
         raise
 
 
+def export_over(name: str, target: Path, sessions: bool, secrets: bool) -> None:
+    """The person has agreed to replace the file in the window of Windows. The old copy goes only when the new one is ready."""
+    part = target.with_name(target.name + ".part")
+    part.unlink(missing_ok=True)
+    try:
+        export_profile(name, part, sessions, secrets)
+        part.replace(target)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 def restore_profile(source: Path, new_name: str, import_scenarios: bool = False) -> Path:
+    try:
+        return _restore_profile(source, new_name, import_scenarios)
+    except (zipfile.BadZipFile, zlib.error, EOFError) as error:
+        raise ValueError("This is not an archive, or it was not copied completely. Copy the file again") from error
+    except KeyError as error:  # no manifest or no profile inside
+        raise ValueError("This archive was not made by CamouFlow, there is no profile in it") from error
+
+
+def _restore_profile(source: Path, new_name: str, import_scenarios: bool = False) -> Path:
     new_name = new_name.strip()
     if not new_name or len(new_name) > 80 or db._safe_profile_name(new_name) in {".", ".."} or db._unsafe_windows_name(db._safe_profile_name(new_name)):
         raise ValueError("Enter a valid new profile name")

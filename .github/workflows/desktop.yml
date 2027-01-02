@@ -213,10 +213,10 @@ jobs:
               ui.app.processEvents()
               time.sleep(0.01)
           assert ui.operations.queue.snapshot()[0]["status"] == "success"
-          ui.operations.previewBulk("ci-profile", "tag", "ci-updated")
-          ui.operations.applyBulk()
+          ui.profiles.refresh()
+          ui.profiles.tagProfiles(["ci-profile"], "ci-updated")
           deadline = time.monotonic() + 3
-          while ui.operations.busy and time.monotonic() < deadline:
+          while (ui.profiles.busy or db.db_get_accounts()[0]["stage"] != "ci-updated") and time.monotonic() < deadline:
               ui.app.processEvents()
               time.sleep(0.01)
           assert db.db_get_accounts()[0]["stage"] == "ci-updated"

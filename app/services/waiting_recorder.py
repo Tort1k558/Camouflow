@@ -44,10 +44,10 @@ class WaitingRecorder(QuestionRecorder):
         self._tabs = [page]
         self.active = True
         await self._watch_questions(page)
-        await page.context.add_init_script(self.PAGE_SCRIPT)
+        await self._for_new_pages(page.context, self.PAGE_SCRIPT)
         for frame in page.frames:
             try:
-                await frame.evaluate(self.PAGE_SCRIPT)
+                await frame.evaluate(self._hidden(self.PAGE_SCRIPT))
             except Exception:
                 self.warn("A frame could not be instrumented; review its actions before replay.")
             self._listen_to(frame)
@@ -70,7 +70,7 @@ class WaitingRecorder(QuestionRecorder):
     async def _listen(self, frame):
         while self.active and not frame.is_detached():
             try:
-                await self._take(frame, await frame.evaluate(WAIT_SCRIPT))
+                await self._take(frame, await frame.evaluate(self._hidden(WAIT_SCRIPT)))
             except Exception:  # the document was replaced; ask the new one
                 await asyncio.sleep(0.02)
         self._listeners.pop(frame, None)
@@ -92,7 +92,7 @@ class WaitingRecorder(QuestionRecorder):
             await asyncio.sleep(SETTLE)
             for frame in [frame for page in self._tabs if not page.is_closed() for frame in page.frames]:
                 try:
-                    await self._take(frame, await asyncio.wait_for(frame.evaluate(REST_SCRIPT), timeout=2))
+                    await self._take(frame, await asyncio.wait_for(frame.evaluate(self._hidden(REST_SCRIPT)), timeout=2))
                 except Exception:
                     self.warn("Could not flush the last browser events. Review the final steps.")
         await super().stop()

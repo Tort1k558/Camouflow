@@ -38,6 +38,15 @@ Item {
         aiBridge.configureTask(startUrl.text, stayOnHost.checked, localFiles.checked, reviewActions.checked)
         aiBridge.start(profile.currentText, taskInput.text, root.maxSteps)
     }
+    readonly property var examples: [
+        { key: "catalog", icon: "globe", title: qsTr("A table from a page"), task: qsTr("Collect the goods on this page into a table: name, price, link. Tell me how many there are. Do not change the page.") },
+        { key: "report", icon: "logs", title: qsTr("A page in short"), task: qsTr("Retell this page in short: what it is about and what matters most on it.") },
+        { key: "form", icon: "user", title: qsTr("Fill in a form"), task: qsTr("Fill in the form on this page: name Ivan, city Kazan. Do not send it.") }]
+    function takeExample(task) {
+        taskInput.remove(0, taskInput.length); taskInput.insert(0, task)  // Ctrl+Z brings back what was there
+        taskScroll.contentY = 0
+        startUrl.take()
+    }
     function resetTask() {
         aiBridge.discard()
         taskInput.text = ""
@@ -173,19 +182,19 @@ Item {
                         Layout.fillWidth: true; spacing: 10; visible: !root.showingSession
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: qsTr("Not sure where to start?"); color: Theme.muted; font.pixelSize: 12 }
+                            Text { text: qsTr("Not sure what to write? Take an example and put in your address"); color: Theme.muted; font.pixelSize: 12 }
                             Item { Layout.fillWidth: true }
                             PrimaryButton { objectName: "aiDemoButton"; text: qsTr("Try a demo"); icon: "play"; secondary: true; enabled: !aiBridge.busy && !appState.cloudEnabled; onClicked: aiBridge.prepareDemo() }
                         }
                         GridLayout {
                             Layout.fillWidth: true; columns: 3; columnSpacing: 10
                             Repeater {
-                                model: [{key: "catalog", title: qsTr("Catalog to data"), description: qsTr("Products → JSON"), icon: "globe"}, {key: "report", title: qsTr("Page report"), description: qsTr("Page → text"), icon: "logs"}, {key: "form", title: qsTr("Form preview"), description: qsTr("Fill without submitting"), icon: "user"}]
+                                model: root.examples
                                 delegate: Button {
                                     required property var modelData
-                                    Layout.fillWidth: true; Layout.minimumWidth: 0; implicitHeight: 84
-                                    enabled: !aiBridge.busy && !appState.cloudEnabled
-                                    Accessible.name: modelData.title + qsTr(". Install starter in the scenario editor")
+                                    Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredWidth: 1; implicitHeight: 90
+                                    objectName: "aiExample_" + modelData.key
+                                    Accessible.name: modelData.title + ". " + modelData.task
                                     background: Rectangle { radius: Theme.radius; color: parent.hovered ? Theme.subtle : Theme.card; border.color: parent.visualFocus ? Theme.primaryInk : Theme.border }
                                     contentItem: ColumnLayout {
                                         spacing: 6
@@ -193,14 +202,13 @@ Item {
                                             LineIcon { name: modelData.icon; size: 16 }
                                             Text { Layout.fillWidth: true; text: modelData.title; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight }
                                         }
-                                        Text { Layout.fillWidth: true; text: modelData.description; color: Theme.dim; font.pixelSize: 11; elide: Text.ElideRight }
+                                        Text { Layout.fillWidth: true; text: modelData.task; color: Theme.dim; font.pixelSize: 11; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
                                     }
-                                    onClicked: aiBridge.installTemplate(modelData.key)
-                                    ToolTip.visible: hovered; ToolTip.text: qsTr("Install a starter in the scenario editor"); ToolTip.delay: 600
+                                    onClicked: root.takeExample(modelData.task)
                                 }
                             }
                         }
-                        Text { Layout.fillWidth: true; visible: appState.cloudEnabled; text: qsTr("Demo and starters are available in a local workspace."); color: Theme.dim; font.pixelSize: 11 }
+                        Text { Layout.fillWidth: true; visible: appState.cloudEnabled; text: qsTr("The demo is available in a local workspace."); color: Theme.dim; font.pixelSize: 11 }
                     }
                     GlassCard {
                         Layout.fillWidth: true; implicitHeight: sessionSummary.implicitHeight + 40; visible: root.showingSession

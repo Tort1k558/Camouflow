@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-_TECHNICAL = re.compile(r"net::ERR_|NS_ERROR_|SSL_ERROR_|SEC_ERROR_|Timeout [\d.]+ms exceeded|strict mode violation|browser has been closed|Proxy Authentication Required")
+_TECHNICAL = re.compile(r"net::ERR_|NS_ERROR_|SSL_ERROR_|SEC_ERROR_|Timeout [\d.]+ms exceeded|strict mode violation|browser has been closed|Proxy Authentication Required|Cannot navigate to invalid URL|Invalid url\b|Invalid timezone ID")
 _KIND = re.compile(r"^(timeout|selector_changed|proxy_failure|bot_check|browser_crash|playwright_error|action_error): ")
 _CODES = (
     (r"ERR_PROXY_AUTH\w*|NS_ERROR_PROXY_AUTHENTICATION_FAILED|Proxy Authentication Required", "The proxy did not accept the login or password"),
@@ -20,8 +20,15 @@ _CODES = (
     (r"ERR_NAME_NOT_RESOLVED|NS_ERROR_UNKNOWN_HOST", "The site was not found: {}"),
     (r"ERR_CERT_\w+|ERR_SSL_\w+|SSL_ERROR_\w+|SEC_ERROR_\w+|NS_ERROR_NET_INADEQUATE_SECURITY", "The secure connection to the site failed: {}"),
     (r"ERR_CONNECTION_\w+|ERR_EMPTY_RESPONSE|ERR_TIMED_OUT|ERR_ADDRESS_UNREACHABLE|NS_ERROR_CONNECTION_REFUSED|NS_ERROR_NET_\w+", "The site does not answer: {}"),
+    (r"Cannot navigate to invalid URL|Invalid url\b", "This is not an address of a site. Write it like example.com"),
+    (r"launch\w*: Target page, context or browser has been closed", "The browser closed right at its start. An antivirus can do this: look into its quarantine. If it is not that, install the browser again on the page Browser engines"),
+    (r"Invalid timezone ID", "Browsers do not know the time zone of this profile. Open its settings and write a large city there, for example Moscow"),
     (r"browser has been closed", "The browser was closed before the work was finished"),
 )
+# Refusals of Windows: the number, then the words of the system, then the path.
+_SYSTEM = re.compile(r"(?P<start>(?:[^\[\n]{1,200}: )?)\[(?:Errno|WinError) (\d+)\] [^\n]*?(?:: (?P<quote>['\"])(?P<path>.+?)(?P=quote)(?: -> .*)?)?\Z")
+_REFUSALS = {("2", "3"): "The file or folder is not there any more: {}", ("5", "13", "32"): "Windows does not let the program use this: {}. Close the program that has it open, or choose another folder",
+             ("28", "112"): "There is no space left on the disk", ("17", "183"): "There is a file with this name already: {}"}
 _STATES = {"intercepts pointer events": "Something on the page covers the element: {}", "element is not visible": "The element is on the page but not visible: {}",
            "locator resolved to hidden": "The element is on the page but not visible: {}", "element is not enabled": "The site keeps the element disabled: {}"}
 
@@ -78,14 +85,51 @@ _GLINT = {
 }
 
 
+# Our own short sentences that need more words.
+_STEPS = {
+    "Duplicate account identifier":
+        "There is a profile with this name already. Choose another one",
+    "Element not found for click":
+        "The button or link of this step is not on the page. The site may have changed. Open the step and show it again with the mouse",
+    "Element not found for typing":
+        "The field of this step is not on the page. The site may have changed. Open the step and show it again with the mouse",
+    "Element not found for selection":
+        "The list of this step is not on the page. The site may have changed. Open the step and show it again with the mouse",
+    "Element not found for key press":
+        "The place of this step is not on the page. The site may have changed. Open the step and show it again with the mouse",
+    "Element not found for extract_text":
+        "What this step reads is not on the page: the site has removed it or has changed. Open the page and look",
+}
+
+
+def _system(body: str) -> str:
+    found = _SYSTEM.fullmatch(body)
+    words = next((words for numbers, words in _REFUSALS.items() if found and found[2] in numbers), "")
+    if not words:
+        return body
+    name = re.split(r"[\\\\/]+", found["path"] or "")[-1].removesuffix(".part")[:120]  # .part: a file that is not ready yet
+    return found["start"] + (words.format(name) if name else words.replace(": {}", ""))
+
+
+def _place(body: str) -> str:
+    if body in _STEPS:
+        return _STEPS[body]
+    missing = re.fullmatch(r"Selector (.+) not found", body, re.S)
+    if not missing:
+        return body
+    if re.fullmatch(r"table(?: >> nth=\d+)?", missing[1]):
+        return "There is no table on this page. Check the address, or record a task and show what to save with the mouse"
+    return f"This is not on the page: {missing[1][:120]}. The site may have changed or loads for long"
+
+
 def explain(text: str) -> str:
     """Plain words for a known technical error; any other text comes back unchanged."""
-    step = re.match(r"Step \d+: ", text)
+    step = re.match(r"Step \d+: |Scenario [^\n]+? (?:stopped at )?step \d+: |Cannot start [^\n]{1,200}?: (?=[A-Z]\w+\.\w+: |[A-Z]\w*Error\b|net::|NS_ERROR|Invalid timezone ID|\w+ start failed)", text)  # the second one is of the log
     start = step[0] if step else ""
     body = text[len(start):]
     if " (artifacts: " in body:  # the folder with the screenshot has its own button
         body = re.sub(r"\s*\(artifacts: .*\)\s*\Z", "", body, flags=re.S)
-    body = _KIND.sub("", body)
+    body = _place(_system(_KIND.sub("", body)))
     if "Native" in body:
         for refusal, words in _GLINT.items():
             body = body.replace(refusal, words)

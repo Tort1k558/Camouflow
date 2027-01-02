@@ -18,6 +18,7 @@ import select
 import socket
 import ssl
 import threading
+import time
 from dataclasses import replace
 from typing import Dict, Tuple
 
@@ -126,11 +127,18 @@ class _Pipe:
 
     def _accept(self) -> None:
         while True:
+            # The browsers know only this address: one connection that failed must not close it for all the others.
             try:
                 client, _ = self._listener.accept()
             except OSError:
-                return
-            threading.Thread(target=self._carry, args=(client,), daemon=True, name="https-proxy-connection").start()
+                if self._listener.fileno() < 0:
+                    return
+                time.sleep(0.05)
+                continue
+            try:
+                threading.Thread(target=self._carry, args=(client,), daemon=True, name="https-proxy-connection").start()
+            except RuntimeError:  # the computer has no room for one more thread now
+                client.close()
 
     def _carry(self, client: socket.socket) -> None:
         with client:

@@ -1,7 +1,9 @@
 """Minimal OpenAI-compatible chat client for the AI agent.
 
 One transport, no SDK: works with GLM, OpenAI, OpenRouter, Groq, DeepSeek and
-a local Ollama (its /v1 endpoint) — anything speaking /chat/completions.
+a local Ollama (its /v1 endpoint) — anything speaking /chat/completions, and
+services or models that speak only /responses. What a model refuses is left out
+and remembered: a person cannot know that gpt-5 takes no "temperature".
 The model is asked to answer with a single JSON object (see actions.py);
 we parse strictly and retry once with the validation error as feedback.
 """
@@ -51,6 +53,38 @@ def configured_llm_config(timeout_s=DEFAULT_TIMEOUT_S):
     )
 
 
+_learned: Dict[Tuple[str, str], frozenset] = {}  # by address and model: what it needs otherwise
+
+
+def base_address(url: str) -> str:
+    """People paste the whole address of a request from the pages of a provider."""
+    return re.sub(r"/(?:chat/completions|responses|models)$", "", url.strip().rstrip("/")).rstrip("/")
+
+
+def _refusal(status: int, body: Any, known: frozenset) -> str:
+    """What to do otherwise after this refusal, or nothing."""
+    text = json.dumps(body, ensure_ascii=False).lower() if body else ""
+    if status in (400, 422):
+        if "temperature" in text and "no temperature" not in known:
+            return "no temperature"
+        if "max_completion_tokens" in text and "max_completion_tokens" not in known:
+            return "max_completion_tokens"
+    if "responses" not in known and (status in (404, 405) or status == 400 and any(word in text for word in ("/responses", "responses api", "not a chat model"))):
+        return "responses"
+    return ""
+
+
+def _like_chat(body: Any) -> Any:
+    """An answer of /responses in the shape of /chat/completions."""
+    if not isinstance(body, dict) or not isinstance(body.get("output"), list):
+        return body
+    parts = [part for item in body["output"] if isinstance(item, dict) and item.get("type") == "message" for part in item.get("content") or []]
+    text = "".join(str(part.get("text") or "") for part in parts if isinstance(part, dict) and part.get("type") == "output_text")
+    usage = body.get("usage") if isinstance(body.get("usage"), dict) else {}
+    return {"choices": [{"message": {"content": text}}],
+            "usage": {"prompt_tokens": usage.get("input_tokens"), "completion_tokens": usage.get("output_tokens")}}
+
+
 def _rules_in_user(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """The same conversation with the system text at the beginning of the first message of the person."""
     rules = "\n\n".join(str(message.get("content") or "") for message in messages if message.get("role") == "system")
@@ -63,7 +97,8 @@ def _rules_in_user(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 class LLMClient:
-    def __init__(self, config: LLMConfig, transport: Optional[Transport] = None) -> None:
+    def __init__(self, config: LLMConfig, transport: Optional[Transport] = None, answer_limit: int = 0) -> None:
+        self._answer_limit = answer_limit
         self.requests = 0
         self.prompt_tokens = 0
         self.completion_tokens = 0
@@ -107,15 +142,42 @@ class LLMClient:
         raise LLMError(f"LLM kept returning invalid actions ({last_error})")
 
     async def _call(self, messages: List[Dict[str, Any]]) -> Tuple[int, Any]:
-        base = self.config.base_url.strip().rstrip("/")
+        base = base_address(self.config.base_url)
         if not base or not self.config.model.strip():
             raise LLMError("AI provider is not configured (base URL / model)")
-        url = f"{base}/chat/completions"
+        place = (base, self.config.model.strip())
+        known, refused = _learned.get(place, frozenset()), None
+        while True:
+            status, body = await self._send(base, messages, known)
+            if status == 200:
+                _learned[place] = known
+                return status, body
+            refused = refused or (status, body)
+            otherwise = _refusal(status, body, known)
+            if not otherwise:
+                return refused  # the first refusal says more than one of an address that is not there
+            known = known | {otherwise}
+
+    async def _send(self, base: str, messages: List[Dict[str, Any]], known: frozenset) -> Tuple[int, Any]:
         headers = {"Authorization": f"Bearer {self.config.api_key}"} if self.config.api_key else {}
-        payload = {"model": self.config.model.strip(), "messages": messages, "temperature": 0}
+        payload: Dict[str, Any] = {"model": self.config.model.strip()}
+        if "no temperature" not in known:
+            payload["temperature"] = 0
+        if "responses" in known:
+            url = f"{base}/responses"
+            payload.update(input=messages, store=False)
+            limit = "max_output_tokens"
+        else:
+            url = f"{base}/chat/completions"
+            payload["messages"] = messages
+            limit = "max_completion_tokens" if "max_completion_tokens" in known else "max_tokens"
+        if self._answer_limit:  # the newer names also count what the model thinks before it answers
+            payload[limit] = self._answer_limit * (1 if limit == "max_tokens" else 4)
         try:
             self.requests += 1
             status, body = await self._transport("POST", url, headers, payload)
+            if "responses" in known and status == 200:
+                body = _like_chat(body)
             usage = body.get("usage") if isinstance(body, dict) else None
             usage = usage if isinstance(usage, dict) else {}
             self.prompt_tokens += self._token_count(usage.get("prompt_tokens"))

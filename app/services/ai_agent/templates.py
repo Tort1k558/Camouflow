@@ -92,16 +92,30 @@ table{border-collapse:collapse;width:100%;background:white}th,td{padding:18px;bo
 </tbody></table><p>Ask the assistant to extract this table into the catalog variable.</p>"""
 
 
-DEMO_SCENARIO_NAME = "Demo: catalog to JSON"
+DEMO_SCENARIO_NAME = "Demo: goods to an Excel table"
+OLD_DEMO_NAME = "Demo: catalog to JSON"  # people who tried the demo before 0.10.48 have it
+# What a person sees on the page and in the table. The first result has to be readable without English.
+DEMO_WORDS = {"ru": (("CamouFlow demo catalog", "Учебный каталог CamouFlow"), ("Demo catalog", "Учебный каталог"),
+                     ("Synthetic data. No login, payments or external requests.", "Придуманные товары. Вход, оплата и интернет не нужны."),
+                     ("<th>Name</th><th>Price</th><th>Link</th>", "<th>Товар</th><th>Цена</th><th>Ссылка</th>"),
+                     ("Notebook", "Блокнот"), ("Desk lamp", "Настольная лампа"), ("Keyboard", "Клавиатура"),
+                     ("<p>Ask the assistant to extract this table into the catalog variable.</p>", ""))}
 
 
-def demo_scenario() -> dict:
+def demo_page(language: str = "en") -> str:
+    page = DEMO_HTML
+    for english, other in DEMO_WORDS.get(language, ()):
+        page = page.replace(english, other)
+    return page
+
+
+def demo_scenario(language: str = "en") -> dict:
     """Self-contained first-run scenario: a built-in synthetic page, no network, inputs or model."""
     from urllib.parse import quote
 
     steps = [
         {"action": "start"},
-        {"action": "goto", "value": "data:text/html;charset=utf-8," + quote(DEMO_HTML)},
+        {"action": "goto", "value": "data:text/html;charset=utf-8," + quote(demo_page(language))},
         {"action": "wait_element", "selector": "table", "timeout_ms": 15000},
         {
             "action": "extract_text",
@@ -112,31 +126,33 @@ def demo_scenario() -> dict:
         },
         {
             "action": "write_file",
-            "filename": "demo-catalog-{{timestamp}}.json",
+            "filename": "demo-{{timestamp}}.csv",
             "value": "{{catalog}}",
         },
         {
             "action": "log",
-            "message": "Demo finished: the sample catalog was saved to the outputs folder.",
+            "message": "Готово: таблица сохранена. Откройте её кнопкой на странице запусков." if language == "ru" else "Done: the table is saved. Open it with the button on the page of runs.",
         },
     ]
     for index, step in enumerate(steps):
         step["tag"] = "Start" if index == 0 else f"Step{index}"
     return {
         "name": DEMO_SCENARIO_NAME,
-        "description": "Opens a built-in sample page without network access, extracts its table and saves JSON to outputs.",
+        "description": "Opens a page with made-up goods and saves its table for Excel. It needs no network and no accounts.",
         "steps": steps,
     }
 
 
 class DemoServer:
-    def __init__(self):
+    def __init__(self, language: str = "en"):
+        page = demo_page(language)
+
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 if self.path != "/catalog":
                     self.send_error(404)
                     return
-                body = DEMO_HTML.encode("utf-8")
+                body = page.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))

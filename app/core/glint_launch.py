@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .glint_device import gpu_argument, gpu_choices, host_gpu, scale_choices
 from .native.configuration import NativeConfiguration
-from .ordinary_defaults import CHROMIUM_WITHOUT, GLINT_WITH
+from .ordinary_defaults import CHROMIUM_WITHOUT, GLINT_ATTENDED, GLINT_ATTENDED_WITHOUT, GLINT_WITH
 
 _EMULATED_GEOMETRY = ("viewport", "screen", "device_scale_factor", "is_mobile")
 _GEOMETRY_NOTES = ("Document width differs", "Document height differs", "Document dpr differs",
@@ -222,6 +222,7 @@ class GlintLaunch(NativeConfiguration):
     extra_arguments: tuple[str, ...] = ()
     hidden_maximized: bool = False
     fonts_can_be_hidden: bool = False
+    placed: bool = False  # the person has left the window smaller or moved it: the browser puts it back itself
 
     def context_options(self, *, admission=None) -> dict:
         options = super().context_options(admission=admission)
@@ -238,7 +239,7 @@ class GlintLaunch(NativeConfiguration):
                 del options[key]
             options["no_viewport"] = True
         if self.privacy_policy.surface_policy_version != 1:  # that policy brings its own list
-            options["ignore_default_args"] = list(CHROMIUM_WITHOUT)
+            options["ignore_default_args"] = [*CHROMIUM_WITHOUT, *(GLINT_ATTENDED_WITHOUT if GLINT_ATTENDED in self.extra_arguments else ())]
         return options
 
     def launch_arguments(self, *, admission=None) -> list[str]:
@@ -255,7 +256,8 @@ class GlintLaunch(NativeConfiguration):
             # Glint's own switch removes "HeadlessChrome" from pages, workers and request headers alike.
             arguments.append("--camouflow-native-user-agent")
         if self.real_window and not self.hidden:
-            arguments.append("--start-maximized")
+            if not self.placed:
+                arguments.append("--start-maximized")
         elif self.real_window and self.screen:
             # Without a display Chromium reports an 800x600 screen. The screen is given in physical
             # pixels and divided by its ratio; the window is given as pages see it.
@@ -286,6 +288,15 @@ class GlintLaunch(NativeConfiguration):
         if not self.real_window:
             return mismatches
         return [note for note in mismatches if not any(text in note for text in _GEOMETRY_NOTES)]
+
+
+def window_was_placed(directory: Path) -> bool:
+    """Whether the window was closed neither maximized nor too small to be found again."""
+    try:
+        saved = json.loads((directory / "Default/Preferences").read_text(encoding="utf-8"))["browser"]["window_placement"]
+        return saved["maximized"] is False and saved["right"] - saved["left"] >= 400 and saved["bottom"] - saved["top"] >= 300
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def usable_settings(settings: dict) -> tuple[dict, bool]:

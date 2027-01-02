@@ -1,0 +1,128 @@
+--- a/v8/src/inspector/value-mirror.cc
++++ b/v8/src/inspector/value-mirror.cc
+@@ -329,6 +329,8 @@
+   return v8::debug::IsBuiltinOrApiFunction(function);
+ }
+ 
++// A page must not notice that its errors are described: only data properties
++// are read, so accessors, proxies and Error.prepareStackTrace never run.
+ v8::MaybeLocal<v8::Value> getErrorProperty(v8::Local<v8::Context> context,
+                                            v8::Local<v8::Object> object,
+                                            v8::Local<v8::String> name) {
+@@ -336,36 +338,55 @@
+   v8::TryCatch tryCatch(isolate);
+   v8::MicrotasksScope microtasksScope(context,
+                                       v8::MicrotasksScope::kDoNotRunMicrotasks);
+-  v8::Local<v8::Value> descriptor;
+-  if (!object->GetOwnPropertyDescriptor(context, name).ToLocal(&descriptor)) {
+-    return v8::MaybeLocal<v8::Value>();
+-  }
+-  if (!descriptor->IsObject()) return object->Get(context, name);
+-
+-  v8::Local<v8::Object> descriptorObject = descriptor.As<v8::Object>();
+-  v8::Maybe<bool> hasGet =
+-      descriptorObject->HasOwnProperty(context, toV8String(isolate, "get"));
+-  if (hasGet.IsNothing()) {
+-    return v8::MaybeLocal<v8::Value>();
+-  }
+-  if (!hasGet.FromJust()) {
+-    return object->Get(context, name);
+-  }
+-  if (v8::debug::SideEffectCheckScope::IsActive(isolate)) {
+-    return v8::MaybeLocal<v8::Value>();
+-  }
+-  v8::Local<v8::Value> getDescriptor;
+-  if (!descriptorObject->Get(context, toV8String(isolate, "get"))
+-           .ToLocal(&getDescriptor)) {
+-    return v8::MaybeLocal<v8::Value>();
+-  }
+-
+-  if (!getDescriptor->IsFunction() ||
+-      !isBuiltinGetter(getDescriptor.As<v8::Function>())) {
+-    return v8::MaybeLocal<v8::Value>();
+-  }
+-
+-  return object->Get(context, name);
++  for (int depth = 0; depth < 128; ++depth) {
++    if (object->IsProxy()) return v8::MaybeLocal<v8::Value>();
++    v8::Local<v8::Value> descriptor;
++    if (!object->GetOwnPropertyDescriptor(context, name).ToLocal(&descriptor)) {
++      return v8::MaybeLocal<v8::Value>();
++    }
++    if (descriptor->IsObject()) {
++      v8::Local<v8::Object> descriptorObject = descriptor.As<v8::Object>();
++      if (descriptorObject->HasOwnProperty(context, toV8String(isolate, "get"))
++              .FromMaybe(true)) {
++        return v8::MaybeLocal<v8::Value>();
++      }
++      return descriptorObject->Get(context, toV8String(isolate, "value"));
++    }
++    v8::Local<v8::Value> prototype = object->GetPrototype();
++    if (!prototype->IsObject()) return v8::MaybeLocal<v8::Value>();
++    object = prototype.As<v8::Object>();
++  }
++  return v8::MaybeLocal<v8::Value>();
++}
++
++// The "stack" property formats itself at the first reading, which runs
++// Error.prepareStackTrace and accessors of the page and cannot be repeated.
++// The frames that were captured for the inspector are written here instead.
++std::optional<String16> stackForError(v8::Local<v8::Object> object) {
++  v8::Isolate* isolate = v8::Isolate::GetCurrent();
++  v8::Local<v8::StackTrace> trace = v8::Exception::GetStackTrace(object);
++  if (trace.IsEmpty() || trace->GetFrameCount() == 0) return std::nullopt;
++  String16Builder stack;
++  int count = std::min(trace->GetFrameCount(), 10);
++  for (int index = 0; index < count; ++index) {
++    v8::Local<v8::StackFrame> frame = trace->GetFrame(isolate, index);
++    String16 function =
++        toProtocolStringWithTypeCheck(isolate, frame->GetFunctionName());
++    String16 script = toProtocolStringWithTypeCheck(
++        isolate, frame->GetScriptNameOrSourceURL());
++    stack.append("\n    at ");
++    if (!function.isEmpty()) {
++      stack.append(function);
++      stack.append(" (");
++    }
++    stack.append(script.isEmpty() ? String16("<anonymous>") : script);
++    stack.append(':');
++    stack.append(String16::fromInteger(frame->GetLineNumber()));
++    stack.append(':');
++    stack.append(String16::fromInteger(frame->GetColumn()));
++    if (!function.isEmpty()) stack.append(')');
++  }
++  return stack.toString();
+ }
+ 
+ // Build a description from an exception using the following pattern:
+@@ -394,21 +415,7 @@
+     if (tryCatch.HasTerminated()) return String16();
+   }
+ 
+-  std::optional<String16> stack;
+-  {
+-    v8::Local<v8::Value> stackValue;
+-    if (getErrorProperty(context, object, toV8String(isolate, "stack"))
+-            .ToLocal(&stackValue) &&
+-        stackValue->IsString()) {
+-      String16 stackString =
+-          toProtocolString(isolate, stackValue.As<v8::String>());
+-      size_t pos = stackString.find("\n    at ");
+-      if (pos != String16::kNotFound) {
+-        stack = stackString.substring(pos);
+-      }
+-    }
+-    if (tryCatch.HasTerminated()) return String16();
+-  }
++  std::optional<String16> stack = stackForError(object);
+ 
+   std::optional<String16> message;
+   {
+@@ -1650,6 +1657,7 @@
+           }
+           isAccessorProperty = getterMirror || setterMirror;
+           if (name != "__proto__" && !getterFunction.IsEmpty() &&
++              !(object->IsNativeError() && name == "stack") &&
+               isBuiltinGetter(getterFunction) &&
+               !doesAttributeHaveObservableSideEffectOnGet(context, object,
+                                                           v8Name)) {

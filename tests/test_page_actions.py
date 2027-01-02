@@ -21,6 +21,8 @@ class Raw:
     def __init__(self, box=(300, 200, 160, 40), one_box=True, checked=False, misses=0, covered=False):
         self.box, self.one_box, self.checked, self.misses, self.covered, self.log, self.moves = box, one_box, checked, misses, covered, [], []
 
+    ratio, border = 1, (0, 0)
+
     async def scroll_into_view_if_needed(self, **_):
         self.log.append("scroll")
 
@@ -28,7 +30,7 @@ class Raw:
         return dict(zip(("x", "y", "width", "height"), self.box)) if self.box else None
 
     async def evaluate(self, _):
-        return self.one_box
+        return [self.one_box, self.ratio, *self.border]
 
     async def click(self, **options):
         if self.covered:
@@ -140,3 +142,14 @@ def test_no_other_module_calls_the_replaced_methods():
     found = [f"{path.name}: {match[0]}" for folder in ("core", "services") for path in (root / folder).rglob("*.py") if path.name != "page_actions.py"
              for match in re.finditer(r"\b(?:element|locator|field)\.(?:click|fill|type|press|check|uncheck|set_checked|select_option|hover|dblclick)\(", path.read_text(encoding="utf-8-sig"))]
     assert found == ['browser_interface.py: element.fill(', 'browser_interface.py: element.type(']  # the part for objects without a page
+
+
+@pytest.mark.parametrize("ratio", [1, 1.25, 1.5, 2])
+def test_the_mouse_stands_on_whole_pixels_of_the_screen(ratio):
+    raw = Raw(box=(300.8, 200.4, 160, 40))
+    raw.ratio, raw.border = ratio, (1, 1)
+    asyncio.run(page_actions.click(element(raw)))
+    place = raw.log[-1][1]["position"]
+    pressed = (raw.box[0] + raw.border[0] + place["x"], raw.box[1] + raw.border[1] + place["y"])
+    assert raw.moves and all(abs(side * ratio - round(side * ratio)) < 1e-6 for point in [*raw.moves, pressed] for side in point)
+    assert max(abs(a - b) for a, b in zip(raw.moves[-1], pressed)) < 1e-6

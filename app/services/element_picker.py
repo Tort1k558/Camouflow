@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Dict, Optional
 
+from .page_names import new_start, under
+
+START = new_start()  # for places shown by a person; a recording has names of its own
 PICK_SCRIPT = r"""(words) => new Promise(done => {
     if (window.__camouflowPick) window.__camouflowPick(null);
     const top = tag => {
@@ -90,7 +93,7 @@ async def pick(page: Any, words: Dict[str, str]) -> Optional[Dict[str, str]]:
     """What the person has clicked, or None after Escape. With Ctrl the page works as usual, also to go to another one."""
     while not page.is_closed():
         try:
-            return await page.evaluate(PICK_SCRIPT, words)
+            return await page.evaluate(under(START, PICK_SCRIPT), words)
         except Exception:  # the page was replaced: ask on the next one
             if page.is_closed():
                 break

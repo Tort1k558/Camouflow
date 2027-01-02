@@ -44,6 +44,9 @@ class DataSteps:
     async def _action_http_request(self, step: Dict) -> StepResult:
         if not getattr(self, "context", None):
             return StepResult.stop("Browser context is not initialized for http_request")
+        lacking = self._lacking(step)  # the address, the headers and the body
+        if lacking:
+            return StepResult.stop(lacking)
 
         url = self._apply_template(step.get("value") or step.get("url") or "") or ""
         url = url.strip()
@@ -431,7 +434,14 @@ class DataSteps:
         return StepResult.next()
 
     async def _action_extract(self, step: Dict) -> StepResult:
-        element = await self._locate_element(step, wait=True)
+        try:
+            element = await self._locate_element(step, wait=True)
+        except Exception as error:
+            if "strict mode violation" not in str(error) or step.get("attribute") or step.get("format") == "table":
+                raise
+            element = await self._shown_twice(step)
+            if element is None:
+                raise
         if element is None:
             return StepResult.stop("Element not found for extract_text")
         attribute = step.get("attribute")

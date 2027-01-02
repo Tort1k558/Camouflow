@@ -1,0 +1,16 @@
+--- a/third_party/blink/renderer/bindings/core/v8/capture_source_location.cc
++++ b/third_party/blink/renderer/bindings/core/v8/capture_source_location.cc
+@@ -116,11 +116,8 @@
+     ++column_number;
+   }
+ 
+-  if ((!script_id || !line_number) && stack_trace && !stack_trace->isEmpty()) {
+-    return SourceLocation::CreateFromNonEmptyV8StackTraceInternal(
+-        std::move(stack_trace));
+-  }
+-
++  // The stack is there only while an inspector listens. window.onerror must get
++  // the same address with it and without it, so the message alone decides.
+   String url = ToCoreStringWithUndefinedOrNullCheck(
+       isolate, message->GetScriptOrigin().ResourceName());
+   if (url.empty()) {

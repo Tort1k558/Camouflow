@@ -28,8 +28,8 @@ Item {
         function onProfileMade(name) { root.openProfileModal(name); if (profileDialog.visible) editName.take() }
         function onProfileSaved(name) { if (name === root.editingProfile) profileDialog.close() }
         function onProfilesImportFinished(remaining) {
-            if (remaining) importLines.text = remaining
-            else importDialog.close()
+            importLines.text = remaining
+            if (!remaining) importDialog.close()
         }
         function onProxyChecked(proxy, report) { if (proxy === root.proxyText()) root.proxyReport = report }
         function onCookiesLoaded(name, payload, error) {
@@ -86,6 +86,12 @@ Item {
     }
     function openVariablesModal(profileName) {
         openProfileTab(profileName, "variables")
+    }
+    function openMany(names) {
+        var bare = profilesBridge.openWithoutProxy(names)
+        if (!bare) { profilesBridge.startProfiles(names); return }
+        manyConfirm.ask(qsTr("Profiles without a proxy: ") + bare + qsTr(". Sites will see one address for all of them, this computer's, and can connect the accounts. For accounts of one site give each profile its own proxy. Nothing has been opened yet."),
+            function() { profilesBridge.allowWithoutProxy(); profilesBridge.startProfiles(names) }, qsTr("Open anyway"))
     }
     function openCookiesModal(profileName) {
         openProfileTab(profileName, "cookies")
@@ -179,17 +185,18 @@ Item {
         else profilesBridge.saveProfileCookiesJson(target, draft)
     }
     ConfirmDialog { id: confirmDialog }
+    ConfirmDialog { id: manyConfirm; objectName: "manyConfirm"; destructive: false }
     MoveOutDialog { id: moveOutDialog }
     FolderDialog { id: moveBackFolder; title: qsTr("Folder with the archives"); onAccepted: computerMoveBridge.restore(selectedFolder.toString()) }
     PlainMenu {
         id: selectedActionsMenu
         parent: selectedActionsButton; y: selectedActionsButton.height
         PlainMenuItem { objectName: "syncItem"; visible: !selectionBar.wide && root.chosen.length > 1; text: qsTr("Synchronize"); enabled: profilesBridge.canRun && !syncBridge.active; onTriggered: syncDialog.openFor(root.chosen) }
+        PlainMenuItem { objectName: "arrangeItem"; visible: root.chosen.length > 1; text: qsTr("Windows side by side"); onTriggered: syncBridge.arrange(root.chosen) }
         PlainMenuItem { objectName: "runItem"; visible: !selectionBar.wide; text: qsTr("Run scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
-        PlainMenuItem { objectName: "visitItem"; text: qsTr("Visit sites"); enabled: scenariosBridge.canRun; onTriggered: visitDialog.openFor(root.chosen) }
+        PlainMenuItem { objectName: "visitItem"; text: qsTr("Warm up: visit sites"); enabled: scenariosBridge.canRun; onTriggered: visitDialog.openFor(root.chosen) }
         PlainMenuItem { text: qsTr("Schedule scenario"); enabled: scenariosBridge.canRun; onTriggered: appState.setPage("ScenarioRuns") }
         PlainMenuSeparator {}
-        PlainMenuItem { text: appState.cloudEnabled ? qsTr("Bulk edit / export (local only)") : qsTr("Bulk edit / export"); enabled: !appState.cloudEnabled; onTriggered: { profileActions.mode = "bulk"; profileActionsDialog.open() } }
         PlainMenuItem { objectName: "glintItem"; text: qsTr("Move to Glint"); visible: !appState.cloudEnabled; enabled: profilesBridge.canManage && !profilesBridge.busy; onTriggered: root.confirmBrowser(root.chosen, "native") }
         PlainMenuItem { objectName: "cacheItem"; text: qsTr("Clear cache"); enabled: profilesBridge.canRun && !profilesBridge.busy; onTriggered: root.confirmClearCache(root.chosen) }
         PlainMenuSeparator {}
@@ -200,8 +207,8 @@ Item {
         id: profileActionsDialog
         objectName: "profileActionsDialog"
         anchors.centerIn: Overlay.overlay
-        width: Math.min(880, root.width - 48); height: Math.min(720, root.height - 48)
-        title: profileActions.mode === "bulk" ? qsTr("Selected profile actions") : profileActions.mode === "restore" ? qsTr("Restore profile archive") : qsTr("Profile archives")
+        width: Math.min(880, root.width - 48); height: Math.min(profileActions.contentHeight + 110, root.height - 48)
+        title: profileActions.mode === "restore" ? qsTr("Restore profile archive") : qsTr("Profile archives")
         contentItem: ProfileActionsPanel { id: profileActions; objectName: "profileActionsPanel" }
         footer: Item {
             height: 56
@@ -233,6 +240,7 @@ Item {
     Connections { target: sharedIpBridge; function onSettingsWanted(name) { root.openProfileModal(name) } }
     Connections { target: proxyTroubleBridge; function onSettingsWanted(name) { root.openProfileModal(name) } }
     SyncDialog { id: syncDialog }
+    SyncTextsDialog { id: syncTextsDialog }
     MoveInDialog { id: moveInDialog; Component.onCompleted: Qt.callLater(function() { if (moveBridge.take()) moveInDialog.openNew() }) }
     Connections { target: moveBridge; function onAsked() { Qt.callLater(function() { if (moveBridge.take()) moveInDialog.openNew() }) } }
     VisitSitesDialog { id: visitDialog }
@@ -332,6 +340,8 @@ Item {
                         delegate: Text { required property var modelData; width: syncWords.width; textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.danger; font.pixelSize: 12; text: modelData.name + ": " + language.shown(modelData.text, language.current) }
                     }
                 }
+                PrimaryButton { objectName: "syncTexts"; Layout.preferredHeight: 32; text: qsTr("Different texts"); secondary: true; enabled: !syncBridge.busy; onClicked: syncTextsDialog.openNow() }
+                PrimaryButton { objectName: "syncArrange"; Layout.preferredHeight: 32; text: qsTr("Windows side by side"); secondary: true; enabled: !syncBridge.busy; onClicked: syncBridge.arrange([]) }
                 PrimaryButton { objectName: "syncStop"; Layout.preferredHeight: 32; text: qsTr("Stop"); icon: "stop"; secondary: true; onClicked: syncBridge.stop() }
             }
         }
@@ -345,7 +355,7 @@ Item {
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 5; spacing: 6
                 Text { Layout.fillWidth: true; text: qsTr("Selected: ") + root.chosen.length; color: Theme.sidebarText; font.pixelSize: 13; font.weight: Font.DemiBold }
-                PrimaryButton { objectName: "openSelected"; Layout.preferredHeight: 32; text: qsTr("Open"); icon: "play"; enabled: profilesBridge.canRun; onClicked: profilesBridge.startProfiles(root.chosen) }
+                PrimaryButton { objectName: "openSelected"; Layout.preferredHeight: 32; text: qsTr("Open"); icon: "play"; enabled: profilesBridge.canRun; onClicked: root.openMany(root.chosen) }
                 PrimaryButton { objectName: "stopSelected"; Layout.preferredHeight: 32; text: qsTr("Stop"); icon: "stop"; secondary: true; onClicked: profilesBridge.stopProfiles(root.chosen) }
                 PrimaryButton { objectName: "syncSelected"; visible: selectionBar.wide && root.chosen.length > 1; Layout.preferredHeight: 32; text: qsTr("Synchronize"); secondary: true; enabled: profilesBridge.canRun && !syncBridge.active; onClicked: syncDialog.openFor(root.chosen) }
                 PrimaryButton { objectName: "runSelected"; visible: selectionBar.wide; Layout.preferredHeight: 32; text: qsTr("Run scenario"); secondary: true; enabled: scenariosBridge.canRun; onClicked: appState.setPage("ScenarioRuns") }
@@ -485,7 +495,7 @@ Item {
             Text { visible: batchDialog.like !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12; text: qsTr("Browser settings, start pages and extensions are copied. Cookies, passwords, 2FA, proxy and fingerprint are not: with them sites would link the accounts.") }
             RowLayout {
                 Layout.fillWidth: true; spacing: 14
-                FormField { id: batchName; objectName: "batchName"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Name"); placeholder: qsTr("Shop: becomes Shop 01, Shop 02") }
+                FormField { id: batchName; objectName: "batchName"; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Name"); placeholder: qsTr("Profile 01, Profile 02...") }
                 FormField { id: batchTag; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Tag"); placeholder: qsTr("Optional") }
             }
             RowLayout {
@@ -531,7 +541,7 @@ Item {
                     icon: "plus"
                     enabled: importButtonState.allowed
                     onClicked: profilesBridge.createProfiles(JSON.stringify({
-                        like: batchDialog.like, name: batchName.text, tag: batchTag.text, count: batchCount.text, engine: root.engines[batchEngine.currentIndex],
+                        like: batchDialog.like, name: batchName.text.trim() || qsTr("Profile"), tag: batchTag.text, count: batchCount.text, engine: root.engines[batchEngine.currentIndex],
                         source: batchDialog.sources[batchDialog.source], proxies: batchProxies.text, pool: batchPool.currentText === "All pools" ? "" : batchPool.currentText
                     }))
                 }
@@ -542,74 +552,79 @@ Item {
         id: importDialog
         objectName: "importDialog"
         modal: true
-        width: Math.min(900, root.width - 80)
-        height: Math.min(680, root.height - 80)
+        width: Math.min(640, root.width - 80)
+        height: Math.min(importForm.implicitHeight + 44, root.height - 40)
         anchors.centerIn: Overlay.overlay
         padding: 0
-        background: Rectangle { color: Theme.elevated; radius: Theme.radiusLg; border.color: Theme.border }
-        contentItem: Column {
-            anchors.fill: parent
-            anchors.margins: 22
-            spacing: 14
-            Text { text: qsTr("Import Profiles"); color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
-            FormField { id: importTemplate; objectName: "importTemplate"; width: parent.width; label: qsTr("Account parse template"); text: "{email};{password};{secret_key};{extra};{twofa_url}" }
-            Row {
-                width: parent.width
-                spacing: 12
-                FormField { id: importTag; width: (parent.width - 12) / 2; label: qsTr("Default tag") }
-                Rectangle {
-                    width: (parent.width - 12) / 2
-                    height: 62
-                    color: "transparent"
-                    Text { text: qsTr("Proxy pool"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                    Rectangle {
-                        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                        height: 40; radius: Theme.radiusSm; color: Theme.subtle; border.color: Theme.border
-                        PlainComboBox {
-                            id: importProxyPool
-                            objectName: "importProxyPool"
-                            anchors.fill: parent
-                            anchors.margins: 6
-                            model: proxiesBridge.poolsModel
-                            textRole: "name"
-                            background: Item {}
-                            contentItem: Text { text: importProxyPool.displayText || qsTr("Default"); textFormat: Text.PlainText; color: Theme.text; verticalAlignment: Text.AlignVCenter; font.pixelSize: 13 }
-                        }
-                    }
-                }
-            }
-            Text { text: qsTr("Profiles, one per line"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+        property bool own: false  // the person writes the order
+        property var found: ({template: "", columns: [], count: 0, wrong: [], proxies: 0, lost: 0, shared: 0, signins: 0, dead: 0})
+        readonly property var words: ({email: qsTr("e-mail"), name: qsTr("login"), password: qsTr("password"), secret_key: qsTr("2FA key"), twofa_url: qsTr("link to 2FA codes")})
+        readonly property string order: found.columns.map(function(name) { return words[name] || qsTr("other data") }).join(", ")
+        readonly property int fits: found.count - (own ? 0 : found.wrong.length)
+        onOpened: { own = false; found = profilesBridge.readAccounts(importLines.text) }
+        background: Rectangle { color: Theme.card; radius: Theme.radiusLg; border.color: Theme.border }
+        contentItem: ColumnLayout {
+            id: importForm
+            anchors.fill: parent; anchors.margins: 22; spacing: 14
+            Text { Layout.fillWidth: true; text: qsTr("Import account list"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
+            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12; text: qsTr("Paste the accounts as you received them, one per line. Each becomes a profile, and its login and password are kept in the variables of that profile. You sign in to the site yourself or with a scenario.") }
+            Text { objectName: "importTeamNote"; visible: appState.cloudEnabled; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.warning; font.pixelSize: 12; text: qsTr("You are working in a team: logins, passwords and 2FA keys are kept on the server of the team. Members who may open these profiles can see them.") }
             Rectangle {
-                width: parent.width
-                height: parent.height - 230
-                radius: 14
-                color: Theme.subtle
-                border.color: Theme.border
-                TextArea {
-                    id: importLines
-                    objectName: "importLines"
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    color: Theme.text
-                    placeholderText: "user@example.com;pass123;SECRET;note;https://2fa.example.com/"
-                    placeholderTextColor: Theme.dim
-                    background: Item {}
-                    font.pixelSize: 13
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 190; Layout.minimumHeight: 80; radius: Theme.radiusSm; color: Theme.input; border.color: Theme.border
+                ScrollView {
+                    anchors.fill: parent; anchors.margins: 10; clip: true
+                    TextArea { id: importLines; objectName: "importLines"; color: Theme.text; placeholderText: "anna@example.com:password\nboris@example.com:password"; placeholderTextColor: Theme.dim; background: Item {} font.family: Theme.monoFamily; font.pixelSize: 12; onTextChanged: importDialog.found = profilesBridge.readAccounts(text) }
                 }
             }
-            Row {
-                spacing: 10
-                PrimaryButton {
-                    width: 120
-                    text: qsTr("Import")
-                    objectName: "importSubmit"
-                    icon: "save"
-                    enabled: profilesBridge.canManage && !profilesBridge.busy
-                    onClicked: {
-                        profilesBridge.importProfiles(importLines.text, importTemplate.text, importTag.text, importProxyPool.currentText === "All pools" ? "" : importProxyPool.currentText)
-                    }
+            Text {
+                objectName: "importFound"
+                Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 12
+                visible: importDialog.found.count > 0 && !importDialog.own
+                readonly property bool good: importDialog.found.template !== ""
+                color: good && !importDialog.found.wrong.length ? Theme.success : Theme.warning
+                text: !good ? qsTr("The order of the data was not recognized. Write it yourself.")
+                    : qsTr("Recognized: ") + importDialog.order + "." + (importDialog.found.wrong.length ? " " + qsTr("These lines look different: ") + importDialog.found.wrong.slice(0, 5).join(", ") + (importDialog.found.wrong.length > 5 ? "..." : "") : "")
+            }
+            Text {
+                objectName: "importProxies"
+                Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 12
+                readonly property int missing: importDialog.found.count - importDialog.found.proxies
+                visible: !importDialog.own && importDialog.found.template !== "" && (importDialog.found.proxies > 0 || importDialog.found.lost > 0)
+                color: importDialog.found.lost > 0 || importDialog.found.shared > 0 || (missing > 0 && importProxyPool.currentText === "All pools") ? Theme.warning : Theme.success
+                text: importDialog.found.lost > 0 ? qsTr("There is a proxy in these lines, but not at the end, and the profiles will be created without it. Move it to the end of the line.")
+                    : qsTr("Profiles that get a proxy from their own line: ") + importDialog.found.proxies + "." + (missing > 0 && importProxyPool.currentText === "All pools" ? " " + qsTr("Without a proxy: ") + missing + "." : "")
+                        + (importDialog.found.shared > 0 ? " " + qsTr("Profiles with the same proxy: ") + importDialog.found.shared + ". " + qsTr("Sites can connect their accounts.") : "")
+            }
+            Text {
+                objectName: "importSignins"
+                Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 12
+                visible: !importDialog.own && importDialog.found.template !== "" && importDialog.found.signins + importDialog.found.dead > 0
+                color: importDialog.found.dead > 0 ? Theme.warning : Theme.success
+                text: (importDialog.found.signins > 0 ? qsTr("Profiles that get cookies with a sign-in: ") + importDialog.found.signins + ". " : "") + (importDialog.found.dead > 0 ? qsTr("Cookies are expired or broken, these profiles will be created without them: ") + importDialog.found.dead + "." : "")
+            }
+            FormField { id: importTemplate; objectName: "importTemplate"; Layout.fillWidth: true; visible: importDialog.own; label: qsTr("Order of the data in a line"); placeholder: "{email}:{password}" }
+            Text { Layout.fillWidth: true; visible: importDialog.own; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 11; text: qsTr("Names in braces, with the same divider as in your lines: {name}, {email}, {password}, {secret_key} for 2FA. Any other name becomes a variable.") }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 14
+                FormField { id: importTag; Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Tag"); placeholder: qsTr("Optional") }
+                ColumnLayout {
+                    Layout.fillWidth: true; Layout.minimumWidth: 180; Layout.preferredWidth: 1; spacing: 7
+                    Text { text: !importDialog.own && importDialog.found.proxies > 0 ? qsTr("Proxies for the other lines") : qsTr("Proxies"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
+                    PlainComboBox { id: importProxyPool; objectName: "importProxyPool"; Layout.fillWidth: true; Layout.preferredHeight: 40; model: proxiesBridge.poolsModel; textRole: "name"; displayText: currentText === "All pools" ? qsTr("Without proxies") : qsTr("From the group ") + (currentText === "Default" ? qsTr("Default") : currentText); Accessible.name: qsTr("Proxies") }
                 }
-                PrimaryButton { width: 100; text: qsTr("Cancel"); secondary: true; onClicked: importDialog.close() }
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 8
+                PrimaryButton { objectName: "importOwnOrder"; secondary: true; text: importDialog.own ? qsTr("Recognize by itself") : qsTr("Write the order"); onClicked: { if (!importDialog.own && importTemplate.text === "") importTemplate.text = importDialog.found.template; importDialog.own = !importDialog.own } }
+                Item { Layout.fillWidth: true }
+                PrimaryButton { text: qsTr("Cancel"); secondary: true; onClicked: importDialog.close() }
+                PrimaryButton {
+                    objectName: "importSubmit"
+                    text: importDialog.fits > 0 ? qsTr("Create ") + importDialog.fits : qsTr("Create")
+                    icon: "plus"
+                    enabled: profilesBridge.canManage && !profilesBridge.busy && importDialog.found.count > 0 && (importDialog.own ? importTemplate.text.trim() !== "" : importDialog.found.template !== "")
+                    onClicked: profilesBridge.importProfiles(importLines.text, importDialog.own ? importTemplate.text : importDialog.found.template, importTag.text, importProxyPool.currentText === "All pools" ? "" : importProxyPool.currentText)
+                }
             }
         }
     }
@@ -768,7 +783,7 @@ Item {
                                 Text {
                                     objectName: "profileProxyResult"
                                     Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 13
-                                    text: root.proxyReport.message ? language.shown(root.proxyReport.message, language.current) + (root.proxyReport.network === "hosting" ? "\n" + qsTr("Sites can see that this is the address of a data center. Social networks and advertising often trust it less than a home one.") : root.proxyReport.network === "isp" ? "\n" + qsTr("Sites see the address of an ordinary internet provider.") : "") : (root.proxyText() === "" ? qsTr("Without a proxy, sites see your own address.") : "")
+                                    text: root.proxyReport.message ? language.shown(root.proxyReport.message, language.current).replace(root.proxyReport.country || "\u0000", language.place(root.proxyReport.country, language.current)).replace(/ ms$/, qsTr(" ms")) + (root.proxyReport.network === "hosting" ? "\n" + qsTr("Sites can see that this is the address of a data center. Social networks and advertising often trust it less than a home one.") : root.proxyReport.network === "isp" ? "\n" + qsTr("Sites see the address of an ordinary internet provider.") : "") : (root.proxyText() === "" ? qsTr("Without a proxy, sites see your own address.") : "")
                                     color: root.proxyReport.ok === true ? Theme.success : root.proxyReport.ok === false ? Theme.danger : Theme.muted
                                 }
                             }
@@ -851,6 +866,7 @@ Item {
                             Layout.fillWidth: true; spacing: 12
                             visible: root.profileSettingsTab === "variables"
                             SectionTitle { text: qsTr("Variables") }
+                            Text { objectName: "variablesTeamNote"; visible: appState.cloudEnabled; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.warning; font.pixelSize: 12; text: qsTr("You are working in a team: logins, passwords and 2FA keys are kept on the server of the team. Members who may open these profiles can see them.") }
                             FormField {
                                 id: twoFactorSecret; objectName: "twoFactorSecret"; Layout.fillWidth: true
                                 property var found: ({ state: "empty" })
@@ -864,8 +880,14 @@ Item {
                                 text: twoFactorSecret.found.state === "ok" ? qsTr("Code now: ") + twoFactorSecret.found.code + qsTr(", changes in ") + twoFactorSecret.found.seconds + qsTr(" s") : twoFactorSecret.found.state === "wrong" ? qsTr("This is not a two-factor secret") : qsTr("The letters that a site shows next to the QR code. The code is then in the menu of the profile and in scenarios as {{2fa_code}}.")
                                 color: twoFactorSecret.found.state === "ok" ? Theme.success : twoFactorSecret.found.state === "wrong" ? Theme.danger : Theme.muted
                             }
-                            Hint { Layout.fillWidth: true; text: qsTr("Values this profile passes to scenarios, as a JSON object. Use them in steps as {{name}}.") }
-                            CodeEditor { Layout.fillWidth: true; Layout.preferredHeight: 300
+                            Hint { Layout.fillWidth: true; text: qsTr("Values of this profile for scenarios: a login, a password, a city. In a step write the name in double braces: {{password}}.") }
+                            VariableRows { objectName: "variableRows"; Layout.fillWidth: true; visible: !variablesAsText.on; json: profileVarsJson.text; secret: twoFactorSecret.text; onEdited: function(json) { profileVarsJson.text = json } }
+                            PrimaryButton {
+                                id: variablesAsText; objectName: "variablesAsText"
+                                property bool on: false
+                                secondary: true; text: on ? qsTr("Show as a table") : qsTr("Show as text (JSON)"); onClicked: on = !on
+                            }
+                            CodeEditor { visible: variablesAsText.on; Layout.fillWidth: true; Layout.preferredHeight: 300
                                 ScrollView { anchors.fill: parent; anchors.margins: 10; clip: true; TextArea { id: profileVarsJson; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; background: Item {} } }
                             }
                         }
@@ -930,11 +952,14 @@ Item {
                 Text { text: qsTr("Variables on this computer"); color: Theme.text; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 PrimaryButton { Layout.preferredWidth: 104; text: qsTr("Close"); secondary: true; onClicked: variablesDialog.close() }
             }
+            Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 12; text: qsTr("Values that all scenarios can use, for example the text of one message for every profile. In a step write the name in double braces: {{message}}.") }
             RowLayout {
                 width: parent.width
-                height: parent.height - 54
+                height: parent.height - y
                 spacing: 16
                 ListView {
+                    id: variablesList
+                    Text { anchors.centerIn: parent; width: parent.width - 40; visible: variablesList.count === 0; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: 12; text: qsTr("Nothing here yet. Write a name and a value on the right and press Save.") }
                     Layout.preferredWidth: 330
                     Layout.fillHeight: true
                     model: settingsBridge.variablesModel
@@ -946,7 +971,7 @@ Item {
                         radius: 12
                         color: Theme.subtle
                         border.color: Theme.border
-                        Text { anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 24; text: "[" + model.type + "] " + model.key + ": " + model.value; color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
+                        Text { anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 24; textFormat: Text.PlainText; text: model.key + ": " + model.value; color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
                         MouseArea { anchors.fill: parent; onClicked: { sharedKey.text = model.key; sharedType.text = model.type; sharedValue.text = settingsBridge.getVariable(model.key).value || "" } }
                     }
                 }
@@ -954,17 +979,17 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: 14
-                    FormField { id: sharedKey; width: parent.width; label: qsTr("Key") }
+                    FormField { id: sharedKey; width: parent.width; label: qsTr("Name"); placeholder: "message" }
                     Row {
                         width: parent.width
                         spacing: 10
-                        PrimaryButton { width: (parent.width - 20) / 3; text: "string"; secondary: sharedType.text !== "string"; onClicked: sharedType.text = "string" }
-                        PrimaryButton { width: (parent.width - 20) / 3; text: "number"; secondary: sharedType.text !== "number"; onClicked: sharedType.text = "number" }
-                        PrimaryButton { width: (parent.width - 20) / 3; text: "list"; secondary: sharedType.text !== "list"; onClicked: sharedType.text = "list" }
+                        PrimaryButton { width: (parent.width - 20) / 3; text: qsTr("Text"); secondary: sharedType.text !== "string"; onClicked: sharedType.text = "string" }
+                        PrimaryButton { width: (parent.width - 20) / 3; text: qsTr("Number"); secondary: sharedType.text !== "number"; onClicked: sharedType.text = "number" }
+                        PrimaryButton { width: (parent.width - 20) / 3; text: qsTr("List"); secondary: sharedType.text !== "list"; onClicked: sharedType.text = "list" }
                     }
                     FormField { id: sharedType; visible: false; text: "string" }
                     Text { text: qsTr("Value"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                    Rectangle { width: parent.width; height: 190; radius: Theme.radiusSm; color: Theme.subtle; border.color: Theme.border
+                    Rectangle { width: parent.width; height: Math.max(80, Math.min(190, variablesDialog.height - 370)); radius: Theme.radiusSm; color: Theme.subtle; border.color: Theme.border
                         TextArea { id: sharedValue; anchors.fill: parent; anchors.margins: 10; color: Theme.text; placeholderText: qsTr("Value or one list item per line"); placeholderTextColor: Theme.dim; background: Item {} wrapMode: TextArea.Wrap; font.pixelSize: 13 }
                     }
                     Row {

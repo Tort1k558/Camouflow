@@ -9,6 +9,7 @@ import json
 import logging
 import math
 import re
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -19,7 +20,7 @@ from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyq
 from app.core import waiting_cookies
 from app.core.free_memory import room_for_browser
 from app.core import engine_download, extensions
-from app.services import profile_bulk, profile_cache, profile_trash
+from app.services import account_lines, profile_bulk, profile_cache, profile_trash
 from app.core.browser_interface import BrowserInterface
 from app.services.proxy_policy import account_proxy, is_proxy_quarantined
 from app.services.proxy_text import proxy_fields
@@ -49,6 +50,7 @@ from app.ui.bridge.models import DictListModel
 from app.core import start_pages
 from app.ui.first_tab_words import first_tab_words
 from app.storage import profile_history
+from app.storage.db import DATA_ROOT
 from app.ui.bridge.settings import common_bookmarks, common_start_pages, restore_tabs_enabled
 from app.ui.profile_resources import resource_presentation
 from app.utils.parsing import DEFAULT_ACCOUNT_TEMPLATE, parse_account_line
@@ -77,7 +79,9 @@ def by_number(text: Any) -> List[Any]:
     return [int(part) if number % 2 else part for number, part in enumerate(re.split(r"([0-9]+)", str(text or "").casefold()))]
 
 
+MANY_DIRECT = "many_without_proxy_allowed"
 CARD_NOTE_DELAY = 6000  # after the messages about the opening itself
+LITTLE_SPACE = 2**30  # a browser with a few sites writes tens of megabytes
 
 
 MOVE_HINT = "glint_move_hint"
@@ -476,6 +480,7 @@ class ProfilesBridge(QObject):
             settings = self._settings_dict(acc.get(browser_settings_key(engine))) or {}
             health = acc.get("health_check") if isinstance(acc.get("health_check"), dict) else settings.get("health_check")
             health_status = str(health.get("status") or "not checked").replace("_", " ").title() if isinstance(health, dict) else "Not checked"
+            health_status = "Healthy" if health_status == "Ok" else health_status
             resource = self._browser_resources.get(name) if running else None
             resource_label, resource_tooltip = resource_presentation(resource)
             if resource_label:
@@ -692,6 +697,11 @@ class ProfilesBridge(QObject):
                 return identity
         raise ValueError("No available proxy in this pool; profile import stopped")
 
+    @pyqtSlot(str, result="QVariantMap")
+    def readAccounts(self, text: str) -> Dict[str, Any]:  # noqa: N802
+        """What the columns of the pasted list seem to be, to be shown before anything is created."""
+        return account_lines.read(text)
+
     @pyqtSlot(str, str, str, str)
     def importProfiles(self, lines: str, template: str, default_stage: str, proxy_pool: str) -> None:  # noqa: N802
         raw_lines = [line.strip() for line in str(lines or "").replace("\r", "\n").split("\n") if line.strip()]
@@ -708,6 +718,16 @@ class ProfilesBridge(QObject):
             return
         self._mutate(lambda client: self._import_lines(client, raw_lines, template, default_stage, proxy_pool))
 
+    @staticmethod
+    def _alive_cookies(text: str) -> List[Dict[str, Any]]:
+        """Cookies of a pasted account that a browser would take; expired or broken ones are told in the window and left out."""
+        if not text:
+            return []
+        try:
+            return [cookie for cookie in ProfilesBridge._cookie_draft(text) if not 0 <= cookie.get("expires", -1) <= time.time()]
+        except ValueError:
+            return []
+
     def _import_lines(self, client, raw_lines: List[str], template: str, default_stage: str, proxy_pool: str) -> str:
         """In the background: a profile of a team takes several requests, and a hundred of them stopped the window."""
         added = 0
@@ -716,9 +736,12 @@ class ProfilesBridge(QObject):
         engine = db_get_browser_engine()
         team_proxies = None  # read once and marked here: the list was asked for again for every profile
         taken = len(client.profiles()) if client else 0
-        for line_number, line in enumerate(raw_lines, start=1):
+        text = "\n".join(raw_lines)
+        ready = account_lines.rows(text) if account_lines.read(text)["template"] == template else [(number, line, line, "", "") for number, line in enumerate(raw_lines, start=1)]
+        for line_number, line, account_line, own_proxy, cookie_text in ready:
             try:
-                parsed = parse_account_line(line, template)
+                cookies = ProfilesBridge._alive_cookies(cookie_text)
+                parsed = parse_account_line(account_line, template)
                 name = str(parsed.get("name") or parsed.get("email") or "").strip()
                 if not name:
                     name = f"profile{(taken + added if client else len(db_get_accounts())) + 1}"
@@ -738,12 +761,23 @@ class ProfilesBridge(QObject):
                         "browser_engine": engine,
                         "settings": {"variables": dict(parsed)},
                     }
-                    if proxy_pool and team_proxies is None:
+                    if (proxy_pool or own_proxy) and team_proxies is None:
                         team_proxies = client.proxies()
-                    proxy_id = self._take_server_proxy_from_pool(client, proxy_pool, team_proxies) if proxy_pool else ""
+                    if own_proxy:
+                        url = account_proxy(proxy_fields(own_proxy))
+                        row = next((entry for entry in team_proxies if entry.get("value") in (url, own_proxy)), None)
+                        if row is None:
+                            row = client.create_proxy({"value": url, "group_name": "Default"})
+                            team_proxies.append(row)
+                        proxy_id = str(row["id"])
+                    else:
+                        proxy_id = self._take_server_proxy_from_pool(client, proxy_pool, team_proxies) if proxy_pool else ""
                     if proxy_id:
                         payload["proxy_id"] = proxy_id
                     created = client.create_profile(payload)
+                    if cookies:  # they stay on this computer, as after moving from another browser
+                        from app.storage.db import cloud_profile_scope
+                        waiting_cookies.leave(checked_profile_storage(name, cloud_profile_scope(client.session.url, client.session.team_id, created["id"])), cookies)
                     if proxy_id:
                         for row in team_proxies:
                             if str(row.get("id") or "") == proxy_id:
@@ -755,13 +789,15 @@ class ProfilesBridge(QObject):
                 else:
                     from app.storage import db
                     with db._STORAGE_LOCK:
-                        previous_pools = db_get_setting("proxy_pools") if proxy_pool else None
-                        account.update(self._take_proxy_from_pool(proxy_pool, name))
+                        previous_pools = db_get_setting("proxy_pools") if proxy_pool and not own_proxy else None
+                        account.update({**proxy_fields(own_proxy), "proxy_pool": ""} if own_proxy else self._take_proxy_from_pool(proxy_pool, name))
                         try:
                             profile_trash.make_room(name)
                             db_add_account(account)
+                            if cookies:
+                                waiting_cookies.leave(checked_profile_dir_for_email(name), cookies)
                         except Exception:
-                            if proxy_pool:
+                            if proxy_pool and not own_proxy:
                                 try:
                                     db_set_setting("proxy_pools", previous_pools or "{}")
                                 except Exception:
@@ -844,12 +880,13 @@ class ProfilesBridge(QObject):
             "_browser_engine",
             "browser_engine",
             "last_active",
+            "name",  # it has a field of its own, and scenarios know it anyway
         }
         variables: Dict[str, Any] = {}
         extra = acc.get("extra_fields")
         if isinstance(extra, dict):
-            variables.update(extra)
-        for key, value in acc.items():
+            variables.update({key: value for key, value in extra.items() if key != "name"})
+        for key, value in ({} if acc.get("_server_profile") else acc).items():  # a team profile has only the state of its lock there
             if key not in hidden and key != "extra_fields" and not key.startswith("_"):
                 variables[str(key)] = value
         return json.dumps(variables, ensure_ascii=False, indent=2)
@@ -939,14 +976,14 @@ class ProfilesBridge(QObject):
             return
         try:
             payload = json.loads(str(variables_json or "{}"))
-        except Exception as exc:
-            self._emit_message(f"Variables JSON error: {exc}")
-            return
+        except ValueError:
+            payload = None
         if not isinstance(payload, dict):
-            self._emit_message("Variables must be a JSON object")
+            self._emit_message("The text of the variables has a mistake, for example an extra comma or a missing quotation mark. Nothing was saved")
             return
         if not self._ensure_allowed("manager"):
             return
+        before = self.getProfileVariables(target) or "{}"
         def work(client):
             if client:
                 acc = next((a for a in client.profiles() if a["name"] == target), None)
@@ -959,6 +996,8 @@ class ProfilesBridge(QObject):
                 updates = {"extra_fields": payload}
                 protected = {"name", "id", "stage", "camoufox_settings", "cloakbrowser_settings", "native_settings", "browser_engine"}
                 updates.update({k: v for k, v in payload.items() if k not in protected and not k.startswith(("_", "proxy_"))})
+                shown = json.loads(before)
+                updates["__delete_keys__"] = [key for key in shown if key not in payload and key not in protected]  # they lie in two places
                 db_update_account(target, updates)
             return f"Variables saved for {target}"
         self._mutate(work, [target])
@@ -1109,9 +1148,7 @@ class ProfilesBridge(QObject):
     @staticmethod
     def _form_error(form) -> str:
         """The first problem a person can fix in the profile form, or an empty string."""
-        import re
-
-        from PyQt6.QtCore import QTimeZone
+        from app.services.form_words import language_tag, time_zone
 
         def value(key):
             return str(form.get(key) or "").strip()
@@ -1127,11 +1164,13 @@ class ProfilesBridge(QObject):
         if value("proxy") and not value("pool"):
             parsed = ProfilesBridge._parse_proxy_value(value("proxy"))
             if not parsed:
-                return "The proxy address is not recognized. Use host:port:user:password or socks5://user:password@host:port."
-        if value("locale") and not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", value("locale")):
+                from app.services.proxy_text import why_not
+
+                return why_not(value("proxy")) or "The proxy address is not recognized."
+        if value("locale") and not language_tag(value("locale")):
             return "Language must look like pl-PL or en-US."
-        if value("timezone") and not QTimeZone(value("timezone").encode("ascii", "replace")).isValid():
-            return "Unknown timezone. Use a name like Europe/Warsaw."
+        if value("timezone") and not time_zone(value("timezone")):
+            return "This time zone is not known. Write a large city, for example Moscow, or a name like Europe/Warsaw"
         if value("hardware_concurrency"):
             if not value("hardware_concurrency").isdecimal() or not 1 <= int(value("hardware_concurrency")) <= 128:
                 return "Processor cores must be a number from 1 to 128."
@@ -1147,9 +1186,11 @@ class ProfilesBridge(QObject):
     @pyqtSlot(str)
     def checkProxy(self, value: str) -> None:  # noqa: N802
         """Connect through a proxy and report the country, timezone and address sites will see."""
+        from app.services.proxy_text import why_not
+
         parsed = self._parse_proxy_value(value)
         if not parsed:
-            self.proxyChecked.emit(value, {"ok": False, "message": "The proxy address is not recognized."})
+            self.proxyChecked.emit(value, {"ok": False, "message": why_not(value) or "The proxy address is not recognized."})
             return
 
         def work():
@@ -1174,7 +1215,7 @@ class ProfilesBridge(QObject):
                 from app.services.proxy_health import network_kind
 
                 network, owner = network_kind(data)
-                report = {"ok": True, "message": "Works: " + " \u00b7 ".join(part for part in parts if part), "network": network, "owner": owner}
+                report = {"ok": True, "country": parts[0], "message": "Works: " + " \u00b7 ".join(part for part in parts if part), "network": network, "owner": owner}
             else:
                 from app.core.proxy_failure import reason
                 report = {"ok": False, "message": f"{reason(str(data.get('error') or '')) or 'No connection'}. Check the address, login and whether the proxy is still paid."}
@@ -1191,6 +1232,10 @@ class ProfilesBridge(QObject):
             error = self._form_error(form)
             if error:
                 raise ValueError(error)
+            from app.services.form_words import language_tag, time_zone
+            for field, proper in (("locale", language_tag), ("timezone", time_zone)):
+                if str(form.get(field) or "").strip():
+                    form[field] = proper(form[field])
         except (ValueError, KeyError, TypeError) as exc:
             self._emit_message(str(exc))
             return
@@ -1673,6 +1718,19 @@ class ProfilesBridge(QObject):
             return f"Freed {profile_cache.words(freed)}. Sign-ins and tabs are in place" if freed else "The cache is already empty"
         self._mutate(work, names)
 
+    @pyqtSlot("QVariantList", result=int)
+    def openWithoutProxy(self, names) -> int:  # noqa: N802
+        """How many of these would show sites one address, this computer's. 0 when there is nothing to ask."""
+        if getattr(self, "shared_ip", None) is None or not self.shared_ip.enabled or db_get_setting(MANY_DIRECT) == "true":
+            return 0
+        bare = [name for name in dict.fromkeys(map(str, names)) if self.actionState(name).get("startAllowed") and not account_proxy(self._cached_account(name) or {})]
+        return len(bare) if len(bare) > 1 else 0
+
+    @pyqtSlot()
+    def allowWithoutProxy(self) -> None:  # noqa: N802
+        """The answer will not change next time, as with one profile."""
+        db_set_setting(MANY_DIRECT, "true")
+
     @pyqtSlot("QVariantList")
     def startProfiles(self, names) -> None:  # noqa: N802
         """Open every selected profile that can be started; running and locked ones are left alone.
@@ -1715,6 +1773,18 @@ class ProfilesBridge(QObject):
             if self.actionState(name).get("stopAllowed"):
                 self.stopProfile(name)
 
+    def _tell_about_disk(self) -> None:
+        """The browser does not say that nothing can be written any more: sign-ins and tabs are simply lost. At most once an hour."""
+        if time.monotonic() < getattr(self, "_disk_quiet_until", 0.0):
+            return
+        try:
+            free = shutil.disk_usage(DATA_ROOT).free
+        except OSError:
+            return
+        if free < LITTLE_SPACE:
+            self._disk_quiet_until = time.monotonic() + 3600
+            QTimer.singleShot(CARD_NOTE_DELAY, lambda: self._emit_message(f"Only {free // 2**20} MB are left on the disk with the profiles. Free some space, or new sign-ins and tabs may not be saved"))
+
     def _tell_about_card(self, name: str) -> None:
         """Once in a run: Glint profiles made before this was known are still opened on servers."""
         if getattr(self, "_card_told", False):
@@ -1750,6 +1820,7 @@ class ProfilesBridge(QObject):
         self._render_accounts()
         self._emit_message(f"Preparing browser for {name}")
         ProfilesBridge._tell_about_card(self, name)
+        ProfilesBridge._tell_about_disk(self)
 
         def worker():
             client = ServerClient(session) if session.enabled else None
@@ -2127,7 +2198,7 @@ class ProfilesBridge(QObject):
                 report = {"checked_at": snapshot["checked_at"], "status": status, "warnings": warnings, "geo": geo_summary, "browser_ip": browser_ip, "dns_ok": dns_ok, "signals": signals, "webrtc_candidates": webrtc_candidates, "fingerprint": fingerprint, "history": (history + [snapshot])[-10:]}
                 self._persist_health_report(name, account, engine, report)
                 status = "ready" if not warnings else f"warning: {'; '.join(warnings)}"
-                self._emit_message(f"Health check {name}: {status}")
+                self._emit_message(f"Health check {name}: {status.capitalize()}")
             except Exception as exc:
                 LOGGER.exception("Health check failed for %s", name)
                 failure = {

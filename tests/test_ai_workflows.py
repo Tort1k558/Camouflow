@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import zipfile
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -284,3 +285,16 @@ def test_workflow_verifier_rejects_invalid_engine_arguments(arguments):
                             cwd=root, capture_output=True, text=True, timeout=5)
     assert result.returncode == 2
     assert "usage:" in result.stderr
+
+
+def test_the_table_of_the_assistant_opens_in_excel(tmp_path):
+    from app.services import sheet_file
+    from app.ui.bridge.ai import AIBridge
+
+    bridge = SimpleNamespace(busy=False, _outputs={"goods": [{"Товар": "Блокнот", "Цена": 12}, {"Товар": "=1+1", "Цена": None}], "words": "Коротко"}, state=SimpleNamespace(notify=Mock()))
+    AIBridge.exportResults(bridge, str(tmp_path / "goods.xlsx"), "goods")
+    assert [[*row, "", ""][:2] for row in sheet_file.rows(tmp_path / "goods.xlsx")] == [["Товар", "Цена"], ["Блокнот", "12"], ["=1+1", ""]]
+    with zipfile.ZipFile(tmp_path / "goods.xlsx") as book:
+        assert b"<f>" not in book.read("xl/worksheets/sheet1.xml")  # words of a site are never a formula
+    AIBridge.exportResults(bridge, str(tmp_path / "words.txt"), "words")
+    assert (tmp_path / "words.txt").read_text(encoding="utf-8") == "Коротко"

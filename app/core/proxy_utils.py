@@ -373,6 +373,18 @@ class LocalHttpProxyServer(LocalSocksProxyServer):
 
 
 def parse_proxy(proxy: str, profile_name: Optional[str] = None) -> Tuple[Optional[Dict[str, str]], Optional[ProxyDetails]]:
+    """The proxy for a browser. What is not in one of the usual forms gets a second reading, the same as in the profiles."""
+    found = _parse_usual(proxy)
+    if found[1] is None and proxy:
+        from app.services.proxy_text import proxy_line
+
+        line = proxy_line(proxy)
+        if line and line != proxy:
+            return _parse_usual(line)
+    return found
+
+
+def _parse_usual(proxy: str) -> Tuple[Optional[Dict[str, str]], Optional[ProxyDetails]]:
     """
     Convert proxy string formats into Playwright/Camoufox proxy configuration.
 

@@ -200,3 +200,23 @@ def test_sign_ins_that_were_brought_survive_a_broken_first_start(tmp_path):
     aside = set_aside_unfinished(folder)
     assert {path.name for path in folder.iterdir()} == {"camouflow-session.bin", "site-storage-to-import.bin"}
     assert (aside / "camouflow-session.bin").exists() and claim_folder(folder)
+
+
+def test_a_window_that_the_person_has_placed_is_not_maximized_again(tmp_path):
+    import json
+    from dataclasses import replace
+
+    from app.core.glint_launch import for_launch, window_was_placed
+    from app.core.native.configuration import NativeConfiguration
+
+    launch = for_launch(NativeConfiguration.from_settings({}), proxied=False, headless=False)
+    assert "--start-maximized" in launch.launch_arguments() and "--start-maximized" not in replace(launch, placed=True).launch_arguments()
+    settings = tmp_path / "Default/Preferences"
+    settings.parent.mkdir()
+    assert not window_was_placed(tmp_path)
+    small = {"left": 100, "top": 50, "right": 1100, "bottom": 750, "maximized": False}
+    for place, expected in ((small, True), ({**small, "maximized": True}, False), ({**small, "right": 200}, False), ({}, False), (None, False)):
+        settings.write_text(json.dumps({"browser": {"window_placement": place}}), encoding="utf-8")
+        assert window_was_placed(tmp_path) is expected
+    settings.write_text("broken", encoding="utf-8")
+    assert not window_was_placed(tmp_path)

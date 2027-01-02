@@ -59,7 +59,9 @@ LISTEN = r"""() => {
     };
     const secret = el => el.type === 'password' || /password|one-time-code|cc-number|cc-csc/i.test(el.getAttribute('autocomplete') || '');
     const name = el => (el.getAttribute('aria-label') || (el.labels && el.labels[0] ? el.labels[0].textContent : '') || el.getAttribute('placeholder') || el.textContent || el.getAttribute('name') || '').trim().replace(/\s+/g, ' ').slice(0, 60);
-    const emit = (el, kind, value) => send(secret(el) && kind === 'type' ? {kind: 'secret', name: name(el)} : {kind, targets: target(el), value, name: name(el)});
+    // Where a text of its own can be typed in every profile; never a password.
+    const field = el => secret(el) ? '' : el.isContentEditable ? 'edit' : el.matches('textarea,input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="url"],input[type="tel"],input[type="number"]') ? 'type' : '';
+    const emit = (el, kind, value) => send(secret(el) && kind === 'type' ? {kind: 'secret', name: name(el)} : {kind, targets: target(el), value, name: name(el), field: field(el), coded: name(el) === (el.getAttribute('name') || '')});
     let entered = 0;
     const on = (type, work) => document.addEventListener(type, event => { if (event.isTrusted) work(event); }, true);
     on('click', event => {
@@ -231,19 +233,25 @@ class Follower:
         if kind == "scroll":
             await page.evaluate("part => scrollTo({top: part * (document.documentElement.scrollHeight - innerHeight), behavior: 'smooth'})", action["value"])
             return
+        if kind in ("type", "edit"):
+            await self.fill_in(page, action)
+            return
         element = await self._find(page, action)
         if kind == "click":
             await click(element, timeout=FIND_MS)
-        elif kind == "type":
-            await type_text(element, action["value"], PACE, PASTE, timeout=FIND_MS)
-        elif kind == "edit":
-            await fill(element, action["value"], timeout=FIND_MS)
         elif kind == "choose":
             await select_option(element, action["value"], timeout=FIND_MS)
         elif kind == "check":
             await set_checked(element, action["value"], timeout=FIND_MS)
         elif kind == "key":
             await press(element, action["value"], timeout=FIND_MS)
+
+    async def fill_in(self, page: Any, action: Dict[str, Any]) -> None:
+        element = await self._find(page, action)
+        if action["kind"] == "type":
+            await type_text(element, action["value"], PACE, PASTE, timeout=FIND_MS)
+        else:
+            await fill(element, action["value"], timeout=FIND_MS)
 
     async def _find(self, page: Any, action: Dict[str, Any]) -> Any:
         """The first description that matches exactly one element; pages may load more slowly here."""
@@ -278,6 +286,8 @@ class WindowSync:
         self._loaded = 0.0
         self._held: Optional[List[Dict[str, Any]]] = None  # actions made while a closed tab is being judged
         self._current: Any = None  # the tab in which the person acts
+        self._field: Optional[Dict[str, Any]] = None  # the field that the person has entered last
+        self._typing: Optional[List[str]] = None  # this field of the leading browser is filled by the program now
 
     @staticmethod
     def _call(browser: Any, work: Any, timeout: float = 15) -> None:
@@ -311,6 +321,36 @@ class WindowSync:
             self._call(browser, work(), 6)
         except Exception as error:
             LOGGER.info("Synchronizing stopped with %s", type(error).__name__)
+
+    @property
+    def field(self) -> str:
+        """The name of the field that waits for texts, or nothing."""
+        if self._field is None:
+            return ""
+        return "?" if self._field.get("coded") or not self._field["name"] else self._field["name"]  # a name from the code of the page tells a person nothing
+
+    def each(self, own: str, texts: Dict[str, str]) -> bool:
+        """Every profile gets a text of its own in the field that the person has entered last."""
+        field = self._field
+        if not self.active or field is None:
+            return False
+        for name, text in texts.items():
+            follower = self.followers.get(name)
+            if follower is not None and follower.browser.loop is not None and follower.browser.loop.is_running():
+                asyncio.run_coroutine_threadsafe(follower.add({**field, "value": text}), follower.browser.loop)
+
+        async def here() -> None:
+            self._typing = field["targets"]
+            try:
+                await Follower("", self._lead, self._report).fill_in(self._tabs[field["tab"]], {**field, "value": own})
+                await asyncio.sleep(0.8)  # the listener tells a little later
+            except Exception as error:
+                LOGGER.info("The text of the leading profile was not typed: %s", type(error).__name__)
+                self._note("The text was not typed in the leading profile. Type it yourself")
+            finally:
+                self._typing = None
+        asyncio.run_coroutine_threadsafe(here(), self._lead.loop)
+        return True
 
     def _refocus(self) -> None:
         """Showing a tab may raise the window of a follower; the person goes on in the leading one."""
@@ -389,6 +429,7 @@ class WindowSync:
         self._listen(frame)
         if frame.parent_frame is not None:
             return
+        self._field = None  # another page has other fields
         # A page opened by an action opens in the other profiles by the same action. Only the first one:
         # a person may type an address right after a click.
         now, caused = time.monotonic(), False
@@ -426,7 +467,10 @@ class WindowSync:
     async def _pass(self, frame: Any, item: Any) -> None:
         if not self.active or not isinstance(item, dict):
             return
+        if self._typing is not None and item.get("targets") == self._typing and item.get("kind") in ("click", "type", "edit"):
+            return  # a text of the leading profile only
         if item.get("kind") == "secret":
+            self._field = None
             self._note("Passwords and codes are not copied. Enter them in each profile")
             return
         if item.get("kind") == "file":
@@ -446,7 +490,11 @@ class WindowSync:
             inner = inner.parent_frame
         if item["kind"] == "scroll" and places:
             return
-        self._send({"targets": [], "name": "", "value": "", **item, "tab": self._number(frame.page), "frame": places})
+        field = item.pop("field", "")
+        action = {"targets": [], "name": "", "value": "", **item, "tab": self._number(frame.page), "frame": places}
+        if item["kind"] in ("click", "type", "edit", "choose", "check"):
+            self._field = {**action, "kind": field, "value": ""} if field else None
+        self._send(action)
 
     def _send(self, action: Dict[str, Any]) -> None:
         if self._held is not None:

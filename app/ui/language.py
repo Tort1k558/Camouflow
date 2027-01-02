@@ -29,6 +29,21 @@ COUNTED = {
 }
 
 
+def took(seconds: str, language: str) -> str:
+    """How long a run took: "1.6s" from the queue as 1,6 с; an hour is not told in seconds."""
+    try:
+        value = float(str(seconds).rstrip("s"))
+    except ValueError:
+        return str(seconds)
+    ru = language == "ru"
+    if value < 60:
+        return f"{value:.1f}".replace(".", "," if ru else ".") + (" с" if ru else " s")
+    minutes = int(value // 60)
+    if minutes < 60:
+        return f"{minutes} " + ("мин" if ru else "min") + f" {int(value % 60)} " + ("с" if ru else "s")
+    return f"{minutes // 60} " + ("ч" if ru else "h") + f" {minutes % 60} " + ("мин" if ru else "min")
+
+
 def counted(number: int, word: str, language: str) -> str:
     """5 profiles, 5 профилей."""
     forms = COUNTED.get(language, {}).get(word)
@@ -57,6 +72,18 @@ class Catalog:
         step = re.fullmatch(r"Step (\d+): (.*)", text, re.DOTALL)
         if step and "Step {}: {}" in self.exact:  # too short for a pattern, but the number makes it certain
             return self.exact["Step {}: {}"].format(step[1], self.message(step[2]))
+        log = re.fullmatch(r"(Scenario|Task) (.+?) (stopped at step|step|ended at step|failed in profile) (.+)", text, re.DOTALL)
+        if log:  # the log names scenarios; a short pattern such as "Scenario {} not found" would take the whole line for a name
+            whole = f"{log[1]} {{}} {log[3]} {{}}"
+            number, colon, reason = log[4].partition(": ") if log[3] in ("stopped at step", "step") else (log[4], "", "")
+            target = self.exact.get(whole + (": {}" if colon else ""))
+            if target:
+                return target.format(self.exact.get("scenario:" + log[2], log[2]), number, self.message(reason))
+        if text.startswith("Cannot start ") and "Cannot start {}: {}" in self.exact:  # a name may have a colon in it
+            for end in re.finditer(": ", text):
+                reason = self.message(text[end.end():])
+                if reason != text[end.end():]:
+                    return self.exact["Cannot start {}: {}"].format(text[len("Cannot start "):end.start()], reason)
         for pattern, target in self._patterns:
             match = pattern.match(text)
             if match:
@@ -79,6 +106,21 @@ def load_catalog(language: str, directory: Path) -> Catalog | None:
     except (OSError, ValueError, AttributeError) as error:
         LOGGER.error("The %s interface could not be loaded: %s", language, type(error).__name__)
         return None
+
+
+@lru_cache(maxsize=None)
+def countries(directory: Path, language: str) -> dict[str, str]:
+    """Names by code and by the English name; empty when the language has no list."""
+    try:
+        return json.loads((directory / f"countries.{language}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def place_in(directory: Path, text: str, language: str) -> str:
+    """"Berlin, Germany" with the country in this language. Cities stay as the service has written them."""
+    city, comma, country = text.rpartition(", ")
+    return city + comma + countries(directory, language).get(country, country)
 
 
 class _Translator(QTranslator):
@@ -118,19 +160,23 @@ def system_language() -> str:
     return "ru" if QLocale.system().language() in (QLocale.Language.Russian, QLocale.Language.Belarusian, QLocale.Language.Kazakh) else "en"
 
 
+def chosen_language() -> str:
+    from app.storage.db import db_get_setting
+
+    saved = str(db_get_setting(SETTING) or "")
+    return saved if saved in LANGUAGES else system_language()
+
+
 class LanguageBridge(QObject):
     changed = pyqtSignal()
 
     def __init__(self, engine, directory: Path, parent=None) -> None:
         super().__init__(parent)
-        from app.storage.db import db_get_setting
-
         self._engine, self._directory = engine, directory
         self._translator: _Translator | None = None
         self._catalog: Catalog | None = None
-        saved = str(db_get_setting(SETTING) or "")
         self._language = "en"
-        self._use(saved if saved in LANGUAGES else system_language())
+        self._use(chosen_language())
 
     def _use(self, language: str) -> None:
         if self._translator is not None:
@@ -182,6 +228,10 @@ class LanguageBridge(QObject):
         text = "" if text is None else str(text)
         return self._catalog.exact.get("role:" + text, text) if self._catalog is not None else text
 
+    @pyqtSlot(str, str, result=str)
+    def took(self, seconds: str, language: str) -> str:
+        return took(seconds, language)
+
     @pyqtSlot("QVariant", str, result=str)
     def lines(self, text, language: str) -> str:
         """Several messages, one in a line."""
@@ -192,6 +242,11 @@ class LanguageBridge(QObject):
         """Texts of the ready scenarios. They have their own keys: a scenario that a person called Profiles keeps its name."""
         text = "" if text is None else str(text)
         return self._catalog.exact.get("scenario:" + text, text) if self._catalog is not None else text
+
+    @pyqtSlot("QVariant", str, result=str)
+    def place(self, text, language: str) -> str:
+        """Where an address is. Countries have their own list: a profile called Chad keeps its name."""
+        return place_in(self._directory, "" if text is None else str(text), language)
 
     def _answer(self, word: str) -> str:
         return self._catalog.exact.get("answer:" + word, word) if self._catalog is not None else word

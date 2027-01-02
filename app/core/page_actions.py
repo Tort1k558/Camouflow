@@ -18,7 +18,9 @@ import weakref
 from typing import Any, Dict, List, Optional, Tuple
 
 ATTEMPTS = 3
-_ONE_BOX = "element => element.getClientRects().length === 1"
+# The driver counts the place of a press from the inside of the border, whose width it takes without the fraction.
+_ONE_BOX = """element => { const style = getComputedStyle(element);
+    return [element.getClientRects().length === 1, devicePixelRatio, parseInt(style.borderLeftWidth) || 0, parseInt(style.borderTopWidth) || 0] }"""
 _places: "weakref.WeakKeyDictionary[Any, Tuple[float, float]]" = weakref.WeakKeyDictionary()
 _own_movement: "weakref.WeakSet[Any]" = weakref.WeakSet()
 
@@ -59,6 +61,11 @@ def way(start: Tuple[float, float], end: Tuple[float, float]) -> List[Tuple[floa
     return points
 
 
+def on_pixel(place: float, ratio: float) -> float:
+    """A real mouse stands on whole pixels of the screen; a page sees 329.7 and knows that nobody holds it."""
+    return round(place * ratio) / ratio
+
+
 async def _aim(locator: Any, options: Dict[str, Any]) -> Optional[Dict[str, float]]:
     """Bring the mouse to the element. Returns the point inside it, or None for its middle."""
     raw, timeout = native(locator), options.get("timeout")
@@ -67,16 +74,18 @@ async def _aim(locator: Any, options: Dict[str, Any]) -> Optional[Dict[str, floa
     if not box or box["width"] < 1 or box["height"] < 1:
         return None
     middle, point = (box["width"] / 2, box["height"] / 2), None
-    if box["width"] >= 12 and box["height"] >= 12 and await raw.evaluate(_ONE_BOX):  # a wrapped link has its middle elsewhere
+    one_box, ratio, *border = await raw.evaluate(_ONE_BOX)
+    if box["width"] >= 12 and box["height"] >= 12 and one_box:  # a wrapped link has its middle elsewhere
         aside = (min(box["width"] * 0.18, 14), min(box["height"] * 0.18, 6))
         middle = (middle[0] + random.uniform(-aside[0], aside[0]), middle[1] + random.uniform(-aside[1], aside[1]))
-        point = {"x": middle[0], "y": middle[1]}
+        middle = tuple(on_pixel(box[side] + inside, ratio) - box[side] for side, inside in zip("xy", middle))
+        point = {"x": middle[0] - border[0], "y": middle[1] - border[1]}
     page = native(locator.page)
     end = (box["x"] + middle[0], box["y"] + middle[1])
     if native(locator.page.context) not in _own_movement:
         start = _places.get(page) or (random.uniform(80, 700), random.uniform(60, 420))
         for x, y, pause in way(start, end):
-            await page.mouse.move(x, y)
+            await page.mouse.move(on_pixel(x, ratio), on_pixel(y, ratio))
             await asyncio.sleep(pause)
         await asyncio.sleep(random.uniform(0.03, 0.11))
     _places[page] = end

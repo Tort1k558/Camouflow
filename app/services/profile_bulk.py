@@ -90,6 +90,50 @@ def working(pool: str, parse: Callable[[str], Dict[str, Any]]) -> int:
     return sum((entry.get("last_check") or {}).get("status") != "fail" for entry in _free(_pools(), pool, parse, used_proxies()))
 
 
+def follow_correction(owner: str, old: str, new: str, parse: Callable[[str], Dict[str, Any]]) -> bool:
+    """The proxy that a group has given to a profile was corrected, for example its password: the profile goes through it, too.
+
+    A profile that has got another proxy since then keeps that one.
+    """
+    fields = parse(new)
+    with db._STORAGE_LOCK:
+        row = next((row for row in db.db_get_accounts() if str(row.get("name") or "") == owner), None)
+        if not row or not fields or identity(row) is None or identity(row) != identity(parse(old)):
+            return False
+        db.db_update_account(owner, {key: fields.get(key, NO_PROXY[key]) for key in NO_PROXY if key != "proxy_pool"})
+    return True
+
+
+def rename_group(old: str, new: str) -> None:
+    changes = {str(row["name"]): {"proxy_pool": new} for row in db.db_get_accounts() if str(row.get("proxy_pool") or "") == old}
+    if changes:
+        db.db_change_accounts(changes)
+
+
+def take_back(name: str, parse: Callable[[str], Dict[str, Any]]) -> str:
+    """After a profile returns from the trash: its proxy is its own again, or the name of the profile that has got it meanwhile.
+
+    The proxy is never removed here: without one the profile would show the address of this computer.
+    """
+    with db._STORAGE_LOCK:
+        rows = {str(row.get("name") or ""): row for row in db.db_get_accounts()}
+        address = identity(rows.get(name) or {})
+        if address is None:
+            return ""
+        other = next((owner for owner, row in rows.items() if owner != name and identity(row) == address), "")
+        if other:
+            return other
+        pools = _pools()
+        for pool in pools:
+            for entry in _entries(pools, pool):
+                if not str(entry.get("assigned_to") or "").strip() and identity(parse(str(entry.get("value") or ""))) == address:
+                    entry["assigned_to"] = name
+                    db.db_set_setting("proxy_pools", json.dumps(pools, ensure_ascii=False))
+                    db.db_update_account(name, {"proxy_pool": pool})
+                    return ""
+    return ""
+
+
 def values_of(name: str, pool: str) -> List[str]:
     return [str(entry.get("value") or "") for entry in _entries(_pools(), pool) if entry.get("assigned_to") == name]
 

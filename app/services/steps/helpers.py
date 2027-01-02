@@ -3,6 +3,7 @@ from typing import Dict, List, Optional
 
 from playwright.async_api import Error as PlaywrightError, TimeoutError as PlaywrightTimeoutError
 
+from app.services import two_factor
 from app.storage.db import db_get_selector_index
 
 
@@ -11,6 +12,13 @@ _VAR_PATTERN = re.compile(r"{{\s*([\w.-]+)\s*}}")
 
 class TemplateSteps:
     # Template helpers
+    def _lacking(self, raw: object) -> str:
+        """Why this text cannot be used: it names a variable that the profile does not have. An empty variable is a choice, a missing one is a mistake."""
+        for name in _VAR_PATTERN.findall(str(raw or "")):
+            if name not in self.variables and name != two_factor.VARIABLE:  # the code is counted at that moment
+                return f"This profile has no variable {name}. Add it in the profile settings, tab Variables, or correct the name in the step"
+        return ""
+
     def _apply_template(self, raw: Optional[str]) -> Optional[str]:
         if raw is None:
             return None
@@ -173,6 +181,16 @@ class LocatorSteps:
             except Exception:
                 pass
         return base_locator
+
+    async def _shown_twice(self, step: Dict):
+        """A text that a page repeats, such as a price in a header that sticks to the top of a small window.
+
+        Only when every place says the same: then it does not matter which one is read. Otherwise nothing."""
+        locator = self._build_locator(await self._resolve_frame(step), step)
+        if locator is None:
+            return None
+        texts = [" ".join(text.split()) for text in await locator.all_inner_texts()]
+        return locator.first if len(texts) > 1 and texts[0] and len(set(texts)) == 1 else None
 
     async def _locate_element(self, step: Dict, wait: bool = False):
         attempts = 2 if step.get("frame_selector") else 1

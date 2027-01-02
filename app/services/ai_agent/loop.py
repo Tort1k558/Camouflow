@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from app.services.ai_agent.actions import ActionError, action_protocol_prompt, execute_action, validate_action
+from app.services.ai_agent.words import phrase
+from app.services.ai_agent.actions import typed_note
 from app.services.ai_agent.llm import LLMClient, LLMError
 
 DOM_JS_PATH = Path(__file__).resolve().parent / "dom.js"
@@ -240,7 +242,8 @@ class AgentSession:
                 step_index += 1
                 self._emit({"type": "thought", "step": step_index, "text": thought})
                 messages.append({"role": "assistant", "content": json.dumps({"thought": thought, "action": action}, ensure_ascii=False)})
-                self._emit({"type": "action", "step": step_index, "action": action["name"], "text": _action_text(action, snapshot["elements"])})
+                self._emit({"type": "action", "step": step_index, "action": action["name"], "text": _action_text(action, snapshot["elements"]),
+                            "words": {language: phrase(action, snapshot["elements"], language) for language in ("en", "ru")}})
 
                 if action == self._last_action and action["name"] != "done":
                     repeated += 1
@@ -297,6 +300,9 @@ class AgentSession:
                         self.output_sources[action["variable"]] = self.page.url
                         messages.append({"role": "user", "content": "EXTRACTED DATA: " + description[:12000]})
                         self._emit({"type": "output", "step": step_index, "text": action["variable"], "url": self.page.url})
+                    checked = await typed_note(self.page, action, snapshot["elements"])
+                    if checked:
+                        messages.append({"role": "user", "content": checked})
                     consecutive_errors = 0
                     if secret:
                         self.secrets[secret["variable"]] = secret["value"]

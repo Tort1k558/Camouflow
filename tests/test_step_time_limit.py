@@ -23,6 +23,9 @@ def test_the_limit_reaches_the_action(monkeypatch, action, helper, step, limit, 
         async def _human_type(self, *_, **__):
             pass
 
+        def _lacking(self, value):
+            return ""
+
         def _apply_template(self, value):
             return value
     monkeypatch.setattr(interaction, helper, act)

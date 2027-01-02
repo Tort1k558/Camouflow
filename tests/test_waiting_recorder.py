@@ -1,4 +1,5 @@
 import asyncio
+import re
 from types import SimpleNamespace
 
 from app.services.waiting_recorder import REST_SCRIPT, WAIT_SCRIPT, WaitingRecorder
@@ -18,7 +19,8 @@ class Frame:
     def is_detached(self):
         return False
 
-    async def evaluate(self, script):
+    async def evaluate(self, script, *_):
+        script = re.sub(r"window\._[a-z]{7,11}(?=[A-Z])", "window.__camouflow", script)  # each recording has names of its own
         if script == WAIT_SCRIPT:
             if not self.answers:
                 await asyncio.Event().wait()

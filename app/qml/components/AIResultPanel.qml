@@ -17,18 +17,18 @@ GlassCard {
     function titled(name) { var text = name.replace(/_/g, " "); return text.charAt(0).toUpperCase() + text.slice(1) }
     readonly property var preview: outputs.length > 0 ? outputs[Math.min(outputIndex, outputs.length - 1)] : null
     Connections { target: aiBridge; function onChanged() { if (root.outputIndex >= root.outputs.length) root.outputIndex = 0 } }
-    FileDialog { id: exportDialog; title: qsTr("Export results"); fileMode: FileDialog.SaveFile; nameFilters: root.preview && root.preview.format === "table" ? ["JSON (*.json)", "CSV (*.csv)"] : ["JSON (*.json)"]; onAccepted: aiBridge.exportResults(selectedFile.toString(), root.preview ? root.preview.name : "") }
+    FileDialog { id: exportDialog; title: qsTr("Export results"); fileMode: FileDialog.SaveFile; nameFilters: root.preview && root.preview.format === "table" ? ["Excel (*.xlsx)", "CSV (*.csv)", "JSON (*.json)"] : root.preview && root.preview.format === "text" ? [qsTr("Text") + " (*.txt)", "JSON (*.json)"] : ["JSON (*.json)"]; onAccepted: aiBridge.exportResults(selectedFile.toString(), root.preview ? root.preview.name : "") }
 
     ColumnLayout {
         id: content; anchors.left: parent.left; anchors.right: parent.right; spacing: 16
         RowLayout {
             Layout.fillWidth: true
             Text { Layout.fillWidth: true; text: qsTr("Result"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
-            PrimaryButton { objectName: "aiExportButton"; text: root.preview && root.preview.format === "table" ? qsTr("Export JSON / CSV") : qsTr("Export JSON"); icon: "save"; secondary: true; visible: root.outputs.length > 0 || root.detailsOpen && root.every.length > 0; tooltip: qsTr("JSON includes all outputs. CSV exports the selected table."); onClicked: exportDialog.open() }
+            PrimaryButton { objectName: "aiExportButton"; text: root.preview && root.preview.format === "table" ? qsTr("Save the table") : qsTr("Save the result"); icon: "save"; secondary: true; visible: root.outputs.length > 0 || root.detailsOpen && root.every.length > 0; tooltip: qsTr("Excel and CSV take the table you see. JSON takes all results."); onClicked: exportDialog.open() }
         }
         TextEdit {
             objectName: "aiAnswer"; Layout.fillWidth: true; visible: text !== ""
-            text: aiBridge.answerText; textFormat: TextEdit.PlainText; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; color: Theme.text; font.pixelSize: 15
+            text: aiBridge.outcome === "error" ? language.shown(aiBridge.answerText, language.current) : aiBridge.answerText; textFormat: TextEdit.PlainText; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; color: Theme.text; font.pixelSize: 15
         }
         Repeater {
             model: root.texts

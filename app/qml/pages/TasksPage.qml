@@ -83,7 +83,11 @@ Item {
     }
     Connections { target: tasksBridge; function onChanged() { root.syncInputs(); root.applyEditing() } }
     ListModel { id: fields }
-    ConfirmDialog { id: confirmation; objectName: "taskRunConfirmation"; width: Math.min(540, root.width - 48) }
+    function oneAddress() {  // added to the question before a run on several profiles
+        var bare = targets.length > 1 ? profilesBridge.openWithoutProxy(targets) : 0
+        return bare ? "\n\n" + qsTr("Profiles without a proxy: ") + bare + qsTr(". Sites will see one address for all of them and can connect the accounts.") : ""
+    }
+    ConfirmDialog { id: confirmation; objectName: "taskRunConfirmation"; destructive: false; width: Math.min(540, root.width - 48) }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 28; spacing: 20
         ColumnLayout {
@@ -310,7 +314,7 @@ Item {
                                     return
                                 }
                                 if (minutes > 0) {
-                                    confirmation.ask(qsTr("Run this task again and again until you stop it? What it changes on sites, it changes every time. It works while CamouFlow is open."), function() {
+                                    confirmation.ask(qsTr("Run this task again and again until you stop it? What it changes on sites, it changes every time. It works while CamouFlow is open.") + root.oneAddress(), function() {
                                         if (!tasksBridge.repeatOn(names, inputs, minutes)) return
                                         operationsBridge.clearSelection()
                                         repeatEvery.currentIndex = 0
@@ -319,7 +323,7 @@ Item {
                                     return
                                 }
                                 if (names.length === 1) { if (tasksBridge.runOn(names, inputs)) appState.setPage("ScenarioRuns"); return }
-                                confirmation.ask(qsTr("Run this task on every selected profile? What it changes on sites, it changes in each of them."), function() {
+                                confirmation.ask(qsTr("Run this task on every selected profile? What it changes on sites, it changes in each of them.") + root.oneAddress(), function() {
                                     if (!tasksBridge.runOn(names, inputs)) return
                                     operationsBridge.clearSelection()  // or the page of runs opens a form for another start
                                     appState.setPage("ScenarioRuns")

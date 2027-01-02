@@ -1,0 +1,23 @@
+--- a/content/browser/devtools/protocol/emulation_handler.cc
++++ b/content/browser/devtools/protocol/emulation_handler.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/check_deref.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+@@ -1049,6 +1050,12 @@
+ }
+ 
+ Response EmulationHandler::SetFocusEmulationEnabled(bool enabled) {
++  // Automation asks every page to look focused and visible. In a window of a
++  // person hidden tabs and a minimized window have to say that they are hidden.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "glint-natural-focus")) {
++    return Response::Success();
++  }
+   if (host_) {
+     host_->render_view_host()->GetWidget()->SetFocusEmulationEnabled(enabled);
+   }

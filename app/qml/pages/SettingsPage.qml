@@ -77,7 +77,7 @@ Flickable {
                 id: telegramBody
                 width: parent.width
                 spacing: 10
-                Text { visible: !telegramBridge.connected; width: parent.width; wrapMode: Text.WordWrap; color: Theme.text; font.pixelSize: 12; lineHeight: 1.35; text: qsTr("1. In Telegram open @BotFather, send /newbot and copy the key it gives.\n2. Open your new bot and press Start.\n3. Paste the key here.") }
+                Text { visible: !telegramBridge.connected; width: parent.width; wrapMode: Text.WordWrap; color: Theme.text; font.pixelSize: 12; lineHeight: 1.35; text: qsTr("1. In Telegram open @BotFather, send /newbot, think of a name and copy the key it gives.\n2. Paste the key here and press Connect.\n3. Press Open the bot, and in it press Start. The rest is done by itself.") }
                 RowLayout {
                     visible: !telegramBridge.connected
                     width: parent.width; spacing: 10
@@ -90,6 +90,12 @@ Flickable {
                     Text { objectName: "telegramName"; Layout.fillWidth: true; text: qsTr("Messages go to: ") + telegramBridge.name; textFormat: Text.PlainText; color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; elide: Text.ElideRight }
                     PrimaryButton { objectName: "telegramTest"; text: qsTr("Send a test"); secondary: true; enabled: !telegramBridge.busy; onClicked: telegramBridge.sendTest() }
                     PrimaryButton { objectName: "telegramDisconnect"; text: qsTr("Disconnect"); secondary: true; onClicked: { telegramKey.text = ""; telegramBridge.disconnectBot() } }
+                }
+                RowLayout {
+                    visible: telegramBridge.bot !== "" && !telegramBridge.connected
+                    width: parent.width; spacing: 10
+                    Text { objectName: "telegramWait"; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; text: telegramBridge.busy ? qsTr("Waiting for your first word to the bot…") : qsTr("The key is right. Your bot: @") + telegramBridge.bot }
+                    PrimaryButton { objectName: "telegramOpenBot"; text: telegramBridge.busy ? qsTr("Cancel") : qsTr("Open the bot"); icon: telegramBridge.busy ? "" : "globe"; secondary: telegramBridge.busy; onClicked: telegramBridge.busy ? telegramBridge.stopWaiting() : telegramBridge.openBot() }
                 }
                 Text { objectName: "telegramError"; visible: telegramBridge.error !== ""; width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; color: Theme.danger; font.pixelSize: 12; text: language.shown(telegramBridge.error, language.current) }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("This is your own bot. The name of the task, the profile and the answer go from this computer to Telegram, not to us. The key stays on this computer.") }
@@ -163,7 +169,7 @@ Flickable {
                         TextArea { id: commonBookmarks; objectName: "commonBookmarks"; text: settingsBridge ? settingsBridge.bookmarks : ""; color: Theme.text; placeholderText: qsTr("Google::google.com"); placeholderTextColor: Theme.dim; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; font.pixelSize: 13; background: Item {} }
                     }
                 }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Appear on the bookmarks bar of every profile, one in a line: Name::address or only an address. A new profile of Camoufox or Glint gets them at its second start. A bookmark that you delete in a browser does not come back.") }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Appear on the bookmarks bar of every profile, one in a line: Name::address or only an address. A new profile of Camoufox gets them at its second start. A bookmark that you delete in a browser does not come back.") }
                 PrimaryButton { objectName: "saveBookmarks"; text: qsTr("Save"); secondary: true; enabled: commonBookmarks.text !== settingsBridge.bookmarks; onClicked: settingsBridge.setBookmarks(commonBookmarks.text) }
             }
         }
@@ -282,7 +288,7 @@ Flickable {
                     objectName: "apiStatus"
                     width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 11
                     color: apiBridge.error !== "" ? Theme.danger : Theme.muted
-                    text: apiBridge.error !== "" ? apiBridge.error
+                    text: apiBridge.error !== "" ? language.shown(apiBridge.error, language.current)
                           : apiBridge.enabled ? qsTr("Working at ") + apiBridge.address + qsTr(". Anyone with the key can control your profiles, so keep it private.")
                           : qsTr("Off. When on, an AI agent can work in your profiles, and scripts can connect Playwright or Puppeteer to CloakBrowser and Glint.")
                 }
@@ -292,22 +298,27 @@ Flickable {
 
         SettingsSection {
             width: parent.width
-            height: 294
+            height: appBody.implicitHeight + 96
             title: qsTr("App Settings")
             subtitle: qsTr("Runtime configuration")
             icon: "settings"
             accent: Theme.primary
             Column {
+                id: appBody
                 anchors.fill: parent
                 spacing: 12
                 Text { text: qsTr("Data root"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12 }
-                Rectangle {
-                    width: parent.width
-                    height: 42
-                    radius: 11
-                    color: Theme.subtle
-                    border.color: Theme.border
-                    Text { anchors.fill: parent; anchors.margins: 12; text: settingsBridge ? settingsBridge.dataRoot : ""; color: Theme.muted; elide: Text.ElideMiddle; font.pixelSize: 12 }
+                RowLayout {
+                    width: parent.width; spacing: 10
+                    Rectangle {
+                        Layout.fillWidth: true
+                        height: 42
+                        radius: 11
+                        color: Theme.subtle
+                        border.color: Theme.border
+                        Text { anchors.fill: parent; anchors.margins: 12; text: settingsBridge ? settingsBridge.dataRoot : ""; textFormat: Text.PlainText; color: Theme.muted; elide: Text.ElideMiddle; font.pixelSize: 12 }
+                    }
+                    PrimaryButton { objectName: "openDataRoot"; text: qsTr("Open the folder"); icon: "folder"; secondary: true; onClicked: Qt.openUrlExternally("file:///" + encodeURI(settingsBridge.dataRoot.replace(/\\/g, "/")).replace(/#/g, "%23")) }
                 }
                 FormField {
                     id: serverUrl
@@ -317,56 +328,79 @@ Flickable {
                     text: settingsBridge ? settingsBridge.serverUrl : ""
 
                 }
+                Text {
+                    objectName: "serverOpen"; width: parent.width; wrapMode: Text.WordWrap; color: Theme.warning; font.pixelSize: 12
+                    visible: /^\s*http:\/\/(?!localhost\b|127\.)/i.test(serverUrl.text)
+                    text: qsTr("Without https the password goes over the network in the open. Use it only inside your own network.")
+                }
                 PrimaryButton { text: qsTr("Save server URL"); secondary: true; onClicked: settingsBridge.saveServerUrl(serverUrl.text) }
             }
         }
 
         SettingsSection {
             width: parent.width
-            height: 546
+            height: aiColumn.implicitHeight + 94
             title: qsTr("AI Assistant")
-            subtitle: qsTr("Browser agent provider (OpenAI-compatible: GLM, OpenAI, OpenRouter, Ollama…)")
+            subtitle: qsTr("Does a task in the browser that you describe in words")
             icon: "settings"
             accent: Theme.primary
             Column {
-                anchors.fill: parent
+                id: aiColumn
+                property bool manual: false
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 spacing: 12
 
                 RowLayout {
                     width: parent.width; spacing: 10
-                    Text { text: qsTr("Enable AI assistant"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                    PlainCheckBox {
-                        id: aiEnabled
-                        checked: settingsBridge ? settingsBridge.aiEnabled : false
-                        onCheckedChanged: { if (checked && !(settingsBridge && settingsBridge.aiEnabled)) privacyNotice.acknowledge() }
+                    Text {
+                        objectName: "aiState"
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; font.pixelSize: 13; font.weight: Font.DemiBold
+                        color: aiBridge.configured ? Theme.success : Theme.text
+                        text: aiBridge.configured ? qsTr("Connected. Model: ") + settingsBridge.aiModel : qsTr("Not connected")
                     }
+                    PrimaryButton { objectName: "aiSettingsConnect"; text: aiBridge.configured ? qsTr("Connect another one") : qsTr("Connect AI"); icon: "zap"; secondary: aiBridge.configured; onClicked: aiConnect.openNew() }
+                    PrimaryButton { objectName: "aiManual"; text: aiColumn.manual ? qsTr("Hide the fields") : qsTr("Set up by hand"); secondary: true; onClicked: aiColumn.manual = !aiColumn.manual }
                 }
+                AIConnectDialog { id: aiConnect }
                 Text {
                     width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11
                     text: qsTr("Privacy: while running a task, the structure of the visited pages (page text, URLs and labels; editable document contents are excluded) is sent to the provider you configure. Run a local Ollama endpoint to keep everything on this machine.")
                 }
-                FormField { id: aiBaseUrl; width: parent.width; label: qsTr("Base URL (OpenAI-compatible, e.g. https://api.z.ai/api/paas/v4)"); placeholder: "http://localhost:11434/v1"; text: settingsBridge ? settingsBridge.aiBaseUrl : "" }
-                FormField { id: aiApiKey; width: parent.width; label: qsTr("API key (stored locally, like server tokens)"); placeholder: "sk-…"; echoMode: TextInput.Password; text: settingsBridge ? settingsBridge.aiApiKey : "" }
-                RowLayout {
-                    width: parent.width; spacing: 10
-                    FormField { id: aiModel; Layout.fillWidth: true; label: qsTr("Model"); placeholder: "glm-4.7"; text: settingsBridge ? settingsBridge.aiModel : "" }
-                    FormField { id: aiMaxSteps; Layout.preferredWidth: 120; label: qsTr("Max steps"); text: settingsBridge ? settingsBridge.aiMaxSteps : "25" }
+                Column {
+                    width: parent.width; spacing: 12
+                    visible: aiColumn.manual
+                    RowLayout {
+                        width: parent.width; spacing: 10
+                        Text { text: qsTr("Enable AI assistant"); color: Theme.text; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                        PlainCheckBox {
+                            id: aiEnabled
+                            checked: settingsBridge ? settingsBridge.aiEnabled : false
+                            onCheckedChanged: { if (checked && !(settingsBridge && settingsBridge.aiEnabled)) privacyNotice.acknowledge() }
+                        }
+                    }
+                    FormField { id: aiBaseUrl; width: parent.width; label: qsTr("Base URL (OpenAI-compatible, e.g. https://api.z.ai/api/paas/v4)"); placeholder: "http://localhost:11434/v1"; text: settingsBridge ? settingsBridge.aiBaseUrl : "" }
+                    FormField { id: aiApiKey; width: parent.width; label: qsTr("API key (stored locally, like server tokens)"); placeholder: "sk-…"; echoMode: TextInput.Password; text: settingsBridge ? settingsBridge.aiApiKey : "" }
+                    RowLayout {
+                        width: parent.width; spacing: 10
+                        FormField { id: aiModel; Layout.fillWidth: true; label: qsTr("Model"); placeholder: "glm-4.7"; text: settingsBridge ? settingsBridge.aiModel : "" }
+                        FormField { id: aiMaxSteps; Layout.preferredWidth: 120; label: qsTr("Max steps"); text: settingsBridge ? settingsBridge.aiMaxSteps : "25" }
+                    }
+                    RowLayout {
+                        width: parent.width; spacing: 10
+                        PrimaryButton { text: qsTr("Save AI settings"); secondary: true; onClicked: settingsBridge.saveAiSettings(aiEnabled.checked, aiBaseUrl.text, aiApiKey.text, aiModel.text, aiMaxSteps.text) }
+                        PrimaryButton { text: qsTr("Test connection"); secondary: true; onClicked: settingsBridge.testAiDraft(aiBaseUrl.text, aiApiKey.text, aiModel.text) }
+                    }
                 }
                 RowLayout {
                     width: parent.width; spacing: 10
-                    PrimaryButton { text: qsTr("Save AI settings"); secondary: true; onClicked: settingsBridge.saveAiSettings(aiEnabled.checked, aiBaseUrl.text, aiApiKey.text, aiModel.text, aiMaxSteps.text) }
-                    PrimaryButton { text: qsTr("Test connection"); secondary: true; onClicked: settingsBridge.testAiDraft(aiBaseUrl.text, aiApiKey.text, aiModel.text) }
-                }
-                RowLayout {
-                    width: parent.width; spacing: 10
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Propose selector repairs for failed local runs"); color: Theme.text; font.pixelSize: 12 }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("When a site has changed, ask AI where the button is now"); color: Theme.text; font.pixelSize: 12 }
                     PlainCheckBox {
                         objectName: "aiSelectorRepairEnabled"
                         checked: settingsBridge ? settingsBridge.aiSelectorRepairEnabled : false
                         onToggled: settingsBridge.setAiSelectorRepairEnabled(checked)
                     }
                 }
-                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("Uses saved AI settings and sends element labels to your provider. Two requests maximum per proposal. Review it in Runs; saving requires confirmation and never repeats the action.") }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 11; text: qsTr("After a failed run AI looks for the lost button or field and proposes a correction. Names of the elements of the page go to your provider, two requests at most. Nothing changes until you agree on the page Runs.") }
             }
         }
     }

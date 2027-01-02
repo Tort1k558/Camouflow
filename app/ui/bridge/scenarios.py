@@ -18,8 +18,8 @@ from app.storage.db import (
     Scenario,
     db_delete_scenario,
     db_get_accounts,
+    db_get_setting,
     db_get_scenario,
-    db_get_scenario_path,
     db_get_scenarios,
     db_save_scenario,
     init_db,
@@ -132,6 +132,7 @@ class ScenariosBridge(QObject):
         self._step_draft: Dict[str, Any] = {}
         self.selectedStepChanged.connect(self._reset_step_draft)
         self.uiCall.connect(self._invoke_ui)
+        self._variable_names: Optional[List[str]] = None
         self._profiles_bridge = profiles_bridge
         self._app_state = app_state
         self._model = DictListModel(["name", "description", "steps"], parent=self)
@@ -295,9 +296,7 @@ class ScenariosBridge(QObject):
             return "Select scenario"
         downloads = int(self._selected_market.get("downloads") or 0)
         steps = len(self._market_steps(self._selected_market))
-        tags = ", ".join(self._selected_market.get("tags") or [])
-        base = f"{self.selectedMarketCategory} · {steps} steps · {downloads} downloads"
-        return f"{base} · {tags}" if tags else base
+        return f"{self.selectedMarketCategory} · {steps} steps · {downloads} downloads"
 
     @pyqtProperty("QVariantList", notify=marketChanged)
     def selectedMarketSteps(self) -> list:  # noqa: N802
@@ -752,10 +751,11 @@ class ScenariosBridge(QObject):
             self._set_selected(scenario)
 
     @pyqtSlot()
-    def createScenario(self) -> None:  # noqa: N802
+    @pyqtSlot(str)
+    def createScenario(self, title: str = "") -> None:  # noqa: N802
         if not self._ensure_allowed("manager"):
             return
-        base = "New scenario"
+        base = title.strip() or "New scenario"
         existing = {s.name.lower() for s in self._list_scenarios()}
         name = base
         index = 2
@@ -833,12 +833,13 @@ class ScenariosBridge(QObject):
         threading.Thread(target=worker, daemon=True, name="scenario-save").start()
 
     @pyqtSlot()
-    def duplicateSelected(self) -> None:  # noqa: N802
+    @pyqtSlot(str)
+    def duplicateSelected(self, word: str = "copy") -> None:  # noqa: N802
         if not self._ensure_allowed("manager"):
             return
         if not self._selected_name:
             return
-        base = f"{self._selected_name} copy"
+        base = f"{self._selected_name} {word}"
         existing = {s.name.lower() for s in self._list_scenarios()}
         name = base
         index = 2
@@ -1179,7 +1180,37 @@ class ScenariosBridge(QObject):
     def selectedStep(self) -> Dict[str, Any]:  # noqa: N802
         return dict(self._selected_step() or {})
 
+    def _names(self) -> List[str]:
+        """Read once for a step: the fields ask at every letter."""
+        if self._variable_names is None:
+            from app.services import variable_names
+
+            team = server_enabled() and self._profiles_bridge is not None
+            accounts = list(getattr(self._profiles_bridge, "_accounts_index", {}).values()) if team else db_get_accounts()
+            self._variable_names = variable_names.known(accounts, self._current_steps, self._shared_names())
+        return self._variable_names
+
+    @staticmethod
+    def _shared_names() -> List[str]:
+        try:
+            return list(json.loads(db_get_setting("shared_variables") or "{}"))
+        except (TypeError, ValueError):
+            return []
+
+    @pyqtSlot(str, bool, result="QVariantList")
+    def offerVariables(self, before: str, empty: bool) -> list:  # noqa: N802
+        from app.services.variable_names import offer
+
+        return offer(before, self._names(), empty)
+
+    @pyqtSlot(str, result=str)
+    def unknownVariable(self, text: str) -> str:  # noqa: N802
+        from app.services.variable_names import unknown
+
+        return unknown(text, self._names())
+
     def _reset_step_draft(self) -> None:
+        self._variable_names = None
         self._step_draft = dict(self._selected_step() or {})
         self.stepDraftChanged.emit()
         self.stepLoaded.emit()

@@ -92,7 +92,8 @@ Item {
                                 Text { textFormat: Text.PlainText; text: language.counted(model.steps, "step", language.current); color: Theme.dim; font.pixelSize: 11 }
                                 Text { visible: model.downloads > 0; textFormat: Text.PlainText; text: language.counted(model.downloads, "download", language.current); color: Theme.dim; font.pixelSize: 11 }
                             }
-                            Text { textFormat: Text.PlainText; text: model.tags; visible: model.tags !== ""; color: Theme.dim; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width }
+                            Text { textFormat: Text.PlainText; text: model.tags; visible: model.tags !== "" && (language.current === "en" || /[а-яё]/i.test(model.tags));  // English words under a Russian text explain nothing
+                                color: Theme.dim; font.pixelSize: 11; elide: Text.ElideRight; width: parent.width }
                         }
 
                         PrimaryButton {

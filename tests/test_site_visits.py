@@ -104,6 +104,14 @@ def test_what_is_not_loaded(kind, answer):
     assert done == [answer]
 
 
+def test_examples_are_addresses_and_differ():
+    from app.services import site_visits as subject
+    for language in ("ru", "en", "other"):
+        lists = [subject.examples(language) for _ in range(30)]
+        assert all(len(set(found)) == subject.EXAMPLES_AT_ONCE == len(subject.addresses("\n".join(found))) for found in lists) and len({tuple(found) for found in lists}) > 5
+    assert set(subject.examples("ru")) <= set(subject.EXAMPLES["ru"])
+
+
 @pytest.mark.parametrize("answer", ["never", "error", "at once"])
 def test_a_browser_that_does_not_confirm_does_not_hold_the_run(answer):
     async def unroute(*_):

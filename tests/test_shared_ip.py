@@ -74,7 +74,7 @@ def test_old_visits_do_not_count(desk, monkeypatch):
 
 
 def test_words():
-    assert [ago(value) for value in (60, 7200, 47 * 3600, 5 * 86400)] == ["less than an hour ago", "2 h ago", "47 h ago", "5 days ago"]
+    assert [ago(value) for value in (60, 7200, 47 * 3600, 5 * 86400)] == ["less than an hour ago", "2 hours ago", "47 hours ago", "5 days ago"]
 
 
 def test_a_changed_ip_is_looked_at_again(desk):

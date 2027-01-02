@@ -18,6 +18,11 @@ from app.ui.bridge.background import BackgroundRead
 
 _LINE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?)\s+([A-Z]+)\s+(.*)$", re.S)
 
+# Ordinary steps inside a browser start. They stay in the file and in the archive for support; for a person each of
+# them repeats a line that is already there. Warnings and errors are always shown.
+_INSIDE = re.compile(r"\w+ context started for |Closing \w+ resources for |Browser closed detected for |(?:Timezone|Locale) detected via |Launching \w+ for .+ with kwargs"
+                     r"|Local proxy(?: started|:)|Camoufox fingerprint saved |Restored \d+ cookies |End step triggered|The first tab stayed empty")
+
 MAX_ROWS = 500
 MAX_FILE = 1024 * 1024
 READ_BYTES = 256 * 1024
@@ -107,16 +112,17 @@ class LogsBridge(QObject):
         self.countsChanged.emit()
 
     def _apply(self) -> None:
+        rows = [row for row in self._rows if row["level"] != "INFO" or not _INSIDE.match(row["message"])]
         if self._level_filter == "errors":
-            shown = [row for row in self._rows if row["level"] == "ERROR"]
+            shown = [row for row in rows if row["level"] == "ERROR"]
         elif self._level_filter == "warnings":
-            shown = [row for row in self._rows if row["level"] in {"WARNING", "ERROR"}]
+            shown = [row for row in rows if row["level"] in {"WARNING", "ERROR"}]
         else:
-            shown = list(self._rows)
+            shown = rows
         self._counts = {
-            "all": len(self._rows),
-            "errors": sum(1 for row in self._rows if row["level"] == "ERROR"),
-            "warnings": sum(1 for row in self._rows if row["level"] in {"WARNING", "ERROR"}),
+            "all": len(rows),
+            "errors": sum(1 for row in rows if row["level"] == "ERROR"),
+            "warnings": sum(1 for row in rows if row["level"] in {"WARNING", "ERROR"}),
         }
         self._model.set_rows(list(reversed(shown[-200:])))
 

@@ -29,7 +29,7 @@ def downloads_root() -> Path:
 
 
 def folder_for(profile: str) -> Path:
-    return downloads_root() / db._safe_profile_name(profile)
+    return downloads_root() / db._full_profile_folder(profile)  # files that are already there keep their place
 
 
 def file_name(suggested: str) -> str:

@@ -71,6 +71,33 @@ Choose a browser for every profile. It downloads by itself:
   </tr>
 </table>
 
+## How it differs from paid ones
+
+| | CamouFlow | Dolphin Anty, AdsPower, GoLogin |
+| --- | --- | --- |
+| Free profiles | no limit | 3, 2 and 3 |
+| Scenarios, synchronized windows, API | free | Dolphin: from the Starter plan, $10 a month and up |
+| Team | free | Dolphin: from the Base plan, $89 a month |
+| Code | open | closed |
+| **Where they are stronger** | Windows only, help comes in Discussions | macOS and Linux, a support service, years of work |
+
+From the pages of the programs themselves on 30 December 2026. [More, and how to move](https://camouflow.site/switch).
+
+## What test pages say
+
+A Glint profile opened by a person, 30 December 2026, on one computer through a VPN:
+
+| Page | Answer |
+| --- | --- |
+| [rebrowser bot detector](https://bot-detector.rebrowser.net/) | 24 signs, none red |
+| [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | “You are human!”, the same as for ordinary Chrome |
+| [Sannysoft](https://bot.sannysoft.com/), [BrowserScan](https://www.browserscan.net/) | nothing suspicious |
+| [CreepJS](https://abrahamjuliot.github.io/creepjs/) | 0% headless, 0% stealth |
+| [Pixelscan](https://pixelscan.net/) | sees no masking and no automation, but marks the proxy and says “inconsistent”. It said the same about ordinary Chrome through this VPN |
+
+These are the signs that show at once. Sites also look at the address, behavior and history of an account, so
+nobody can promise to stay unnoticed. Check your own profile on [our page](https://camouflow.site/check).
+
 ## Start in three minutes
 
 1. [Download](https://github.com/Tort1k558/Camouflow/releases/latest) the file that ends with `-setup.exe` and run it. Windows may warn that the program is not signed: **More info → Run anyway**.
@@ -81,6 +108,8 @@ Does GitHub open badly where you are? The program tells how to get the browser a
 
 Not sure what to automate? Install a [ready scenario](https://camouflow.site/scenarios):
 watch a price, save a table, check that a site works, find a phrase, or see the IP of every profile.
+Or follow a [lesson with pictures](https://camouflow.site/guides/all): what an antidetect browser is, a proxy for a profile,
+moving cookies, one task for a whole list of pages.
 
 ## Use it from your code
 
@@ -105,7 +134,6 @@ and [CLI, MCP and n8n](docs/AI_WORKFLOWS.md#local-cli).
 ## Good to know
 
 - **Windows only** for now.
-- **No promise of being unnoticed.** Every site checks differently. [See what sites see](https://camouflow.site/check) in any browser, including your profiles.
 - **You can check for leaks yourself.** [Open checks](checks/README.md) read every packet that Glint sends, and the results of the runs on GitHub are public.
 - **Your data stays with you.** Profiles and cookies live on your disk. Page content goes only to the AI provider you choose, during an AI task. Profile archives and traces are not encrypted, so keep them private.
 - **A server is optional** and only for teams. It is not in this repository.

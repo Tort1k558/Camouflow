@@ -1,5 +1,7 @@
 """Saved scenarios presented as tasks, using the existing execution queue."""
 
+import csv
+import io
 import copy
 from pathlib import Path
 
@@ -253,6 +255,16 @@ class TasksBridge(QObject):
             return False
         return True
 
+    @pyqtSlot(result=str)
+    def excelDivider(self):  # noqa: N802
+        """What Excel of this Windows divides cells of a CSV file with."""
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as key:
+                return ";" if winreg.QueryValueEx(key, "sList")[0].strip() == ";" else ","
+        except (ImportError, OSError):
+            return ","
+
     @pyqtSlot(str, str, result=bool)
     def importCsv(self, source, delimiter):
         self._csv_rows, self._csv_name = [], ""
@@ -260,8 +272,17 @@ class TasksBridge(QObject):
             if not self._ready():
                 return False
             path = Path(QUrl(source).toLocalFile() if source.startswith("file:") else source)
-            with path.open("rb") as stream:
-                self._csv_rows = csv_rows(self._steps, stream.read(1024 * 1024 + 1), delimiter)
+            unused = []
+            if path.suffix.lower() in (".xlsx", ".xlsm"):
+                from app.services.workbook_read import rows
+                text = io.StringIO(newline="")
+                csv.writer(text).writerows(rows(path))
+                self._csv_rows = csv_rows(self._steps, text.getvalue().encode("utf-8"), ",", unused)
+            else:
+                with path.open("rb") as stream:
+                    self._csv_rows = csv_rows(self._steps, stream.read(1024 * 1024 + 1), delimiter, unused)
+            if unused:
+                self.state.notify(f"Columns that this task does not use: {', '.join(unused)[:200]}")
             self._csv_name = path.name
             return True
         except (OSError, ValueError) as exc:
@@ -278,7 +299,7 @@ class TasksBridge(QObject):
             path = Path(QUrl(destination).toLocalFile() if destination.startswith("file:") else destination)
             if path.suffix.lower() != ".csv":
                 raise ValueError("Choose a CSV file")
-            path.write_text(csv_template(self._steps, delimiter), encoding="utf-8", newline="")
+            path.write_text(csv_template(self._steps, delimiter), encoding="utf-8-sig", newline="")  # Excel reads Russian words only with the mark
         except (OSError, ValueError) as exc:
             self.state.notify(str(exc))
 

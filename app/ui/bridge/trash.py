@@ -8,7 +8,7 @@ import time
 
 from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
-from app.services import profile_trash
+from app.services import profile_bulk, profile_trash
 from app.services.server_client import server_enabled
 
 LOGGER = logging.getLogger(__name__)
@@ -52,8 +52,16 @@ class TrashBridge(QObject):
 
     @pyqtSlot(str)
     def restore(self, identifier: str) -> None:
+        def work(client):
+            name = profile_trash.restore(identifier)
+            try:
+                other = profile_bulk.take_back(name, self._profiles._parse_proxy_value)
+            except Exception:  # the profile is back, and that is what was asked for
+                LOGGER.warning("The proxy of a restored profile was not looked at", exc_info=True)
+                other = ""
+            return f"Profile {name} restored, but its proxy now belongs to {other}. Give one of them another proxy" if other else f"Profile {name} restored"
         if self._profiles._ensure_allowed("admin"):
-            self._profiles._mutate(lambda client: f"Profile {profile_trash.restore(identifier)} restored")
+            self._profiles._mutate(work)
 
     @pyqtSlot(str)
     def remove(self, identifier: str) -> None:

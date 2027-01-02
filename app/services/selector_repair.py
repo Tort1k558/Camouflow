@@ -86,16 +86,19 @@ async def propose_selector_repair(executor, steps, step_index, client: LLMClient
         ][:100]
         if not candidates:
             raise ValueError("No compatible visible targets were found")
-        sent = 0
+        sent = refused = 0
 
         async def bounded_transport(method, url, headers, payload):
-            nonlocal sent
+            nonlocal sent, refused
             if sent >= 2:
                 raise LLMError("Selector repair request budget exhausted")
             sent += 1
-            return await client._transport(method, url, headers, {**payload, "max_tokens": 512})
+            status, body = await client._transport(method, url, headers, payload)
+            if status in (400, 404, 405, 422) and refused < 3:  # refused without an answer costs nothing; the client asks otherwise
+                refused, sent = refused + 1, sent - 1
+            return status, body
 
-        proposal_client = LLMClient(client.config, transport=bounded_transport)
+        proposal_client = LLMClient(client.config, transport=bounded_transport, answer_limit=512)
         _, choice = await proposal_client.next_action([
             {"role": "system", "content": PROMPT},
             {"role": "user", "content": json.dumps({

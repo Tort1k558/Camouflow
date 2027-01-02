@@ -93,7 +93,7 @@ Flickable {
                     Text { width: parent.width; textFormat: Text.PlainText; text: language.shown(model.title, language.current); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Text { width: parent.width; textFormat: Text.PlainText; text: language.shown(model.desc, language.current); color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
                 }
-                Text { id: meta; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: model.seconds ? model.seconds + qsTr(" s") : model.meta; color: Theme.dim; font.pixelSize: 12 }
+                Text { id: meta; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: model.seconds ? model.seconds + qsTr(" s") : model.type === "proxy" && model.meta === "Default" ? qsTr("Default") : model.meta; color: Theme.dim; font.pixelSize: 12 }
             }
         }
     }
@@ -121,7 +121,7 @@ Flickable {
                 Text { text: qsTr("First steps"); color: Theme.sidebarText; font.pixelSize: 22; font.weight: Font.DemiBold }
                 Step { objectName: "stepProfile"; done: !!root.bridge && root.bridge.profiles > 0; title: qsTr("Create a profile"); description: qsTr("A separate browser for one account: its own cookies and fingerprint."); action: qsTr("Create"); onClicked: { appState.setPage("Profiles"); profilesBridge.createProfile("") } }
                 Step { objectName: "stepProxy"; done: !!root.bridge && root.bridge.proxies > 0; title: qsTr("Add a proxy"); description: qsTr("Then sites see the address of the proxy. The language and time zone follow it."); action: qsTr("Add"); onClicked: appState.setPage("Proxies") }
-                Step { objectName: "stepDemo"; done: false; button: "dashboardDemoButton"; title: qsTr("See a task done for you"); description: qsTr("The example reads a table from a built-in page and saves it to a file."); action: qsTr("Try the demo"); onClicked: aiBridge.openStarterDemo() }
+                Step { objectName: "stepDemo"; done: false; button: "dashboardDemoButton"; title: qsTr("See a task done for you"); description: qsTr("The example reads a table from a built-in page and saves it for Excel."); action: qsTr("Try the demo"); onClicked: aiBridge.openStarterDemo() }
             }
         }
 

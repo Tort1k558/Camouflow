@@ -57,6 +57,7 @@ class ComputerMoveBridge(QObject):
         more = (place / workspace_move.FILE).is_file()
         try:
             planned, unread = computer_move.plan(place)
+            older = computer_move.older_copies(place)
         except (OSError, ValueError) as error:
             self._state.notify(str(error))
             return
@@ -74,6 +75,8 @@ class ComputerMoveBridge(QObject):
             except ValueError as error:
                 failed.append((extension_move.FILE, str(error)))
             told = f" Added extensions: {brought}. Look at them and switch them on on the Extensions page." if brought else ""
+            if older and not failed:
+                told = f" Older copies of the same profiles were left in the folder: {older}.{told}"
             if more:
                 try:
                     added = workspace_move.restore(place, names)

@@ -21,6 +21,7 @@ def bridge(monkeypatch):
     monkeypatch.setattr(ai_bridge.db, "db_get_accounts", lambda: list(stored["accounts"]))
     monkeypatch.setattr(ai_bridge.db, "db_add_account", lambda account: stored["accounts"].append(account) or account)
     session = SimpleNamespace(enabled=False)
+    monkeypatch.setattr("app.ui.language.chosen_language", lambda: "en")
     monkeypatch.setattr(ai_bridge, "get_server_session", lambda: session)
     target = SimpleNamespace(
         busy=False,
@@ -62,3 +63,22 @@ def test_demo_is_refused_while_busy_or_in_a_cloud_workspace(bridge, blocked):
     bridge.run()
     assert not bridge.stored["accounts"] and not bridge.stored["scenarios"] and not bridge.calls["prepare"]
     assert "idle local workspace" in bridge.calls["notify"][-1]
+
+
+@pytest.mark.parametrize("language, words", [("en", ("Notebook", "Price")), ("ru", ("Блокнот", "Цена", "Товар"))])
+def test_the_first_result_is_a_table_that_a_person_can_open(language, words):
+    from urllib.parse import unquote
+
+    from app.services.ai_agent.templates import demo_scenario
+
+    scenario = demo_scenario(language)
+    page = unquote(next(step["value"] for step in scenario["steps"] if step["action"] == "goto"))
+    assert all(word in page for word in words) and (language == "en" or "Notebook" not in page and "Demo" not in page)
+    assert next(step for step in scenario["steps"] if step["action"] == "write_file")["filename"].endswith(".csv")
+    assert scenario["name"] == DEMO_SCENARIO_NAME  # one name in the storage, translated on the screen
+
+
+def test_the_profile_of_the_demo_speaks_the_language_of_the_program(bridge, monkeypatch):
+    monkeypatch.setattr("app.ui.language.chosen_language", lambda: "ru")
+    bridge.run()
+    assert [account["name"] for account in bridge.stored["accounts"]] == ["Учебный профиль"]

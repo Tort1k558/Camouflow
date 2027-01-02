@@ -7,7 +7,8 @@ from typing import Any
 
 from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
-from app.services.element_picker import pick
+from app.services.element_picker import START, pick
+from app.services.page_names import under
 from app.ui.bridge.background import later
 from app.ui.bridge.recorder import full_address
 
@@ -133,7 +134,7 @@ class PickerBridge(QObject):
     async def _leave(browser: Any, choice: Any) -> None:
         for page in browser.context.pages:
             try:
-                await asyncio.wait_for(page.evaluate("window.__camouflowPick && window.__camouflowPick(null)"), 1)
+                await asyncio.wait_for(page.evaluate(under(START, "window.__camouflowPick && window.__camouflowPick(null)")), 1)
             except Exception:
                 pass
         choice.cancel()  # the page may still be loading, and then there was nobody to tell

@@ -8,7 +8,7 @@ import shutil
 import uuid
 import zipfile
 from pathlib import Path
-from typing import Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Tuple
 
 from app.services import profile_cache
 from app.services.profile_backup import export_profile, restore_profile
@@ -44,11 +44,39 @@ def save(names: List[str], folder: Path, told: Callable[[int, int], None] = lamb
     return done, failed
 
 
-def _name_in(path: Path) -> str:
+def _inside(path: Path) -> Dict[str, Any]:
     with zipfile.ZipFile(path) as archive:
         if archive.getinfo("profile.json").file_size > 64 * 1024 * 1024:
             raise ValueError("Archive exceeds safety limits")
-        return str(json.loads(archive.read("profile.json"))["profile"]["name"]).strip()
+        return json.loads(archive.read("profile.json"))
+
+
+def _name_in(path: Path) -> str:
+    return str(_inside(path)["profile"]["name"]).strip()
+
+
+def _archives(folder: Path) -> Tuple[List[Tuple[str, Path]], List[Path], Failed]:
+    """Name and archive, the newest copy of a profile first; older copies of the same profile; what is not an archive."""
+    found, failed = [], []
+    for path in sorted(folder.glob("*.zip")):
+        try:
+            inside = _inside(path)
+            made = inside.get("made") if isinstance(inside.get("made"), dict) else {}
+            found.append((str(inside["profile"]["name"]).strip()[:70], -float(made.get("at") or path.stat().st_mtime), str(made.get("place") or ""), path))
+        except Exception:
+            failed.append((path.name, "This is not a profile archive"))
+    kept, older, seen = [], [], set()
+    for name, _, place, path in sorted(found, key=lambda row: (row[0].casefold(), row[1], row[3].name)):
+        if place and (place, name) in seen:
+            older.append(path)
+            continue
+        seen.add((place, name))
+        kept.append((name, path))
+    return kept, older, failed
+
+
+def older_copies(folder: Path) -> int:
+    return len(_archives(folder)[1])
 
 
 def originals(planned: Dict[Path, str]) -> Dict[str, str]:
@@ -61,13 +89,9 @@ def plan(folder: Path) -> Tuple[Dict[Path, str], Failed]:
     if not folder.is_dir():
         raise ValueError("Select an existing directory")
     taken = {str(account["name"]).casefold() for account in db.db_get_accounts()}
-    planned, failed = {}, []
-    for path in sorted(folder.glob("*.zip")):
-        try:
-            original = _name_in(path)[:70]
-        except Exception:
-            failed.append((path.name, "This is not a profile archive"))
-            continue
+    planned = {}
+    archives, _, failed = _archives(folder)
+    for original, path in archives:
         name, number = original, 2
         while name.casefold() in taken or db.checked_profile_dir_for_email(name).exists():
             name, number = f"{original} ({number})", number + 1

@@ -7,6 +7,7 @@ from PyQt6 import sip
 
 import logging
 import os
+import threading
 import sys
 from pathlib import Path
 from typing import Dict
@@ -15,6 +16,7 @@ from PyQt6.QtCore import QTimer, QUrl
 from PyQt6.QtGui import QFont, QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 
+from app.core.dead_proxy import step_around
 from app.ui.language import LanguageBridge
 from app.ui.bridge.move_in import MoveBridge
 from app.ui.bridge.app_state import AppState
@@ -77,6 +79,7 @@ class QmlApplication:
         self.app.setFont(QFont("Segoe UI", 10))
         from app.services.workspace_lock import acquire_workspace_lock
         self._workspace_lock = acquire_workspace_lock()
+        step_around()  # before the first question to the network
         self.engine = QQmlApplicationEngine()
         self.root_dir = self._resource_path("app/qml")
         self.language = LanguageBridge(self.engine, self._resource_path("app/qml/i18n"))
@@ -144,6 +147,10 @@ class QmlApplication:
         self._install_context()
         self._install_icon()
         QTimer.singleShot(4000, self.user.maybeAutoSync)
+        self._proxy_look = QTimer(self.app)  # a VPN program may close or open later
+        self._proxy_look.setInterval(60_000)
+        self._proxy_look.timeout.connect(lambda: threading.Thread(target=step_around, daemon=True, name="computer-proxy").start())
+        self._proxy_look.start()
         QTimer.singleShot(3000, self.glint.preload)
         self.app.aboutToQuit.connect(self.api.shutdown)
         self.app.aboutToQuit.connect(self.remote.shutdown)
@@ -195,6 +202,8 @@ class QmlApplication:
             self.user,
         ):
             bridge.message.connect(self.logs.report)
+        # The others also show what they say; without this Save and Test connection seemed to do nothing.
+        self.settings.message.connect(self.state.notify)
 
     def _install_context(self) -> None:
         context = self.engine.rootContext()

@@ -8,6 +8,7 @@ WorkspaceDialog {
     property string message: ""
     property string actionText: qsTr(qsTr("Delete"))
     property var action: null
+    property bool destructive: true  // red; a run is not a loss
     function ask(message, callback, actionText) {
         root.message = message
         root.action = callback
@@ -25,7 +26,7 @@ WorkspaceDialog {
     }
     footer: DialogActions {
         acceptText: root.actionText
-        destructive: true
+        destructive: root.destructive
         onRejected: root.reject()
         onAccepted: root.accept()
     }

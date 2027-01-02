@@ -1,8 +1,8 @@
 """Bookmarks that every profile gets on its bookmarks bar.
 
 They are written into the files of a closed browser. Each is added to a profile once: one that a person has deleted
-does not come back, and bookmarks of the person are never touched. Firefox and Glint create these files at their
-first start, so there the bookmarks appear from the second one.
+does not come back, and bookmarks of the person are never touched. Firefox creates its file at the first start, so
+there the bookmarks appear from the second one. A new Glint profile is prepared by add_before_first_start.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from .start_pages import parse as parse_address
 LOGGER = logging.getLogger(__name__)
 KEY = "shared_bookmarks"
 MARK = "camouflow-bookmarks.json"
+FIRST = "camouflow-bookmarks-first"  # the bar is still to be shown, once the browser has made its settings
 LIMIT = 200
 Bookmark = Tuple[str, str]
 _LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -97,6 +98,12 @@ def _chromium(directory: Path, wanted: List[Bookmark]) -> None:
     data.pop("checksum", None)  # of the old content; the browser counts it again
     place.mkdir(parents=True, exist_ok=True)
     _write(path, data)
+    if (directory / FIRST).is_file():
+        return  # with settings made here the browser would not take the profile for a new one and would skip its own first steps
+    _show_bar(preferences)
+
+
+def _show_bar(preferences: Path) -> None:
     settings = json.loads(preferences.read_text(encoding="utf-8")) if preferences.exists() else {}
     if "show_on_all_tabs" not in settings.get("bookmark_bar", {}):  # a person who has hidden the bar keeps it hidden
         settings.setdefault("bookmark_bar", {})["show_on_all_tabs"] = True
@@ -152,6 +159,10 @@ def add(engine: str, directory: Path, profile_root: Path, bookmarks: List[Bookma
         ready = {"camoufox": "places.sqlite", "native": "Last Version"}.get(engine)
         if not bookmarks or ready and not (Path(directory) / ready).is_file():
             return 0
+        first = Path(directory) / FIRST
+        if first.is_file() and (Path(directory) / "Default/Preferences").is_file():
+            first.unlink()
+            _show_bar(Path(directory) / "Default/Preferences")
         given = json.loads(mark.read_text(encoding="utf-8")) if mark.is_file() else {}
         wanted = [(name, _full(url)) for name, url in bookmarks if _full(url) not in given.get(engine, [])]
         if not wanted:
@@ -163,3 +174,27 @@ def add(engine: str, directory: Path, profile_root: Path, bookmarks: List[Bookma
     except (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error) as error:
         LOGGER.warning("Shared bookmarks were not added: %s", type(error).__name__)
         return 0
+
+
+def add_before_first_start(directory: Path, profile_root: Path, bookmarks: List[Bookmark], version: Tuple[int, ...]) -> int:
+    """The same for a Glint profile that has never been opened. `version` is of the browser that opens it now.
+
+    Data without "Last Version" is refused by the engine, so the version is written first. A folder that already has
+    data of a browser is left alone.
+    """
+    directory = Path(directory)
+    try:
+        if not bookmarks or directory.is_symlink() or any((directory / name).exists() for name in ("Last Version", "Default", "Local State")):
+            return 0
+        directory.mkdir(parents=True, exist_ok=True)
+        marker = directory / "camouflow-native.json"
+        if not marker.exists():
+            if any(path.name != "native-runtime.lock" for path in directory.iterdir()):
+                return 0
+            marker.write_text(json.dumps({"engine": "camouflow-native", "schema": 1}), encoding="utf-8")
+        (directory / FIRST).touch()
+        (directory / "Last Version").write_text(".".join(map(str, version)), encoding="utf-8")
+    except OSError as error:
+        LOGGER.warning("Shared bookmarks were not added: %s", type(error).__name__)
+        return 0
+    return add("native", directory, profile_root, bookmarks)

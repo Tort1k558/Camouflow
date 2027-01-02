@@ -300,7 +300,7 @@ def _unpack(data: bytes, target: Path) -> None:
             names = [PurePosixPath(info.filename.replace("\\", "/")) for info in members]
             # A zipped folder keeps everything one level deeper.
             tops = {name.parts[0] for name in names if name.parts}
-            nested = PurePosixPath("manifest.json") not in names and len(tops) == 1
+            nested = PurePosixPath("manifest.json") not in names and len(tops) == 1 and all(len(name.parts) > 1 for name in names)
             for info, name in zip(members, names):
                 parts = name.parts[1:] if nested else name.parts
                 if not parts or name.is_absolute() or ".." in parts or any(":" in part or _unsafe_windows_name(part) for part in parts):

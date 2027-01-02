@@ -41,7 +41,7 @@ WorkspaceDialog {
                 LanguageSwitch { Layout.alignment: Qt.AlignTop }
             }
             ChoiceCard { objectName: "welcomeProfilesButton"; main: true; icon: "user"; title: qsTr("Keep several accounts apart"); description: qsTr("Create the first browser profile with its own cookies, fingerprint and proxy."); onClicked: { settingsBridge.startLocalMode(); appState.setPage("Profiles"); profilesBridge.createProfile("") } }
-            ChoiceCard { objectName: "welcomeDemoButton"; icon: "play"; title: qsTr("Automate a task"); description: qsTr("See a ready example: it reads a table and saves it to a file. It needs no accounts and no network access."); onClicked: { settingsBridge.startLocalMode(); aiBridge.openStarterDemo() } }
+            ChoiceCard { objectName: "welcomeDemoButton"; icon: "play"; title: qsTr("Automate a task"); description: qsTr("See a ready example: it reads a table and saves it for Excel. It needs no accounts and no network access."); onClicked: { settingsBridge.startLocalMode(); aiBridge.openStarterDemo() } }
             ChoiceCard { objectName: "welcomeMove"; icon: "folder"; title: qsTr("Move from Dolphin, AdsPower or another browser"); description: qsTr("Sign-ins come along. From AdsPower the proxies do, too."); onClicked: { settingsBridge.startLocalMode(); appState.setPage("Profiles"); moveBridge.ask() } }
             ChoiceCard { icon: "dashboard"; title: qsTr("Look around first"); description: qsTr("Open an empty workspace on this computer."); onClicked: settingsBridge.startLocalMode() }
             ChoiceCard { icon: "logs"; title: qsTr("Join my team"); description: qsTr("Sign in to get shared profiles and assignments."); onClicked: { userBridge.wantLogin(); settingsBridge.openUserLogin() } }

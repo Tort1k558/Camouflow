@@ -9,6 +9,12 @@ from urllib.parse import urlsplit
 
 NAME = "Visit sites"
 MAX_SITES = 100
+# Opened in Glint on 30 December 2026: each answered without a question for robots and left cookies.
+EXAMPLES: Dict[str, Tuple[str, ...]] = {
+    "ru": ("ru.wikipedia.org", "dzen.ru", "mail.ru", "lenta.ru", "rbc.ru", "gismeteo.ru", "habr.com", "sports.ru", "championat.com", "kp.ru", "eda.ru", "drom.ru", "auto.ru", "hh.ru", "cian.ru", "litres.ru", "kinoafisha.info", "afisha.ru"),
+    "en": ("en.wikipedia.org", "bbc.com", "cnn.com", "theguardian.com", "weather.com", "ebay.com", "github.com", "allrecipes.com", "ikea.com", "nytimes.com", "goodreads.com"),
+}
+EXAMPLES_AT_ONCE = 8
 PACES: Dict[str, Tuple[int, int]] = {"quick": (5, 12), "normal": (15, 40), "slow": (40, 90)}
 
 
@@ -34,6 +40,11 @@ def addresses(text: str) -> List[str]:
     if len(found) > MAX_SITES:
         raise ValueError(f"Up to {MAX_SITES} sites at a time")
     return found
+
+
+def examples(language: str) -> List[str]:
+    """Other ones every time, so that all people do not get the same history."""
+    return random.sample(EXAMPLES.get(language, EXAMPLES["en"]), EXAMPLES_AT_ONCE)
 
 
 def steps(sites: List[str], pace: str, light: bool = False) -> List[Dict[str, Any]]:
@@ -91,7 +102,10 @@ async def visit(page: Any, site: str, seconds: float, canceled, sleep) -> None:
             break
         try:
             # Up only after down: at the top of a page there is nowhere to go.
-            await page.mouse.wheel(0, random.choice([1, 1, 1, 1, -0.5] if moved else [1]) * random.uniform(180, 650))
+            back = moved and random.random() < 0.2
+            for _ in range(random.randint(1, 3) if back else random.randint(2, 6)):
+                await page.mouse.wheel(0, -100 if back else 100)  # a wheel turns by equal clicks, never by 437.2 at once
+                await asyncio.sleep(random.uniform(0.03, 0.14))
             moved = True
         except Exception:
             pass  # the page is being replaced; reading goes on

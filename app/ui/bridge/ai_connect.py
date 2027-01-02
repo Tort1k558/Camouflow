@@ -8,7 +8,7 @@ import threading
 from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QDesktopServices
 
-from app.services.ai_agent.llm import LLMClient, LLMConfig, LLMError
+from app.services.ai_agent.llm import LLMClient, LLMConfig, LLMError, base_address
 from app.services.ai_agent.providers import PROVIDERS, explain, list_models
 from app.storage import db
 
@@ -71,7 +71,7 @@ class AIConnectBridge(QObject):
 
     @staticmethod
     def _address(url: str) -> str:
-        return url.strip().rstrip("/")
+        return base_address(url)
 
     @pyqtSlot(str, str)
     def findModels(self, url: str, key: str) -> None:  # noqa: N802

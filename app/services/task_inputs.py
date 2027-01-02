@@ -57,28 +57,59 @@ def validate_inputs(steps, values):
     return dict(values)
 
 
-def csv_rows(steps, payload, delimiter=","):
-    """Validate the whole import before any row can enter the queue."""
-    names = [field["name"] for field in input_fields(steps)]
+def _table_text(payload):
+    """Excel saves a table as UTF-8 with a mark, as UTF-16 ("Unicode text") or, by default, in the encoding of Windows."""
+    if payload[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return payload.decode("utf-16")
+    try:
+        return payload.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        if b"\0" in payload:
+            raise
+        return payload.decode("cp1251")
+
+
+def _table_divider(text, titles, chosen):
+    """The one that makes the known columns of the first line; otherwise what the person has chosen."""
+    first = text.split("\n", 1)[0].strip("\r")
+    for divider in (chosen, ";", ",", "\t"):
+        cells = [cell.strip().strip('"').casefold() for cell in first.split(divider)]
+        if len(cells) > 1 and sum(cell in titles for cell in cells) > 1 or all(cell in titles for cell in cells):
+            return divider
+    return chosen
+
+
+def csv_rows(steps, payload, delimiter=",", unused=None):
+    """Validate the whole import before any row can enter the queue. `unused`: a list that gets the columns this task does not need."""
+    fields = input_fields(steps)
+    names = [field["name"] for field in fields]
     if not names:
         raise ValueError("Choose a task with changing inputs")
+    # A column may be called as the field is called on the page of tasks.
+    titles = {**{field["label"].strip().casefold(): field["name"] for field in fields}, **{name.casefold(): name for name in names}}
     if delimiter not in {",", ";"}:
         raise ValueError("Choose comma or semicolon as the CSV separator")
     if not isinstance(payload, bytes) or len(payload) > 1024 * 1024:
         raise ValueError("CSV must be at most 1 MiB")
     try:
-        reader = csv.reader(io.StringIO(payload.decode("utf-8-sig"), newline=""), delimiter=delimiter, strict=True)
-        header = next(reader, [])
-        if len(header) != len(names) or set(header) != set(names):
-            raise ValueError("CSV headers must match: " + delimiter.join(names))
+        text = _table_text(payload)
+        delimiter = _table_divider(text, titles, delimiter)
+        reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
+        header = [titles.get(cell.strip().casefold(), "") or "\0" + cell.strip() for cell in next(reader, [])]
+        if any(header.count(name) != 1 for name in names):  # a column is missing or given twice
+            raise ValueError("The first line of the table must have these columns: " + ", ".join(column_titles(fields)))
+        if unused is not None:
+            unused.extend(cell[1:] for cell in header if cell[0] == "\0" and cell[1:])
         rows, seen = [], {}
         for number, values in enumerate(reader, start=1):
+            if not any(value.strip() for value in values):
+                continue  # an empty line, often the last one
             if number > 200:
                 raise ValueError("CSV safety limit: 200 data rows")
             if len(values) != len(header):
                 raise ValueError(f"Data row {number}: wrong number of columns")
             try:
-                inputs = validate_inputs(steps, dict(zip(header, values)))
+                inputs = validate_inputs(steps, {name: value for name, value in zip(header, values) if name[0] != "\0"})
             except ValueError as exc:
                 raise ValueError(f"Data row {number}: {exc}") from exc
             key = tuple(inputs[name] for name in names)
@@ -88,11 +119,18 @@ def csv_rows(steps, payload, delimiter=","):
             raise ValueError("CSV has no data rows")
         return rows
     except (UnicodeDecodeError, csv.Error) as exc:
-        raise ValueError("Invalid UTF-8 CSV: " + str(exc)) from exc
+        raise ValueError("The table cannot be read. Save it in Excel as CSV") from exc
+
+
+def column_titles(fields):
+    """As the fields are called on the page of tasks, unless two of them are called alike."""
+    labels = [str(field["label"]).strip() for field in fields]
+    good = all(labels) and len({label.casefold() for label in labels}) == len(labels)
+    return labels if good else [field["name"] for field in fields]
 
 
 def csv_template(steps, delimiter=","):
-    names = [field["name"] for field in input_fields(steps)]
+    names = column_titles(input_fields(steps))
     if not names or delimiter not in {",", ";"}:
         raise ValueError("Choose a task with changing inputs and a valid separator")
     output = io.StringIO(newline="")

@@ -80,7 +80,7 @@ Rectangle {
             return h % 6
         }
         readonly property string initials: {
-            var n = displayName !== "" ? displayName : "You"
+            var n = displayName !== "" ? displayName : qsTr("You")
             var parts = n.trim().split(/\s+/)
             if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase()
             return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
