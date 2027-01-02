@@ -1,49 +1,42 @@
-# Browser engines and Glint status
+# Browsers inside CamouFlow
 
-CamouFlow runs profiles on third-party engines (Camoufox, CloakBrowser) and on Glint, our own Chromium fork, which the program downloads by itself. Glint has been checked on one computer, with AMD graphics; Intel and NVIDIA are not checked yet. This page keeps the engine details that used to live in the README. [Back to README](../README.md).
+Every profile runs in one of three browsers. Glint is our own; the other two are made by other people.
+[Back to README](../README.md).
 
-## Choose your engine
-
-| Engine | Foundation | Status |
+| Browser | Based on | For whom |
 | --- | --- | --- |
-| **Camoufox** | Third-party Firefox-based engine | Integrated configurable anti-detect profiles |
-| **CloakBrowser** | Third-party Chromium-based engine | Integrated configurable anti-detect profiles |
-| **Glint** | **Our public Chromium/Blink fork** | Windows, chosen per profile and downloaded by the program; native C++/Mojo policies |
+| **Glint** | Chromium 159, our build | The default for new profiles on a computer with a video card |
+| [Camoufox](https://github.com/daijro/camoucat) | Firefox 152 | The default on a server without a video card, and for those who want Firefox |
+| [CloakBrowser](https://github.com/CloakHQ/CloakBrowser) | Chromium 146 | Kept for profiles that were made in it |
 
-Settings differ by engine. Glint is not a renamed third-party browser and does
-not silently substitute unsupported settings. The desktop release does not
-necessarily contain the latest Glint development build.
+The program downloads each of them by itself. Settings differ by browser, and a setting that a browser cannot carry out is
+not replaced in silence.
 
-### Glint: implementation at a glance
+## What a Glint profile changes, and what it leaves
 
-| Area | What exists | What remains |
-| --- | --- | --- |
-| Identity & contexts | Private profile keys; browser-owned partition/surface derivation | Complete coherent device-passport generator |
-| Hardware & fonts | Native CPU/memory ceilings and installed Windows-font selection | Cross-platform device emulation |
-| WebRTC & automation | Native routing and selected automation/headless/CDP signal policies | External leak checks; **no full CDP invisibility** |
-| Worker/document delivery | Native policies checked across frames/workers, concurrent profiles and restarts | Wider compatibility and production admission |
-| Canvas / GPU / Audio | Canvas candidates; upstream GPU/audio behavior | **Protection incomplete and not activated** |
-| TLS / HTTP | Upstream Chromium/BoringSSL | Same-route measurements; no custom ClientHello spoofing |
-| Mobile & platforms | Viewport/touch Web Emulation; verified Windows development runtime | Not real Android/iOS; Linux/macOS runtime checks deferred |
-
-[Public patches](../native/patches) · [Architecture](../native/ARCHITECTURE.md) ·
-[Capabilities](NATIVE_ENGINE.md) · [Roadmap (RU)](GLINT_ROADMAP.ru.md)
-
-### Glint: verified, not advertised
-
-**Windows · Chromium 148.0.7778.96 · patches 001–062** — pinned development
-baseline, not a production release or a claim of current security updates.
-
-| Check | Recorded result |
+| | |
 | --- | --- |
-| Installed Windows package | **160/160 checks passed across 8 local gates**; 261 checksummed files |
-| Experimental policy activation | Two concurrent profiles, restarts and frames/workers passed through the manager runtime; reviewed package only |
-| Text rendering | Native/grayscale combined checks passed in eight first-script scopes; raw pixels, formats and HDR retained |
-| Scenarios & Recorder | Real manager execution, capture and replay passed with experimental policies active |
-| Development rollback | Five persistent stores retained across four same-Chromium release switches |
-| External fingerprint/bot services | **Not rerun for this package/policy combination** |
-| reCAPTCHA / real-key Turnstile / hCaptcha | **No verified scores or universal PASS claim** |
+| Processor and memory | Of its own in every profile, in pairs that are sold in ordinary computers |
+| Video card | Another model of the same generation as yours, so that what a page can measure fits the name |
+| Text drawing and display scale | Of its own in every profile; the scale is real, as set in Windows |
+| Fonts | Only those of Windows are shown, not the ones you have installed (profiles made since Glint 1.4) |
+| Time zone and language | By the address of the proxy, in pages and in workers |
+| WebRTC | With a proxy it goes only through the proxy |
+| Sound, TLS and HTTP | As in ordinary Chromium, nothing is invented |
+| Automation | The test pages that we checked do not see the connected program since Glint 1.5 |
 
-[Full test matrix & build history](GLINT_TEST_MATRIX.md): CreepJS, Pixelscan,
-BrowserScan, Sannysoft, BrowserLeaks, Fingerprint Playground, TLS/HTTP and more.
-Earlier builds' observations do not transfer. No guaranteed CAPTCHA scores or site access.
+A profile keeps these values for its whole life: for a site it stays the same computer.
+
+## What we do not claim
+
+- Glint has been checked on one computer, with AMD graphics. Intel and NVIDIA are not checked yet.
+- It is for Windows 10 and 11. There is no version for macOS, Linux or phones.
+- On a rented server without a video card sites see that there is none.
+- It does not solve captchas, and nobody can promise that a site never notices anything.
+
+## Look for yourself
+
+- [Open checks](../checks/README.md) read every packet that Glint sends; their runs on GitHub are public.
+- [Patches](../native/patches) and the [build guide](../native/BUILDING.md).
+- The [test matrix](GLINT_TEST_MATRIX.md) and the [roadmap](GLINT_ROADMAP.ru.md) (Russian) are a diary of development. Most of
+  their records belong to earlier builds.

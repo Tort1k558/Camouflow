@@ -3,7 +3,8 @@
 Open profiles and run scenarios from your own scripts. The API is off until you enable it in
 **Settings → AI agents and local API**. It works in the local workspace while the application is open.
 
-- It listens only on `127.0.0.1` (port `36120` unless changed) and refuses requests from web pages.
+- It listens only on `127.0.0.1` and refuses requests from web pages. Since 0.10.43 a port of its own is chosen when the API is
+  turned on for the first time. Settings shows it: put it into the examples below instead of `36120`.
 - Every request needs the key from Settings: `Authorization: Bearer KEY`.
 - Answers are JSON. An unsuccessful answer has an `error` text.
 

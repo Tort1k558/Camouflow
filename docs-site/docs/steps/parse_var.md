@@ -9,12 +9,6 @@ Takes a string from a variable and parses it using a template, saving parts into
 - `pattern` / `targets_string` *(string)* - template with placeholders, e.g. `{{email}};{{password}}`.
 - `update_account` *(bool, optional)* - if `true`, save extracted fields into profile data. Default: `true`.
 
-## UI mapping
-
-- **Variable**  -> `from_var`
-- **Targets / pattern**  -> `pattern`
-- **Update account (save to profile)**  -> `update_account`
-
 ## How the template works
 
 - The template must contain `{{name}}` placeholders.

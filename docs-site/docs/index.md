@@ -1,33 +1,31 @@
 ---
 order: 100
 ---
-# CamouFlow
+# CamouFlow reference
 
-CamouFlow is a local-first desktop workspace for isolated browser profiles and reusable automation on Camoufox and CloakBrowser.
+These pages are for those who write scenarios by hand or connect CamouFlow to other programs: the steps, the format of files, variables and Python.
 
-## AI workflows
+**Looking for how to use the program?** That is on the site, in English and Russian:
 
-Describe a task, inspect structured data, then replay a reviewed parameterized workflow without another model request. Start with a separate demo profile and a synthetic catalog; no personal profile is needed.
+- [Lessons](https://camouflow.site/guides/all), step by step and without code
+- [Documentation](https://camouflow.site/docs) of every page of the program
+- [What to do when something does not work](https://camouflow.site/guides/not-working)
 
-[Try the AI catalog demo](ai-agent.md) · [Download the Windows release](https://github.com/Tort1k558/Camouflow/releases/latest)
+[Download for Windows](https://github.com/Tort1k558/Camouflow/releases/latest). Profiles open in Glint, our own build of Chromium; Camoufox and CloakBrowser stay available.
 
-AI page data goes to your configured provider. Model-reported success is distinct from a read-only replay check; review interactive scenarios before running them.
+## What is here
 
-## Features
+- [Steps](steps/index.md): every step with its parameters and examples
+- [Format of a scenario](scenarios/format.md), [transitions](scenarios/flow.md) and [variables](scenarios/variables.md)
+- [Python in scenarios](python-scripting.md)
+- [AI, CLI and MCP](ai-agent.md)
+- [Running from the source](installation.md)
 
-- Stores profiles (accounts) and their assigned proxies.
-- Imports profiles in bulk using a configurable account template.
-- Uses tags to group profiles and run scenarios for the selected tag.
-- Edits scenarios as a chain of steps (transitions, nested scenarios, variables).
-- Supports shared variables to exchange data across profiles/runs.
-- Manages proxy pools with health checks, selection, release and removal actions.
-- Keeps execution logs.
+## Where the files lie
 
-## Data locations
+In the folder of data, shown in the settings of the program:
 
-- Profiles: `settings/accounts.json`
-- Scenarios: `scenaries/*.json`
-- Settings: `settings/settings.json`
-- Browser profile folders: `profiles/`
-- Scenario outputs (write_file): `outputs/`
-- Logs: `logs/`
+- `settings/accounts.json`: the list of profiles, `settings/settings.json`: settings and proxies
+- `profiles/`: folders of the browsers
+- `scenaries/*.json`: scenarios
+- `outputs/`: results of runs, `logs/`: logs

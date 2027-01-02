@@ -2,8 +2,6 @@
 
 Compares a value (usually a variable) with another value (variable or text) and branches.
 
-In the UI this step is named **Compare / if**.
-
 ## Branching
 
 - "True" branch: `next_success_step` (can be read as *YES*).
@@ -26,15 +24,6 @@ If the False branch is not set but True is set, the step stops the scenario when
   - `gt`, `gte`, `lt`, `lte` *(numeric comparison; both values must parse as float)*
 - `case_sensitive` *(bool, optional)* - case sensitivity (default `false`).
 - `result_var` *(string, optional)* - store result (`true`/`false`) in this variable.
-
-## UI mapping
-
-- **Variable**  -> `left_var`
-- **Value**  -> `value` (if not using `right_var`)
-- **Right variable**  -> `right_var`
-- **Compare operator**  -> `op`
-- **Result variable**  -> `result_var`
-- **Case sensitive**  -> `case_sensitive`
 
 ## Examples
 

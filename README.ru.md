@@ -92,7 +92,7 @@
 | [rebrowser bot detector](https://bot-detector.rebrowser.net/) | 24 признака, ни одного красного |
 | [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | «You are human!», как и обычному Chrome |
 | [Sannysoft](https://bot.sannysoft.com/), [BrowserScan](https://www.browserscan.net/) | подозрительного нет |
-| [CreepJS](https://abrahamjuliot.github.io/creepjs/) | 0% headless, 0% stealth |
+| [CreepJS](https://abrahamjuliot.github.io/creepjs/) | 0% headless, 0% stealth, 25% like headless. У обычного Chrome на том же компьютере столько же |
 | [Pixelscan](https://pixelscan.net/) | подмены и автоматизации не видит, но отмечает прокси и пишет «inconsistent». Обычному Chrome через тот же VPN писал так же |
 
 Это признаки, которые видны сразу. Сайты смотрят ещё на адрес, поведение и историю аккаунта, поэтому

@@ -92,7 +92,7 @@ A Glint profile opened by a person, 30 December 2026, on one computer through a 
 | [rebrowser bot detector](https://bot-detector.rebrowser.net/) | 24 signs, none red |
 | [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | “You are human!”, the same as for ordinary Chrome |
 | [Sannysoft](https://bot.sannysoft.com/), [BrowserScan](https://www.browserscan.net/) | nothing suspicious |
-| [CreepJS](https://abrahamjuliot.github.io/creepjs/) | 0% headless, 0% stealth |
+| [CreepJS](https://abrahamjuliot.github.io/creepjs/) | 0% headless, 0% stealth, 25% like headless. Ordinary Chrome on the same computer gets the same |
 | [Pixelscan](https://pixelscan.net/) | sees no masking and no automation, but marks the proxy and says “inconsistent”. It said the same about ordinary Chrome through this VPN |
 
 These are the signs that show at once. Sites also look at the address, behavior and history of an account, so

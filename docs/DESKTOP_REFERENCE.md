@@ -170,12 +170,12 @@ Local synchronization binds that data directory to one server/team. Switching th
 
 ## Desktop operations
 
-Python blocks are available under **Scenarios > Scripting > Python script**.
+Python blocks are available as the step **Python script** in the scenario editor.
 Use **Edit Python script** for code, inputs and the result variable; test through
 the existing run debugger. Native Python requires local approval and executes in
 a supervised process, not a security sandbox. See the [Python scripting guide](../docs-site/docs/python-scripting.md).
 
-Select profiles with their checkboxes, then use **Selected actions** to run or schedule a scenario, move them to another computer, or create a full archive. **Tag** and **Proxy** above the list change all selected profiles at once. Restore archives through **Profiles > Import > Restore archive**. The queue and results live under **Scenarios > Runs**, beside the editor. Run/Batch run actions use this same queue; switching pages does not stop jobs.
+Select profiles with their checkboxes, then use **More** to run or schedule a scenario, move them to another computer, or create a full archive. **Tag** and **Proxy** above the list change all selected profiles at once. Restore archives through **Profiles > More ways to add > Restore from a folder**. The queue and results live under **Scenarios > Runs**, beside the editor. Run/Batch run actions use this same queue; switching pages does not stop jobs.
 
 - **Queue & results:** one job per profile, optional local date/time (`YYYY-MM-DD HH:MM`), 1–8 simultaneous browsers, pause new starts, cancel running/queued jobs. The application must remain open. After restart the queue is paused, unfinished executions are marked interrupted, and pending jobs are retained. Resume explicitly; no automatic retries of interrupted work. Scenario definitions (including nested scenarios) are saved locally with the job. Keep the data directory private.
 - **Results:** inspect status, failure reason, step metadata, screenshots and Playwright traces. Retry starts the entire scenario and requires confirmation because previous submissions may repeat. Artifacts can contain sensitive account data. Trace viewer uses the local Playwright runtime and requires its Chromium browser; failures are reported with a local diagnostic log.
@@ -205,7 +205,7 @@ Limitations: no recording of other tabs and popups, file uploads, rich-text edit
 
 - Profile settings accept one proxy connection string, an existing pool proxy, or any available proxy from a selected pool. Empty manual input removes the proxy. An exhausted pool is an error, not a direct-connection fallback.
 - Workspace list refreshes run in background workers. Profile tabs retain their drafts while switching; cookies load asynchronously.
-- In **Scenarios > Runs**, enable **Debug in separate window** before adding a job, then resume the queue. The debugger pauses before the first step. **Next step** executes one step; **Resume** continues; **Run selected** jumps to a step. Closing the debugger stops its run.
+- In **Scenarios > Runs**, open **Schedule, proxy and debug options** and enable **Debug step by step in a separate window** before adding a job, then resume the queue. The debugger pauses before the first step. **Next step** executes one step; **Resume** continues; **Run selected** jumps to a step. Closing the debugger stops its run.
 - Queue debugging uses the saved run snapshot, not hot reload. After completion, enqueue another run to execute edited steps.
 
 ### Local storage recovery

@@ -1,7 +1,9 @@
 ---
 order: 90
 ---
-# Installation and run
+# Running from the source
+
+To use the program you need none of this: [download the installer](https://github.com/Tort1k558/Camouflow/releases/latest) or an archive, see [how to begin](https://camouflow.site/docs#start).
 
 ## Requirements
 
