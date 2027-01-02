@@ -12,10 +12,21 @@ _VAR_PATTERN = re.compile(r"{{\s*([\w.-]+)\s*}}")
 
 class TemplateSteps:
     # Template helpers
+    def _shared_value(self, name: str) -> Optional[str]:
+        """Of a variable that is available to all profiles; None when there is none."""
+        value = getattr(self, "shared_manager", None) and self.shared_manager.get(name)
+        if value is None:
+            return None
+        return "\n".join(map(str, value)) if isinstance(value, list) else str(value)
+
+    def _value_of(self, name: str) -> str:
+        """The profile's own value wins, also an empty one: it is a choice."""
+        return str(self.variables[name]) if name in self.variables else self._shared_value(name) or ""
+
     def _lacking(self, raw: object) -> str:
         """Why this text cannot be used: it names a variable that the profile does not have. An empty variable is a choice, a missing one is a mistake."""
         for name in _VAR_PATTERN.findall(str(raw or "")):
-            if name not in self.variables and name != two_factor.VARIABLE:  # the code is counted at that moment
+            if name not in self.variables and self._shared_value(name) is None and name != two_factor.VARIABLE:  # the code is counted at that moment
                 return f"This profile has no variable {name}. Add it in the profile settings, tab Variables, or correct the name in the step"
         return ""
 
@@ -25,7 +36,7 @@ class TemplateSteps:
 
         def repl(match: re.Match) -> str:
             key = match.group(1)
-            return str(self.variables.get(key, ""))
+            return self._value_of(key)
 
         return _VAR_PATTERN.sub(repl, str(raw))
 

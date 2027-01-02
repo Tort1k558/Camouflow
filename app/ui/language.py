@@ -65,6 +65,18 @@ class Catalog:
         self._patterns = [(pattern, text) for _, pattern, text in sorted(patterns, key=lambda row: -row[0])]
         self.message = lru_cache(maxsize=2000)(self._message)
 
+    def _reasons(self, text: str) -> str:
+        """Names with a reason each: "A: no space; B: busy". A name may have a colon in it, and the list may be cut with dots."""
+        cut = "..." if text.endswith("...") else ""
+        parts = text.removesuffix("...").split("; ")
+        for index, part in enumerate(parts):
+            for end in re.finditer(": ", part):
+                reason = self.message(part[end.end():])
+                if reason != part[end.end():]:
+                    parts[index] = part[:end.end()] + reason
+                    break
+        return "; ".join(parts) + cut
+
     def _message(self, text: str) -> str:
         found = self.exact.get(text)
         if found is not None:
@@ -90,7 +102,10 @@ class Catalog:
                 # The end of a message is often another message, such as a reason.
                 values = [self.exact.get(value, value) for value in match.groups()]
                 if values and match[match.lastindex] != text:
-                    values[-1] = self.message(match[match.lastindex])
+                    last = match[match.lastindex]
+                    values[-1] = self.message(last)
+                    if values[-1] == last:
+                        values[-1] = self._reasons(last)
                 for value in values:
                     target = target.replace("{}", value.replace("{}", "\0"), 1)
                 return target.replace("\0", "{}")

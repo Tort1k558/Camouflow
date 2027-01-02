@@ -25,6 +25,7 @@ FILE_NAME = "camouflow-session.bin"
 SCHEMA = 1
 INTERVAL_SECONDS = 15.0
 SETTLE_SECONDS = 2.0
+LOOK_SECONDS = 1.0  # how old the cookies kept in memory may be; the file is written less often
 CLOSE_CONFIRM_SECONDS = 8.0
 CAPTURE_TIMEOUT_SECONDS = 4.0
 MAX_TABS = 100
@@ -135,6 +136,7 @@ class SessionKeeper:
         self._context = None
         self._saved_tabs: list[str] = []
         self._written: Optional[tuple] = None
+        self._latest: Optional[tuple] = None  # seen last; written at the end even when the browser does not answer any more
         self._last_close = float("-inf")
         self._intended: "weakref.WeakKeyDictionary[Any, str]" = weakref.WeakKeyDictionary()
         self._tasks: set[asyncio.Task] = set()
@@ -178,6 +180,9 @@ class SessionKeeper:
             self._intended[page] = url
             pages.append((page, url))
         self.opened_tabs = len(pages)
+        context.on("page", self._watch_last)
+        for page in list(context.pages):
+            self._watch_last(page)
         if self.restore_tabs:
             context.on("page", self._watch_page)
             for page in list(context.pages):
@@ -189,6 +194,7 @@ class SessionKeeper:
             except Exception:
                 pass
         self._spawn(self._run())
+        self._spawn(self._look())
 
     def _spawn(self, coroutine) -> None:
         task = asyncio.create_task(coroutine)
@@ -207,6 +213,34 @@ class SessionKeeper:
                     self.logger.warning("A saved tab did not load: %s", type(exc).__name__)
 
         await asyncio.gather(*(open_one(page, url) for page, url in pages))
+
+    def _watch_last(self, page) -> None:
+        """A window closed by its cross gives no time: the browser still answers for a moment after its last tab."""
+        page.on("close", lambda *_args: self._spawn(self._capture_quietly()) if self._context is not None and not self._context.pages else None)
+
+    async def _look(self) -> None:
+        while True:
+            await asyncio.sleep(LOOK_SECONDS)
+            await self._capture_quietly()
+
+    async def _capture_quietly(self) -> None:
+        try:
+            await self._capture()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self.logger.debug("Cookies were not read: %s", type(exc).__name__)
+
+    async def _capture(self) -> tuple:
+        context = self._context
+        tabs = self._tabs()
+        cookies = await asyncio.wait_for(context.cookies(), timeout=CAPTURE_TIMEOUT_SECONDS)
+        if not context.pages and self._latest is not None:
+            # With its last tab the browser has already forgotten the cookies that live until it is closed.
+            present = {_cookie_key(cookie) for cookie in cookies}
+            cookies = cookies + [cookie for cookie in self._latest[1] if cookie.get("expires", -1) == -1 and _cookie_key(cookie) not in present]
+        self._latest, self._saved_tabs = (tabs, cookies), tabs
+        return self._latest
 
     def _watch_page(self, page) -> None:
         page.on("framenavigated", lambda frame: self._navigated(page, frame))
@@ -258,13 +292,17 @@ class SessionKeeper:
             return False
         try:
             async with self._save_lock:
-                tabs = self._tabs()
-                cookies = await asyncio.wait_for(context.cookies(), timeout=CAPTURE_TIMEOUT_SECONDS)
-                state = (tabs, cookies)
+                try:
+                    state = await self._capture()
+                except Exception as exc:
+                    self.logger.debug("Session snapshot of a moment ago is used: %s", type(exc).__name__)
+                    state = self._latest
+                    if state is None or state == self._written:
+                        return False
                 if state == self._written:
                     return True
-                await asyncio.to_thread(write_snapshot, self.directory, tabs, cookies)
-                self._written, self._saved_tabs = state, tabs
+                await asyncio.to_thread(write_snapshot, self.directory, *state)
+                self._written = state
                 return True
         except asyncio.CancelledError:
             raise

@@ -100,13 +100,13 @@ def items() -> List[Dict[str, Any]]:
                           "days_left": left if account is not None else -1})
         except (OSError, ValueError, KeyError, TypeError):
             continue
-    return sorted(found, key=lambda item: item["deleted_at"], reverse=True)
+    return sorted(found, key=lambda item: (-item["deleted_at"], [int(part) if part.isdigit() else part.casefold() for part in re.split(r"([0-9]+)", item["name"])]))
 
 
 def _free_name(wanted: str) -> str:
     taken = {str(row.get("name") or "").lower() for row in db.db_get_accounts()}
     for number in range(1, 200):
-        name = wanted if number == 1 else f"{wanted} restored" if number == 2 else f"{wanted} restored {number - 1}"
+        name = wanted if number == 1 else f"{wanted} ({number})"
         if name.lower() in taken:
             continue
         try:

@@ -12,6 +12,8 @@ import traceback
 from pathlib import Path
 from types import MappingProxyType
 
+from app.services.stranger_steps import takes
+
 DEFAULT_CODE = 'async def main(ctx):\n    return await ctx.page.title()\n'
 MAX_RESULT_BYTES = 1024 * 1024
 
@@ -46,13 +48,36 @@ def validate_script(step):
         raise ValueError("Python source nesting exceeds the compiler limit") from exc
 
 
-def script_bundle(steps, library):
-    """Resolve static calls; dynamic calls include the complete frozen library."""
+OUTSIDE = "_from_outside"  # on the first step: the store, an archive or a cloud has brought this scenario
+FILES_FIRST = "FILES\n"  # the window that asks is another one when there is no code
+
+
+def from_outside(steps):
+    """The same steps, marked. A scenario of another person may not give files of this computer to a site without a question."""
+    steps = copy.deepcopy(steps)
+    if steps and isinstance(steps[0], dict):
+        steps[0][OUTSIDE] = True
+    return steps
+
+
+def without_mark(steps):
+    """For comparing and sending: the mark is about this computer and is not a change of the scenario."""
+    return [{key: value for key, value in step.items() if key != OUTSIDE} if isinstance(step, dict) else step for step in steps or []]
+
+
+def script_bundle(steps, library, team=False):
+    """Resolve static calls; dynamic calls include the complete frozen library.
+
+    `team`: every scenario there may have been written by a colleague.
+    """
     selected = {}
     pending = [steps]
-    scripts = []
+    scripts, files, outside = [], [], team
     while pending:
-        for step in pending.pop():
+        current = pending.pop()
+        outside = outside or bool(current and isinstance(current[0], dict) and current[0].get(OUTSIDE))
+        files += takes(current)
+        for step in current:
             action = str(step.get("action", "")).lower()
             if action == "python":
                 validate_script(step)
@@ -66,11 +91,15 @@ def script_bundle(steps, library):
                     if name not in selected:
                         selected[name] = library[name]
                         pending.append(library[name]["steps"])
-    if not scripts:
+    if not outside:
+        files = []
+    if not scripts and not files:
         return "", ""
     payload = json.dumps({"steps": steps, "library": selected}, sort_keys=True, ensure_ascii=False, allow_nan=False)
     digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
     preview = "\n\n".join(f"# Python block {i + 1}: {s.get('tag', '')}\n{s['code']}" for i, s in enumerate(scripts))
+    if files:
+        preview = FILES_FIRST + "\n".join(files) if not scripts else preview + "\n\n# It also takes from this computer\n" + "\n".join("# " + line for line in files)
     return digest, preview
 
 

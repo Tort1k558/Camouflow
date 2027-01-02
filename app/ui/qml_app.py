@@ -84,6 +84,15 @@ class QmlApplication:
         self.root_dir = self._resource_path("app/qml")
         self.language = LanguageBridge(self.engine, self._resource_path("app/qml/i18n"))
         self.state = AppState()
+        from app.storage.settings_care import put_aside
+        lost = put_aside()  # before anything reads them
+        from app.storage import files_care
+        self._damaged = damaged = [self._damage(text) for text in files_care.told]
+        if damaged:
+            QTimer.singleShot(2500, lambda: self.state.notify("\n".join(damaged)))
+        self.app.aboutToQuit.connect(files_care.keep)
+        if lost:
+            QTimer.singleShot(2000, lambda: self.state.notify(f"Saved data could not be read: {', '.join(self.language.message(name) for name in lost)}. CamouFlow has started without it. The damaged text is kept in settings.json"))
         self.profiles = ProfilesBridge(self.state)
         self.glint = GlintBridge(self.state)
         self.extensions = ExtensionsBridge(self.state)
@@ -122,7 +131,8 @@ class QmlApplication:
         self.ip_change = IpChangeBridge(self.state, self.profiles, self.proxies)
         self.app.aboutToQuit.connect(self.ip_change.shutdown)
         self.profiles.proxies = self.proxies
-        self.browser_settings = BrowserSettingsBridge(self.state)
+        from app.ui.bridge.browser_defaults import BrowserDefaultsBridge
+        self.browser_settings = BrowserDefaultsBridge(self.state)
         self.logs = LogsBridge(self.state)
         self.ai = AIBridge(self.operations, self.scenarios, self.state)
         self.ai.taskSaved.connect(self.tasks.select)
@@ -148,7 +158,7 @@ class QmlApplication:
         self._install_icon()
         QTimer.singleShot(4000, self.user.maybeAutoSync)
         self._proxy_look = QTimer(self.app)  # a VPN program may close or open later
-        self._proxy_look.setInterval(60_000)
+        self._proxy_look.setInterval(15_000)
         self._proxy_look.timeout.connect(lambda: threading.Thread(target=step_around, daemon=True, name="computer-proxy").start())
         self._proxy_look.start()
         QTimer.singleShot(3000, self.glint.preload)
@@ -160,6 +170,26 @@ class QmlApplication:
         self.app.aboutToQuit.connect(self.sync.shutdown)
         self.app.aboutToQuit.connect(self.profiles.shutdown)
         self.app.aboutToQuit.connect(self._workspace_lock.unlock)
+
+    def show_damage(self) -> None:
+        """A line that goes away is not enough here: behind the first window nobody saw it, and the profiles seemed lost."""
+        if not self._damaged:
+            return
+        from PyQt6.QtCore import Qt as Window
+        from PyQt6.QtWidgets import QMessageBox
+
+        box = self._damage_box = QMessageBox(QMessageBox.Icon.Warning, "CamouFlow", "\n\n".join(self._damaged), QMessageBox.StandardButton.Ok)
+        box.setWindowFlag(Window.WindowType.WindowStaysOnTopHint)
+        QTimer.singleShot(1500, box.show)  # above the window of the program, which opens first
+
+    def _damage(self, text: str) -> str:
+        """What is damaged is named in the middle of the sentence and has a translation of its own."""
+        from app.storage.files_care import FILES
+
+        said = self.language.message(text)
+        for what in FILES.values():
+            said = said.replace(what, self.language.message(what))
+        return said
 
     def _blink(self) -> None:
         for window in self.engine.rootObjects()[:1]:
@@ -288,4 +318,7 @@ def run_qml_app(argv: list[str] | None = None) -> int:
             return 0
         QMessageBox.warning(None, "CamouFlow", str(exc))
         return 1
+    from app.ui.survive import install
+    install(lambda text: app.operations.uiCall.emit(lambda: app.state.notify(text)))
+    app.show_damage()
     return app.exec()

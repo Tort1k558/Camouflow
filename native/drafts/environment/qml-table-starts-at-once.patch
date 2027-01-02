@@ -1,0 +1,21 @@
+diff --git a/tests/test_qml_python_editor.py b/tests/test_qml_python_editor.py
+--- a/tests/test_qml_python_editor.py
++++ b/tests/test_qml_python_editor.py
+@@ -790,12 +790,16 @@
+     skip = find_item(ui.engine.rootObjects()[0].contentItem(), 'taskCsvSkipDuplicates')
+     skip.setProperty('checked', True)
+     queue_batch = find_item(ui.engine.rootObjects()[0].contentItem(), 'queueTaskBatch')
+-    assert queue_batch.property('text') == 'Queue 2 rows'
++    assert queue_batch.property('text') == 'Start: 2 rows'
+     QMetaObject.invokeMethod(queue_batch, 'clicked')
+     pump(seconds=0.1)
+     confirmation = panel.findChild(QObject, 'taskBatchConfirmation')
++    told, configure = [], ui.operations.queue.configure  # started at once; here nothing must really open
++    ui.operations.queue.configure = lambda parallelism, paused: told.append(paused)
+     QMetaObject.invokeMethod(confirmation, 'accept')
+     assert pump(lambda: len(ui.operations.queue.snapshot()) == 3)
++    assert told == [False]
++    ui.operations.queue.configure = configure
+     jobs = ui.operations.queue.snapshot()
+     assert [job['batch_row'] for job in jobs[1:]] == [1, 3]
+     assert len(ui.tasks.csvRows) == 0

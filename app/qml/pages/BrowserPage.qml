@@ -303,7 +303,7 @@ Item {
             }
             SettingsSection {
                 objectName: "nativePrivacySection"
-                visible: root.isNative && root.tab === "Fingerprint"
+                visible: root.isNative && root.tab === "Fingerprint" && browserSettingsBridge.nativeBinarySource === "managed"  // the ordinary Glint does not carry it out
                 width: parent.width; height: nativePrivacyFields.implicitHeight + 100
                 title: qsTr("Glint privacy policy"); subtitle: qsTr("Experimental source-level controls; reviewed runtime required."); icon: "globe"
                 Column {
@@ -519,7 +519,7 @@ Item {
                     Column { id: sectionBody10; anchors.fill: parent; spacing: 14
                         FormField { visible: !root.isCamoufox; width: parent.width; label: qsTr("WebRTC IP"); placeholder: qsTr("auto / explicit IP / empty"); text: browserSettingsBridge.webrtcIp; onEditingFinished: browserSettingsBridge.setValue("webrtc_ip", text) }
                         FormField { visible: !root.isCamoufox; width: parent.width; label: qsTr("Proxy bypass"); placeholder: qsTr(".google.com,localhost"); text: browserSettingsBridge.proxyBypass; onEditingFinished: browserSettingsBridge.setValue("proxy_bypass", text) }
-                        ToggleRow { label: qsTr("Disable HTTP/2"); hint: qsTr("Only for sites that challenge fresh sessions"); checked: browserSettingsBridge.disableHttp2; onToggled: function(value) { browserSettingsBridge.setBool("disable_http2", value) } }
+                        ToggleRow { visible: !root.isCamoufox; label: qsTr("Disable HTTP/2"); hint: qsTr("Only for sites that challenge fresh sessions"); checked: browserSettingsBridge.disableHttp2; onToggled: function(value) { browserSettingsBridge.setBool("disable_http2", value) } }
                         ToggleRow { visible: root.isCamoufox; label: qsTr("Block WebRTC"); checked: browserSettingsBridge.blockWebrtc; onToggled: function(value) { browserSettingsBridge.setBool("block_webrtc", value) } }
                     }
                 }

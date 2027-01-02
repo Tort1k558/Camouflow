@@ -4,6 +4,7 @@ from typing import Dict
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from app.services.site_visits import open_page
+from app.services.stranger_steps import hidden_file
 
 from .base import StepResult
 
@@ -14,6 +15,8 @@ class NavigationSteps:
         if lacking:
             return StepResult.stop(lacking)
         url = self._apply_template(step.get("value") or step.get("url") or "")
+        if hidden_file(step, url or ""):
+            return StepResult.stop("The scenario tried to open a file of this computer")
         wait_until = step.get("wait_until") or "load"
         timeout = step.get("timeout_ms")
         await open_page(self.page, url, wait_until=wait_until, timeout=timeout)
@@ -55,6 +58,8 @@ class NavigationSteps:
         if lacking:
             return StepResult.stop(lacking)
         url = self._apply_template(step.get("value") or step.get("url") or "")
+        if hidden_file(step, url or ""):
+            return StepResult.stop("The scenario tried to open a file of this computer")
         page = await self.context.new_page()
         self.page = page
         if url:

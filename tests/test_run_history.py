@@ -365,3 +365,14 @@ def test_artifact_file_links_cannot_escape_output_root(tmp_path, monkeypatch):
     opened.assert_not_called()
     bridge._notify.assert_called_once_with("Requested artifact was not captured")
     assert OperationsBridge._artifact_preview(run / "page.png") == ""
+
+
+def test_a_row_of_a_table_keeps_its_number_and_not_its_data(tmp_path):
+    from app.ui.bridge.operations import OperationsBridge
+
+    history = RunHistory(tmp_path / "runs.json")
+    job = {"id": "1", "workspace": "local", "scenario": "s", "profile": "p", "status": "success", "inputs": {"name": "Anna Private"}, "batch_id": "b", "batch_row": 2, "batch_size": 3, "started": 1.0, "finished": 2.0}
+    history.record(job)
+    shown = OperationsBridge._history_row(history.list()[0])
+    assert shown["batch_row"] == 2 and "Anna Private" not in (tmp_path / "runs.json").read_text(encoding="utf-8")
+    assert OperationsBridge._row_of_table(job) == "Anna Private" and OperationsBridge._row_of_table({**job, "batch_row": 0}) == ""

@@ -119,6 +119,7 @@ def run_worker(account, job, cancel, debug_session=None, tag_updater=None, on_ev
     from app.core.shared_vars import SharedVarsManager
     from app.storage import db
 
+    SharedVarsManager.instance().reload()
     context = multiprocessing.get_context("spawn")
     parent, child = context.Pipe(duplex=True)
     channel = Channel(parent)
@@ -399,7 +400,7 @@ def worker_main(connection):
             await runner.start()
             runner._run_artifact_dir = Path(payload["artifacts"])
             await runner.start_run_capture()
-            ok, reason = await runner._execute_steps(scenario.steps, scenario.name)
+            ok, reason = await runner.run_to_end(scenario.steps, scenario.name)
             return {"status": "success" if ok else "failed", "error": reason or ""}
         except asyncio.CancelledError:
             return {"status": "canceled", "error": "Canceled by user"}

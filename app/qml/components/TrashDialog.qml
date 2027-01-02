@@ -13,6 +13,7 @@ WorkspaceDialog {
     padding: 0
     closePolicy: Popup.CloseOnEscape
     onOpened: trashBridge.refresh()
+    readonly property int several: trashBridge.items.filter(function(item) { return !item.leftover }).length
     background: Rectangle { color: Theme.card; radius: Theme.radiusLg; border.color: Theme.border }
     ConfirmDialog { id: foreverDialog; width: Math.min(460, root.width - 48) }
     contentItem: ColumnLayout {
@@ -42,6 +43,6 @@ WorkspaceDialog {
                 }
             }
         }
-        RowLayout { Layout.fillWidth: true; Item { Layout.fillWidth: true } PrimaryButton { text: qsTr("Close"); secondary: true; onClicked: root.close() } }
+        RowLayout { Layout.fillWidth: true; PrimaryButton { objectName: "trashRestoreAll"; visible: root.several > 1; text: qsTr("Restore all: ") + root.several; secondary: true; enabled: !profilesBridge.busy; onClicked: trashBridge.restoreAll() } Item { Layout.fillWidth: true } PrimaryButton { text: qsTr("Close"); secondary: true; onClicked: root.close() } }
     }
 }

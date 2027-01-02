@@ -18,6 +18,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 import httpx
 
+from app.services import internet
 from app.services.ai_agent.actions import ActionError, validate_action
 
 DEFAULT_TIMEOUT_S = 90.0
@@ -107,7 +108,7 @@ class LLMClient:
         self._rules_in_user = False  # this provider loses system messages
 
     async def _http_transport(self, method: str, url: str, headers: Dict[str, str], payload: Dict[str, Any]) -> Tuple[int, Any]:
-        async with httpx.AsyncClient(timeout=self.config.timeout_s) as client:
+        async with httpx.AsyncClient(timeout=self.config.timeout_s, **internet.settings_for(url)) as client:
             response = await client.request(method, url, headers=headers, json=payload)
             try:
                 body = response.json()

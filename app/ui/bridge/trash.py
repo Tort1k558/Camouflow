@@ -45,7 +45,7 @@ class TrashBridge(QObject):
         found = []
         for item in profile_trash.items():
             when = time.strftime("%d.%m.%Y %H:%M", time.localtime(item["deleted_at"]))
-            found.append({**item, "detail": f"Files found without a profile on {when}" if item["leftover"] else f"Deleted {when}, removed forever in {item['days_left']} days"})
+            found.append({**item, "detail": f"Files found without a profile on {when}" if item["leftover"] else f"Deleted {when}. Days until it is removed forever: {item['days_left']}"})
         if found != self._items:
             self._items = found
         self.changed.emit()
@@ -61,6 +61,32 @@ class TrashBridge(QObject):
                 other = ""
             return f"Profile {name} restored, but its proxy now belongs to {other}. Give one of them another proxy" if other else f"Profile {name} restored"
         if self._profiles._ensure_allowed("admin"):
+            self._profiles._mutate(work)
+
+    @pyqtSlot()
+    def restoreAll(self) -> None:  # noqa: N802
+        """After many were deleted at once by mistake. One that fails does not stop the others."""
+        wanted = [item["id"] for item in profile_trash.items() if not item["leftover"]]
+
+        def work(client):
+            done, others, failed = 0, 0, []
+            for identifier in wanted:
+                try:
+                    name = profile_trash.restore(identifier)
+                except (OSError, ValueError) as error:
+                    failed.append(str(error))
+                    continue
+                done += 1
+                try:
+                    others += bool(profile_bulk.take_back(name, self._profiles._parse_proxy_value))
+                except Exception:
+                    LOGGER.warning("The proxy of a restored profile was not looked at", exc_info=True)
+            if failed:
+                return f"Restored profiles: {done} of {len(wanted)}. Not restored: {failed[0]}"
+            if others:
+                return f"Restored profiles: {done}. Proxies that now belong to other profiles too: {others}"
+            return f"Restored profiles: {done}"
+        if wanted and self._profiles._ensure_allowed("admin"):
             self._profiles._mutate(work)
 
     @pyqtSlot(str)

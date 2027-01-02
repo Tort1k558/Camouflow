@@ -6,6 +6,31 @@ build attached.
 
 ## Unreleased
 
+## 0.10.49 - 2027-01-03
+
+A scenario from somebody else asks before it takes your cookies, your address stays yours behind a VPN, downloads are not lost, and a failure no longer closes the program.
+
+- An archive of a profile or a team profile made by somebody else can no longer start a program on your computer. Until now its settings could name any program instead of the browser, so do not restore archives of strangers in earlier versions.
+- A scenario from the store, an archive or a colleague asks before it takes cookies, passwords or files of your computer, and shows what it takes.
+- A profile without a proxy no longer tells sites your real address through WebRTC when a VPN program has written its proxy into Windows before the profile was opened. Calls in such a profile may work worse.
+- A task waits for the files it downloads and keeps them with its results. Before, closing the browser at the end broke a download off, and the task still said Ready.
+- An unexpected error no longer closes the program together with the open profiles: it goes on, tells you and writes the error down. When the disk is full, it says so, and you can free some space and press again.
+- Files damaged by a power cut no longer keep the program from starting or hide your profiles: it puts them aside, takes the copy made at the last start or exit and tells you. A damaged list of profiles is put together again from what can be read, the copy and the folders of profiles.
+- When the program cannot start at all, it says why in plain words: no space on the disk, the antivirus does not let it write, or a damaged installation.
+- A second copy of profiles into the same folder no longer spoils the first: extensions of the other profiles stay, and a full USB stick leaves the earlier scenarios and proxies whole.
+- A sign-in reaches the team, and stays in the profile, also when the window is closed by its cross right after it. Before, up to 15 seconds could be lost.
+- Updates, Glint, Telegram and AI work also when a VPN program writes a SOCKS proxy into Windows. AI on this computer and a modem in the local network are asked directly, and a VPN switched off while CamouFlow is open no longer cuts off the team server.
+- Shared lists and variables for all profiles from the settings work in scenarios. Before, a scenario did not see them.
+- Camoufox takes the time zone of the profile or of its proxy at every opening, obeys the cores and the user agent from the settings and lets blocking of images and WebRTC be turned off again.
+- Scenarios choose from a list with the mouse and the keys, and type dates, numbers and texts of editors key by key. Before, a site could see that a script had done it.
+- The check of a team profile no longer stores the address and the place of a person on the server, and the error of a run no longer shows the team a folder with the name of the Windows user.
+- Before a scenario is published in the store, CamouFlow shows what of yours everybody would read in it, and does not let passwords, keys and card numbers through.
+- The check of a profile opens a window: which address and country sites see, the time zone, the language and what to correct. It no longer scolds Russian proxies east of Moscow and networks where Cloudflare is closed.
+- A table starts with one button, as other tasks do, and the list of runs shows which row is which. The history keeps only the number of a row, not what was typed.
+- All deleted profiles can be restored with one button.
+- Reset defaults on the page Browsers resets everything, and controls that did nothing are gone from it.
+- On a small screen the buttons Open in the list of profiles and Check in the list of proxies are no longer pressed flat, and Save and Run in the scenario editor and the buttons of two dialogs are not hidden.
+
 ## 0.10.48 - 2027-01-02
 
 Recording and scenarios leave no names on pages, AI is easier to begin with, variables need no code, and a list of accounts or an Excel table goes in as it is. With Glint 1.5.

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import datetime
-import hashlib
 import json
 import logging
 import math
@@ -20,6 +19,7 @@ from PyQt6.QtCore import QObject, QThread, QTimer, pyqtProperty, pyqtSignal, pyq
 from app.core import waiting_cookies
 from app.core.free_memory import room_for_browser
 from app.core import engine_download, extensions
+from app.services import profile_check
 from app.services import account_lines, profile_bulk, profile_cache, profile_trash
 from app.core.browser_interface import BrowserInterface
 from app.services.proxy_policy import account_proxy, is_proxy_quarantined
@@ -99,6 +99,7 @@ class ProfilesBridge(QObject):
     modelChanged = pyqtSignal()
     countsChanged = pyqtSignal()
     message = pyqtSignal(str)
+    healthChecked = pyqtSignal("QVariantMap")
     browserResourceUpdated = pyqtSignal(str, object)
     uiCall = pyqtSignal(object)
 
@@ -480,7 +481,8 @@ class ProfilesBridge(QObject):
             settings = self._settings_dict(acc.get(browser_settings_key(engine))) or {}
             health = acc.get("health_check") if isinstance(acc.get("health_check"), dict) else settings.get("health_check")
             health_status = str(health.get("status") or "not checked").replace("_", " ").title() if isinstance(health, dict) else "Not checked"
-            health_status = "Healthy" if health_status == "Ok" else health_status
+            health_status = {"Ok": "No remarks", "Ready": "No remarks", "Warning": "Has remarks", "Blocked": "Did not open"}.get(health_status, health_status)
+            remarks = [str(line) for line in (health.get("warnings") or [])][:8] if isinstance(health, dict) else []
             resource = self._browser_resources.get(name) if running else None
             resource_label, resource_tooltip = resource_presentation(resource)
             if resource_label:
@@ -502,7 +504,7 @@ class ProfilesBridge(QObject):
                 "exit": exit_of(self._live_browsers.get(name)),
                 "exitShared": str(getattr(self._live_browsers.get(name), "exit_shared_with", "") or ""),
                 "health": health_status,
-                "healthTooltip": resource_tooltip,
+                "healthTooltip": "\n".join([*remarks, *([resource_tooltip] if resource_tooltip else [])]),
                 "lastActive": str(acc.get("last_active") or "now" if running else acc.get("last_active") or "idle"),
                 **self._action_state(name, self._accounts_index.get(name) if session_matches else None, permissions),
                 "stage": stage or "No tag",
@@ -614,7 +616,7 @@ class ProfilesBridge(QObject):
 
         try:
             form = json.loads(payload)
-            if str(form.get("engine") or "") not in BROWSER_ENGINES:
+            if not isinstance(form, dict) or str(form.get("engine") or "") not in BROWSER_ENGINES:
                 raise ValueError("Choose a browser")
             pool = str(form.get("pool") or "") if form.get("source") == "pool" else ""
             if form.get("source") == "pool" and not pool:
@@ -2133,7 +2135,7 @@ class ProfilesBridge(QObject):
                                 return response.ok && Array.isArray(data.Answer) && data.Answer.length > 0;
                             } catch (_) { return false; }
                         }""")
-                        geo = browser._proxy_service.fetch_country() if browser.proxy else {}
+                        geo = await asyncio.to_thread(browser._proxy_service.fetch_country)  # without a proxy it tells where this computer is seen
                         return {"signals": signals, "geo": geo, "webrtc_candidates": webrtc_candidates, "browser_ip": browser_ip, "dns_ok": bool(dns_ok)}
                     finally:
                         await browser.close(force=True)
@@ -2147,58 +2149,21 @@ class ProfilesBridge(QObject):
                 previous = account.get("health_check")
                 if not isinstance(previous, dict):
                     previous = (account.get(browser_settings_key(engine)) or {}).get("health_check", {})
-                fingerprint = hashlib.sha256(json.dumps({
-                    "userAgent": signals.get("userAgent"), "language": signals.get("language"), "timezone": signals.get("timezone"),
-                    "hardwareConcurrency": signals.get("hardwareConcurrency"), "platform": signals.get("platform"), "screen": signals.get("screen"), "webgl": signals.get("webgl"),
-                }, sort_keys=True).encode("utf-8")).hexdigest()
-                warnings = []
-                if engine == "native":
-                    warnings.extend(signals.get("native", {}).get("mismatches", []))
-                configured_locale = str(settings.get("locale") or "").lower()
-                if configured_locale and not str(signals.get("language") or "").lower().startswith(configured_locale.split("-")[0]):
-                    warnings.append("Configured locale does not match browser language")
-                configured_timezone = str(settings.get("timezone") or "")
-                if configured_timezone and configured_timezone != str(signals.get("timezone") or ""):
-                    warnings.append("Configured timezone does not match browser timezone")
-                if browser.proxy and not geo.get("country_code"):
-                    warnings.append("Proxy geo lookup failed")
-                if browser.proxy and browser_ip and geo.get("ip") and browser_ip != str(geo.get("ip")):
-                    warnings.append("Browser IP does not match the proxy geo IP")
-                if browser.proxy and any(" typ host " in str(candidate) for candidate in webrtc_candidates):
-                    warnings.append("WebRTC exposes a local host candidate")
-                if not dns_ok:
-                    warnings.append("DNS resolution check failed in browser")
-                country = str(geo.get("country_code") or "").upper()
-                timezone = str(signals.get("timezone") or "")
-                locale = str(signals.get("language") or "").lower()
-                timezone_regions = {"US": "America/", "CA": "America/", "GB": "Europe/London", "DE": "Europe/", "FR": "Europe/", "RU": "Europe/", "JP": "Asia/Tokyo", "AU": "Australia/"}
-                expected_timezone = timezone_regions.get(country)
-                if expected_timezone and not timezone.startswith(expected_timezone):
-                    warnings.append("Proxy country does not match browser timezone")
-                country_locales = {"RU": "ru", "DE": "de", "FR": "fr", "JP": "ja"}
-                expected_locale = country_locales.get(country)
-                if expected_locale and not locale.startswith(expected_locale):
-                    warnings.append("Proxy country does not match browser locale")
-                expected_width = int(settings.get("window_width") or settings.get("screen_width") or 0)
-                expected_height = int(settings.get("window_height") or settings.get("screen_height") or 0)
-                screen = signals.get("screen") if isinstance(signals.get("screen"), dict) else {}
-                if expected_width and int(screen.get("width") or 0) != expected_width:
-                    warnings.append("Configured viewport width does not match browser screen")
-                if expected_height and int(screen.get("height") or 0) != expected_height:
-                    warnings.append("Configured viewport height does not match browser screen")
-                if isinstance(previous, dict) and previous.get("fingerprint") and previous.get("fingerprint") != fingerprint:
-                    warnings.append("Browser fingerprint changed since the last health check")
+                warnings = profile_check.remarks(signals, geo, browser_ip, dns_ok, webrtc_candidates, bool(browser.proxy), settings, previous)
+                if signals.get("native", {}).get("mismatches"):
+                    LOGGER.warning("Settings that were not applied in %s: %s", name, signals["native"]["mismatches"])
+                fingerprint = profile_check.fingerprint(signals)
                 geo_summary = {
-                    "ip": str(geo.get("ip") or ""), "country": str(geo.get("country_code") or geo.get("country") or ""),
+                    "ip": profile_check.address_of(geo), "country": str(geo.get("country_code") or geo.get("country") or ""),
                     "city": str(geo.get("city") or ""), "asn": str((geo.get("connection") or {}).get("asn") if isinstance(geo.get("connection"), dict) else geo.get("asn") or ""),
                 }
-                status = "blocked" if browser.proxy and not geo.get("country_code") else "warning" if warnings else "ready"
+                status = "blocked" if profile_check.SITES in warnings else "warning" if warnings else "ready"
                 history = previous.get("history") if isinstance(previous, dict) and isinstance(previous.get("history"), list) else []
                 snapshot = {"checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(), "fingerprint": fingerprint, "status": status}
-                report = {"checked_at": snapshot["checked_at"], "status": status, "warnings": warnings, "geo": geo_summary, "browser_ip": browser_ip, "dns_ok": dns_ok, "signals": signals, "webrtc_candidates": webrtc_candidates, "fingerprint": fingerprint, "history": (history + [snapshot])[-10:]}
+                report = {"checked_at": snapshot["checked_at"], "status": status, "warnings": warnings, "geo": geo_summary, "browser_ip": browser_ip, "dns_ok": dns_ok, "signals": signals, "webrtc_candidates": webrtc_candidates, "fingerprint": fingerprint, "fingerprint_kind": profile_check.KIND, "proxied": bool(browser.proxy), "history": (history + [snapshot])[-10:]}
                 self._persist_health_report(name, account, engine, report)
-                status = "ready" if not warnings else f"warning: {'; '.join(warnings)}"
-                self._emit_message(f"Health check {name}: {status.capitalize()}")
+                self.healthChecked.emit({"name": name, "ip": browser_ip or geo_summary["ip"], "place": profile_check.place_of(geo), "proxied": bool(browser.proxy),
+                                         "zone": str(signals.get("timezone") or ""), "language": str(signals.get("language") or ""), "remarks": warnings})
             except Exception as exc:
                 LOGGER.exception("Health check failed for %s", name)
                 failure = {
@@ -2215,7 +2180,7 @@ class ProfilesBridge(QObject):
                     self._persist_health_report(name, account, str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox"), failure)
                 except Exception:
                     LOGGER.exception("Cannot persist failed health check for %s", name)
-                self._emit_message(f"Health check failed for {name}: {exc}")
+                self.healthChecked.emit({"name": name, "ip": "", "place": "", "proxied": bool(getattr(browser, "proxy", "")), "zone": "", "language": "", "remarks": [str(exc)]})
             finally:
                 self.uiCall.emit(self.refresh)
 
@@ -2227,7 +2192,7 @@ class ProfilesBridge(QObject):
             if remote:
                 key = browser_settings_key(engine)
                 remote_settings = dict(remote.get(key) or {})
-                remote_settings["health_check"] = report
+                remote_settings["health_check"] = profile_check.for_team(report)
                 self._server_client().update_profile(str(remote.get("id") or ""), {"settings": remote_settings})
             return
         db_update_account(name, {"health_check": report})

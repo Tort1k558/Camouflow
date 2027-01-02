@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from PyQt6.QtCore import QThread, QObject, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtQuick import QQuickTextDocument
 
+from app.services.python_script import from_outside
 from app.services.market_search import matching, translated_query, useful_first
 from app.services.server_client import ServerClient, ServerClientError, server_enabled
 from app.storage.db import (
@@ -1121,7 +1122,7 @@ class ScenariosBridge(QObject):
             if not self._valid_market_definition(scenario):
                 raise ValueError("Invalid marketplace scenario")
             name = self._free_name(str(scenario.get("title") or "Scenario"), taken)
-            steps, description = _deepcopy_steps(self._market_steps(scenario)), str(scenario.get("description") or "")
+            steps, description = from_outside(self._market_steps(scenario)), str(scenario.get("description") or "")
             if client:
                 client.create_scenario({"name": name, "description": description, "definition": {"steps": steps}})
             else:
@@ -1144,6 +1145,13 @@ class ScenariosBridge(QObject):
             self._emit_message(f"Install failed: {text}")
         later(self.uiCall.emit, work, installed, failed)
 
+    @pyqtSlot(result="QVariantList")
+    def publishReview(self) -> list:  # noqa: N802
+        """What everybody would read in this scenario, for the window before it is published."""
+        from app.services.publish_review import review
+
+        return [{"step": number + 1, "text": text, "stops": stops} for number, text, stops in review(self._current_steps)]
+
     @pyqtSlot(str, str, str, str)
     def publishSelectedToMarket(self, title: str, description: str, category: str, tags: str) -> None:  # noqa: N802
         if not self._ensure_allowed("manager"):
@@ -1157,6 +1165,9 @@ class ScenariosBridge(QObject):
             return
         self._ensure_start_step()
         self._ensure_step_tags()
+        if any(row["stops"] for row in self.publishReview()):
+            self._emit_message("Not published: a password, a key or a card number is written in the steps")
+            return
         payload = {
             "title": str(title or self._selected_name).strip() or self._selected_name,
             "description": str(description or self._selected_description or "").strip(),
@@ -1320,6 +1331,8 @@ class ScenariosBridge(QObject):
     @pyqtSlot(QQuickTextDocument)
     def highlightPython(self, document):
         from app.ui.python_highlighter import PythonHighlighter
+        if document is None:
+            return
         text_document = document.textDocument()
         if not text_document.property("pythonHighlighted"):
             if not hasattr(self, "_python_highlighters"):
@@ -1332,6 +1345,8 @@ class ScenariosBridge(QObject):
     @pyqtSlot(QQuickTextDocument, int, int, bool, result="QVariantMap")
     def indentPython(self, document, start, end, unindent):
         from PyQt6.QtGui import QTextCursor
+        if document is None:
+            return {}
         text_document = document.textDocument()
         start_block = text_document.findBlock(start)
         end_block = text_document.findBlock(max(start, end - 1))

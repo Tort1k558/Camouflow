@@ -215,3 +215,38 @@ def test_memory_limit_warns_by_default_and_closes_before_killing_when_enforced(t
     manager._memory_stop_at = 0.0
     manager._handle_memory_limit(9999.0)
     assert events == ["close", "kill"]
+
+
+def test_a_window_closed_by_its_cross_keeps_what_was_seen_last(tmp_path, monkeypatch):
+    monkeypatch.setattr(snap, "LOOK_SECONDS", 0.01)
+
+    async def scenario():
+        context = Context([cookie("old", expires=FUTURE)])
+        keeper = await launch(tmp_path, context)
+        context.jar += [cookie("sid"), cookie("keep", expires=FUTURE)]  # signed in, no other page was opened
+        await asyncio.sleep(0.05)
+        context.jar = [cookie("old", expires=FUTURE), cookie("keep", expires=FUTURE), cookie("last", expires=FUTURE)]
+        context.pages[0].close()  # the browser has forgotten the session cookie already
+        await asyncio.sleep(0.05)
+        context.gone = True
+        await keeper.finish()
+        assert {item["name"] for item in snap.read_snapshot(tmp_path)["cookies"]} == {"old", "keep", "sid", "last"}
+    asyncio.run(scenario())
+
+
+def test_signing_out_is_not_undone(tmp_path, monkeypatch):
+    monkeypatch.setattr(snap, "LOOK_SECONDS", 0.01)
+
+    async def scenario():
+        context = Context([cookie("sid")])
+        keeper = await launch(tmp_path, context)
+        await asyncio.sleep(0.05)
+        context.jar = [cookie("other")]
+        await asyncio.sleep(0.05)
+        context.jar = []
+        context.pages[0].close()
+        await asyncio.sleep(0.05)
+        context.gone = True
+        await keeper.finish()
+        assert {item["name"] for item in snap.read_snapshot(tmp_path)["cookies"]} == {"other"}
+    asyncio.run(scenario())

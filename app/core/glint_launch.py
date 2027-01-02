@@ -214,6 +214,7 @@ def accept_languages(locale: str) -> str:
 @dataclass(frozen=True)
 class GlintLaunch(NativeConfiguration):
     proxied: bool = False
+    behind_computer_proxy: bool = False  # no proxy of its own, but a VPN has written one into Windows
     real_window: bool = False
     hidden: bool = False
     device: GlintDevice | None = None
@@ -249,7 +250,7 @@ class GlintLaunch(NativeConfiguration):
         arguments.append("--disable-blink-features=AutomationControlled")
         if self.privacy_policy.surface_policy_version != 1:
             arguments += GLINT_WITH
-        if self.proxied:
+        if self.proxied or self.behind_computer_proxy:
             # Without this, WebRTC reaches STUN servers directly and reveals the real address.
             arguments.append("--webrtc-ip-handling-policy=disable_non_proxied_udp")
         if self.hidden:

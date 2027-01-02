@@ -64,6 +64,8 @@ class DownloadKeeper:
         self._context: Any = None
         self._saving: set = set()
         self._writing: set = set()
+        self.begun = 0
+        self.lost: list = []  # names of files that a task has not got
 
     def start(self, context: Any) -> None:
         self._context = context
@@ -74,7 +76,14 @@ class DownloadKeeper:
     def _watch(self, page: Any) -> None:
         page.on("download", self._begin)
 
+    async def arrived(self, seconds: float) -> bool:
+        """A task waits for its files; a person who closes the browser does not."""
+        if self._saving:
+            await asyncio.wait(set(self._saving), timeout=seconds)
+        return not self._saving
+
     def _begin(self, download: Any) -> None:
+        self.begun += 1
         task = asyncio.ensure_future(self._keep(download))
         self._saving.add(task)
         task.add_done_callback(self._saving.discard)
@@ -87,6 +96,7 @@ class DownloadKeeper:
             problem = await download.failure()  # waits until the download has ended
             if problem:
                 self._logger.info("Download of %s in %s did not finish: %s", name, self._profile, problem)
+                self.lost.append(name)
                 return
             self._writing.add(asyncio.current_task())
             target = await asyncio.to_thread(free_path, folder_for(self._profile), name)
@@ -99,6 +109,7 @@ class DownloadKeeper:
             self._drop(target)
             self._logger.warning("Cannot keep the downloaded file %s of %s", name, self._profile, exc_info=True)
             why = "The browser was closed" if type(error).__name__ == "TargetClosedError" else type(error).__name__
+            self.lost.append(name)
             self._failed(f"The file {name} was not saved: {why}")
             return
         self._saved(target)

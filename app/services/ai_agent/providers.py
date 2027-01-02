@@ -7,6 +7,7 @@ from typing import List
 
 import httpx
 
+from app.services import internet
 from app.services.ai_agent.llm import LLMError, base_address
 
 # Addresses were checked on 28 December 2026. Every provider lists its models at /models.
@@ -56,7 +57,7 @@ def usable(names: List[str]) -> List[str]:
 
 def list_models(url: str, key: str, transport: httpx.BaseTransport | None = None) -> List[str]:
     try:
-        with httpx.Client(timeout=30, transport=transport) as client:
+        with httpx.Client(timeout=30, transport=transport, **internet.settings_for(base_address(url))) as client:
             answer = client.get(base_address(url) + "/models", headers={"Authorization": f"Bearer {key}"} if key else {})
     except (httpx.HTTPError, OSError, ValueError) as error:
         raise LLMError(NO_ANSWER) from error

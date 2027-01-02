@@ -24,7 +24,7 @@ WorkspaceDialog {
         Text { Layout.fillWidth: true; text: qsTr("Warm up: visit sites"); color: Theme.text; font.pixelSize: 20; font.weight: Font.DemiBold }
         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: 13; lineHeight: 1.25; text: qsTr("A new profile has no cookies and no history. Every selected profile opens these sites in its own order, scrolls and reads for a while. Nothing is clicked or written.") }
         Rectangle {
-            Layout.fillWidth: true; Layout.preferredHeight: 170
+            Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 170; Layout.maximumHeight: 170; Layout.minimumHeight: 56  // on a small screen the buttons below went out of the window
             radius: Theme.radiusSm; color: Theme.input; border.color: sites.activeFocus ? Theme.primaryInk : Theme.border
             ScrollView { anchors.fill: parent; anchors.margins: 4; TextArea { id: sites; objectName: "visitText"; color: Theme.text; font.family: Theme.monoFamily; font.pixelSize: 12; placeholderText: "wikipedia.org\nbbc.com\nebay.com"; placeholderTextColor: Theme.dim; background: Item {} onTextChanged: root.error = "" } }
         }

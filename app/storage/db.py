@@ -564,6 +564,21 @@ def db_update_stage(account_name: str, stage: Optional[str]) -> None:
     _save_accounts_raw(updated)
 
 
+PROXY_LOST = "_proxy_lost"  # a profile that came back after a failure without its proxy, see list_rescue
+
+
+def _proxy_decided(account: Dict[str, Any], updates: Dict[str, Any]) -> Dict[str, Any]:
+    """The person has given a proxy or said that there is none: the profile may open again."""
+    if "proxy_host" in updates:
+        account.pop(PROXY_LOST, None)
+    return account
+
+
+def proxy_was_lost(name: str) -> bool:
+    key = str(name or "").lower()
+    return any(row.get(PROXY_LOST) is True and not row.get("proxy_host") for row in _load_accounts_raw() if str(row.get("name") or "").lower() == key)
+
+
 @_serialized_write
 def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
     """
@@ -575,7 +590,7 @@ def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
     if idx < 0:
         raise ValueError("Account not found")
     current = accounts[idx]
-    merged: Dict[str, Any] = {**current, **(updates or {})}
+    merged: Dict[str, Any] = _proxy_decided({**current, **(updates or {})}, updates or {})
 
     delete_keys = merged.pop("__delete_keys__", []) or []
     if delete_keys:
@@ -624,7 +639,7 @@ def db_change_accounts(changes: Dict[str, Dict[str, Any]]) -> None:
     for index, account in enumerate(accounts):
         updates = wanted.get(str(account.get("name") or "").lower())
         if updates is not None:
-            accounts[index] = _normalize_account({**account, **updates})
+            accounts[index] = _normalize_account(_proxy_decided({**account, **updates}, updates))
             found += 1
     if found != len(wanted):
         raise ValueError("Account not found")

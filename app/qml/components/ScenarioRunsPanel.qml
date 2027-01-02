@@ -360,7 +360,7 @@ Flickable {
                 delegate: RunRow {
                     width: ListView.view.width; first: index === 0
                     jobId: model.id; scenarioName: model.scenario; profileName: model.profile; status: model.status
-                    moment: model.finished; duration: model.duration; error: model.error || ""; files: model.files || 0; page: model.launch_item || ""
+                    moment: model.finished; duration: model.duration; error: model.error || ""; files: model.files || 0; page: model.launch_item || (model.batch_row ? qsTr("Row ") + model.batch_row : "")
                 }
             }
         }

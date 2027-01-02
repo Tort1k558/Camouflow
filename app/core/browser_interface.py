@@ -11,7 +11,8 @@ from typing import Any, Callable, Dict, Optional
 from urllib.parse import urlsplit
 
 from app.storage import profile_history
-from app.storage.db import (
+from app.core.foreign_settings import clean as clean_foreign
+from app.storage.db import (proxy_was_lost,
     DATA_ROOT,
     db_get_camoufox_defaults,
     db_get_cloakbrowser_defaults,
@@ -104,6 +105,7 @@ class BrowserInterface:
         self.loop = None  # the event loop this browser lives in, for calls from other threads
         self._session_keeper = None
         self.proxy = proxy
+        self._local_profile = storage_scope is None
         self.keep_browser_open = keep_browser_open
         self.profile_root = (checked_profile_storage(self.profile_name, storage_scope)
                              if storage_scope is not None else checked_profile_dir_for_email(self.profile_name))
@@ -120,6 +122,9 @@ class BrowserInterface:
             self.user_data_dir = self.user_data_dir.resolve()
 
         self._browser_settings = browser_settings if browser_settings is not None else (camoufox_settings or {})
+        if storage_scope is not None:  # the settings of a team profile were written by others
+            own_state = self._browser_settings.get("storage_state_path")  # checked below to lie in the folder of the team
+            self._browser_settings = {**clean_foreign(self._browser_settings), **({"storage_state_path": own_state} if own_state else {})}
         self._camoufox_settings = self._browser_settings
         self._camoufox_defaults = db_get_camoufox_defaults()
         self._cloakbrowser_defaults = db_get_cloakbrowser_defaults()
@@ -528,6 +533,8 @@ class BrowserInterface:
             self.logger.error(msg)
             self._proxy_logger.error(msg)
             raise RuntimeError("Proxy parse failed; see logs/proxy.log for details.")
+        if not self.proxy and self._local_profile and proxy_was_lost(self.profile_name):
+            raise RuntimeError("The proxy of this profile was lost in a failure. Set it in the settings of the profile. If it had none, press Save there without a proxy. Not opened, so that sites do not see your own address")
 
         if self._proxy_config:
             if not self._verify_proxy_connection():
@@ -663,9 +670,14 @@ class BrowserInterface:
         launch_kwargs = self._build_launch_kwargs()
         self.logger.info("Launching Camoufox for %s with kwargs keys: %s", self.profile_name, sorted(launch_kwargs))
         Camoufox = _import_camoufox()
-        from .camoufox_options import finalize
+        from .camoufox_options import finalize, forget_switches
 
         use_persistent = launch_kwargs.get("persistent_context", False)
+        if use_persistent:
+            try:
+                await asyncio.to_thread(forget_switches, Path(self.user_data_dir), launch_kwargs)
+            except OSError:
+                self.logger.warning("Old switches of %s were not removed", self.profile_name, exc_info=True)
         # Firefox asks "Open in Troubleshoot Mode?" when Shift is down while it starts, and waits for an answer
         # instead of opening: a capital letter typed at that moment stopped every profile that was being opened.
         os.environ["MOZ_DISABLE_SAFE_MODE_KEY"] = "1"
@@ -778,6 +790,7 @@ class BrowserInterface:
 
     async def _start_native(self) -> None:
         from .glint_device import scaled_screen
+        from .dead_proxy import set_in_windows
         from .glint_launch import claim_folder, computer_timezone, for_launch, host_screen, profile_device, set_aside_unfinished, usable_settings, whole_device_arguments, window_was_placed
         from .native.configuration import NativeConfiguration
         from .extensions import enabled_paths
@@ -834,6 +847,8 @@ class BrowserInterface:
                                    extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"), proxied)),
                                    extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), (GLINT_ATTENDED if self.person_present else GLINT_UNATTENDED),
                                                     *self._automation_arguments()))
+        if not proxied and await asyncio.to_thread(set_in_windows):
+            configuration = replace(configuration, behind_computer_proxy=True)
         if self.person_present and await asyncio.to_thread(window_was_placed, Path(self.user_data_dir)):
             configuration = replace(configuration, placed=True)
         proxy = self._prepare_chromium_proxy()

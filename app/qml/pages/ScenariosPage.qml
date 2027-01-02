@@ -225,11 +225,14 @@ Item {
                     color: Theme.background
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.borderSubtle }
                     RowLayout {
-                        anchors.fill: parent; anchors.leftMargin: 18; anchors.rightMargin: 12; spacing: 8
-                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: language.scenario(scenariosBridge.selectedName, language.current) || qsTr("Scenario"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                        PrimaryButton { text: qsTr("Shared variables"); secondary: true; enabled: scenariosBridge.canManage; onClicked: { root.openVariableEditor(""); variablesDialog.open() } }
-                        PrimaryButton { text: root.scenarioSaved ? qsTr("Saved") : qsTr("Save"); icon: "save"; secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.saveSelected(scenarioNameEdit.text, scenarioDescEdit.text) }
-                        PrimaryButton { text: qsTr("Run"); icon: "play"; enabled: scenariosBridge.canRun && scenariosBridge.selectedName !== ""; onClicked: operationsBridge.prepareRun(operationsBridge.selectedProfiles) }
+                        id: editorTools
+                        readonly property bool tight: parent.width < 440  // a small screen: Save and Run went under the panel on the right
+                        anchors.fill: parent; anchors.leftMargin: tight ? 10 : 18; anchors.rightMargin: tight ? 10 : 12; spacing: tight ? 4 : 8
+                        Item { visible: editorTools.tight; Layout.fillWidth: true }
+                        Text { visible: !editorTools.tight; Layout.fillWidth: true; textFormat: Text.PlainText; text: language.scenario(scenariosBridge.selectedName, language.current) || qsTr("Scenario"); color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        PrimaryButton { objectName: "editorVariables"; Layout.preferredWidth: editorTools.tight ? 38 : implicitWidth; icon: editorTools.tight ? "settings" : ""; text: editorTools.tight ? "" : qsTr("Shared variables"); tooltip: editorTools.tight ? qsTr("Shared variables") : ""; secondary: true; enabled: scenariosBridge.canManage; onClicked: { root.openVariableEditor(""); variablesDialog.open() } }
+                        PrimaryButton { objectName: "editorSave"; Layout.preferredWidth: editorTools.tight ? 38 : implicitWidth; text: editorTools.tight ? "" : root.scenarioSaved ? qsTr("Saved") : qsTr("Save"); tooltip: !editorTools.tight ? "" : root.scenarioSaved ? qsTr("Saved") : qsTr("Save"); icon: "save"; secondary: true; enabled: scenariosBridge.canManage; onClicked: scenariosBridge.saveSelected(scenarioNameEdit.text, scenarioDescEdit.text) }
+                        PrimaryButton { objectName: "editorRun"; text: qsTr("Run"); icon: "play"; enabled: scenariosBridge.canRun && scenariosBridge.selectedName !== ""; onClicked: operationsBridge.prepareRun(operationsBridge.selectedProfiles) }
                     }
                 }
                 ScenarioCanvas {
@@ -442,7 +445,7 @@ Item {
         objectName: "variablesDialog"
         modal: true
         width: Math.min(860, root.width - 80)
-        height: Math.min(560, root.height - 80)
+        height: Math.min(560, Overlay.overlay.height - 40)
         anchors.centerIn: Overlay.overlay
         padding: 0
         background: Rectangle { color: Theme.elevated; radius: Theme.radiusLg; border.color: Theme.border }
@@ -537,20 +540,23 @@ Item {
                     Text { text: qsTr("Value"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
                     Rectangle {
                         width: parent.width
-                        height: 190
+                        height: Math.max(64, Math.min(190, parent.height - 212 - (sharedVarKey.fits ? 0 : 50)))  // Save below it stays in the window
                         radius: 11
                         color: Theme.subtle
                         border.color: Theme.border
-                        TextArea {
-                            id: sharedVarValue
+                        ScrollView {
                             anchors.fill: parent
-                            anchors.margins: 10
-                            color: Theme.text
-                            placeholderText: qsTr("Value or one list item per line")
-                            placeholderTextColor: Theme.dim
-                            background: Item {}
-                            wrapMode: TextArea.Wrap
-                            font.pixelSize: 13
+                            anchors.margins: 4
+                            clip: true
+                            TextArea {
+                                id: sharedVarValue
+                                color: Theme.text
+                                placeholderText: qsTr("Value or one list item per line")
+                                placeholderTextColor: Theme.dim
+                                background: Item {}
+                                wrapMode: TextArea.Wrap
+                                font.pixelSize: 13
+                            }
                         }
                     }
                     Row {
@@ -649,8 +655,11 @@ Item {
         id: publishDialog
         objectName: "publishDialog"
         modal: true
+        property var remarks: []
+        readonly property bool stopped: remarks.some(function(row) { return row.stops })
+        onAboutToShow: remarks = scenariosBridge.publishReview()
         width: Math.min(520, root.width - 80)
-        height: Math.min(540, Overlay.overlay.height - 40)
+        height: Math.min(540 + (remarks.length > 0 ? 130 : 0), Overlay.overlay.height - 40)
         anchors.centerIn: Overlay.overlay
         padding: 0
         background: Rectangle { color: Theme.elevated; radius: Theme.radiusLg; border.color: Theme.border }
@@ -659,7 +668,7 @@ Item {
             anchors.margins: 22
             spacing: 14
             Text { text: qsTr("Publish Scenario"); color: Theme.text; font.pixelSize: 24; font.weight: Font.DemiBold }
-            Text { text: qsTr("Publish current scenario to the global marketplace."); color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; width: parent.width }
+            Text { text: qsTr("Everybody will see the scenario in the store, with everything that is written in its steps."); color: Theme.muted; font.pixelSize: 13; wrapMode: Text.Wrap; width: parent.width }
             FormField { id: publishTitle; width: parent.width; label: qsTr("Title") }
             FormField { id: publishDescription; width: parent.width; label: qsTr("Description") }
             Text { text: qsTr("Category"); color: Theme.dim; font.pixelSize: 11; font.bold: true }
@@ -667,7 +676,7 @@ Item {
             Text { text: qsTr("Tags"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
             Rectangle {
                 width: parent.width
-                height: 88
+                height: 60
                 radius: 11
                 color: Theme.subtle
                 border.color: Theme.border
@@ -682,13 +691,29 @@ Item {
                     wrapMode: TextArea.Wrap
                 }
             }
+            Text {
+                width: parent.width; visible: publishDialog.remarks.length > 0; wrapMode: Text.WordWrap; font.pixelSize: 13; font.weight: Font.DemiBold
+                color: publishDialog.stopped ? Theme.danger : Theme.warning
+                text: publishDialog.stopped ? qsTr("It cannot be published like this:") : qsTr("Look whether everybody may read this:")
+            }
+            ListView {
+                objectName: "publishRemarks"
+                width: parent.width; height: 92; visible: publishDialog.remarks.length > 0; clip: true; spacing: 6; model: publishDialog.remarks
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Text {
+                    required property var modelData
+                    width: ListView.view.width - 12; text: qsTr("Step ") + modelData.step + ": " + language.shown(modelData.text, language.current); textFormat: Text.PlainText
+                    color: modelData.stops ? Theme.danger : Theme.text; font.pixelSize: 12; wrapMode: Text.WordWrap
+                }
+            }
             Row {
                 spacing: 10
                 PrimaryButton {
+                    objectName: "publishNow"
                     width: 130
                     text: qsTr("Publish")
                     icon: "globe"
-                    enabled: scenariosBridge.canManage
+                    enabled: scenariosBridge.canManage && !publishDialog.stopped
                     onClicked: {
                         scenariosBridge.publishSelectedToMarket(publishTitle.text, publishDescription.text, publishCategory.model[publishCategory.currentIndex], publishTags.text)
                         publishDialog.close()

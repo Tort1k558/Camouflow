@@ -128,7 +128,7 @@ def test_a_result_survives_a_lost_connection_and_a_restart(kit):
 def test_unapproved_python_and_missing_things_are_refused_with_a_reason(kit, monkeypatch):
     remote = kit.bridge()
     from app.services import python_script
-    monkeypatch.setattr(python_script, "script_bundle", lambda steps, library: ("digest", "code"))
+    monkeypatch.setattr(python_script, "script_bundle", lambda steps, library, team=False: ("digest", "code"))
     kit.server.jobs = [kit.server.job, {**kit.server.job, "id": "r2", "profile_id": "gone"}]
     remote.setEnabled(True)
     remote.poll()

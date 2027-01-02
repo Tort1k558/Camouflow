@@ -117,8 +117,76 @@ async def press(locator: Any, key: str, **options: Any) -> None:
     await native(locator).press(key, **options)
 
 
+# Where the wanted option stands among those that the keys stop at. Nothing for lists that are not chosen from this way.
+_OPTIONS = """(select, wanted) => {
+    if (select.tagName !== 'SELECT' || select.disabled || !CSS.supports('selector(:open)')) return null;
+    const all = [...select.options], option = all.find(o => o.value === wanted) || all.find(o => o.label === wanted);
+    const open = o => !o.disabled && !(o.parentElement.tagName === 'OPTGROUP' && o.parentElement.disabled) && getComputedStyle(o).display !== 'none';
+    if (!option || !open(option)) return null;
+    const listed = all.filter(open);
+    return { to: listed.indexOf(option), from: listed.indexOf(all[select.selectedIndex]), last: listed.length - 1, index: option.index,
+             list: select.multiple || select.size > 1 }
+}"""
+
+
+async def _choose_by_hand(locator: Any, value: str) -> bool:
+    """Open the list, go to the option with the arrows and press Enter. False: nothing was chosen, the driver has to do it.
+
+    The driver sets the value itself and sends events that a page knows to be made by a script.
+    """
+    raw = native(locator)
+    place = await raw.evaluate(_OPTIONS, value)
+    if place is None:
+        return False
+    chosen = "(select, index) => select.selectedOptions.length === 1 && select.selectedIndex === index"
+    if place["list"]:  # the options lie on the page
+        await click(locator.locator("option").nth(place["index"]), timeout=2500)
+        return await raw.evaluate(chosen, place["index"])
+    if place["from"] == place["to"]:
+        return False  # nothing to change; the driver tells the page about it as before
+    await click(locator, timeout=2500)
+    for _ in range(10):
+        if await raw.evaluate("select => select.matches(':open')"):
+            break
+        await asyncio.sleep(0.05)
+    else:
+        return False  # the page has a list of its own here, and Enter would send the form
+    keyboard = native(locator.page).keyboard
+    ways = [(abs(place["to"] - place["from"]), "", "ArrowDown" if place["to"] > place["from"] else "ArrowUp")] if place["from"] >= 0 else []
+    ways += [(place["to"], "Home", "ArrowDown"), (place["last"] - place["to"], "End", "ArrowUp")]
+    count, first, arrow = min(ways)
+    await asyncio.sleep(random.uniform(0.15, 0.35))
+    if first:
+        await keyboard.press(first, delay=hold())
+    for _ in range(count):
+        quick = count > 12  # a key that is held down
+        await keyboard.press(arrow, delay=random.uniform(8, 16) if quick else hold())
+        await asyncio.sleep(random.uniform(0.008, 0.02) if quick else random.uniform(0.04, 0.12))
+    if not await raw.evaluate("select => select.matches(':open')"):
+        return False
+    await keyboard.press("Enter", delay=hold())
+    await asyncio.sleep(0.05)
+    try:
+        return await raw.evaluate(chosen, place["index"], timeout=1000)
+    except Exception:
+        return True  # the choice has opened another page
+
+
 async def select_option(locator: Any, value: str, **options: Any) -> None:
-    await native(locator).select_option(value=value, **options)
+    """Choose from a list as a person does; where that is not possible, by the driver."""
+    raw = native(locator)
+    if raw is not locator and native(locator.page.context) not in _own_movement:
+        try:
+            if await _choose_by_hand(locator, value):
+                return
+        except Exception:
+            pass  # the driver explains what is wrong
+        try:
+            if await raw.evaluate("select => CSS.supports('selector(:open)') && select.matches(':open')", timeout=1000):
+                await native(locator.page).keyboard.press("Escape")
+        except Exception:
+            pass
+    await raw.select_option(value=value, **options)
 
 
 async def set_checked(locator: Any, checked: bool, **options: Any) -> None:

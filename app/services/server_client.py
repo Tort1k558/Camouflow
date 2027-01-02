@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -23,6 +24,21 @@ SERVER_EMAIL_KEY = "server_email"
 DEFAULT_SERVER_URL = "https://camouflow.site"
 _REQUEST_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="camouflow-cloud")
 _REFRESH_LOCK = Lock()
+
+
+def outside(value: Any) -> Any:
+    """What a team may read about a run: without folders of this computer, which tell the name of the person, and without passwords."""
+    if isinstance(value, dict):
+        return {key: outside(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [outside(item) for item in value]
+    if not isinstance(value, str):
+        return value
+    from app.services.diagnostics import redact_secrets
+
+    text = re.sub(r"\s*\(artifacts: [^\n]*\)", "", value)
+    text = re.sub(r"(?i)\b[a-z]:[\\/]+Users[\\/]+[^\\/\r\n\"'<>|:*?]+", "<home>", text)
+    return redact_secrets(text)
 
 
 class ServerClientError(RuntimeError):
@@ -415,10 +431,10 @@ class ServerClient:
         return list(self.request("GET", f"/api/v1/teams/{self.session.team_id}/scenario-runs?limit={int(limit)}") or [])
 
     def create_scenario_run(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/scenario-runs", payload) or {})
+        return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/scenario-runs", outside(payload)) or {})
 
     def update_scenario_run(self, run_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
-        return dict(self.request("PATCH", f"/api/v1/teams/{self.session.team_id}/scenario-runs/{run_id}", payload) or {})
+        return dict(self.request("PATCH", f"/api/v1/teams/{self.session.team_id}/scenario-runs/{run_id}", outside(payload)) or {})
 
     def audit_log(self, limit: int = 100) -> List[Dict[str, Any]]:
         return list(self.request("GET", f"/api/v1/teams/{self.session.team_id}/audit-log?limit={int(limit)}") or [])

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import random
+import re
 import weakref
 from typing import Any, Optional, Tuple
 
@@ -20,10 +21,13 @@ _SHIFT = 8
 _SHIFT_FIRST, _SHIFT_LAST = (0.04, 0.12), (0.01, 0.05)  # Shift goes down before the letter and up after it
 _WITH_SHIFT = set('ABCDEFGHIJKLMNOPQRSTUVWXYZ~!@#$%^&*()_+{}|:"<>?')
 # Fields where a half-typed value has no meaning.
-_WHOLE = {"date", "time", "month", "week", "datetime-local", "color", "range", "number"}
+_WHOLE = {"date", "time", "month", "week", "datetime-local", "color", "range"}
+_DATE = re.compile(r"(\d{4})-(\d\d)-(\d\d)")
 STATE = """element => {
     const editable = element.matches('input,textarea');
-    return {editable, type: element.type || '', value: editable ? element.value : '', focused: element.getRootNode().activeElement === element,
+    const rich = !editable && element.isContentEditable;
+    return {editable, rich, type: editable ? element.type || '' : '', value: editable ? element.value : rich ? element.innerText.replace(/\\n$/, '') : '', focused: element.getRootNode().activeElement === element,
+            counted: editable && element.selectionStart !== null,
             end: editable && element.selectionStart !== null ? element.selectionStart === element.value.length && element.selectionEnd === element.value.length : true};
 }"""
 _sessions: "weakref.WeakKeyDictionary[Any, Any]" = weakref.WeakKeyDictionary()
@@ -55,14 +59,14 @@ async def _press_letter(session: Any, letter: str) -> None:
         await session.send("Input.dispatchKeyEvent", {"type": "keyUp", **shift, "modifiers": 0})
 
 
-async def press_keys(page: Any, text: str, pace: Tuple[float, float]) -> None:
+async def press_keys(page: Any, text: str, pace: Tuple[float, float], new_line: str = "Enter") -> None:
     """Type into the focused field."""
     keyboard = native(page).keyboard  # under the one of CloakBrowser
     down, up = keyboard.down, keyboard.up
 
     async def plain(letter: str) -> None:
         if letter == "\n":
-            await keyboard.press("Enter", delay=hold())
+            await keyboard.press(new_line, delay=hold())
         elif " " <= letter <= "~":
             await keyboard.press(letter, delay=hold())
         else:
@@ -85,6 +89,29 @@ async def press_keys(page: Any, text: str, pace: Tuple[float, float]) -> None:
         await asyncio.sleep(max(0.012, random.uniform(*pace) - 0.05))  # the hold is a part of the pace
 
 
+async def _type_date(locator: Any, now: str, value: str, press: Any) -> bool:
+    """Day, month and year one after another, in the order in which this browser shows them."""
+    parts = dict(zip(("year", "month", "day"), _DATE.fullmatch(value).groups()))
+    found = _DATE.fullmatch(now)
+    there = dict(zip(("year", "month", "day"), found.groups())) if found else {}
+    order = await locator.evaluate("""() => new Intl.DateTimeFormat(navigator.language).formatToParts(new Date())
+        .map(part => part.type).filter(type => ['year', 'month', 'day'].includes(type))""")
+    if sorted(order) != ["day", "month", "year"]:
+        return False
+    for _ in order:  # the click may have met any of them
+        await press("ArrowLeft")
+    for number, part in enumerate(order):
+        if there.get(part) == parts[part]:  # many pages load again at every change
+            await press("ArrowRight")
+            continue
+        for digit in parts[part]:
+            await press(digit)
+            await asyncio.sleep(random.uniform(0.03, 0.12))
+        if part == "year" and number < 2:  # it may have six digits, so the browser waits
+            await press("ArrowRight")
+    return (await locator.evaluate(STATE))["value"] == value
+
+
 async def type_text(locator: Any, value: str, pace: Tuple[float, float] = (0.05, 0.25), paste_over: int = 0, **options: Any) -> None:
     """Make the field contain `value`. A long addition is inserted at once when `paste_over` is set."""
     page = locator.page
@@ -94,7 +121,9 @@ async def type_text(locator: Any, value: str, pace: Tuple[float, float] = (0.05,
         await keyboard.press(key, delay=hold())
 
     state = await locator.evaluate(STATE, timeout=options.get("timeout", 30_000))
-    if not state["editable"] or state["type"] in _WHOLE:
+    rich = bool(state.get("rich"))
+    dated = state["type"] == "date" and _DATE.fullmatch(value) is not None
+    if not (state["editable"] or rich) or state["type"] in _WHOLE and not dated:
         await fill(locator, value, **options)
         return
     now = state["value"]
@@ -106,11 +135,20 @@ async def type_text(locator: Any, value: str, pace: Tuple[float, float] = (0.05,
     if not state["focused"]:
         await fill(locator, value, **options)
         return
+    if dated:
+        try:
+            done = await _type_date(locator, now, value, press)
+        except Exception:  # the page was loaded again in the middle
+            done = False
+        if not done:
+            await fill(locator, value, **options)
+        return
     if now and not state["end"] and "\n" not in now:
         await press("End")
-    if value.startswith(now) and "\n" not in now:
+    simple = state.get("counted", True) and not rich  # a number field and an editor do not tell where the cursor is
+    if value.startswith(now) and "\n" not in now and (simple or not now):
         rest = value[len(now):]
-    elif now.startswith(value) and len(now) - len(value) <= 20 and value and "\n" not in now:
+    elif simple and now.startswith(value) and len(now) - len(value) <= 20 and value and "\n" not in now:
         for _ in range(len(now) - len(value)):
             await press("Backspace")
             await asyncio.sleep(random.uniform(0.03, 0.09))
@@ -122,7 +160,9 @@ async def type_text(locator: Any, value: str, pace: Tuple[float, float] = (0.05,
     if paste_over and len(rest) > paste_over:
         await (keyboard.insert_text if hasattr(keyboard, "insert_text") else keyboard.insertText)(rest)
     else:
-        await press_keys(page, rest, pace)
+        # Enter alone sends the message in many editors.
+        await press_keys(page, rest, pace, **({"new_line": "Shift+Enter"} if rich else {}))
     # A field that formats what is typed can end up different; then the whole value is set as before.
-    if (await locator.evaluate(STATE))["value"] != value:
+    result = (await locator.evaluate(STATE))["value"]
+    if (result != value if not rich else result.split() != value.split()):
         await fill(locator, value, **options)

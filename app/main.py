@@ -40,19 +40,26 @@ def main() -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 
-    init_db()
-    remember_if_used()
+    try:
+        from app.storage import files_care
+        files_care.mend()  # before anything reads them
+        init_db()
+        remember_if_used()
 
-    # Ensure Windows taskbar picks up the correct icon (best-effort).
-    if sys.platform.startswith("win"):
-        try:
-            import ctypes  # type: ignore
+        # Ensure Windows taskbar picks up the correct icon (best-effort).
+        if sys.platform.startswith("win"):
+            try:
+                import ctypes  # type: ignore
 
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("CamouFlow")
-        except Exception:
-            pass
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("CamouFlow")
+            except Exception:
+                pass
 
-    sys.exit(run_qml_app(sys.argv))
+        code = run_qml_app(sys.argv)
+    except Exception as problem:
+        from app.start_trouble import show
+        code = show(problem)[1]
+    sys.exit(code)
 
 
 if __name__ == "__main__":

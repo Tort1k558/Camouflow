@@ -121,6 +121,7 @@ Item {
                 x: 1; y: 1; width: parent.width - 2; height: 38
                 visible: proxyList.count > 0
                 readonly property bool wide: width >= 1050
+                readonly property bool tight: width < 880
                 component Heading: Text { color: Theme.dim; font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 12; spacing: 14
@@ -138,12 +139,12 @@ Item {
                             checkState = Qt.binding(function() { return wanted })
                         }
                     }
-                    Heading { Layout.preferredWidth: header.wide ? 170 : 120; text: qsTr("Name") }
-                    Heading { Layout.fillWidth: true; Layout.minimumWidth: 130; text: qsTr("Address") }
+                    Heading { Layout.preferredWidth: header.wide ? 170 : header.tight ? 110 : 120; text: qsTr("Name") }
+                    Heading { Layout.fillWidth: true; Layout.minimumWidth: header.tight ? 110 : 130; text: qsTr("Address") }
                     Heading { visible: header.wide; Layout.preferredWidth: 140; text: qsTr("Location") }
-                    Heading { Layout.preferredWidth: header.wide ? 60 : 52; text: qsTr("Speed"); horizontalAlignment: Text.AlignRight }
-                    Heading { Layout.preferredWidth: 204; text: qsTr("Status") }
-                    Heading { Layout.fillWidth: true; Layout.minimumWidth: 150; Layout.preferredWidth: 220; Layout.maximumWidth: 220; text: proxyList.count + (proxyList.count === 1 ? qsTr(" proxy") : qsTr(" proxies")); horizontalAlignment: Text.AlignRight }
+                    Heading { Layout.preferredWidth: header.wide ? 60 : header.tight ? 48 : 52; text: qsTr("Speed"); horizontalAlignment: Text.AlignRight }
+                    Heading { Layout.preferredWidth: header.tight ? 136 : 204; text: qsTr("Status") }
+                    Heading { Layout.fillWidth: true; Layout.minimumWidth: header.tight ? 216 : 150; Layout.preferredWidth: header.tight ? 216 : 220; Layout.maximumWidth: header.tight ? 216 : 220; text: proxyList.count + (proxyList.count === 1 ? qsTr(" proxy") : qsTr(" proxies")); horizontalAlignment: Text.AlignRight }
                 }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
             }

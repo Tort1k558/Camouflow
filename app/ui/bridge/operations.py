@@ -67,7 +67,7 @@ class OperationsBridge(QObject):
         super().__init__(parent)
         self.profiles, self.scenarios, self.state = profiles, scenarios, state
         self._model = DictListModel(["id", "scenario", "profile", "status", "due", "error", "artifacts", "duration", "files", "launch_item"], parent=self)
-        self._history_model = DictListModel(["id", "scenario", "profile", "status", "started", "finished", "duration", "error", "artifacts", "files", "launch_item"], parent=self)
+        self._history_model = DictListModel(["id", "scenario", "profile", "status", "started", "finished", "duration", "error", "artifacts", "files", "launch_item", "batch_row", "batch_size"], parent=self)
         self._run_query = ""
         self._run_status = ""
         self._debug_windows = {}
@@ -207,9 +207,9 @@ class OperationsBridge(QObject):
             raise ValueError(error)
         inputs = validate_inputs(scenario.steps, row["inputs"])
         library = {s.name: {"steps": s.steps, "description": s.description or ""} for s in self.scenarios._list_scenarios()}
-        digest, _ = script_bundle(scenario.steps, library)
+        digest, _ = script_bundle(scenario.steps, library, get_server_session().enabled)
         if digest and not self._python_approved(digest):
-            raise ValueError("This scenario has Python code. Run it once and approve it, then repeat")
+            raise ValueError("This scenario needs your approval. Run it once, approve it, then repeat")
         accounts = {account["name"]: account for account in self._accounts()}
         names = [name for name in row["profiles"] if name in accounts]
         if not names:
@@ -287,6 +287,9 @@ class OperationsBridge(QObject):
 
     @pyqtSlot(str)
     def openRepeat(self, repeat_id):  # noqa: N802
+        if not any(row["id"] == repeat_id for row in self.repeating.rows):
+            self._notify("The result files are no longer there")
+            return
         self._show_results(repeats.copies(repeat_id))
         self.repeating.seen(repeat_id)
         self.changed.emit()
@@ -456,6 +459,11 @@ class OperationsBridge(QObject):
         self.message.emit(message)
         self.state.notify(message)
 
+    @staticmethod
+    def _row_of_table(job):
+        """What is in the row, so that runs of one table are told from each other."""
+        return " | ".join(str(value) for value in (job.get("inputs") or {}).values() if str(value).strip())[:200] if job.get("batch_row") else ""
+
     @pyqtSlot()
     def refresh(self):
         rows = []
@@ -463,7 +471,7 @@ class OperationsBridge(QObject):
         for job in reversed(self.queue.snapshot()):
             if job.get("workspace") != workspace or not self._matches_run(job):
                 continue
-            rows.append({**job, "files": run_results.count(job), "due": datetime.fromtimestamp(job["due"]).strftime("%Y-%m-%d %H:%M"),
+            rows.append({**job, "launch_item": job.get("launch_item") or OperationsBridge._row_of_table(job), "files": run_results.count(job), "due": datetime.fromtimestamp(job["due"]).strftime("%Y-%m-%d %H:%M"),
                          "duration": f"{max(0, (job.get('finished') or time.time()) - job['started']):.1f}s" if job["started"] else "—"})
         if rows != self._model.rows():
             self._model.set_rows(rows)
@@ -492,6 +500,8 @@ class OperationsBridge(QObject):
         finished = float(row.get("finished") or 0)
         return {
             **row,
+            "batch_row": int(row.get("batch_row") or 0),  # the number only: what was typed is not kept in the history
+            "batch_size": int(row.get("batch_size") or 0),
             "files": run_results.count(row),
             "started": cls._time_label(started),
             "finished": cls._time_label(finished),
@@ -533,12 +543,12 @@ class OperationsBridge(QObject):
         """The same task with the same inputs on every profile."""
         return self._run_at_once("\n".join(names), scenario_name, "unchanged", "", inputs)
 
-    def _run_at_once(self, names, scenario_name, policy, pool, inputs=None, each=None):
+    def _run_at_once(self, names, scenario_name, policy, pool, inputs=None, each=None, rows=None):
         """Queue the jobs and let the queue run; Python scenarios start after their approval."""
         earlier = self._pending_python
         self._start_after_enqueue = True
         try:
-            return self._enqueue(names, scenario_name, "", policy, pool, inputs, **({"each": each} if each else {}))
+            return self._enqueue(names, scenario_name, "", policy, pool, inputs, **({"each": each} if each else {}), **({"batch_rows": rows} if rows is not None else {}))
         finally:
             self._start_after_enqueue = False
             # Remember which approval request belongs to this run, not to an older one.
@@ -592,7 +602,8 @@ class OperationsBridge(QObject):
             return 0
 
     def enqueue_batch(self, profile, scenario_name, rows):
-        return self._enqueue(profile, scenario_name, "", "unchanged", "", batch_rows=rows)
+        """Started at once, as every other task: the person has just agreed to it."""
+        return self._run_at_once(profile, scenario_name, "unchanged", "", rows=rows)
 
     def run_addresses(self, names, scenario_name, inputs, field, addresses):
         """The same task for every address of a list, with one table of all the answers."""
@@ -633,7 +644,7 @@ class OperationsBridge(QObject):
                 raise ValueError("Select a proxy pool for replacement")
             library = {s.name: {"steps": s.steps, "description": s.description or ""} for s in self.scenarios._list_scenarios()}
             from app.services.python_script import script_bundle
-            digest, preview = script_bundle(scenario.steps, library)
+            digest, preview = script_bundle(scenario.steps, library, get_server_session().enabled)
             specs = [{"profile": n, "scenario": scenario.name, "workspace": self._workspace(),
                       "profile_id": str(accounts[n].get("id") or ""),
                       "steps": copy.deepcopy(scenario.steps), "description": scenario.description or "",
@@ -773,9 +784,9 @@ class OperationsBridge(QObject):
             raise ValueError("Workspace changed. Switch back and explicitly retry this job.")
         from app.services.python_script import script_bundle
         from app.services.scenario_worker import run_worker, WorkerCleanupError
-        digest, _ = script_bundle(job["steps"], job.get("library", {}))
+        digest, _ = script_bundle(job["steps"], job.get("library", {}), get_server_session().enabled)
         if digest and not self._python_approved(digest):
-            raise ValueError("This Python scenario version requires local approval. Configure the run again.")
+            raise ValueError("This version of the scenario needs your approval. Start it again")
         cleanup_failed = False
         name = job["profile"]
         self._reserve([name], reason="Scenario running")
@@ -888,7 +899,7 @@ class OperationsBridge(QObject):
                     while True:
                         runner.hold_window = keep and self.queue.has_follower(current["id"])
                         await runner.start_run_capture()
-                        ok, reason = await runner._execute_steps(scenario.steps, scenario.name, scenario_path=None)
+                        ok, reason = await runner.run_to_end(scenario.steps, scenario.name, scenario_path=None)
                         result = {"status": "success" if ok else "failed", "error": reason or "", "artifacts": str(runner._run_artifact_dir or "")}
                         # After a failure the next page gets a new browser, as every run did before.
                         if not keep or not ok or cancel.is_set() or not self.queue.has_follower(current["id"]):
@@ -1176,11 +1187,16 @@ class OperationsBridge(QObject):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
             self._notify("Could not open artifact directory")
 
+    def _launch_now(self):
+        """The window learns of a finished run a moment later; the table must not miss its row."""
+        known, workspace = getattr(self, "_launch", []), self._workspace()
+        return launch_results.newest([*known, *(job for job in self.queue.snapshot() if job.get("workspace") == workspace)])
+
     @pyqtSlot()
     def openLaunch(self):  # noqa: N802
         """One table with the answers of every profile of the last launch."""
         try:
-            found = launch_results.collect(getattr(self, "_launch", []))
+            found = launch_results.collect(self._launch_now())
         except PermissionError:
             self._notify("Close the table in Excel first: it cannot be renewed while it is open")
             return
@@ -1206,7 +1222,7 @@ class OperationsBridge(QObject):
     @pyqtSlot(str, bool)
     def openTableFile(self, path, folder):  # noqa: N802
         """From the window with the table: its file or the folder where it lies, never anything outside of the results."""
-        place = Path(path).resolve()
+        place = Path(path.replace("\0", "")).resolve()
         if not place.is_relative_to(db.OUTPUTS_DIR.resolve()) or not place.is_file():
             self._notify("The result files are no longer there")
         elif folder:
@@ -1226,7 +1242,7 @@ class OperationsBridge(QObject):
 
     @pyqtSlot(str)
     def copyTable(self, path):  # noqa: N802
-        place = Path(path).resolve()
+        place = Path(path.replace("\0", "")).resolve()
         text = table_view.as_text(place, getattr(self, "language", None)) if place.is_relative_to(db.OUTPUTS_DIR.resolve()) else ""
         if text:
             QGuiApplication.clipboard().setText(text)

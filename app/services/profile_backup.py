@@ -16,6 +16,8 @@ from pathlib import Path, PurePosixPath
 
 from PyQt6.QtCore import QLockFile
 
+from app.services.python_script import from_outside
+from app.core import foreign_settings
 from app.services import portable_session
 from app.storage import db
 from app.core.native.identity import IDENTITY_FILE
@@ -209,7 +211,7 @@ def _restore_profile(source: Path, new_name: str, import_scenarios: bool = False
             if not isinstance(defaults, dict) or not isinstance(overrides, dict):
                 raise ValueError("Invalid engine settings")
             if defaults or overrides:
-                account[db.browser_settings_key(engine)] = {**defaults, **overrides}
+                account[db.browser_settings_key(engine)] = foreign_settings.clean({**defaults, **overrides})
         scenarios = metadata.get("scenarios", []) if import_scenarios else []
         if not isinstance(scenarios, list) or any(not isinstance(s, dict) or not isinstance(s.get("steps"), list) for s in scenarios):
             raise ValueError("Invalid scenarios")
@@ -248,7 +250,7 @@ def _restore_profile(source: Path, new_name: str, import_scenarios: bool = False
                                     step[key] = planned_names[step[key]]
                     path = db._scenario_path(candidate)
                     created_scenarios.append(path)
-                    db.db_save_scenario(candidate, steps, scenario.get("description"))
+                    db.db_save_scenario(candidate, from_outside(steps), scenario.get("description"))
                 db.db_add_account(account)
             except Exception:
                 for path in created_scenarios:

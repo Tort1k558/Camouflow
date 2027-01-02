@@ -77,6 +77,11 @@ def is_near(inputs: dict, steps: list = ()) -> bool:
     return False
 
 
+def settings_for(address: str) -> dict:
+    """For httpx: a model on this computer or a modem in the local network is not asked through the VPN set in Windows."""
+    return {"trust_env": False} if is_near({"": address}) else {}
+
+
 class Watch:
     """For the window: answers at once and asks in the background."""
 

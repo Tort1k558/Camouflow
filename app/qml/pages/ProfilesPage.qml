@@ -236,6 +236,8 @@ Item {
     TrashDialog { id: trashDialog }
     HistoryDialog { id: historyDialog }
     BulkEditDialog { id: bulkEditDialog }
+    ProfileCheckDialog { id: profileCheckDialog }
+    Connections { target: profilesBridge; function onHealthChecked(result) { profileCheckDialog.show(result) } }
     ConfirmDialog { id: deviceConfirm; objectName: "deviceConfirm" }
     Connections { target: sharedIpBridge; function onSettingsWanted(name) { root.openProfileModal(name) } }
     Connections { target: proxyTroubleBridge; function onSettingsWanted(name) { root.openProfileModal(name) } }

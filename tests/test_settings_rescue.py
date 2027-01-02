@@ -44,9 +44,14 @@ def test_without_a_copy_the_browser_starts_afresh(folder, tmp_path_factory):
 def clean(monkeypatch):
     for name in ("NO_PROXY", "no_proxy"):
         monkeypatch.delenv(name, raising=False)
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(dead_proxy, "_ours", False)
+    monkeypatch.setattr(dead_proxy, "_through", "")
+    monkeypatch.setattr(dead_proxy, "getproxies_registry", lambda: dead_proxy.getproxies())
     yield monkeypatch
-    dead_proxy.os.environ.pop("NO_PROXY", None)
+    for name in ("NO_PROXY", "HTTP_PROXY", "HTTPS_PROXY"):
+        dead_proxy.os.environ.pop(name, None)
 
 
 def test_dead_then_alive(clean):
@@ -100,3 +105,66 @@ def test_another_key_is_not_replaced(folder):
 
 def test_a_new_profile_gets_no_files_from_nowhere(tmp_path):
     assert settings_rescue.mend(tmp_path) == [] and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("answer, through", [(b"HTTP/1.1 200 OK\r\n\r\n", True), (b"\x05\xff", False)])
+def test_socks_of_windows_does_not_stop_the_program(clean, answer, through):
+    import threading
+
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        port = server.getsockname()[1]
+
+        def serve():
+            while True:
+                try:
+                    line = server.accept()[0]
+                    line.settimeout(1)
+                    if line.recv(100):
+                        line.sendall(answer)
+                    line.close()
+                except OSError:
+                    return
+        threading.Thread(target=serve, daemon=True).start()
+        found = {"http": f"socks4://127.0.0.1:{port}", "https": f"socks4://127.0.0.1:{port}", "socks": f"socks://127.0.0.1:{port}"}
+        clean.setattr(dead_proxy, "getproxies", lambda: found)
+        clean.setattr(dead_proxy, "getproxies_registry", lambda: found)
+        for _ in range(2):  # and at the next look
+            assert dead_proxy.step_around() is not through
+            assert dead_proxy.os.environ.get("HTTPS_PROXY") == (f"http://127.0.0.1:{port}" if through else None)
+            assert dead_proxy.os.environ.get("NO_PROXY") == (None if through else "*")
+        found.clear()  # the VPN program is closed
+        assert not dead_proxy.step_around() and not {"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"} & set(dead_proxy.os.environ)
+
+
+def test_urllib_forgets_a_proxy_that_is_gone(clean):
+    import urllib.request
+
+    clean.setattr(dead_proxy, "getproxies", lambda: {"http": "http://proxy.office.example:3128"})
+    dead_proxy.step_around()
+    clean.setattr(urllib.request, "_opener", object())
+    dead_proxy.step_around()
+    assert urllib.request._opener is not None  # nothing has changed
+    clean.setattr(dead_proxy, "getproxies", lambda: {})
+    dead_proxy.step_around()
+    assert urllib.request._opener is None
+
+
+@pytest.mark.parametrize("address, near", [("http://localhost:11434/v1", True), ("http://192.168.8.1/reboot", True), ("https://api.openai.com/v1", False)])
+def test_what_is_near_is_asked_directly(address, near):
+    from app.services import internet
+
+    assert internet.settings_for(address) == ({"trust_env": False} if near else {})
+
+
+def test_windows_is_read_again_after_a_step_around(monkeypatch, clean):
+    """urllib tells only the marks of the environment as soon as there is one."""
+    import urllib.request
+
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        found = {"http": f"http://127.0.0.1:{server.getsockname()[1]}"}
+        monkeypatch.setattr(dead_proxy, "getproxies_registry", lambda: dict(found))
+        monkeypatch.setattr(dead_proxy, "getproxies", lambda: urllib.request.getproxies_environment() or dict(found))
+        assert dead_proxy.step_around() and dead_proxy.step_around()
+        server.listen()
+        assert not dead_proxy.step_around() and "NO_PROXY" not in dead_proxy.os.environ

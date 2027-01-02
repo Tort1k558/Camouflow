@@ -33,7 +33,7 @@ ColumnLayout {
             PrimaryButton { text: qsTr("Save the template"); secondary: true; onClicked: templateDialog.open() }
             PrimaryButton { text: root.rows.length ? qsTr("Choose another table") : qsTr("Choose a table"); secondary: true; onClicked: importDialog.open() }
         }
-        Text { Layout.fillWidth: true; visible: root.rows.length > 0; text: tasksBridge.csvName + " · " + language.counted(root.rows.length, "row", language.current) + " · " + root.duplicateCount + qsTr(" duplicates"); textFormat: Text.PlainText; color: Theme.text; wrapMode: Text.WordWrap }
+        Text { Layout.fillWidth: true; visible: root.rows.length > 0; text: tasksBridge.csvName + " · " + language.counted(root.rows.length, "row", language.current) + (root.duplicateCount > 0 ? " · " + qsTr("identical rows: ") + root.duplicateCount : ""); textFormat: Text.PlainText; color: Theme.text; wrapMode: Text.WordWrap }
         ListView {
             objectName: "taskCsvPreview"
             Layout.fillWidth: true; Layout.preferredHeight: Math.min(180, root.rows.length * 42)
@@ -47,16 +47,16 @@ ColumnLayout {
             }
         }
         PlainCheckBox { id: skipDuplicates; objectName: "taskCsvSkipDuplicates"; visible: root.duplicateCount > 0; text: qsTr("Skip rows with identical inputs"); checked: false }
-        Text { Layout.fillWidth: true; visible: root.rows.length > 0; text: qsTr("Rows run sequentially on this profile. A failed row does not stop other rows; nothing is automatically retried. Write file results get separate run folders. Scripts and website changes are not isolated."); color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+        Text { Layout.fillWidth: true; visible: root.rows.length > 0; text: qsTr("The rows go one after another in this profile. An error in one of them does not stop the others. Every row keeps its results in a folder of its own."); color: Theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap }
         PrimaryButton {
             objectName: "queueTaskBatch"; visible: root.rows.length > 0
-            text: qsTr("Queue ") + language.counted(root.runCount, "row", language.current); icon: "play"; enabled: root.canRun && root.runCount > 0
+            text: qsTr("Start: ") + language.counted(root.runCount, "row", language.current); icon: "play"; enabled: root.canRun && root.runCount > 0
             onClicked: {
                 var profile = root.profileName
                 var skip = skipDuplicates.checked
-                confirmation.ask(qsTr("Queue ") + language.counted(root.runCount, "row", language.current) + qsTr(" on “") + profile + qsTr("”? Website changes may be irreversible. Other rows continue after a failure. Inputs are saved in the local queue. Resume the queue separately; keep the app open."), function() {
+                confirmation.ask(qsTr("Run the task for every row of the table? What it changes on sites, it changes every time. Rows: ") + root.runCount + qsTr(", profile: ") + profile + ".", function() {
                     if (tasksBridge.runBatch(profile, skip)) appState.setPage("ScenarioRuns")
-                }, qsTr("Queue batch"))
+                }, qsTr("Run"))
             }
         }
     }

@@ -1,3 +1,4 @@
+import json
 from typing import Callable, Dict, Optional
 
 
@@ -9,6 +10,7 @@ class SharedVarsManager:
     def __init__(self) -> None:
         self.store: Dict[str, object] = {}
         self._subscribers: list[Callable[[Dict[str, object]], None]] = []
+        self._loaded: Dict[str, object] = {}  # as the settings had it the last time
 
     @classmethod
     def instance(cls) -> "SharedVarsManager":
@@ -23,6 +25,22 @@ class SharedVarsManager:
             self.store = mapping
         self._notify()
         return self.store
+
+    def reload(self) -> None:
+        """Before a run: what the person has changed in the settings. What scenarios have changed since then stays."""
+        from app.storage import db
+        with db._STORAGE_LOCK:
+            try:
+                rows = json.loads(db.db_get_setting("shared_variables") or "{}")
+            except (OSError, ValueError):
+                return
+            if not isinstance(rows, dict):
+                return
+            fresh = {str(key): row.get("value", "") if isinstance(row, dict) else row for key, row in rows.items()}
+            for key in set(self._loaded) - set(fresh):
+                self.store.pop(key, None)
+            self.store.update({key: value for key, value in fresh.items() if key not in self._loaded or self._loaded[key] != value})
+            self._loaded = fresh
 
     def all(self) -> Dict[str, object]:
         return self.store

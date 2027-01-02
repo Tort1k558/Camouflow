@@ -27,7 +27,7 @@ LOGGER = logging.getLogger(__name__)
 INTERVAL_MS = 15_000
 CAPACITY = 20
 MAX_FILES, MAX_RESULT = 20, 256 * 1024  # the same limits as on the server
-PYTHON_TEXT = "This scenario contains Python code. Run it once in the application on that computer and approve it, then repeat"
+PYTHON_TEXT = "This scenario needs approval: it runs Python code or takes data from that computer. Run it once in the application there, approve it, then repeat"
 
 
 def _setting(session, name: str) -> str:
@@ -271,7 +271,7 @@ class RemoteBridge(QObject):
         from app.services.python_script import script_bundle
         from app.services.task_inputs import input_fields, validate_inputs
         library = {str(item["name"]): {"steps": steps[str(item["name"])], "description": str(item.get("description") or "")} for item in rows}
-        digest, _ = script_bundle(scenario.steps, library)
+        digest, _ = script_bundle(scenario.steps, library, True)
         if digest and not self._operations._python_approved(digest):
             raise ValueError(PYTHON_TEXT)
         spec = {"profile": profile["name"], "scenario": scenario.name, "workspace": self._operations._workspace(), "profile_id": profile["id"], "steps": scenario.steps,

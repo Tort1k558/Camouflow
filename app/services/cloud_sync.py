@@ -7,8 +7,10 @@ from functools import wraps
 from threading import Lock
 from typing import Any, Callable
 
+from app.services.python_script import from_outside, without_mark
 from app.services.proxy_text import proxy_fields
 from app.services.server_client import ServerClient, ServerClientError
+from app.core.foreign_settings import clean
 from app.storage.db import (
     browser_settings_key,
     db_add_account,
@@ -159,7 +161,7 @@ class CloudWorkspaceSync:
             scenario = db_get_scenario(key)
             if scenario is None:
                 raise ServerClientError("Local scenario not found")
-            payload = {"name": key, "description": scenario.description or "", "definition": {"steps": scenario.steps or []}}
+            payload = {"name": key, "description": scenario.description or "", "definition": {"steps": without_mark(scenario.steps)}}
             update = self.client.update_scenario if remote_id else None
             create = self.client.create_scenario
         else:
@@ -211,8 +213,8 @@ class CloudWorkspaceSync:
                 raise ServerClientError("Remote scenario not found")
             definition = row.get("definition") if isinstance(row.get("definition"), dict) else {}
             steps = definition.get("steps") if isinstance(definition.get("steps"), list) else []
-            db_save_scenario(key, steps, str(row.get("description") or ""))
-            payload = {"name": key, "description": str(row.get("description") or ""), "definition": {"steps": steps}}
+            db_save_scenario(key, from_outside(steps), str(row.get("description") or ""))
+            payload = {"name": key, "description": str(row.get("description") or ""), "definition": {"steps": without_mark(steps)}}
         else:
             raise ServerClientError(f"Unknown resource {resource}")
         records = self._resource_state(resource)
@@ -258,7 +260,7 @@ class CloudWorkspaceSync:
 
     @staticmethod
     def _profile_from_remote(row: dict[str, Any], proxy_value: str) -> dict[str, Any]:
-        settings = dict(row.get("settings") or {})
+        settings = clean(row.get("settings"))
         variables = settings.pop("variables", {})
         account: dict[str, Any] = {
             "name": str(row.get("name") or "").strip(),
@@ -439,7 +441,7 @@ class CloudWorkspaceSync:
             if not name:
                 continue
             local_names.add(name)
-            payload = {"name": name, "description": scenario.description or "", "definition": {"steps": scenario.steps or []}}
+            payload = {"name": name, "description": scenario.description or "", "definition": {"steps": without_mark(scenario.steps)}}
             self._merge("scenarios", name, payload, remote, self.client.create_scenario, self.client.update_scenario, result)
         records = self._resource_state("scenarios")
         for row in remote.values():
@@ -450,7 +452,7 @@ class CloudWorkspaceSync:
                 continue
             definition = row.get("definition") if isinstance(row.get("definition"), dict) else {}
             steps = definition.get("steps") if isinstance(definition.get("steps"), list) else []
-            db_save_scenario(name, steps, str(row.get("description") or ""))
-            local_payload = {"name": name, "description": str(row.get("description") or ""), "definition": {"steps": steps}}
+            db_save_scenario(name, from_outside(steps), str(row.get("description") or ""))
+            local_payload = {"name": name, "description": str(row.get("description") or ""), "definition": {"steps": without_mark(steps)}}
             records[name] = {"remote_id": str(row.get("id") or ""), "local_hash": self._fingerprint(local_payload), "remote_hash": self._fingerprint(row)}
             result.downloaded += 1

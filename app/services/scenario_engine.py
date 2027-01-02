@@ -98,6 +98,8 @@ class ScenarioExecutor(
         self.shared_manager = SharedVarsManager.instance()
         if shared_variables is not None:
             self.shared_manager.set_store(shared_variables)
+        else:
+            self.shared_manager.reload()
         self.shared_vars: Dict[str, object] = self.shared_manager.all()
         payload = dict(account_payload or {})
         self.account_payload = payload

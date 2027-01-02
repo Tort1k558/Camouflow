@@ -1,7 +1,7 @@
 diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 --- a/app/core/browser_interface.py
 +++ b/app/core/browser_interface.py
-@@ -5,13 +5,14 @@ import logging
+@@ -5,13 +5,15 @@ import logging
  import os
  import random
  import time
@@ -10,14 +10,16 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  from typing import Any, Callable, Dict, Optional
  from urllib.parse import urlsplit
  
+-from app.storage.db import (
 +from app.storage import profile_history
- from app.storage.db import (
++from app.core.foreign_settings import clean as clean_foreign
++from app.storage.db import (proxy_was_lost,
      DATA_ROOT,
 -    db_get_browser_engine,
      db_get_camoufox_defaults,
      db_get_cloakbrowser_defaults,
      db_get_native_defaults,
-@@ -20,6 +21,7 @@ from app.storage.db import (
+@@ -20,6 +22,7 @@ from app.storage.db import (
      checked_profile_storage,
  )
  
@@ -25,7 +27,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  from .browser_launchers import (
      CamoufoxLaunchBuilder,
      CloakBrowserLaunchBuilder,
-@@ -31,6 +33,8 @@ from .browser_lifecycle import BrowserLifecycleManager
+@@ -31,6 +34,8 @@ from .browser_lifecycle import BrowserLifecycleManager
  from .browser_proxy_service import BrowserProxyService
  from .locale_mapping import country_to_locale
  from .proxy_utils import LocalHttpProxyServer, LocalSocksProxyServer, parse_proxy
@@ -34,7 +36,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
  
  AsyncCamoufox = Any
-@@ -42,6 +46,13 @@ def _import_camoufox():
+@@ -42,6 +47,13 @@ def _import_camoufox():
      return imported
  
  
@@ -48,7 +50,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  BROWSER_ENGINE_CAMOUFOX = "camoufox"
  BROWSER_ENGINE_CLOAKBROWSER = "cloakbrowser"
  BROWSER_ENGINE_NATIVE = "native"
-@@ -58,6 +69,18 @@ def cloakbrowser_profile_dir(profile_dir: Path) -> Path:
+@@ -58,6 +70,18 @@ def cloakbrowser_profile_dir(profile_dir: Path) -> Path:
      return Path(profile_dir) / BROWSER_ENGINE_CLOAKBROWSER
  
  
@@ -67,7 +69,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  class BrowserInterface:
      """Browser/proxy interface that starts Camoufox or CloakBrowser and exposes a Playwright page."""
  
-@@ -74,13 +97,17 @@ class BrowserInterface:
+@@ -74,13 +98,18 @@ class BrowserInterface:
          browser_engine: Optional[str] = None,
          browser_settings: Optional[Dict[str, object]] = None,
          storage_scope: Optional[Dict[str, str]] = None,
@@ -78,6 +80,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +        self.loop = None  # the event loop this browser lives in, for calls from other threads
 +        self._session_keeper = None
          self.proxy = proxy
++        self._local_profile = storage_scope is None
          self.keep_browser_open = keep_browser_open
          self.profile_root = (checked_profile_storage(self.profile_name, storage_scope)
                               if storage_scope is not None else checked_profile_dir_for_email(self.profile_name))
@@ -86,7 +89,17 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.user_data_dir = self.profile_root
          if self.browser_engine == BROWSER_ENGINE_CLOAKBROWSER:
              self.user_data_dir = cloakbrowser_profile_dir(self.profile_root)
-@@ -285,6 +312,13 @@ class BrowserInterface:
+@@ -93,6 +122,9 @@ class BrowserInterface:
+             self.user_data_dir = self.user_data_dir.resolve()
+ 
+         self._browser_settings = browser_settings if browser_settings is not None else (camoufox_settings or {})
++        if storage_scope is not None:  # the settings of a team profile were written by others
++            own_state = self._browser_settings.get("storage_state_path")  # checked below to lie in the folder of the team
++            self._browser_settings = {**clean_foreign(self._browser_settings), **({"storage_state_path": own_state} if own_state else {})}
+         self._camoufox_settings = self._browser_settings
+         self._camoufox_defaults = db_get_camoufox_defaults()
+         self._cloakbrowser_defaults = db_get_cloakbrowser_defaults()
+@@ -285,6 +317,13 @@ class BrowserInterface:
          if not self.context or not self._storage_state_payload or self._storage_state_native:
              return
          payload = self._storage_state_payload
@@ -100,7 +113,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          cookies = payload.get("cookies")
          if isinstance(cookies, list) and cookies:
              try:
-@@ -312,6 +346,64 @@ class BrowserInterface:
+@@ -312,6 +351,64 @@ class BrowserInterface:
              finally:
                  if restore_page is not None:
                      await restore_page.close()
@@ -165,7 +178,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
      def _probe_proxy_endpoint(self) -> bool:
          return self._proxy_service.probe_endpoint()
-@@ -326,6 +418,17 @@ class BrowserInterface:
+@@ -326,6 +423,17 @@ class BrowserInterface:
          """Type text into an element character by character with small random delays."""
          if element is None:
              return
@@ -183,7 +196,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          humanize_raw = self._browser_settings.get("humanize", True)
          humanize_enabled = (
              humanize_raw
-@@ -334,17 +437,19 @@ class BrowserInterface:
+@@ -334,17 +442,19 @@ class BrowserInterface:
          )
          if not humanize_enabled:
              if clear:
@@ -209,7 +222,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
              return
          if clear:
              try:
-@@ -389,7 +494,31 @@ class BrowserInterface:
+@@ -389,7 +499,31 @@ class BrowserInterface:
      def _detect_browser_timezone(self) -> Optional[str]:
          return self._proxy_service.detect_timezone()
  
@@ -241,7 +254,12 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self._last_native_close_report = None
          self._lifecycle.reset_for_start()
          self._storage_state_payload = self._load_storage_state_payload()
-@@ -402,21 +531,43 @@ class BrowserInterface:
+@@ -399,24 +533,48 @@ class BrowserInterface:
+             self.logger.error(msg)
+             self._proxy_logger.error(msg)
+             raise RuntimeError("Proxy parse failed; see logs/proxy.log for details.")
++        if not self.proxy and self._local_profile and proxy_was_lost(self.profile_name):
++            raise RuntimeError("The proxy of this profile was lost in a failure. Set it in the settings of the profile. If it had none, press Save there without a proxy. Not opened, so that sites do not see your own address")
  
          if self._proxy_config:
              if not self._verify_proxy_connection():
@@ -287,7 +305,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except BaseException:
              await self.close(force=True)
              raise
-@@ -424,23 +575,122 @@ class BrowserInterface:
+@@ -424,23 +582,127 @@ class BrowserInterface:
              self.page = self.context.pages[0]
          else:
              self.page = await self.context.new_page()
@@ -380,10 +398,15 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.logger.info("Launching Camoufox for %s with kwargs keys: %s", self.profile_name, sorted(launch_kwargs))
          Camoufox = _import_camoufox()
 -        self._camoufox_ctx = Camoufox(**launch_kwargs)
-+        from .camoufox_options import finalize
++        from .camoufox_options import finalize, forget_switches
  
          use_persistent = launch_kwargs.get("persistent_context", False)
 -        camoufox_result = await self._camoufox_ctx.__aenter__()
++        if use_persistent:
++            try:
++                await asyncio.to_thread(forget_switches, Path(self.user_data_dir), launch_kwargs)
++            except OSError:
++                self.logger.warning("Old switches of %s were not removed", self.profile_name, exc_info=True)
 +        # Firefox asks "Open in Troubleshoot Mode?" when Shift is down while it starts, and waits for an answer
 +        # instead of opening: a capital letter typed at that moment stopped every profile that was being opened.
 +        os.environ["MOZ_DISABLE_SAFE_MODE_KEY"] = "1"
@@ -412,7 +435,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          if use_persistent:
              self.context = camoufox_result
              self.browser = getattr(self.context, "browser", None)
-@@ -455,11 +705,41 @@ class BrowserInterface:
+@@ -455,11 +717,41 @@ class BrowserInterface:
              # new_context applies storage_state natively; skip the manual restore.
              self._storage_state_native = True
  
@@ -455,7 +478,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
  
          merged = dict(self._cloakbrowser_defaults or {})
          merged.update({k: v for k, v in (self._browser_settings or {}).items() if v is not None})
-@@ -478,7 +758,10 @@ class BrowserInterface:
+@@ -478,7 +770,10 @@ class BrowserInterface:
              context_kwargs.pop("storage_state", None)
              if use_persistent:
                  persistent_kwargs = dict(launch_kwargs)
@@ -466,11 +489,12 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
                  self.context = await launch_persistent_context_async(str(self.user_data_dir), **persistent_kwargs)
                  self._cloakbrowser_context = self.context
                  self.browser = getattr(self.context, "browser", None)
-@@ -494,15 +777,25 @@ class BrowserInterface:
+@@ -494,15 +789,26 @@ class BrowserInterface:
              raise RuntimeError(f"CloakBrowser start failed: {exc}") from exc
  
      async def _start_native(self) -> None:
 +        from .glint_device import scaled_screen
++        from .dead_proxy import set_in_windows
 +        from .glint_launch import claim_folder, computer_timezone, for_launch, host_screen, profile_device, set_aside_unfinished, usable_settings, whole_device_arguments, window_was_placed
          from .native.configuration import NativeConfiguration
 -        from .native.distribution import resolve_native_executable
@@ -495,7 +519,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          except ValueError as error:
              raise RuntimeError(str(error)) from error
          if self._native_runtime is not None and self._native_runtime.has_resources:
-@@ -518,8 +811,62 @@ class BrowserInterface:
+@@ -518,8 +824,64 @@ class BrowserInterface:
          if self._native_runtime is not None and self._native_runtime.has_resources:
              raise RuntimeError("Previous Native runtime has not finished closing")
          self._native_resource_error = None
@@ -524,6 +548,8 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
 +                                   extensions=tuple(await asyncio.to_thread(enabled_paths, "native", self._browser_settings.get("extension_choice"), proxied)),
 +                                   extra_arguments=(*(whole_device_arguments(device, headless) if whole else ()), (GLINT_ATTENDED if self.person_present else GLINT_UNATTENDED),
 +                                                    *self._automation_arguments()))
++        if not proxied and await asyncio.to_thread(set_in_windows):
++            configuration = replace(configuration, behind_computer_proxy=True)
 +        if self.person_present and await asyncio.to_thread(window_was_placed, Path(self.user_data_dir)):
 +            configuration = replace(configuration, placed=True)
 +        proxy = self._prepare_chromium_proxy()
@@ -560,7 +586,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
          self.browser = self.context.browser
  
          if os.name == "nt":
-@@ -530,6 +877,20 @@ class BrowserInterface:
+@@ -530,6 +892,20 @@ class BrowserInterface:
                  self._native_resource_error = type(error).__name__
                  self.logger.warning("Glint process-tree telemetry unavailable for %s", self.profile_name, exc_info=True)
  
@@ -581,7 +607,7 @@ diff --git a/app/core/browser_interface.py b/app/core/browser_interface.py
      def _native_resource_snapshot(self) -> Dict[str, Any]:
          monitor = self._native_process_monitor
          if monitor is None:
-@@ -587,11 +948,32 @@ class BrowserInterface:
+@@ -587,11 +963,32 @@ class BrowserInterface:
              return
  
          self.logger.info("Closing %s resources for %s", self.browser_engine, self.profile_name)
@@ -707,7 +733,34 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
  
          persistent_context_value = bool(merged.get("persistent_context", True))
          kwargs: Dict[str, object] = {
-@@ -379,8 +404,8 @@ class CamoufoxLaunchBuilder:
+@@ -311,7 +336,11 @@ class CamoufoxLaunchBuilder:
+         desired_pair = None
+         if webgl_vendor and webgl_renderer:
+             desired_pair = (webgl_vendor, webgl_renderer)
+-        elif webgl_vendor or webgl_renderer:
++        elif webgl_vendor:
++            desired_pair = card_of(self._target_os_key(fp.navigator.userAgent), webgl_vendor, stored_webgl)
++            if not desired_pair:
++                raise ValueError("Camoufox does not know this graphics vendor. Clear the field, or write Intel, AMD or NVIDIA")
++        elif webgl_renderer:
+             raise ValueError("Set both WebGL vendor and renderer, or clear both for Auto GPU")
+         elif stored_webgl:
+             desired_pair = stored_webgl
+@@ -351,6 +380,13 @@ class CamoufoxLaunchBuilder:
+             timezone_id = self.proxy_service.detect_timezone()
+             if timezone_id:
+                 config_overrides["timezone"] = timezone_id
++        if config_overrides.get("timezone"):  # kept by Camoufox since the first opening, and then stronger than what it is asked for
++            kwargs["firefox_user_prefs"] = {"roverfox.s.timezone_0": config_overrides["timezone"]}
++        cores, agent = positive_int(merged.get("hardware_concurrency")), str(merged.get("user_agent") or "").strip()
++        if cores:
++            config_overrides["navigator.hardwareConcurrency"] = cores
++        if agent:
++            config_overrides["navigator.userAgent"] = config_overrides["headers.User-Agent"] = agent
+         for setting, field in (("screen_width", "width"), ("screen_height", "height")):
+             size = positive_int(merged.get(setting))
+             if size:
+@@ -379,8 +415,8 @@ class CamoufoxLaunchBuilder:
                  prefix = "window.history" if section == "history" else section
                  for field, value in values.items():
                      config_overrides[f"{prefix}.{field}"] = value
@@ -718,7 +771,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          return kwargs
  
      def _build_proxy_for_launch(self):
-@@ -392,7 +417,6 @@ class CamoufoxLaunchBuilder:
+@@ -392,7 +428,6 @@ class CamoufoxLaunchBuilder:
                  self.local_proxy = LocalSocksProxyServer(self.proxy_details, profile_name=self.profile_name)
                  proxy_url = self.local_proxy.start()
                  self.proxy_service.set_local_proxy(self.local_proxy)
@@ -726,7 +779,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
                  proxy_for_launch = {"server": proxy_url}
                  msg = (
                      f"Using local SOCKS bridge for {self.profile_name} via upstream "
-@@ -531,15 +555,9 @@ class CamoufoxLaunchBuilder:
+@@ -531,15 +566,9 @@ class CamoufoxLaunchBuilder:
  
      @staticmethod
      def _webgl_pair_matches_user_agent(user_agent: str, renderer: str) -> bool:
@@ -745,7 +798,31 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
  
      def _valid_webgl_pair(
          self,
-@@ -627,7 +645,9 @@ class CloakBrowserLaunchBuilder:
+@@ -566,6 +595,23 @@ class CamoufoxLaunchBuilder:
+         return vendor, renderer
+ 
+ 
++def card_of(system: str, vendor: str, kept: Optional[Tuple[str, str]] = None) -> Optional[Tuple[str, str]]:
++    """A graphics card of this vendor: the one that the profile has, if it fits, otherwise the most usual. Always the same one."""
++    wanted = vendor.casefold()
++    if kept and wanted in kept[0].casefold():
++        return kept
++    import sqlite3
++    from contextlib import closing
++
++    from camoufox.webgl.sample import DB_PATH
++
++    if system not in ("win", "mac", "lin"):
++        return None
++    with closing(sqlite3.connect(DB_PATH)) as base:
++        rows = base.execute(f"SELECT vendor, renderer FROM webgl_fingerprints WHERE {system} > 0 ORDER BY {system} DESC, renderer").fetchall()
++    return next(((str(one), str(card)) for one, card in rows if wanted in str(one).casefold()), None)
++
++
+ class CloakBrowserLaunchBuilder:
+     """Build CloakBrowser launch kwargs."""
+ 
+@@ -627,7 +673,9 @@ class CloakBrowserLaunchBuilder:
          if device_memory:
              args.append(f"--fingerprint-device-memory={device_memory}")
  
@@ -756,7 +833,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          if storage_quota:
              args.append(f"--fingerprint-storage-quota={storage_quota}")
  
-@@ -638,7 +658,7 @@ class CloakBrowserLaunchBuilder:
+@@ -638,7 +686,7 @@ class CloakBrowserLaunchBuilder:
          if webrtc_ip:
              args.append(f"--fingerprint-webrtc-ip={webrtc_ip}")
  
@@ -765,7 +842,7 @@ diff --git a/app/core/browser_launchers.py b/app/core/browser_launchers.py
          if extension_paths:
              extension_arg = ",".join(extension_paths)
              args.extend(
-@@ -694,11 +714,17 @@ class CloakBrowserLaunchBuilder:
+@@ -694,11 +742,17 @@ class CloakBrowserLaunchBuilder:
          if proxy_config and proxy_bypass:
              proxy_config["bypass"] = proxy_bypass
  
@@ -1278,6 +1355,45 @@ diff --git a/app/core/proxy_utils.py b/app/core/proxy_utils.py
      """
      Convert proxy string formats into Playwright/Camoufox proxy configuration.
  
+diff --git a/app/core/shared_vars.py b/app/core/shared_vars.py
+--- a/app/core/shared_vars.py
++++ b/app/core/shared_vars.py
+@@ -1,3 +1,4 @@
++import json
+ from typing import Callable, Dict, Optional
+ 
+ 
+@@ -9,6 +10,7 @@ class SharedVarsManager:
+     def __init__(self) -> None:
+         self.store: Dict[str, object] = {}
+         self._subscribers: list[Callable[[Dict[str, object]], None]] = []
++        self._loaded: Dict[str, object] = {}  # as the settings had it the last time
+ 
+     @classmethod
+     def instance(cls) -> "SharedVarsManager":
+@@ -24,6 +26,22 @@ class SharedVarsManager:
+         self._notify()
+         return self.store
+ 
++    def reload(self) -> None:
++        """Before a run: what the person has changed in the settings. What scenarios have changed since then stays."""
++        from app.storage import db
++        with db._STORAGE_LOCK:
++            try:
++                rows = json.loads(db.db_get_setting("shared_variables") or "{}")
++            except (OSError, ValueError):
++                return
++            if not isinstance(rows, dict):
++                return
++            fresh = {str(key): row.get("value", "") if isinstance(row, dict) else row for key, row in rows.items()}
++            for key in set(self._loaded) - set(fresh):
++                self.store.pop(key, None)
++            self.store.update({key: value for key, value in fresh.items() if key not in self._loaded or self._loaded[key] != value})
++            self._loaded = fresh
++
+     def all(self) -> Dict[str, object]:
+         return self.store
+ 
 diff --git a/app/main.py b/app/main.py
 --- a/app/main.py
 +++ b/app/main.py
@@ -1289,14 +1405,42 @@ diff --git a/app/main.py b/app/main.py
  from app.storage.db import init_db
  from app.ui.qml_app import run_qml_app
  
-@@ -40,6 +41,7 @@ def main() -> None:
+@@ -39,18 +40,26 @@ def main() -> None:
+     logging.getLogger("httpx").setLevel(logging.WARNING)
      logging.getLogger("httpcore").setLevel(logging.WARNING)
  
-     init_db()
-+    remember_if_used()
+-    init_db()
++    try:
++        from app.storage import files_care
++        files_care.mend()  # before anything reads them
++        init_db()
++        remember_if_used()
  
-     # Ensure Windows taskbar picks up the correct icon (best-effort).
-     if sys.platform.startswith("win"):
+-    # Ensure Windows taskbar picks up the correct icon (best-effort).
+-    if sys.platform.startswith("win"):
+-        try:
+-            import ctypes  # type: ignore
++        # Ensure Windows taskbar picks up the correct icon (best-effort).
++        if sys.platform.startswith("win"):
++            try:
++                import ctypes  # type: ignore
+ 
+-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("CamouFlow")
+-        except Exception:
+-            pass
++                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("CamouFlow")
++            except Exception:
++                pass
+ 
+-    sys.exit(run_qml_app(sys.argv))
++        code = run_qml_app(sys.argv)
++    except Exception as problem:
++        from app.start_trouble import show
++        code = show(problem)[1]
++    sys.exit(code)
+ 
+ 
+ if __name__ == "__main__":
 diff --git a/app/services/ai_agent/actions.py b/app/services/ai_agent/actions.py
 --- a/app/services/ai_agent/actions.py
 +++ b/app/services/ai_agent/actions.py
@@ -1524,7 +1668,15 @@ diff --git a/app/services/ai_agent/llm.py b/app/services/ai_agent/llm.py
  The model is asked to answer with a single JSON object (see actions.py);
  we parse strictly and retry once with the validation error as feedback.
  """
-@@ -51,13 +53,58 @@ def configured_llm_config(timeout_s=DEFAULT_TIMEOUT_S):
+@@ -16,6 +18,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+ 
+ import httpx
+ 
++from app.services import internet
+ from app.services.ai_agent.actions import ActionError, validate_action
+ 
+ DEFAULT_TIMEOUT_S = 90.0
+@@ -51,16 +54,61 @@ def configured_llm_config(timeout_s=DEFAULT_TIMEOUT_S):
      )
  
  
@@ -1583,8 +1735,12 @@ diff --git a/app/services/ai_agent/llm.py b/app/services/ai_agent/llm.py
 +        self._rules_in_user = False  # this provider loses system messages
  
      async def _http_transport(self, method: str, url: str, headers: Dict[str, str], payload: Dict[str, Any]) -> Tuple[int, Any]:
-         async with httpx.AsyncClient(timeout=self.config.timeout_s) as client:
-@@ -73,7 +120,7 @@ class LLMClient:
+-        async with httpx.AsyncClient(timeout=self.config.timeout_s) as client:
++        async with httpx.AsyncClient(timeout=self.config.timeout_s, **internet.settings_for(url)) as client:
+             response = await client.request(method, url, headers=headers, json=payload)
+             try:
+                 body = response.json()
+@@ -73,7 +121,7 @@ class LLMClient:
  
          Retries once on malformed/invalid JSON before giving up.
          """
@@ -1593,7 +1749,7 @@ diff --git a/app/services/ai_agent/llm.py b/app/services/ai_agent/llm.py
          last_error = ""
          for _attempt in range(2):
              status, body = await self._call(work)
-@@ -82,6 +129,11 @@ class LLMClient:
+@@ -82,6 +130,11 @@ class LLMClient:
              if action is not None:
                  return thought, action
              last_error = error
@@ -1605,7 +1761,7 @@ diff --git a/app/services/ai_agent/llm.py b/app/services/ai_agent/llm.py
              # Feed the failure back so the model can correct itself once.
              work = work + [
                  {"role": "assistant", "content": content[:2000]},
-@@ -90,15 +142,42 @@ class LLMClient:
+@@ -90,15 +143,42 @@ class LLMClient:
          raise LLMError(f"LLM kept returning invalid actions ({last_error})")
  
      async def _call(self, messages: List[Dict[str, Any]]) -> Tuple[int, Any]:
@@ -1823,17 +1979,20 @@ diff --git a/app/services/ai_agent/templates.py b/app/services/ai_agent/template
 diff --git a/app/services/cloud_sync.py b/app/services/cloud_sync.py
 --- a/app/services/cloud_sync.py
 +++ b/app/services/cloud_sync.py
-@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
+@@ -6,9 +6,11 @@ from dataclasses import dataclass, field
  from functools import wraps
  from threading import Lock
  from typing import Any, Callable
 -from urllib.parse import unquote, urlsplit
  
++from app.services.python_script import from_outside, without_mark
 +from app.services.proxy_text import proxy_fields
  from app.services.server_client import ServerClient, ServerClientError
++from app.core.foreign_settings import clean
  from app.storage.db import (
      browser_settings_key,
-@@ -73,9 +73,8 @@ class CloudWorkspaceSync:
+     db_add_account,
+@@ -73,9 +75,8 @@ class CloudWorkspaceSync:
          self.state = self._load_state()
  
      @_sync_operation
@@ -1844,7 +2003,26 @@ diff --git a/app/services/cloud_sync.py b/app/services/cloud_sync.py
          self._sync_proxies(result)
          self._sync_profiles(result)
          self._sync_scenarios(result)
-@@ -220,17 +219,6 @@ class CloudWorkspaceSync:
+@@ -160,7 +161,7 @@ class CloudWorkspaceSync:
+             scenario = db_get_scenario(key)
+             if scenario is None:
+                 raise ServerClientError("Local scenario not found")
+-            payload = {"name": key, "description": scenario.description or "", "definition": {"steps": scenario.steps or []}}
++            payload = {"name": key, "description": scenario.description or "", "definition": {"steps": without_mark(scenario.steps)}}
+             update = self.client.update_scenario if remote_id else None
+             create = self.client.create_scenario
+         else:
+@@ -212,25 +213,14 @@ class CloudWorkspaceSync:
+                 raise ServerClientError("Remote scenario not found")
+             definition = row.get("definition") if isinstance(row.get("definition"), dict) else {}
+             steps = definition.get("steps") if isinstance(definition.get("steps"), list) else []
+-            db_save_scenario(key, steps, str(row.get("description") or ""))
+-            payload = {"name": key, "description": str(row.get("description") or ""), "definition": {"steps": steps}}
++            db_save_scenario(key, from_outside(steps), str(row.get("description") or ""))
++            payload = {"name": key, "description": str(row.get("description") or ""), "definition": {"steps": without_mark(steps)}}
+         else:
+             raise ServerClientError(f"Unknown resource {resource}")
+         records = self._resource_state(resource)
          records[key] = {"remote_id": remote_id, "local_hash": self._fingerprint(payload), "remote_hash": self._fingerprint(self._remote_payload(resource, row)), "normalized": True}
          self._save_state()
  
@@ -1862,7 +2040,16 @@ diff --git a/app/services/cloud_sync.py b/app/services/cloud_sync.py
      def _load_state(self) -> dict[str, Any]:
          try:
              raw = json.loads(db_get_setting(self.state_key) or db_get_setting(SYNC_STATE_KEY) or "{}")
-@@ -280,6 +268,8 @@ class CloudWorkspaceSync:
+@@ -270,7 +260,7 @@ class CloudWorkspaceSync:
+ 
+     @staticmethod
+     def _profile_from_remote(row: dict[str, Any], proxy_value: str) -> dict[str, Any]:
+-        settings = dict(row.get("settings") or {})
++        settings = clean(row.get("settings"))
+         variables = settings.pop("variables", {})
+         account: dict[str, Any] = {
+             "name": str(row.get("name") or "").strip(),
+@@ -280,6 +270,8 @@ class CloudWorkspaceSync:
          }
          if account["_browser_engine"] == "cloakbrowser":
              account["cloakbrowser_settings"] = settings
@@ -1871,7 +2058,7 @@ diff --git a/app/services/cloud_sync.py b/app/services/cloud_sync.py
          else:
              account["camoufox_settings"] = settings
          account.update({"proxy_scheme": "", "proxy_host": "", "proxy_port": "", "proxy_user": "", "proxy_password": ""})
-@@ -288,21 +278,7 @@ class CloudWorkspaceSync:
+@@ -288,21 +280,7 @@ class CloudWorkspaceSync:
  
      @staticmethod
      def _proxy_fields(value: str) -> dict[str, Any]:
@@ -1894,7 +2081,7 @@ diff --git a/app/services/cloud_sync.py b/app/services/cloud_sync.py
  
      @staticmethod
      def _proxy_value(account: dict[str, Any]) -> str:
-@@ -442,10 +418,6 @@ class CloudWorkspaceSync:
+@@ -442,10 +420,6 @@ class CloudWorkspaceSync:
                  continue
              local_names.add(name)
              payload = self._profile_payload(account, proxy_ids.get(self._proxy_value(account)) or None)
@@ -1905,10 +2092,29 @@ diff --git a/app/services/cloud_sync.py b/app/services/cloud_sync.py
              self._merge("profiles", name, payload, remote, self.client.create_profile, self.client.update_profile, result)
          records = self._resource_state("profiles")
          proxy_values = {str(row.get("id") or ""): str(row.get("value") or "") for row in self.client.proxies()}
+@@ -467,7 +441,7 @@ class CloudWorkspaceSync:
+             if not name:
+                 continue
+             local_names.add(name)
+-            payload = {"name": name, "description": scenario.description or "", "definition": {"steps": scenario.steps or []}}
++            payload = {"name": name, "description": scenario.description or "", "definition": {"steps": without_mark(scenario.steps)}}
+             self._merge("scenarios", name, payload, remote, self.client.create_scenario, self.client.update_scenario, result)
+         records = self._resource_state("scenarios")
+         for row in remote.values():
+@@ -478,7 +452,7 @@ class CloudWorkspaceSync:
+                 continue
+             definition = row.get("definition") if isinstance(row.get("definition"), dict) else {}
+             steps = definition.get("steps") if isinstance(definition.get("steps"), list) else []
+-            db_save_scenario(name, steps, str(row.get("description") or ""))
+-            local_payload = {"name": name, "description": str(row.get("description") or ""), "definition": {"steps": steps}}
++            db_save_scenario(name, from_outside(steps), str(row.get("description") or ""))
++            local_payload = {"name": name, "description": str(row.get("description") or ""), "definition": {"steps": without_mark(steps)}}
+             records[name] = {"remote_id": str(row.get("id") or ""), "local_hash": self._fingerprint(local_payload), "remote_hash": self._fingerprint(row)}
+             result.downloaded += 1
 diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
 --- a/app/services/profile_backup.py
 +++ b/app/services/profile_backup.py
-@@ -5,14 +5,18 @@ from __future__ import annotations
+@@ -5,14 +5,20 @@ from __future__ import annotations
  from contextlib import contextmanager, nullcontext
  import hashlib
  import json
@@ -1923,11 +2129,13 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
  
  from PyQt6.QtCore import QLockFile
  
++from app.services.python_script import from_outside
++from app.core import foreign_settings
 +from app.services import portable_session
  from app.storage import db
  from app.core.native.identity import IDENTITY_FILE
  
-@@ -42,7 +46,18 @@ def _native_session_guard(root: Path):
+@@ -42,7 +48,18 @@ def _native_session_guard(root: Path):
          lock.unlock()
  
  
@@ -1947,7 +2155,7 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
      account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
      if account is None:
          raise ValueError("Local profile not found")
-@@ -54,22 +69,25 @@ def export_profile(name: str, target: Path, sessions: bool, secrets: bool) -> No
+@@ -54,22 +71,25 @@ def export_profile(name: str, target: Path, sessions: bool, secrets: bool) -> No
          raise ValueError("Invalid profile storage path")
      guard = _native_session_guard(root) if sessions and root.exists() else nullcontext(False)
      with guard as native_guarded:
@@ -1977,7 +2185,7 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
              if path.is_symlink() or path.is_junction():
                  raise ValueError("Profile contains a symbolic link; close the browser and remove the link before exporting")
              if path.is_file() and path.name not in {"parent.lock", "SingletonLock", "SingletonCookie", "SingletonSocket", "native-runtime.lock", IDENTITY_FILE}:
-@@ -78,6 +96,8 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
+@@ -78,6 +98,8 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
              raise ValueError("Glint profile appeared during export; close its browser and retry")
      if len(files) > MAX_FILES or sum(p.stat().st_size for p in files.values()) > MAX_BYTES:
          raise ValueError("Archive safety limit: 2 GiB / 50,000 files")
@@ -1986,7 +2194,7 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
      hashes = {}
      created = False
      try:
-@@ -89,6 +109,11 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
+@@ -89,6 +111,11 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
                  raise ValueError("Profile metadata exceeds 8 MiB")
              hashes["profile.json"] = hashlib.sha256(payload).hexdigest()
              for name, path in files.items():
@@ -1998,7 +2206,7 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
                  before = path.stat()
                  digest = hashlib.sha256()
                  with path.open("rb") as source, archive.open(name, "w", force_zip64=True) as destination:
-@@ -106,7 +131,27 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
+@@ -106,7 +133,27 @@ def _write_profile_archive(account: dict, root: Path, target: Path, sessions: bo
          raise
  
  
@@ -2026,7 +2234,16 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
      new_name = new_name.strip()
      if not new_name or len(new_name) > 80 or db._safe_profile_name(new_name) in {".", ".."} or db._unsafe_windows_name(db._safe_profile_name(new_name)):
          raise ValueError("Enter a valid new profile name")
-@@ -173,6 +218,7 @@ def restore_profile(source: Path, new_name: str, import_scenarios: bool = False)
+@@ -164,7 +211,7 @@ def restore_profile(source: Path, new_name: str, import_scenarios: bool = False)
+             if not isinstance(defaults, dict) or not isinstance(overrides, dict):
+                 raise ValueError("Invalid engine settings")
+             if defaults or overrides:
+-                account[db.browser_settings_key(engine)] = {**defaults, **overrides}
++                account[db.browser_settings_key(engine)] = foreign_settings.clean({**defaults, **overrides})
+         scenarios = metadata.get("scenarios", []) if import_scenarios else []
+         if not isinstance(scenarios, list) or any(not isinstance(s, dict) or not isinstance(s.get("steps"), list) for s in scenarios):
+             raise ValueError("Invalid scenarios")
+@@ -173,6 +220,7 @@ def restore_profile(source: Path, new_name: str, import_scenarios: bool = False)
          (browser / "native/native-runtime.lock").unlink(missing_ok=True)
          # Restore creates a new profile, not another copy of its privacy key.
          (browser / "native" / IDENTITY_FILE).unlink(missing_ok=True)
@@ -2034,6 +2251,15 @@ diff --git a/app/services/profile_backup.py b/app/services/profile_backup.py
          (browser / "camouflow-backup-settings.json").write_text(json.dumps({"settings": metadata.get("settings", {}), "scenarios": metadata.get("scenarios", [])}, ensure_ascii=False, indent=2), encoding="utf-8")
          with db._STORAGE_LOCK:
              if target.exists() or any(a["name"].casefold() == new_name.casefold() for a in db.db_get_accounts()):
+@@ -202,7 +250,7 @@ def restore_profile(source: Path, new_name: str, import_scenarios: bool = False)
+                                     step[key] = planned_names[step[key]]
+                     path = db._scenario_path(candidate)
+                     created_scenarios.append(path)
+-                    db.db_save_scenario(candidate, steps, scenario.get("description"))
++                    db.db_save_scenario(candidate, from_outside(steps), scenario.get("description"))
+                 db.db_add_account(account)
+             except Exception:
+                 for path in created_scenarios:
 diff --git a/app/services/proxy_health.py b/app/services/proxy_health.py
 --- a/app/services/proxy_health.py
 +++ b/app/services/proxy_health.py
@@ -2151,6 +2377,76 @@ diff --git a/app/services/proxy_health.py b/app/services/proxy_health.py
          )
      finally:
          if sock_obj is not None:
+diff --git a/app/services/python_script.py b/app/services/python_script.py
+--- a/app/services/python_script.py
++++ b/app/services/python_script.py
+@@ -12,6 +12,8 @@ import traceback
+ from pathlib import Path
+ from types import MappingProxyType
+ 
++from app.services.stranger_steps import takes
++
+ DEFAULT_CODE = 'async def main(ctx):\n    return await ctx.page.title()\n'
+ MAX_RESULT_BYTES = 1024 * 1024
+ 
+@@ -46,13 +48,36 @@ def validate_script(step):
+         raise ValueError("Python source nesting exceeds the compiler limit") from exc
+ 
+ 
+-def script_bundle(steps, library):
+-    """Resolve static calls; dynamic calls include the complete frozen library."""
++OUTSIDE = "_from_outside"  # on the first step: the store, an archive or a cloud has brought this scenario
++FILES_FIRST = "FILES\n"  # the window that asks is another one when there is no code
++
++
++def from_outside(steps):
++    """The same steps, marked. A scenario of another person may not give files of this computer to a site without a question."""
++    steps = copy.deepcopy(steps)
++    if steps and isinstance(steps[0], dict):
++        steps[0][OUTSIDE] = True
++    return steps
++
++
++def without_mark(steps):
++    """For comparing and sending: the mark is about this computer and is not a change of the scenario."""
++    return [{key: value for key, value in step.items() if key != OUTSIDE} if isinstance(step, dict) else step for step in steps or []]
++
++
++def script_bundle(steps, library, team=False):
++    """Resolve static calls; dynamic calls include the complete frozen library.
++
++    `team`: every scenario there may have been written by a colleague.
++    """
+     selected = {}
+     pending = [steps]
+-    scripts = []
++    scripts, files, outside = [], [], team
+     while pending:
+-        for step in pending.pop():
++        current = pending.pop()
++        outside = outside or bool(current and isinstance(current[0], dict) and current[0].get(OUTSIDE))
++        files += takes(current)
++        for step in current:
+             action = str(step.get("action", "")).lower()
+             if action == "python":
+                 validate_script(step)
+@@ -66,11 +91,15 @@ def script_bundle(steps, library):
+                     if name not in selected:
+                         selected[name] = library[name]
+                         pending.append(library[name]["steps"])
+-    if not scripts:
++    if not outside:
++        files = []
++    if not scripts and not files:
+         return "", ""
+     payload = json.dumps({"steps": steps, "library": selected}, sort_keys=True, ensure_ascii=False, allow_nan=False)
+     digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+     preview = "\n\n".join(f"# Python block {i + 1}: {s.get('tag', '')}\n{s['code']}" for i, s in enumerate(scripts))
++    if files:
++        preview = FILES_FIRST + "\n".join(files) if not scripts else preview + "\n\n# It also takes from this computer\n" + "\n".join("# " + line for line in files)
+     return digest, preview
+ 
+ 
 diff --git a/app/services/run_history.py b/app/services/run_history.py
 --- a/app/services/run_history.py
 +++ b/app/services/run_history.py
@@ -2392,7 +2688,13 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
          self._run_artifact_dir: Optional[Path] = None
          self._trace_started = False
          self._browser_events: List[Dict[str, str]] = []
-@@ -93,6 +102,8 @@ class ScenarioExecutor(
+@@ -89,10 +98,14 @@ class ScenarioExecutor(
+         self.shared_manager = SharedVarsManager.instance()
+         if shared_variables is not None:
+             self.shared_manager.set_store(shared_variables)
++        else:
++            self.shared_manager.reload()
+         self.shared_vars: Dict[str, object] = self.shared_manager.all()
          payload = dict(account_payload or {})
          self.account_payload = payload
          for key, val in payload.items():
@@ -2401,7 +2703,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if key == "extra_fields" and isinstance(val, dict):
                  for ek, ev in val.items():
                      self.variables[str(ek)] = "" if ev is None else str(ev)
-@@ -502,15 +513,23 @@ class ScenarioExecutor(
+@@ -502,15 +515,23 @@ class ScenarioExecutor(
                          idx = max(0, len(steps) - 1)
                      continue
                  step = steps[idx] or {}
@@ -2434,7 +2736,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if outcome.status == "end":
                  self.logger.info("Scenario %s ended at step %s", label, idx + 1)
                  return True, None
-@@ -525,7 +544,11 @@ class ScenarioExecutor(
+@@ -525,7 +546,11 @@ class ScenarioExecutor(
              if outcome.status == "stop":
                  reason = outcome.stop_reason or "unknown reason"
                  self.logger.error("Scenario %s stopped at step %s: %s", label, idx + 1, reason)
@@ -2447,7 +2749,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
                  return False, reason
              next_tag = step.get("next_success_step")
              if next_tag and next_tag in tags:
-@@ -536,6 +559,15 @@ class ScenarioExecutor(
+@@ -536,6 +561,15 @@ class ScenarioExecutor(
              idx += 1
          return True, None
  
@@ -2463,7 +2765,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
      async def _maybe_propose_selector_repair(self, steps, scenario_name, step_index):
          from app.services.ai_agent.llm import LLMClient, configured_llm_config
          from app.services.selector_repair import REPAIRABLE_ACTIONS, propose_selector_repair
-@@ -653,6 +685,10 @@ class ScenarioExecutor(
+@@ -653,6 +687,10 @@ class ScenarioExecutor(
                  return await execute_script(self, step)
              if action == "goto":
                  return await self._action_goto(step)
@@ -2474,7 +2776,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              if action == "wait_for_load_state":
                  return await self._action_wait_for_load_state(step)
              if action == "wait_element":
-@@ -817,15 +853,15 @@ class ScenarioExecutor(
+@@ -817,15 +855,15 @@ class ScenarioExecutor(
          page = getattr(self, "page", None)
          if page is not None:
              try:
@@ -2493,7 +2795,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
              except Exception:
                  pass
          return str(artifact_dir)
-@@ -858,7 +894,8 @@ class ScenarioExecutor(
+@@ -858,7 +896,8 @@ class ScenarioExecutor(
          tracing = getattr(self.context, "tracing", None)
          if tracing is not None:
              try:
@@ -2503,7 +2805,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
                  self._trace_started = True
              except Exception as exc:
                  self.logger.warning("Could not start Playwright trace: %s", exc)
-@@ -872,11 +909,22 @@ class ScenarioExecutor(
+@@ -872,11 +911,22 @@ class ScenarioExecutor(
              pass
          if self._trace_started:
              try:
@@ -2527,7 +2829,7 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
      async def _handle_step_error(
          self,
          step: Dict,
-@@ -937,6 +985,18 @@ class ScenarioExecutor(
+@@ -937,6 +987,18 @@ class ScenarioExecutor(
          return StepResult.stop(formatted)
  
  
@@ -2546,6 +2848,26 @@ diff --git a/app/services/scenario_engine.py b/app/services/scenario_engine.py
  async def _run_for_account(
      acc: Dict,
      scenario: Scenario,
+diff --git a/app/services/scenario_worker.py b/app/services/scenario_worker.py
+--- a/app/services/scenario_worker.py
++++ b/app/services/scenario_worker.py
+@@ -119,6 +119,7 @@ def run_worker(account, job, cancel, debug_session=None, tag_updater=None, on_ev
+     from app.core.shared_vars import SharedVarsManager
+     from app.storage import db
+ 
++    SharedVarsManager.instance().reload()
+     context = multiprocessing.get_context("spawn")
+     parent, child = context.Pipe(duplex=True)
+     channel = Channel(parent)
+@@ -399,7 +400,7 @@ def worker_main(connection):
+             await runner.start()
+             runner._run_artifact_dir = Path(payload["artifacts"])
+             await runner.start_run_capture()
+-            ok, reason = await runner._execute_steps(scenario.steps, scenario.name)
++            ok, reason = await runner.run_to_end(scenario.steps, scenario.name)
+             return {"status": "success" if ok else "failed", "error": reason or ""}
+         except asyncio.CancelledError:
+             return {"status": "canceled", "error": "Canceled by user"}
 diff --git a/app/services/selector_repair.py b/app/services/selector_repair.py
 --- a/app/services/selector_repair.py
 +++ b/app/services/selector_repair.py
@@ -2576,7 +2898,37 @@ diff --git a/app/services/selector_repair.py b/app/services/selector_repair.py
 diff --git a/app/services/server_client.py b/app/services/server_client.py
 --- a/app/services/server_client.py
 +++ b/app/services/server_client.py
-@@ -211,12 +211,30 @@ class ServerClient:
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ import json
++import re
+ import time
+ import urllib.error
+ import urllib.parse
+@@ -25,6 +26,21 @@ _REQUEST_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="camouf
+ _REFRESH_LOCK = Lock()
+ 
+ 
++def outside(value: Any) -> Any:
++    """What a team may read about a run: without folders of this computer, which tell the name of the person, and without passwords."""
++    if isinstance(value, dict):
++        return {key: outside(item) for key, item in value.items()}
++    if isinstance(value, (list, tuple)):
++        return [outside(item) for item in value]
++    if not isinstance(value, str):
++        return value
++    from app.services.diagnostics import redact_secrets
++
++    text = re.sub(r"\s*\(artifacts: [^\n]*\)", "", value)
++    text = re.sub(r"(?i)\b[a-z]:[\\/]+Users[\\/]+[^\\/\r\n\"'<>|:*?]+", "<home>", text)
++    return redact_secrets(text)
++
++
+ class ServerClientError(RuntimeError):
+     pass
+ 
+@@ -211,12 +227,30 @@ class ServerClient:
          self.session.token = token
          self.session.refresh_token = refresh_token
          teams = self.request("GET", "/api/v1/teams")
@@ -2608,7 +2960,7 @@ diff --git a/app/services/server_client.py b/app/services/server_client.py
      def refresh_token(self, expected_token: Optional[str] = None) -> None:
          expected_token = self.session.token if expected_token is None else expected_token
          with _REFRESH_LOCK:
-@@ -293,6 +311,13 @@ class ServerClient:
+@@ -293,6 +327,13 @@ class ServerClient:
      def update_profile(self, profile_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
          return dict(self.request("PATCH", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}", payload) or {})
  
@@ -2622,7 +2974,7 @@ diff --git a/app/services/server_client.py b/app/services/server_client.py
      def delete_profile(self, profile_id: str) -> None:
          self.request("DELETE", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}")
  
-@@ -302,12 +327,37 @@ class ServerClient:
+@@ -302,12 +343,37 @@ class ServerClient:
      def heartbeat_profile_lock(self, profile_id: str, *, ttl_minutes: int = 3) -> Dict[str, Any]:
          return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/heartbeat", {"ttl_minutes": int(ttl_minutes)}) or {})
  
@@ -2660,7 +3012,7 @@ diff --git a/app/services/server_client.py b/app/services/server_client.py
      def stop_profile(self, profile_id: str) -> Dict[str, Any]:
          return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/profiles/{profile_id}/stop", {}) or {})
  
-@@ -323,8 +373,9 @@ class ServerClient:
+@@ -323,8 +389,9 @@ class ServerClient:
      def delete_proxy(self, proxy_id: str) -> None:
          self.request("DELETE", f"/api/v1/teams/{self.session.team_id}/proxies/{proxy_id}")
  
@@ -2672,6 +3024,19 @@ diff --git a/app/services/server_client.py b/app/services/server_client.py
  
      def scenarios(self) -> List[Dict[str, Any]]:
          return list(self.request("GET", f"/api/v1/teams/{self.session.team_id}/scenarios") or [])
+@@ -364,10 +431,10 @@ class ServerClient:
+         return list(self.request("GET", f"/api/v1/teams/{self.session.team_id}/scenario-runs?limit={int(limit)}") or [])
+ 
+     def create_scenario_run(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+-        return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/scenario-runs", payload) or {})
++        return dict(self.request("POST", f"/api/v1/teams/{self.session.team_id}/scenario-runs", outside(payload)) or {})
+ 
+     def update_scenario_run(self, run_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+-        return dict(self.request("PATCH", f"/api/v1/teams/{self.session.team_id}/scenario-runs/{run_id}", payload) or {})
++        return dict(self.request("PATCH", f"/api/v1/teams/{self.session.team_id}/scenario-runs/{run_id}", outside(payload)) or {})
+ 
+     def audit_log(self, limit: int = 100) -> List[Dict[str, Any]]:
+         return list(self.request("GET", f"/api/v1/teams/{self.session.team_id}/audit-log?limit={int(limit)}") or [])
 diff --git a/app/services/steps/data.py b/app/services/steps/data.py
 --- a/app/services/steps/data.py
 +++ b/app/services/steps/data.py
@@ -2845,21 +3210,40 @@ diff --git a/app/services/steps/helpers.py b/app/services/steps/helpers.py
  from app.storage.db import db_get_selector_index
  
  
-@@ -11,6 +12,13 @@ _VAR_PATTERN = re.compile(r"{{\s*([\w.-]+)\s*}}")
+@@ -11,13 +12,31 @@ _VAR_PATTERN = re.compile(r"{{\s*([\w.-]+)\s*}}")
  
  class TemplateSteps:
      # Template helpers
++    def _shared_value(self, name: str) -> Optional[str]:
++        """Of a variable that is available to all profiles; None when there is none."""
++        value = getattr(self, "shared_manager", None) and self.shared_manager.get(name)
++        if value is None:
++            return None
++        return "\n".join(map(str, value)) if isinstance(value, list) else str(value)
++
++    def _value_of(self, name: str) -> str:
++        """The profile's own value wins, also an empty one: it is a choice."""
++        return str(self.variables[name]) if name in self.variables else self._shared_value(name) or ""
++
 +    def _lacking(self, raw: object) -> str:
 +        """Why this text cannot be used: it names a variable that the profile does not have. An empty variable is a choice, a missing one is a mistake."""
 +        for name in _VAR_PATTERN.findall(str(raw or "")):
-+            if name not in self.variables and name != two_factor.VARIABLE:  # the code is counted at that moment
++            if name not in self.variables and self._shared_value(name) is None and name != two_factor.VARIABLE:  # the code is counted at that moment
 +                return f"This profile has no variable {name}. Add it in the profile settings, tab Variables, or correct the name in the step"
 +        return ""
 +
      def _apply_template(self, raw: Optional[str]) -> Optional[str]:
          if raw is None:
              return None
-@@ -174,6 +182,16 @@ class LocatorSteps:
+ 
+         def repl(match: re.Match) -> str:
+             key = match.group(1)
+-            return str(self.variables.get(key, ""))
++            return self._value_of(key)
+ 
+         return _VAR_PATTERN.sub(repl, str(raw))
+ 
+@@ -174,6 +193,16 @@ class LocatorSteps:
                  pass
          return base_locator
  
@@ -2957,11 +3341,12 @@ diff --git a/app/services/steps/interaction.py b/app/services/steps/interaction.
 diff --git a/app/services/steps/navigation.py b/app/services/steps/navigation.py
 --- a/app/services/steps/navigation.py
 +++ b/app/services/steps/navigation.py
-@@ -3,15 +3,20 @@ from typing import Dict
+@@ -3,15 +3,23 @@ from typing import Dict
  
  from playwright.async_api import TimeoutError as PlaywrightTimeoutError
  
 +from app.services.site_visits import open_page
++from app.services.stranger_steps import hidden_file
 +
  from .base import StepResult
  
@@ -2972,6 +3357,8 @@ diff --git a/app/services/steps/navigation.py b/app/services/steps/navigation.py
 +        if lacking:
 +            return StepResult.stop(lacking)
          url = self._apply_template(step.get("value") or step.get("url") or "")
++        if hidden_file(step, url or ""):
++            return StepResult.stop("The scenario tried to open a file of this computer")
          wait_until = step.get("wait_until") or "load"
          timeout = step.get("timeout_ms")
 -        await self.page.goto(url, wait_until=wait_until, timeout=timeout)
@@ -2979,7 +3366,7 @@ diff --git a/app/services/steps/navigation.py b/app/services/steps/navigation.py
          return StepResult.next()
  
      async def _action_wait_for_load_state(self, step: Dict) -> StepResult:
-@@ -46,6 +51,9 @@ class NavigationSteps:
+@@ -46,7 +54,12 @@ class NavigationSteps:
          return StepResult.next()
  
      async def _action_new_tab(self, step: Dict) -> StepResult:
@@ -2987,8 +3374,11 @@ diff --git a/app/services/steps/navigation.py b/app/services/steps/navigation.py
 +        if lacking:
 +            return StepResult.stop(lacking)
          url = self._apply_template(step.get("value") or step.get("url") or "")
++        if hidden_file(step, url or ""):
++            return StepResult.stop("The scenario tried to open a file of this computer")
          page = await self.context.new_page()
          self.page = page
+         if url:
 diff --git a/app/services/task_inputs.py b/app/services/task_inputs.py
 --- a/app/services/task_inputs.py
 +++ b/app/services/task_inputs.py
@@ -3524,7 +3914,38 @@ diff --git a/app/storage/db.py b/app/storage/db.py
  
  
  def db_get_accounts() -> List[Dict[str, Any]]:
-@@ -530,15 +609,45 @@ def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
+@@ -485,6 +564,21 @@ def db_update_stage(account_name: str, stage: Optional[str]) -> None:
+     _save_accounts_raw(updated)
+ 
+ 
++PROXY_LOST = "_proxy_lost"  # a profile that came back after a failure without its proxy, see list_rescue
++
++
++def _proxy_decided(account: Dict[str, Any], updates: Dict[str, Any]) -> Dict[str, Any]:
++    """The person has given a proxy or said that there is none: the profile may open again."""
++    if "proxy_host" in updates:
++        account.pop(PROXY_LOST, None)
++    return account
++
++
++def proxy_was_lost(name: str) -> bool:
++    key = str(name or "").lower()
++    return any(row.get(PROXY_LOST) is True and not row.get("proxy_host") for row in _load_accounts_raw() if str(row.get("name") or "").lower() == key)
++
++
+ @_serialized_write
+ def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
+     """
+@@ -496,7 +590,7 @@ def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
+     if idx < 0:
+         raise ValueError("Account not found")
+     current = accounts[idx]
+-    merged: Dict[str, Any] = {**current, **(updates or {})}
++    merged: Dict[str, Any] = _proxy_decided({**current, **(updates or {})}, updates or {})
+ 
+     delete_keys = merged.pop("__delete_keys__", []) or []
+     if delete_keys:
+@@ -530,15 +624,45 @@ def db_update_account(account_name: str, updates: Dict[str, Any]) -> None:
          if renamed:
              new_profile.rename(old_profile)
          raise
@@ -3543,7 +3964,7 @@ diff --git a/app/storage/db.py b/app/storage/db.py
 +    for index, account in enumerate(accounts):
 +        updates = wanted.get(str(account.get("name") or "").lower())
 +        if updates is not None:
-+            accounts[index] = _normalize_account({**account, **updates})
++            accounts[index] = _normalize_account(_proxy_decided({**account, **updates}, updates))
 +            found += 1
 +    if found != len(wanted):
 +        raise ValueError("Account not found")
@@ -3574,7 +3995,7 @@ diff --git a/app/storage/db.py b/app/storage/db.py
          except FileNotFoundError:
              return {}
          except Exception as exc:
-@@ -616,8 +725,13 @@ def db_set_camoufox_defaults(settings: Dict[str, Any]) -> None:
+@@ -616,8 +740,13 @@ def db_set_camoufox_defaults(settings: Dict[str, Any]) -> None:
  
  
  def db_get_browser_engine() -> str:
@@ -4509,7 +4930,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 -        self._model = DictListModel(["id", "scenario", "profile", "status", "due", "error", "artifacts", "duration"], parent=self)
 -        self._history_model = DictListModel(["id", "scenario", "profile", "status", "started", "finished", "duration", "error", "artifacts"], parent=self)
 +        self._model = DictListModel(["id", "scenario", "profile", "status", "due", "error", "artifacts", "duration", "files", "launch_item"], parent=self)
-+        self._history_model = DictListModel(["id", "scenario", "profile", "status", "started", "finished", "duration", "error", "artifacts", "files", "launch_item"], parent=self)
++        self._history_model = DictListModel(["id", "scenario", "profile", "status", "started", "finished", "duration", "error", "artifacts", "files", "launch_item", "batch_row", "batch_size"], parent=self)
          self._run_query = ""
          self._run_status = ""
          self._debug_windows = {}
@@ -4522,7 +4943,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          self._selected = ""
          self._details = ""
          self._selection_workspace = self._workspace()
-@@ -65,14 +92,215 @@ class OperationsBridge(QObject):
+@@ -65,14 +92,218 @@ class OperationsBridge(QObject):
              db.SETTINGS_DIR / "run-queue.json",
              self._run_job,
              lambda: self.uiCall.emit(self.refresh),
@@ -4642,9 +5063,9 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 +            raise ValueError(error)
 +        inputs = validate_inputs(scenario.steps, row["inputs"])
 +        library = {s.name: {"steps": s.steps, "description": s.description or ""} for s in self.scenarios._list_scenarios()}
-+        digest, _ = script_bundle(scenario.steps, library)
++        digest, _ = script_bundle(scenario.steps, library, get_server_session().enabled)
 +        if digest and not self._python_approved(digest):
-+            raise ValueError("This scenario has Python code. Run it once and approve it, then repeat")
++            raise ValueError("This scenario needs your approval. Run it once, approve it, then repeat")
 +        accounts = {account["name"]: account for account in self._accounts()}
 +        names = [name for name in row["profiles"] if name in accounts]
 +        if not names:
@@ -4722,6 +5143,9 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 +
 +    @pyqtSlot(str)
 +    def openRepeat(self, repeat_id):  # noqa: N802
++        if not any(row["id"] == repeat_id for row in self.repeating.rows):
++            self._notify("The result files are no longer there")
++            return
 +        self._show_results(repeats.copies(repeat_id))
 +        self.repeating.seen(repeat_id)
 +        self.changed.emit()
@@ -4739,7 +5163,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      def _tick_queue(self):
          try:
              self.queue.tick(workspace=self._workspace())
-@@ -152,10 +380,6 @@ class OperationsBridge(QObject):
+@@ -152,10 +383,6 @@ class OperationsBridge(QObject):
      def busy(self):
          return self._busy
  
@@ -4750,7 +5174,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @pyqtProperty(str, notify=changed)
      def details(self):
          return self._details
-@@ -198,7 +422,7 @@ class OperationsBridge(QObject):
+@@ -198,7 +425,7 @@ class OperationsBridge(QObject):
          if self._run_status and row.get("status") != self._run_status:
              return False
          query = self._run_query.strip().casefold()
@@ -4759,7 +5183,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  
      @pyqtSlot(str)
      def prepareRun(self, names):
-@@ -214,6 +438,15 @@ class OperationsBridge(QObject):
+@@ -214,6 +441,15 @@ class OperationsBridge(QObject):
              self._selection.remove(name)
          self.changed.emit()
  
@@ -4775,12 +5199,24 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @pyqtSlot()
      def clearSelection(self):
          self._selection = []
-@@ -230,17 +463,25 @@ class OperationsBridge(QObject):
+@@ -223,6 +459,11 @@ class OperationsBridge(QObject):
+         self.message.emit(message)
+         self.state.notify(message)
+ 
++    @staticmethod
++    def _row_of_table(job):
++        """What is in the row, so that runs of one table are told from each other."""
++        return " | ".join(str(value) for value in (job.get("inputs") or {}).values() if str(value).strip())[:200] if job.get("batch_row") else ""
++
+     @pyqtSlot()
+     def refresh(self):
+         rows = []
+@@ -230,17 +471,25 @@ class OperationsBridge(QObject):
          for job in reversed(self.queue.snapshot()):
              if job.get("workspace") != workspace or not self._matches_run(job):
                  continue
 -            rows.append({**job, "due": datetime.fromtimestamp(job["due"]).strftime("%Y-%m-%d %H:%M"),
-+            rows.append({**job, "files": run_results.count(job), "due": datetime.fromtimestamp(job["due"]).strftime("%Y-%m-%d %H:%M"),
++            rows.append({**job, "launch_item": job.get("launch_item") or OperationsBridge._row_of_table(job), "files": run_results.count(job), "due": datetime.fromtimestamp(job["due"]).strftime("%Y-%m-%d %H:%M"),
                           "duration": f"{max(0, (job.get('finished') or time.time()) - job['started']):.1f}s" if job["started"] else "—"})
          if rows != self._model.rows():
              self._model.set_rows(rows)
@@ -4804,15 +5240,17 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @staticmethod
      def _time_label(value):
          return datetime.fromtimestamp(value).strftime("%Y-%m-%d %H:%M:%S") if value else "—"
-@@ -251,6 +492,7 @@ class OperationsBridge(QObject):
+@@ -251,6 +500,9 @@ class OperationsBridge(QObject):
          finished = float(row.get("finished") or 0)
          return {
              **row,
++            "batch_row": int(row.get("batch_row") or 0),  # the number only: what was typed is not kept in the history
++            "batch_size": int(row.get("batch_size") or 0),
 +            "files": run_results.count(row),
              "started": cls._time_label(started),
              "finished": cls._time_label(finished),
              "duration": f"{max(0, finished - started):.1f}s" if started and finished else "—",
-@@ -270,18 +512,93 @@ class OperationsBridge(QObject):
+@@ -270,18 +522,94 @@ class OperationsBridge(QObject):
              return self.profiles._accounts_cache if self.profiles._accounts_session == get_server_session() else []
          return self.profiles._server_accounts() if get_server_session().enabled else db.db_get_accounts()
  
@@ -4837,12 +5275,12 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 +        """The same task with the same inputs on every profile."""
 +        return self._run_at_once("\n".join(names), scenario_name, "unchanged", "", inputs)
 +
-+    def _run_at_once(self, names, scenario_name, policy, pool, inputs=None, each=None):
++    def _run_at_once(self, names, scenario_name, policy, pool, inputs=None, each=None, rows=None):
 +        """Queue the jobs and let the queue run; Python scenarios start after their approval."""
 +        earlier = self._pending_python
 +        self._start_after_enqueue = True
 +        try:
-+            return self._enqueue(names, scenario_name, "", policy, pool, inputs, **({"each": each} if each else {}))
++            return self._enqueue(names, scenario_name, "", policy, pool, inputs, **({"each": each} if each else {}), **({"batch_rows": rows} if rows is not None else {}))
 +        finally:
 +            self._start_after_enqueue = False
 +            # Remember which approval request belongs to this run, not to an older one.
@@ -4896,18 +5334,29 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 +            return 0
 +
      def enqueue_batch(self, profile, scenario_name, rows):
-         return self._enqueue(profile, scenario_name, "", "unchanged", "", batch_rows=rows)
- 
--    def _enqueue(self, names, scenario_name, when, policy, pool, inputs=None, batch_rows=None):
+-        return self._enqueue(profile, scenario_name, "", "unchanged", "", batch_rows=rows)
++        """Started at once, as every other task: the person has just agreed to it."""
++        return self._run_at_once(profile, scenario_name, "unchanged", "", rows=rows)
++
 +    def run_addresses(self, names, scenario_name, inputs, field, addresses):
 +        """The same task for every address of a list, with one table of all the answers."""
 +        return self._run_at_once("\n".join(names), scenario_name, "unchanged", "", {**inputs, field: addresses[0]}, [{field: address} for address in addresses])
-+
+ 
+-    def _enqueue(self, names, scenario_name, when, policy, pool, inputs=None, batch_rows=None):
 +    def _enqueue(self, names, scenario_name, when, policy, pool, inputs=None, batch_rows=None, each=None):
          try:
              if not self.scenarios._ensure_allowed("operator"):
                  return False
-@@ -324,7 +641,14 @@ class OperationsBridge(QObject):
+@@ -316,7 +644,7 @@ class OperationsBridge(QObject):
+                 raise ValueError("Select a proxy pool for replacement")
+             library = {s.name: {"steps": s.steps, "description": s.description or ""} for s in self.scenarios._list_scenarios()}
+             from app.services.python_script import script_bundle
+-            digest, preview = script_bundle(scenario.steps, library)
++            digest, preview = script_bundle(scenario.steps, library, get_server_session().enabled)
+             specs = [{"profile": n, "scenario": scenario.name, "workspace": self._workspace(),
+                       "profile_id": str(accounts[n].get("id") or ""),
+                       "steps": copy.deepcopy(scenario.steps), "description": scenario.description or "",
+@@ -324,7 +652,14 @@ class OperationsBridge(QObject):
                       for n in selected]
              if inputs is not None:
                  for spec in specs:
@@ -4923,7 +5372,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              if batch_rows is not None:
                  batch_id = uuid.uuid4().hex
                  specs = [{**copy.deepcopy(specs[0]), "inputs": row["inputs"], "batch_id": batch_id,
-@@ -334,7 +658,7 @@ class OperationsBridge(QObject):
+@@ -334,7 +669,7 @@ class OperationsBridge(QObject):
                  self.pythonApprovalRequested.emit(preview)
                  return True
              self.queue.enqueue(specs, due)
@@ -4932,7 +5381,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              return True
          except Exception as exc:
              self._notify(str(exc))
-@@ -360,7 +684,11 @@ class OperationsBridge(QObject):
+@@ -360,7 +695,11 @@ class OperationsBridge(QObject):
                  approvals[workspace] = list(dict.fromkeys([*approvals.get(workspace, []), digest]))[-500:]
                  db.db_set_setting("python_script_approvals", json.dumps(approvals))
              self.queue.enqueue(specs, due)
@@ -4945,7 +5394,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          except Exception as exc:
              self._notify(str(exc))
  
-@@ -405,10 +733,17 @@ class OperationsBridge(QObject):
+@@ -405,10 +744,17 @@ class OperationsBridge(QObject):
          self.refresh()
  
      def isReserved(self, name):
@@ -4964,7 +5413,17 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  
      def reservationLabel(self, name):
          with self._reservation_lock:
-@@ -446,6 +781,7 @@ class OperationsBridge(QObject):
+@@ -438,14 +784,15 @@ class OperationsBridge(QObject):
+             raise ValueError("Workspace changed. Switch back and explicitly retry this job.")
+         from app.services.python_script import script_bundle
+         from app.services.scenario_worker import run_worker, WorkerCleanupError
+-        digest, _ = script_bundle(job["steps"], job.get("library", {}))
++        digest, _ = script_bundle(job["steps"], job.get("library", {}), get_server_session().enabled)
+         if digest and not self._python_approved(digest):
+-            raise ValueError("This Python scenario version requires local approval. Configure the run again.")
++            raise ValueError("This version of the scenario needs your approval. Start it again")
+         cleanup_failed = False
+         name = job["profile"]
          self._reserve([name], reason="Scenario running")
          client = ServerClient() if get_server_session().enabled else None
          locked = False
@@ -4972,7 +5431,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          heartbeat_stop = threading.Event()
          heartbeat_errors = []
          run_id = ""
-@@ -464,6 +800,8 @@ class OperationsBridge(QObject):
+@@ -464,6 +811,8 @@ class OperationsBridge(QObject):
                  proxies = client.proxies()
                  proxy = next((p for p in proxies if p["id"] == row.get("proxy_id")), {})
                  account = CloudWorkspaceSync._profile_from_remote(row, proxy.get("value", ""))
@@ -4981,7 +5440,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  account["id"] = row["id"]
                  account["_storage_scope"] = db.cloud_profile_scope(client.session.url, client.session.team_id, row["id"])
                  client.lock_profile(row["id"])
-@@ -477,6 +815,8 @@ class OperationsBridge(QObject):
+@@ -477,6 +826,8 @@ class OperationsBridge(QObject):
                              cancel.set()
                              return
                  threading.Thread(target=renew, daemon=True, name="queue-lock-heartbeat").start()
@@ -4990,7 +5449,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
              else:
                  account = next((a for a in db.db_get_accounts() if a["name"] == name), None)
                  if account is None:
-@@ -530,9 +870,13 @@ class OperationsBridge(QObject):
+@@ -530,9 +881,13 @@ class OperationsBridge(QObject):
                  engine = account.get("_browser_engine") or account.get("browser_engine") or "camoufox"
                  account["_browser_engine"] = engine
                  account["_browser_settings"] = account.get(db.browser_settings_key(engine), {})
@@ -5005,7 +5464,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  if debug_session:
                      runner.add_process_exit_callback(debug_session.notify_browser_closed)
                  runner._scenario_library = {name: db.Scenario(name, row["steps"], row.get("description")) for name, row in job.get("library", {}).items()}
-@@ -540,9 +884,30 @@ class OperationsBridge(QObject):
+@@ -540,9 +895,30 @@ class OperationsBridge(QObject):
                      runner._tag_updater = lambda tag: client.update_profile(account["id"], {"group_name": tag})
                  try:
                      await runner.start()
@@ -5016,7 +5475,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 +                    while True:
 +                        runner.hold_window = keep and self.queue.has_follower(current["id"])
 +                        await runner.start_run_capture()
-+                        ok, reason = await runner._execute_steps(scenario.steps, scenario.name, scenario_path=None)
++                        ok, reason = await runner.run_to_end(scenario.steps, scenario.name, scenario_path=None)
 +                        result = {"status": "success" if ok else "failed", "error": reason or "", "artifacts": str(runner._run_artifact_dir or "")}
 +                        # After a failure the next page gets a new browser, as every run did before.
 +                        if not keep or not ok or cancel.is_set() or not self.queue.has_follower(current["id"]):
@@ -5039,7 +5498,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  except Exception as exc:
                      return {"status": "failed", "error": str(exc), "artifacts": str(runner._run_artifact_dir or "")}
                  finally:
-@@ -583,6 +948,8 @@ class OperationsBridge(QObject):
+@@ -583,6 +959,8 @@ class OperationsBridge(QObject):
          finally:
              heartbeat_stop.set()
              if client and locked and not cleanup_failed:
@@ -5048,7 +5507,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
                  try:
                      client.unlock_profile(job["profile_id"])
                  except Exception as exc:
-@@ -592,16 +959,31 @@ class OperationsBridge(QObject):
+@@ -592,16 +970,31 @@ class OperationsBridge(QObject):
  
      @pyqtSlot(str)
      def selectJob(self, job_id):
@@ -5082,7 +5541,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  
      def _read_selector_repair(self, job):
          if not job or job.get("status") != "failed":
-@@ -750,6 +1132,26 @@ class OperationsBridge(QObject):
+@@ -750,6 +1143,26 @@ class OperationsBridge(QObject):
                      self.uiCall.emit(lambda error=str(exc): self._notify("Cannot launch trace viewer: " + error))
              threading.Thread(target=viewer, daemon=True, name="trace-viewer").start()
  
@@ -5109,7 +5568,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @pyqtSlot(str)
      def retry(self, job_id):
          job = next((j for j in self.queue.snapshot() if j["id"] == job_id), None)
-@@ -760,7 +1162,7 @@ class OperationsBridge(QObject):
+@@ -760,7 +1173,7 @@ class OperationsBridge(QObject):
              self._notify("Switch to the original workspace before retrying")
              return
          try:
@@ -5118,15 +5577,20 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
          except Exception as exc:
              self._notify(str(exc))
  
-@@ -774,6 +1176,70 @@ class OperationsBridge(QObject):
+@@ -774,6 +1187,75 @@ class OperationsBridge(QObject):
          if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
              self._notify("Could not open artifact directory")
  
++    def _launch_now(self):
++        """The window learns of a finished run a moment later; the table must not miss its row."""
++        known, workspace = getattr(self, "_launch", []), self._workspace()
++        return launch_results.newest([*known, *(job for job in self.queue.snapshot() if job.get("workspace") == workspace)])
++
 +    @pyqtSlot()
 +    def openLaunch(self):  # noqa: N802
 +        """One table with the answers of every profile of the last launch."""
 +        try:
-+            found = launch_results.collect(getattr(self, "_launch", []))
++            found = launch_results.collect(self._launch_now())
 +        except PermissionError:
 +            self._notify("Close the table in Excel first: it cannot be renewed while it is open")
 +            return
@@ -5152,7 +5616,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 +    @pyqtSlot(str, bool)
 +    def openTableFile(self, path, folder):  # noqa: N802
 +        """From the window with the table: its file or the folder where it lies, never anything outside of the results."""
-+        place = Path(path).resolve()
++        place = Path(path.replace("\0", "")).resolve()
 +        if not place.is_relative_to(db.OUTPUTS_DIR.resolve()) or not place.is_file():
 +            self._notify("The result files are no longer there")
 +        elif folder:
@@ -5172,7 +5636,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 +
 +    @pyqtSlot(str)
 +    def copyTable(self, path):  # noqa: N802
-+        place = Path(path).resolve()
++        place = Path(path.replace("\0", "")).resolve()
 +        text = table_view.as_text(place, getattr(self, "language", None)) if place.is_relative_to(db.OUTPUTS_DIR.resolve()) else ""
 +        if text:
 +            QGuiApplication.clipboard().setText(text)
@@ -5189,7 +5653,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
      @staticmethod
      def _artifact_directory(job):
          try:
-@@ -815,85 +1281,13 @@ class OperationsBridge(QObject):
+@@ -815,85 +1297,13 @@ class OperationsBridge(QObject):
              self.uiCall.emit(done)
          threading.Thread(target=worker, daemon=True, name="workspace-operation").start()
  
@@ -5276,7 +5740,7 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
  
      @pyqtSlot(str, str, bool)
      def restoreBackup(self, source, new_name, import_scenarios):
-@@ -901,7 +1295,7 @@ class OperationsBridge(QObject):
+@@ -901,7 +1311,7 @@ class OperationsBridge(QObject):
              self._notify("Switch to local mode to restore a local profile")
              return
          path = QUrl(source).toLocalFile() if source.startswith("file:") else source
@@ -5288,7 +5752,11 @@ diff --git a/app/ui/bridge/operations.py b/app/ui/bridge/operations.py
 diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 --- a/app/ui/bridge/profiles.py
 +++ b/app/ui/bridge/profiles.py
-@@ -8,15 +8,22 @@ import hashlib
+@@ -4,19 +4,26 @@ from __future__ import annotations
+ 
+ import asyncio
+ import datetime
+-import hashlib
  import json
  import logging
  import math
@@ -5305,6 +5773,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +from app.core import waiting_cookies
 +from app.core.free_memory import room_for_browser
 +from app.core import engine_download, extensions
++from app.services import profile_check
 +from app.services import account_lines, profile_bulk, profile_cache, profile_trash
  from app.core.browser_interface import BrowserInterface
  from app.services.proxy_policy import account_proxy, is_proxy_quarantined
@@ -5332,7 +5801,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
  from app.ui.profile_resources import resource_presentation
  from app.utils.parsing import DEFAULT_ACCOUNT_TEMPLATE, parse_account_line
  
-@@ -49,11 +60,42 @@ LOCK_TTL_MINUTES = 3
+@@ -49,21 +60,53 @@ LOCK_TTL_MINUTES = 3
  LOCK_HEARTBEAT_MS = 45_000
  
  
@@ -5375,7 +5844,10 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      modelChanged = pyqtSignal()
      countsChanged = pyqtSignal()
      message = pyqtSignal(str)
-@@ -63,7 +105,7 @@ class ProfilesBridge(QObject):
++    healthChecked = pyqtSignal("QVariantMap")
+     browserResourceUpdated = pyqtSignal(str, object)
+     uiCall = pyqtSignal(object)
+ 
      def __init__(self, app_state=None, parent=None) -> None:
          super().__init__(parent)
          self._model = DictListModel([
@@ -5384,7 +5856,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          ], parent=self)
          self._selection_model = DictListModel(["name"], parent=self)
          self._stages_model = DictListModel(["name", "count", "selected"], parent=self)
-@@ -73,6 +115,7 @@ class ProfilesBridge(QObject):
+@@ -73,6 +116,7 @@ class ProfilesBridge(QObject):
          self._busy = False
          self._accounts_index = {}
          self._accounts_cache = []
@@ -5392,7 +5864,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          self._accounts_session = None
          self._refresh_task = BackgroundRead(self, self._accept_accounts, self._emit_message)
          self._refresh_task.busyChanged.connect(self.modelChanged.emit)
-@@ -80,8 +123,18 @@ class ProfilesBridge(QObject):
+@@ -80,8 +124,18 @@ class ProfilesBridge(QObject):
          self._browser_resources: Dict[str, Dict[str, Any]] = {}
          self._live_server_profile_ids: Dict[str, str] = {}
          self._live_server_clients = {}
@@ -5411,7 +5883,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          self._cookie_request_id = 0
          self._heartbeat_in_flight = False
          self._app_state = app_state
-@@ -145,6 +198,12 @@ class ProfilesBridge(QObject):
+@@ -145,6 +199,12 @@ class ProfilesBridge(QObject):
      def canRun(self) -> bool:  # noqa: N802
          return allows(self._app_state, "operator")
  
@@ -5424,7 +5896,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtProperty(bool, notify=modelChanged)
      def canManage(self) -> bool:  # noqa: N802
          return allows(self._app_state, "manager")
-@@ -191,9 +250,12 @@ class ProfilesBridge(QObject):
+@@ -191,9 +251,12 @@ class ProfilesBridge(QObject):
                  "name": str(profile.get("name") or ""),
                  "stage": str(profile.get("group_name") or ""),
                  "_browser_engine": str(profile.get("browser_engine") or "camoufox"),
@@ -5437,7 +5909,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  "lock_expires_at": str(profile.get("lock_expires_at") or ""),
                  "camoufox_settings": settings,
                  "cloakbrowser_settings": settings,
-@@ -207,6 +269,9 @@ class ProfilesBridge(QObject):
+@@ -207,6 +270,9 @@ class ProfilesBridge(QObject):
                  acc.update(self._parse_proxy_value(str(proxy.get("value") or "")))
                  acc["proxy_pool"] = str(proxy.get("group_name") or "")
                  acc["_server_proxy"] = proxy
@@ -5447,7 +5919,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              accounts.append(acc)
          return accounts
  
-@@ -241,6 +306,17 @@ class ProfilesBridge(QObject):
+@@ -241,6 +307,17 @@ class ProfilesBridge(QObject):
          created = client.create_proxy({"value": value, "group_name": group_name})
          return str(created.get("id") or "") or None
  
@@ -5465,7 +5937,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      def _proxy_label(self, acc: Dict[str, Any]) -> str:
          host = str(acc.get("proxy_host") or "")
          port = acc.get("proxy_port")
-@@ -262,60 +338,7 @@ class ProfilesBridge(QObject):
+@@ -262,60 +339,7 @@ class ProfilesBridge(QObject):
  
      @staticmethod
      def _parse_proxy_value(value: str) -> Dict[str, Any]:
@@ -5527,7 +5999,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
  
      def _take_proxy_from_pool(self, pool_name: str, profile_name: str) -> Dict[str, Any]:
          pool_name = str(pool_name or "").strip()
-@@ -327,6 +350,7 @@ class ProfilesBridge(QObject):
+@@ -327,6 +351,7 @@ class ProfilesBridge(QObject):
              pools = {}
          pool = pools.get(pool_name) if isinstance(pools, dict) else None
          proxies = pool.get("proxies", []) if isinstance(pool, dict) else []
@@ -5535,7 +6007,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          for entry in proxies:
              if not isinstance(entry, dict):
                  continue
-@@ -335,7 +359,7 @@ class ProfilesBridge(QObject):
+@@ -335,7 +360,7 @@ class ProfilesBridge(QObject):
              if is_proxy_quarantined(entry):
                  continue
              details = self._parse_proxy_value(str(entry.get("value") or ""))
@@ -5544,7 +6016,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  continue
              entry["assigned_to"] = profile_name
              db_set_setting("proxy_pools", json.dumps(pools, ensure_ascii=False))
-@@ -372,6 +396,9 @@ class ProfilesBridge(QObject):
+@@ -372,6 +397,9 @@ class ProfilesBridge(QObject):
          else:
              self._lock_refresh_timer.stop()
          self._render_accounts()
@@ -5554,7 +6026,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
  
      def _cached_account(self, name):
          if self._accounts_session != get_server_session():
-@@ -395,12 +422,16 @@ class ProfilesBridge(QObject):
+@@ -395,12 +423,16 @@ class ProfilesBridge(QObject):
          recorder = getattr(self, "recorder", None)
          recording = bool(recorder and recorder.active and recorder.profileName == name)
          locked = bool(account.get("lock_user_id") or account.get("lock_user_email"))
@@ -5574,7 +6046,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  "editAllowed": can_manage and not occupied and not self._busy,
                  "deleteAllowed": can_admin and not occupied and not self._busy,
                  "unlockAllowed": can_run and locked and not (running or starting or reserved or self._busy)}
-@@ -421,6 +452,8 @@ class ProfilesBridge(QObject):
+@@ -421,6 +453,8 @@ class ProfilesBridge(QObject):
              clean_stage = str(stage or "").strip()
              if clean_stage:
                  stage_counts.setdefault(clean_stage, 0)
@@ -5583,7 +6055,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          self._stages_model.set_rows(
              [{"name": "All tags", "count": len(accounts), "selected": not self._selected_stage}]
              + [
-@@ -428,7 +461,7 @@ class ProfilesBridge(QObject):
+@@ -428,7 +462,7 @@ class ProfilesBridge(QObject):
                  for stage, count in sorted(stage_counts.items(), key=lambda item: item[0].lower())
              ]
          )
@@ -5592,11 +6064,12 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          for index, acc in enumerate(sorted_accounts, start=1):
              name = str(acc.get("name") or f"profile{index}")
              stage = str(acc.get("stage") or "")
-@@ -447,10 +480,11 @@ class ProfilesBridge(QObject):
+@@ -447,10 +481,12 @@ class ProfilesBridge(QObject):
              settings = self._settings_dict(acc.get(browser_settings_key(engine))) or {}
              health = acc.get("health_check") if isinstance(acc.get("health_check"), dict) else settings.get("health_check")
              health_status = str(health.get("status") or "not checked").replace("_", " ").title() if isinstance(health, dict) else "Not checked"
-+            health_status = "Healthy" if health_status == "Ok" else health_status
++            health_status = {"Ok": "No remarks", "Ready": "No remarks", "Warning": "Has remarks", "Blocked": "Did not open"}.get(health_status, health_status)
++            remarks = [str(line) for line in (health.get("warnings") or [])][:8] if isinstance(health, dict) else []
              resource = self._browser_resources.get(name) if running else None
              resource_label, resource_tooltip = resource_presentation(resource)
              if resource_label:
@@ -5605,7 +6078,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              if engine == "cloakbrowser":
                  browser_label = "CloakBrowser"
              elif engine == "native":
-@@ -459,9 +493,14 @@ class ProfilesBridge(QObject):
+@@ -459,17 +495,22 @@ class ProfilesBridge(QObject):
                  browser_label = "Camoufox"
              rows.append({
                  "name": name,
@@ -5618,9 +6091,10 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +                "exit": exit_of(self._live_browsers.get(name)),
 +                "exitShared": str(getattr(self._live_browsers.get(name), "exit_shared_with", "") or ""),
                  "health": health_status,
-                 "healthTooltip": resource_tooltip,
+-                "healthTooltip": resource_tooltip,
++                "healthTooltip": "\n".join([*remarks, *([resource_tooltip] if resource_tooltip else [])]),
                  "lastActive": str(acc.get("last_active") or "now" if running else acc.get("last_active") or "idle"),
-@@ -469,7 +508,7 @@ class ProfilesBridge(QObject):
+                 **self._action_state(name, self._accounts_index.get(name) if session_matches else None, permissions),
                  "stage": stage or "No tag",
                  "tags": "  ".join(f"#{tag}" for tag in tags) if tags else "#profile",
                  "running": running,
@@ -5629,7 +6103,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  "lockExpires": str(acc.get("lock_expires_at") or ""),
              })
          self._profile_rows = rows
-@@ -484,7 +523,7 @@ class ProfilesBridge(QObject):
+@@ -484,7 +525,7 @@ class ProfilesBridge(QObject):
          query = self._search_query
          self._model.set_rows(
              row for row in self._profile_rows
@@ -5638,7 +6112,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          )
  
      @pyqtSlot(str)
-@@ -559,14 +598,94 @@ class ProfilesBridge(QObject):
+@@ -559,14 +600,94 @@ class ProfilesBridge(QObject):
              if client:
                  client.create_profile({"name": name, "group_name": "Default", "browser_engine": engine})
              else:
@@ -5662,7 +6136,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
 +
 +        try:
 +            form = json.loads(payload)
-+            if str(form.get("engine") or "") not in BROWSER_ENGINES:
++            if not isinstance(form, dict) or str(form.get("engine") or "") not in BROWSER_ENGINES:
 +                raise ValueError("Choose a browser")
 +            pool = str(form.get("pool") or "") if form.get("source") == "pool" else ""
 +            if form.get("source") == "pool" and not pool:
@@ -5737,7 +6211,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              if str(row.get("group_name") or "") != str(pool_name or ""):
                  continue
              if str(row.get("assigned_profile_id") or ""):
-@@ -578,6 +697,11 @@ class ProfilesBridge(QObject):
+@@ -578,6 +699,11 @@ class ProfilesBridge(QObject):
                  return identity
          raise ValueError("No available proxy in this pool; profile import stopped")
  
@@ -5749,7 +6223,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str, str, str, str)
      def importProfiles(self, lines: str, template: str, default_stage: str, proxy_pool: str) -> None:  # noqa: N802
          raw_lines = [line.strip() for line in str(lines or "").replace("\r", "\n").split("\n") if line.strip()]
-@@ -589,19 +713,38 @@ class ProfilesBridge(QObject):
+@@ -589,19 +715,38 @@ class ProfilesBridge(QObject):
          template = str(template or "").strip() or DEFAULT_ACCOUNT_TEMPLATE
          default_stage = str(default_stage or "").strip()
          proxy_pool = str(proxy_pool or "").strip()
@@ -5795,7 +6269,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  account: Dict[str, Any] = {
                      "name": name,
                      "stage": default_stage,
-@@ -609,18 +752,36 @@ class ProfilesBridge(QObject):
+@@ -609,18 +754,36 @@ class ProfilesBridge(QObject):
                  }
                  for key, value in parsed.items():
                      account[str(key)] = str(value)
@@ -5834,7 +6308,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                          try:
                              client.update_proxy(proxy_id, {"assigned_profile_id": str(created.get("id") or "")})
                          except ServerClientError:
-@@ -628,12 +789,15 @@ class ProfilesBridge(QObject):
+@@ -628,12 +791,15 @@ class ProfilesBridge(QObject):
                  else:
                      from app.storage import db
                      with db._STORAGE_LOCK:
@@ -5853,7 +6327,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                                  try:
                                      db_set_setting("proxy_pools", previous_pools or "{}")
                                  except Exception:
-@@ -644,9 +808,8 @@ class ProfilesBridge(QObject):
+@@ -644,9 +810,8 @@ class ProfilesBridge(QObject):
                  LOGGER.exception("Profile import failed for line %d", line_number)
                  errors += 1
                  failed_lines.append(line)
@@ -5864,7 +6338,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
  
      @pyqtSlot(str, str, result="QVariant")
      def getProfile(self, name: str, engine: str = "camoufox") -> Dict[str, Any]:  # noqa: N802
-@@ -675,6 +838,10 @@ class ProfilesBridge(QObject):
+@@ -675,6 +840,10 @@ class ProfilesBridge(QObject):
              "proxy_url": account_proxy(acc),
              "name": str(acc.get("name") or ""),
              "stage": str(acc.get("stage") or ""),
@@ -5875,7 +6349,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              "proxy_host": str(acc.get("proxy_host") or ""),
              "proxy_port": "" if acc.get("proxy_port") in (None, "") else str(acc.get("proxy_port")),
              "proxy_user": str(acc.get("proxy_user") or ""),
-@@ -684,6 +851,10 @@ class ProfilesBridge(QObject):
+@@ -684,6 +853,10 @@ class ProfilesBridge(QObject):
              "user_agent": str(settings.get("user_agent") or ""),
              "webgl_vendor": str(settings.get("webgl_vendor") or settings.get("gpu_vendor") or ""),
              "hardware_concurrency": "" if settings.get("hardware_concurrency") in (None, "", 0) else str(settings.get("hardware_concurrency")),
@@ -5886,7 +6360,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          }
  
      @pyqtSlot(str, result=str)
-@@ -709,12 +880,13 @@ class ProfilesBridge(QObject):
+@@ -709,12 +882,13 @@ class ProfilesBridge(QObject):
              "_browser_engine",
              "browser_engine",
              "last_active",
@@ -5902,7 +6376,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              if key not in hidden and key != "extra_fields" and not key.startswith("_"):
                  variables[str(key)] = value
          return json.dumps(variables, ensure_ascii=False, indent=2)
-@@ -804,14 +976,14 @@ class ProfilesBridge(QObject):
+@@ -804,14 +978,14 @@ class ProfilesBridge(QObject):
              return
          try:
              payload = json.loads(str(variables_json or "{}"))
@@ -5921,7 +6395,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          def work(client):
              if client:
                  acc = next((a for a in client.profiles() if a["name"] == target), None)
-@@ -824,6 +996,8 @@ class ProfilesBridge(QObject):
+@@ -824,6 +998,8 @@ class ProfilesBridge(QObject):
                  updates = {"extra_fields": payload}
                  protected = {"name", "id", "stage", "camoufox_settings", "cloakbrowser_settings", "native_settings", "browser_engine"}
                  updates.update({k: v for k, v in payload.items() if k not in protected and not k.startswith(("_", "proxy_"))})
@@ -5930,7 +6404,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  db_update_account(target, updates)
              return f"Variables saved for {target}"
          self._mutate(work, [target])
-@@ -844,8 +1018,9 @@ class ProfilesBridge(QObject):
+@@ -844,8 +1020,9 @@ class ProfilesBridge(QObject):
          profile_dir = root / engine if engine in {"cloakbrowser", "native"} else root
          if profile_dir.is_symlink() or profile_dir.is_junction() or not profile_dir.resolve().is_relative_to(root.resolve()):
              raise ValueError("Cookie storage must remain inside its dedicated profile directory")
@@ -5941,7 +6415,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
  
          def read_rows(db_path: Path, query: str):
              tmp_path: Optional[str] = None
-@@ -931,7 +1106,7 @@ class ProfilesBridge(QObject):
+@@ -931,7 +1108,7 @@ class ProfilesBridge(QObject):
              except Exception as exc:
                  detail = f": {exc}" if isinstance(exc, ValueError) else "; close the browser and review a verified backup"
                  raise RuntimeError("Cannot read cookie storage" + detail) from exc
@@ -5950,7 +6424,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
  
      @pyqtSlot(str)
      def loadCookies(self, name):
-@@ -970,6 +1145,83 @@ class ProfilesBridge(QObject):
+@@ -970,6 +1147,83 @@ class ProfilesBridge(QObject):
                      options.append({"label": pool + " / " + self._proxy_label(parsed), "pool": pool, "value": value})
          return options
  
@@ -6034,7 +6508,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str, str)
      def saveProfileForm(self, original, payload):
          if not self._ensure_allowed("manager"):
-@@ -977,8 +1229,13 @@ class ProfilesBridge(QObject):
+@@ -977,8 +1231,13 @@ class ProfilesBridge(QObject):
          try:
              form = json.loads(payload)
              name = str(form["name"]).strip()
@@ -6050,7 +6524,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          except (ValueError, KeyError, TypeError) as exc:
              self._emit_message(str(exc))
              return
-@@ -992,11 +1249,22 @@ class ProfilesBridge(QObject):
+@@ -992,11 +1251,22 @@ class ProfilesBridge(QObject):
              engine = str(form.get("engine") or "camoufox")
              key = browser_settings_key(engine)
              settings = dict(self._settings_dict(account.get(key)) or {})
@@ -6074,7 +6548,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              if settings.get("hardware_concurrency", 1) < 1:
                  raise ValueError("CPU cores must be positive")
              settings.pop("gpu_vendor", None)
-@@ -1030,8 +1298,11 @@ class ProfilesBridge(QObject):
+@@ -1030,8 +1300,11 @@ class ProfilesBridge(QObject):
                      url = account_proxy(parsed)
                      match = next((p for p in client.proxies() if p.get("value") == url), None)
                      proxy_id = (match or client.create_proxy({"value": url, "group_name": "Default"}))["id"]
@@ -6087,7 +6561,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              else:
                  with db._STORAGE_LOCK:
                      pools = json.loads(db_get_setting("proxy_pools") or "{}")
-@@ -1039,6 +1310,8 @@ class ProfilesBridge(QObject):
+@@ -1039,6 +1312,8 @@ class ProfilesBridge(QObject):
                      updates = {"name": name, "stage": form.get("stage") or "", "_browser_engine": engine,
                                 key: settings, "proxy_host": "", "proxy_port": None, "proxy_user": "",
                                 "proxy_password": "", "proxy_scheme": "socks5", "proxy_pool": pool, **parsed}
@@ -6096,7 +6570,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      db_update_account(original, updates)
                      for details in pools.values():
                          for entry in details.get("proxies", []):
-@@ -1064,12 +1337,9 @@ class ProfilesBridge(QObject):
+@@ -1064,12 +1339,9 @@ class ProfilesBridge(QObject):
      def _cookie_draft(raw: str) -> List[Dict[str, Any]]:
          if not str(raw or "").strip():
              raise ValueError("Cookies JSON is empty; use [] only to explicitly clear cookies")
@@ -6112,7 +6586,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          clean = []
          for index, cookie in enumerate(cookies, start=1):
              if not isinstance(cookie, dict) or any(not isinstance(cookie.get(key), str) for key in ("name", "domain", "value")):
-@@ -1276,16 +1546,255 @@ class ProfilesBridge(QObject):
+@@ -1276,16 +1548,255 @@ class ProfilesBridge(QObject):
              else:
                  from app.storage import db
                  with db._STORAGE_LOCK:
@@ -6370,7 +6844,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
      @pyqtSlot(str)
      def startProfile(self, name: str) -> None:  # noqa: N802
          if getattr(self, "operations", None) and self.operations.isReserved(name):
-@@ -1310,9 +1819,13 @@ class ProfilesBridge(QObject):
+@@ -1310,9 +1821,13 @@ class ProfilesBridge(QObject):
          self._pending_starts[name] = canceled
          self._render_accounts()
          self._emit_message(f"Preparing browser for {name}")
@@ -6384,7 +6858,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
              try:
                  accounts = self._server_accounts(client) if client else db_get_accounts()
                  acc = next((a for a in accounts if a.get("name") == name), None)
-@@ -1325,6 +1838,8 @@ class ProfilesBridge(QObject):
+@@ -1325,6 +1840,8 @@ class ProfilesBridge(QObject):
                  if client:
                      client.lock_profile(acc["id"], ttl_minutes=LOCK_TTL_MINUTES)
                      profile_id = acc["id"]
@@ -6393,7 +6867,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      client.start_profile(profile_id)
                  error = ""
              except Exception as exc:
-@@ -1334,6 +1849,7 @@ class ProfilesBridge(QObject):
+@@ -1334,6 +1851,7 @@ class ProfilesBridge(QObject):
                  if operations:
                      operations._release([name])
                  if error or canceled.is_set() or session != get_server_session():
@@ -6401,7 +6875,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      if profile_id:
                          threading.Thread(target=lambda: self._release_server_lock(client, profile_id), daemon=True).start()
                      if error:
-@@ -1342,6 +1858,7 @@ class ProfilesBridge(QObject):
+@@ -1342,6 +1860,7 @@ class ProfilesBridge(QObject):
                  if client:
                      self._live_server_profile_ids[name] = profile_id
                      self._live_server_clients[name] = client
@@ -6409,7 +6883,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      self._ensure_heartbeat_timer()
                  self._start_prepared(name, acc)
              self.uiCall.emit(finish)
-@@ -1349,8 +1866,11 @@ class ProfilesBridge(QObject):
+@@ -1349,8 +1868,11 @@ class ProfilesBridge(QObject):
  
      def _start_prepared(self, name, acc):
          proxy = self._proxy_for(acc)
@@ -6421,7 +6895,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              browser = BrowserInterface(
                  profile_name=name,
-@@ -1359,13 +1879,27 @@ class ProfilesBridge(QObject):
+@@ -1359,13 +1881,27 @@ class ProfilesBridge(QObject):
                  browser_engine=engine,
                  browser_settings=settings,
                  storage_scope=acc.get("_storage_scope"),
@@ -6449,7 +6923,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          browser.add_close_callback(stopped.set)
          browser.add_process_exit_callback(stopped.set)
          browser.add_resource_callback(lambda resource: self.browserResourceUpdated.emit(name, (browser, resource)))
-@@ -1376,8 +1910,13 @@ class ProfilesBridge(QObject):
+@@ -1376,8 +1912,13 @@ class ProfilesBridge(QObject):
          def worker() -> None:
              async def run():
                  try:
@@ -6465,7 +6939,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                      while not stopped.is_set():
                          await asyncio.sleep(0.1)
                  finally:
-@@ -1390,22 +1929,53 @@ class ProfilesBridge(QObject):
+@@ -1390,22 +1931,53 @@ class ProfilesBridge(QObject):
              else:
                  self.uiCall.emit(lambda: self._on_browser_closed(name, browser))
  
@@ -6520,7 +6994,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          if self._live_browsers.get(name) is browser:
              self._live_browsers.pop(name, None)
          self._server_release_profile(name)
-@@ -1448,12 +2018,15 @@ class ProfilesBridge(QObject):
+@@ -1448,12 +2020,15 @@ class ProfilesBridge(QObject):
          profile_id = self._live_server_profile_ids.pop(str(name or ""), "")
          self._ensure_heartbeat_timer()
          client = self._live_server_clients.pop(name, None)
@@ -6538,7 +7012,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
          try:
              try:
                  client.stop_profile(profile_id)
-@@ -1473,16 +2046,13 @@ class ProfilesBridge(QObject):
+@@ -1473,16 +2048,13 @@ class ProfilesBridge(QObject):
          if self._heartbeat_in_flight or not self._live_server_profile_ids:
              self._ensure_heartbeat_timer()
              return
@@ -6558,7 +7032,7 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                  try:
                      client.heartbeat_profile_lock(profile_id, ttl_minutes=LOCK_TTL_MINUTES)
                  except Exception:
-@@ -1530,11 +2100,11 @@ class ProfilesBridge(QObject):
+@@ -1530,11 +2102,11 @@ class ProfilesBridge(QObject):
                              webgl: (() => { const c = document.createElement('canvas'); const gl = c.getContext('webgl'); return gl ? { vendor: gl.getParameter(gl.VENDOR), renderer: gl.getParameter(gl.RENDERER) } : null; })()
                          })""")
                          if engine == "native":
@@ -6573,16 +7047,102 @@ diff --git a/app/ui/bridge/profiles.py b/app/ui/bridge/profiles.py
                              signals["native"]["native_patch_capabilities"] = browser._native_runtime.native_policy_capabilities
                          webrtc_candidates = await browser.page.evaluate("""async () => {
                              if (!window.RTCPeerConnection) return [];
-@@ -1628,7 +2198,7 @@ class ProfilesBridge(QObject):
-                 report = {"checked_at": snapshot["checked_at"], "status": status, "warnings": warnings, "geo": geo_summary, "browser_ip": browser_ip, "dns_ok": dns_ok, "signals": signals, "webrtc_candidates": webrtc_candidates, "fingerprint": fingerprint, "history": (history + [snapshot])[-10:]}
+@@ -1563,7 +2135,7 @@ class ProfilesBridge(QObject):
+                                 return response.ok && Array.isArray(data.Answer) && data.Answer.length > 0;
+                             } catch (_) { return false; }
+                         }""")
+-                        geo = browser._proxy_service.fetch_country() if browser.proxy else {}
++                        geo = await asyncio.to_thread(browser._proxy_service.fetch_country)  # without a proxy it tells where this computer is seen
+                         return {"signals": signals, "geo": geo, "webrtc_candidates": webrtc_candidates, "browser_ip": browser_ip, "dns_ok": bool(dns_ok)}
+                     finally:
+                         await browser.close(force=True)
+@@ -1577,58 +2149,21 @@ class ProfilesBridge(QObject):
+                 previous = account.get("health_check")
+                 if not isinstance(previous, dict):
+                     previous = (account.get(browser_settings_key(engine)) or {}).get("health_check", {})
+-                fingerprint = hashlib.sha256(json.dumps({
+-                    "userAgent": signals.get("userAgent"), "language": signals.get("language"), "timezone": signals.get("timezone"),
+-                    "hardwareConcurrency": signals.get("hardwareConcurrency"), "platform": signals.get("platform"), "screen": signals.get("screen"), "webgl": signals.get("webgl"),
+-                }, sort_keys=True).encode("utf-8")).hexdigest()
+-                warnings = []
+-                if engine == "native":
+-                    warnings.extend(signals.get("native", {}).get("mismatches", []))
+-                configured_locale = str(settings.get("locale") or "").lower()
+-                if configured_locale and not str(signals.get("language") or "").lower().startswith(configured_locale.split("-")[0]):
+-                    warnings.append("Configured locale does not match browser language")
+-                configured_timezone = str(settings.get("timezone") or "")
+-                if configured_timezone and configured_timezone != str(signals.get("timezone") or ""):
+-                    warnings.append("Configured timezone does not match browser timezone")
+-                if browser.proxy and not geo.get("country_code"):
+-                    warnings.append("Proxy geo lookup failed")
+-                if browser.proxy and browser_ip and geo.get("ip") and browser_ip != str(geo.get("ip")):
+-                    warnings.append("Browser IP does not match the proxy geo IP")
+-                if browser.proxy and any(" typ host " in str(candidate) for candidate in webrtc_candidates):
+-                    warnings.append("WebRTC exposes a local host candidate")
+-                if not dns_ok:
+-                    warnings.append("DNS resolution check failed in browser")
+-                country = str(geo.get("country_code") or "").upper()
+-                timezone = str(signals.get("timezone") or "")
+-                locale = str(signals.get("language") or "").lower()
+-                timezone_regions = {"US": "America/", "CA": "America/", "GB": "Europe/London", "DE": "Europe/", "FR": "Europe/", "RU": "Europe/", "JP": "Asia/Tokyo", "AU": "Australia/"}
+-                expected_timezone = timezone_regions.get(country)
+-                if expected_timezone and not timezone.startswith(expected_timezone):
+-                    warnings.append("Proxy country does not match browser timezone")
+-                country_locales = {"RU": "ru", "DE": "de", "FR": "fr", "JP": "ja"}
+-                expected_locale = country_locales.get(country)
+-                if expected_locale and not locale.startswith(expected_locale):
+-                    warnings.append("Proxy country does not match browser locale")
+-                expected_width = int(settings.get("window_width") or settings.get("screen_width") or 0)
+-                expected_height = int(settings.get("window_height") or settings.get("screen_height") or 0)
+-                screen = signals.get("screen") if isinstance(signals.get("screen"), dict) else {}
+-                if expected_width and int(screen.get("width") or 0) != expected_width:
+-                    warnings.append("Configured viewport width does not match browser screen")
+-                if expected_height and int(screen.get("height") or 0) != expected_height:
+-                    warnings.append("Configured viewport height does not match browser screen")
+-                if isinstance(previous, dict) and previous.get("fingerprint") and previous.get("fingerprint") != fingerprint:
+-                    warnings.append("Browser fingerprint changed since the last health check")
++                warnings = profile_check.remarks(signals, geo, browser_ip, dns_ok, webrtc_candidates, bool(browser.proxy), settings, previous)
++                if signals.get("native", {}).get("mismatches"):
++                    LOGGER.warning("Settings that were not applied in %s: %s", name, signals["native"]["mismatches"])
++                fingerprint = profile_check.fingerprint(signals)
+                 geo_summary = {
+-                    "ip": str(geo.get("ip") or ""), "country": str(geo.get("country_code") or geo.get("country") or ""),
++                    "ip": profile_check.address_of(geo), "country": str(geo.get("country_code") or geo.get("country") or ""),
+                     "city": str(geo.get("city") or ""), "asn": str((geo.get("connection") or {}).get("asn") if isinstance(geo.get("connection"), dict) else geo.get("asn") or ""),
+                 }
+-                status = "blocked" if browser.proxy and not geo.get("country_code") else "warning" if warnings else "ready"
++                status = "blocked" if profile_check.SITES in warnings else "warning" if warnings else "ready"
+                 history = previous.get("history") if isinstance(previous, dict) and isinstance(previous.get("history"), list) else []
+                 snapshot = {"checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(), "fingerprint": fingerprint, "status": status}
+-                report = {"checked_at": snapshot["checked_at"], "status": status, "warnings": warnings, "geo": geo_summary, "browser_ip": browser_ip, "dns_ok": dns_ok, "signals": signals, "webrtc_candidates": webrtc_candidates, "fingerprint": fingerprint, "history": (history + [snapshot])[-10:]}
++                report = {"checked_at": snapshot["checked_at"], "status": status, "warnings": warnings, "geo": geo_summary, "browser_ip": browser_ip, "dns_ok": dns_ok, "signals": signals, "webrtc_candidates": webrtc_candidates, "fingerprint": fingerprint, "fingerprint_kind": profile_check.KIND, "proxied": bool(browser.proxy), "history": (history + [snapshot])[-10:]}
                  self._persist_health_report(name, account, engine, report)
-                 status = "ready" if not warnings else f"warning: {'; '.join(warnings)}"
+-                status = "ready" if not warnings else f"warning: {'; '.join(warnings)}"
 -                self._emit_message(f"Health check {name}: {status}")
-+                self._emit_message(f"Health check {name}: {status.capitalize()}")
++                self.healthChecked.emit({"name": name, "ip": browser_ip or geo_summary["ip"], "place": profile_check.place_of(geo), "proxied": bool(browser.proxy),
++                                         "zone": str(signals.get("timezone") or ""), "language": str(signals.get("language") or ""), "remarks": warnings})
              except Exception as exc:
                  LOGGER.exception("Health check failed for %s", name)
                  failure = {
-@@ -1665,13 +2235,18 @@ class ProfilesBridge(QObject):
+@@ -1645,7 +2180,7 @@ class ProfilesBridge(QObject):
+                     self._persist_health_report(name, account, str(account.get("_browser_engine") or account.get("browser_engine") or "camoufox"), failure)
+                 except Exception:
+                     LOGGER.exception("Cannot persist failed health check for %s", name)
+-                self._emit_message(f"Health check failed for {name}: {exc}")
++                self.healthChecked.emit({"name": name, "ip": "", "place": "", "proxied": bool(getattr(browser, "proxy", "")), "zone": "", "language": "", "remarks": [str(exc)]})
+             finally:
+                 self.uiCall.emit(self.refresh)
+ 
+@@ -1657,7 +2192,7 @@ class ProfilesBridge(QObject):
+             if remote:
+                 key = browser_settings_key(engine)
+                 remote_settings = dict(remote.get(key) or {})
+-                remote_settings["health_check"] = report
++                remote_settings["health_check"] = profile_check.for_team(report)
+                 self._server_client().update_profile(str(remote.get("id") or ""), {"settings": remote_settings})
+             return
+         db_update_account(name, {"health_check": report})
+@@ -1665,13 +2200,18 @@ class ProfilesBridge(QObject):
      def _on_heartbeat_finished(self, failed: List[str]) -> None:
          self._heartbeat_in_flight = False
          if failed:
@@ -7448,10 +8008,11 @@ diff --git a/app/ui/bridge/recorder.py b/app/ui/bridge/recorder.py
 diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
 --- a/app/ui/bridge/scenarios.py
 +++ b/app/ui/bridge/scenarios.py
-@@ -12,20 +12,23 @@ from typing import Any, Dict, List, Optional, Tuple
+@@ -12,20 +12,24 @@ from typing import Any, Dict, List, Optional, Tuple
  from PyQt6.QtCore import QThread, QObject, pyqtProperty, pyqtSignal, pyqtSlot
  from PyQt6.QtQuick import QQuickTextDocument
  
++from app.services.python_script import from_outside
 +from app.services.market_search import matching, translated_query, useful_first
  from app.services.server_client import ServerClient, ServerClientError, server_enabled
  from app.storage.db import (
@@ -7474,7 +8035,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  from app.services.server_client import get_server_session
  
  LOGGER = logging.getLogger(__name__)
-@@ -43,6 +46,7 @@ ACTION_OPTIONS: List[Tuple[str, str]] = [
+@@ -43,6 +47,7 @@ ACTION_OPTIONS: List[Tuple[str, str]] = [
      ("Select option", "select_option"),
      ("Set checkbox", "set_checked"),
      ("Press key", "press"),
@@ -7482,7 +8043,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
      ("Set variable", "set_var"),
      ("Parse variable", "parse_var"),
      ("Pop from shared", "pop_shared"),
-@@ -58,13 +62,41 @@ ACTION_OPTIONS: List[Tuple[str, str]] = [
+@@ -58,13 +63,41 @@ ACTION_OPTIONS: List[Tuple[str, str]] = [
      ("Log / message", "log"),
  ]
  ACTION_LABELS = {value: label for label, value in ACTION_OPTIONS}
@@ -7526,7 +8087,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  ]
  ACTION_TO_CATEGORY = {action: category for category, actions in ACTION_CATEGORY_PRESETS for action in actions}
  MARKET_CATEGORIES = ["All", "Social", "Ads", "E-commerce", "Scraping", "Warm-up", "QA", "Utility"]
-@@ -85,6 +117,8 @@ class ScenariosBridge(QObject):
+@@ -85,6 +118,8 @@ class ScenariosBridge(QObject):
      selectedChanged = pyqtSignal()
      categoryChanged = pyqtSignal()
      selectedStepChanged = pyqtSignal()
@@ -7535,7 +8096,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
      runProfileChanged = pyqtSignal()
      runsChanged = pyqtSignal()
      marketChanged = pyqtSignal()
-@@ -95,12 +129,15 @@ class ScenariosBridge(QObject):
+@@ -95,12 +130,15 @@ class ScenariosBridge(QObject):
  
      def __init__(self, profiles_bridge=None, app_state=None, parent=None) -> None:
          super().__init__(parent)
@@ -7552,7 +8113,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          ], parent=self)
          self._categories_model = DictListModel(["name", "count", "selected"], parent=self)
          self._templates_model = DictListModel(["title", "subtitle", "action", "category"], parent=self)
-@@ -116,13 +153,15 @@ class ScenariosBridge(QObject):
+@@ -116,13 +154,15 @@ class ScenariosBridge(QObject):
          self._scenario_cache = []
          self._scenario_cache_session = None
          self._read = BackgroundRead(self, self._apply_refresh, self._emit_message)
@@ -7570,7 +8131,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          self._market_loaded_key = None
          self.marketLoaded.connect(self._finish_market_load)
          self._market_query = ""
-@@ -130,6 +169,8 @@ class ScenariosBridge(QObject):
+@@ -130,6 +170,8 @@ class ScenariosBridge(QObject):
          self._market_sort = "popular"
          self._selected_market: Dict[str, Any] = {}
          self._market_rows: List[Dict[str, Any]] = []
@@ -7579,7 +8140,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          self._server_scenario_ids: Dict[str, str] = {}
          self._current_steps: List[Dict[str, Any]] = []
          self._run_cancel_event: Optional[threading.Event] = None
-@@ -236,15 +277,42 @@ class ScenariosBridge(QObject):
+@@ -236,15 +278,42 @@ class ScenariosBridge(QObject):
      def selectedMarketCategory(self) -> str:  # noqa: N802
          return str(self._selected_market.get("category") or "")
  
@@ -7625,7 +8186,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtProperty(str, notify=marketChanged)
      def selectedMarketStepsJson(self) -> str:  # noqa: N802
-@@ -317,12 +385,12 @@ class ScenariosBridge(QObject):
+@@ -317,12 +386,12 @@ class ScenariosBridge(QObject):
      def _save_scenario(self, name: str, steps: List[Dict], description: str) -> None:
          client = self._server_client()
          if server_enabled() and client:
@@ -7644,7 +8205,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
              return
          db_save_scenario(name, steps, description)
  
-@@ -337,19 +405,19 @@ class ScenariosBridge(QObject):
+@@ -337,19 +406,19 @@ class ScenariosBridge(QObject):
  
      def _refresh_static_models(self) -> None:
          self._categories_model.set_rows([
@@ -7667,7 +8228,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          ])
          self._actions_model.set_rows([
              {"label": label, "value": value, "category": ACTION_TO_CATEGORY.get(value, "Other")}
-@@ -361,6 +429,7 @@ class ScenariosBridge(QObject):
+@@ -361,6 +430,7 @@ class ScenariosBridge(QObject):
          self._market_categories_model.set_rows([
              {"name": name, "selected": name == self._market_category}
              for name in MARKET_CATEGORIES
@@ -7675,7 +8236,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          ])
  
      @pyqtSlot()
-@@ -380,28 +449,57 @@ class ScenariosBridge(QObject):
+@@ -380,28 +450,57 @@ class ScenariosBridge(QObject):
          self._read.submit(self._fetch_refresh)
  
      def _fetch_refresh(self, session):
@@ -7741,7 +8302,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
      def _refresh_runs(self) -> None:
          client = self._server_client()
          if not (server_enabled() and client):
-@@ -473,8 +571,11 @@ class ScenariosBridge(QObject):
+@@ -473,8 +572,11 @@ class ScenariosBridge(QObject):
          return isinstance(definition, dict) and isinstance(definition.get("steps"), list)
  
      def _unique_scenario_name(self, base_name: str) -> str:
@@ -7754,7 +8315,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          name = base
          index = 2
          while name.lower() in existing:
-@@ -499,6 +600,7 @@ class ScenariosBridge(QObject):
+@@ -499,6 +601,7 @@ class ScenariosBridge(QObject):
  
      def _set_selected(self, scenario: Scenario) -> None:
          self._selected_name = scenario.name
@@ -7762,7 +8323,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          self._selected_description = scenario.description or ""
          self._current_steps = _deepcopy_steps(scenario.steps or [])
          self._ensure_start_step()
-@@ -539,9 +641,7 @@ class ScenariosBridge(QObject):
+@@ -539,9 +642,7 @@ class ScenariosBridge(QObject):
          rows = []
          for index, step in enumerate(self._current_steps):
              action = str(step.get("action") or "start")
@@ -7773,7 +8334,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
              rows.append({
                  "row": index,
                  "index": index + 1,
-@@ -551,6 +651,7 @@ class ScenariosBridge(QObject):
+@@ -551,6 +652,7 @@ class ScenariosBridge(QObject):
                  "tag": str(step.get("tag") or ""),
                  "nextOk": str(step.get("next_success_step") or ""),
                  "nextErr": str(step.get("next_error_step") or ""),
@@ -7781,7 +8342,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
                  "x": x,
                  "y": y,
                  "accent": "#3f714a" if index == 0 else "#b33d47" if self._is_error_target(index) else "#4c682b",
-@@ -559,6 +660,32 @@ class ScenariosBridge(QObject):
+@@ -559,6 +661,32 @@ class ScenariosBridge(QObject):
          self._steps_model.set_rows(rows)
          self.selectedStepChanged.emit()
  
@@ -7814,7 +8375,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
      @staticmethod
      def _float_or(value: Any, default: float) -> float:
          try:
-@@ -575,6 +702,13 @@ class ScenariosBridge(QObject):
+@@ -575,6 +703,13 @@ class ScenariosBridge(QObject):
          return ACTION_LABELS.get(action, str(step.get("label") or step.get("description") or action.replace("_", " ").title() or f"Step {index + 1}"))
  
      def _subtitle_for_step(self, step: Dict[str, Any]) -> str:
@@ -7828,7 +8389,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          for key in ("url", "value", "selector", "text", "message", "name", "to_var", "scenario", "pattern"):
              value = step.get(key)
              if value not in (None, ""):
-@@ -597,7 +731,8 @@ class ScenariosBridge(QObject):
+@@ -597,7 +732,8 @@ class ScenariosBridge(QObject):
          self._ensure_step_tags()
          self._save_scenario(self._selected_name, self._current_steps, self._selected_description)
          self._rebuild_steps_model()
@@ -7838,7 +8399,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtSlot(str)
      def setCategory(self, name: str) -> None:  # noqa: N802
-@@ -616,10 +751,11 @@ class ScenariosBridge(QObject):
+@@ -616,10 +752,11 @@ class ScenariosBridge(QObject):
              self._set_selected(scenario)
  
      @pyqtSlot()
@@ -7852,7 +8413,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          existing = {s.name.lower() for s in self._list_scenarios()}
          name = base
          index = 2
-@@ -627,9 +763,7 @@ class ScenariosBridge(QObject):
+@@ -627,9 +764,7 @@ class ScenariosBridge(QObject):
              name = f"{base} {index}"
              index += 1
          self._save_scenario(name, [{"action": "start", "tag": "Start"}], "")
@@ -7863,7 +8424,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          self.refresh()
          self._emit_message(f"Scenario {name} created")
  
-@@ -643,23 +777,27 @@ class ScenariosBridge(QObject):
+@@ -643,23 +778,27 @@ class ScenariosBridge(QObject):
          self._ensure_step_tags()
          steps = _deepcopy_steps(self._current_steps)
          session = get_server_session()
@@ -7903,7 +8464,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
                  else:
                      from app.storage import db
                      with db._STORAGE_LOCK:
-@@ -675,9 +813,15 @@ class ScenariosBridge(QObject):
+@@ -675,9 +814,15 @@ class ScenariosBridge(QObject):
                  self._saving = False
                  self.modelChanged.emit()
                  if error:
@@ -7919,7 +8480,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
                      self._set_selected(Scenario(target, steps, description))
                      if scenario_id:
                          self._server_scenario_ids.pop(old, None)
-@@ -689,12 +833,13 @@ class ScenariosBridge(QObject):
+@@ -689,12 +834,13 @@ class ScenariosBridge(QObject):
          threading.Thread(target=worker, daemon=True, name="scenario-save").start()
  
      @pyqtSlot()
@@ -7935,7 +8496,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          existing = {s.name.lower() for s in self._list_scenarios()}
          name = base
          index = 2
-@@ -714,7 +859,30 @@ class ScenariosBridge(QObject):
+@@ -714,7 +860,30 @@ class ScenariosBridge(QObject):
          if not self._selected_name:
              return
          old = self._selected_name
@@ -7966,7 +8527,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          self._selected_name = ""
          self._selected_description = ""
          self._selected_step_index = -1
-@@ -793,6 +961,8 @@ class ScenariosBridge(QObject):
+@@ -793,6 +962,8 @@ class ScenariosBridge(QObject):
              return
          row = int(row)
          if 0 <= row < len(self._current_steps):
@@ -7975,7 +8536,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
              self._current_steps[row]["_pos"] = {"x": round(float(x), 2), "y": round(float(y), 2)}
              self._save_current()
  
-@@ -863,7 +1033,11 @@ class ScenariosBridge(QObject):
+@@ -863,7 +1034,11 @@ class ScenariosBridge(QObject):
          def load() -> None:
              rows, error = [], ""
              try:
@@ -7988,7 +8549,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
              except Exception as exc:
                  error = str(exc)
              self.marketLoaded.emit(key, rows, error)
-@@ -886,6 +1060,10 @@ class ScenariosBridge(QObject):
+@@ -886,6 +1061,10 @@ class ScenariosBridge(QObject):
              return
          self._market_loaded_key = key
          self._market_rows = [row for row in rows if isinstance(row, dict)]
@@ -7999,7 +8560,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
          selected_id = str(self._selected_market.get("id") or "")
          self._selected_market = next((row for row in self._market_rows if str(row.get("id") or "") == selected_id), {})
          if not self._selected_market and self._market_rows:
-@@ -931,32 +1109,40 @@ class ScenariosBridge(QObject):
+@@ -931,32 +1110,47 @@ class ScenariosBridge(QObject):
          if not scenario_id:
              self._emit_message("Select marketplace scenario first")
              return
@@ -8029,7 +8590,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
 +            if not self._valid_market_definition(scenario):
 +                raise ValueError("Invalid marketplace scenario")
 +            name = self._free_name(str(scenario.get("title") or "Scenario"), taken)
-+            steps, description = _deepcopy_steps(self._market_steps(scenario)), str(scenario.get("description") or "")
++            steps, description = from_outside(self._market_steps(scenario)), str(scenario.get("description") or "")
 +            if client:
                  client.create_scenario({"name": name, "description": description, "definition": {"steps": steps}})
              else:
@@ -8059,10 +8620,27 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
 +            self.marketChanged.emit()
 +            self._emit_message(f"Install failed: {text}")
 +        later(self.uiCall.emit, work, installed, failed)
++
++    @pyqtSlot(result="QVariantList")
++    def publishReview(self) -> list:  # noqa: N802
++        """What everybody would read in this scenario, for the window before it is published."""
++        from app.services.publish_review import review
++
++        return [{"step": number + 1, "text": text, "stops": stops} for number, text, stops in review(self._current_steps)]
  
      @pyqtSlot(str, str, str, str)
      def publishSelectedToMarket(self, title: str, description: str, category: str, tags: str) -> None:  # noqa: N802
-@@ -980,13 +1166,10 @@ class ScenariosBridge(QObject):
+@@ -971,6 +1165,9 @@ class ScenariosBridge(QObject):
+             return
+         self._ensure_start_step()
+         self._ensure_step_tags()
++        if any(row["stops"] for row in self.publishReview()):
++            self._emit_message("Not published: a password, a key or a card number is written in the steps")
++            return
+         payload = {
+             "title": str(title or self._selected_name).strip() or self._selected_name,
+             "description": str(description or self._selected_description or "").strip(),
+@@ -980,13 +1177,10 @@ class ScenariosBridge(QObject):
              "source_scenario_id": self._server_scenario_ids.get(self._selected_name) or None,
              "definition": {"steps": _deepcopy_steps(self._current_steps)},
          }
@@ -8080,7 +8658,7 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtSlot(str, result="QVariant")
      def selectedValue(self, key: str) -> Any:  # noqa: N802
-@@ -997,91 +1180,142 @@ class ScenariosBridge(QObject):
+@@ -997,95 +1191,148 @@ class ScenariosBridge(QObject):
      def selectedStep(self) -> Dict[str, Any]:  # noqa: N802
          return dict(self._selected_step() or {})
  
@@ -8304,7 +8882,22 @@ diff --git a/app/ui/bridge/scenarios.py b/app/ui/bridge/scenarios.py
  
      @pyqtSlot(QQuickTextDocument)
      def highlightPython(self, document):
-@@ -1168,6 +1402,8 @@ class ScenariosBridge(QObject):
+         from app.ui.python_highlighter import PythonHighlighter
++        if document is None:
++            return
+         text_document = document.textDocument()
+         if not text_document.property("pythonHighlighted"):
+             if not hasattr(self, "_python_highlighters"):
+@@ -1098,6 +1345,8 @@ class ScenariosBridge(QObject):
+     @pyqtSlot(QQuickTextDocument, int, int, bool, result="QVariantMap")
+     def indentPython(self, document, start, end, unindent):
+         from PyQt6.QtGui import QTextCursor
++        if document is None:
++            return {}
+         text_document = document.textDocument()
+         start_block = text_document.findBlock(start)
+         end_block = text_document.findBlock(max(start, end - 1))
+@@ -1168,6 +1417,8 @@ class ScenariosBridge(QObject):
              return {"action": action, "selector": "button", "selector_type": "css"}
          if action == "type":
              return {"action": action, "selector": "input", "selector_type": "css", "text": "text", "value": "text", "clear": True}
@@ -9115,7 +9708,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
  
  LOGGER = logging.getLogger(__name__)
  
-@@ -50,26 +79,55 @@ class QmlApplication:
+@@ -50,26 +79,65 @@ class QmlApplication:
          self.app.setFont(QFont("Segoe UI", 10))
          from app.services.workspace_lock import acquire_workspace_lock
          self._workspace_lock = acquire_workspace_lock()
@@ -9124,6 +9717,15 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.root_dir = self._resource_path("app/qml")
 +        self.language = LanguageBridge(self.engine, self._resource_path("app/qml/i18n"))
          self.state = AppState()
++        from app.storage.settings_care import put_aside
++        lost = put_aside()  # before anything reads them
++        from app.storage import files_care
++        self._damaged = damaged = [self._damage(text) for text in files_care.told]
++        if damaged:
++            QTimer.singleShot(2500, lambda: self.state.notify("\n".join(damaged)))
++        self.app.aboutToQuit.connect(files_care.keep)
++        if lost:
++            QTimer.singleShot(2000, lambda: self.state.notify(f"Saved data could not be read: {', '.join(self.language.message(name) for name in lost)}. CamouFlow has started without it. The damaged text is kept in settings.json"))
          self.profiles = ProfilesBridge(self.state)
 +        self.glint = GlintBridge(self.state)
 +        self.extensions = ExtensionsBridge(self.state)
@@ -9162,7 +9764,9 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +        self.ip_change = IpChangeBridge(self.state, self.profiles, self.proxies)
 +        self.app.aboutToQuit.connect(self.ip_change.shutdown)
          self.profiles.proxies = self.proxies
-         self.browser_settings = BrowserSettingsBridge(self.state)
+-        self.browser_settings = BrowserSettingsBridge(self.state)
++        from app.ui.bridge.browser_defaults import BrowserDefaultsBridge
++        self.browser_settings = BrowserDefaultsBridge(self.state)
          self.logs = LogsBridge(self.state)
          self.ai = AIBridge(self.operations, self.scenarios, self.state)
 -        self.ai.message.connect(self.logs.append)
@@ -9172,7 +9776,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self.app.aboutToQuit.connect(self.ai.shutdown)
          self.settings = SettingsBridge(self.state)
          self.settings.changed.connect(self.ai.refresh)
-@@ -77,12 +135,53 @@ class QmlApplication:
+@@ -77,12 +145,73 @@ class QmlApplication:
          self.profiles.modelChanged.connect(self.ai.refresh)
          self.user = UserBridge(self.state)
          self.dashboard = DashboardBridge(self.profiles, self.state)
@@ -9189,7 +9793,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          self._install_icon()
          QTimer.singleShot(4000, self.user.maybeAutoSync)
 +        self._proxy_look = QTimer(self.app)  # a VPN program may close or open later
-+        self._proxy_look.setInterval(60_000)
++        self._proxy_look.setInterval(15_000)
 +        self._proxy_look.timeout.connect(lambda: threading.Thread(target=step_around, daemon=True, name="computer-proxy").start())
 +        self._proxy_look.start()
 +        QTimer.singleShot(3000, self.glint.preload)
@@ -9202,6 +9806,26 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +        self.app.aboutToQuit.connect(self.profiles.shutdown)
          self.app.aboutToQuit.connect(self._workspace_lock.unlock)
  
++    def show_damage(self) -> None:
++        """A line that goes away is not enough here: behind the first window nobody saw it, and the profiles seemed lost."""
++        if not self._damaged:
++            return
++        from PyQt6.QtCore import Qt as Window
++        from PyQt6.QtWidgets import QMessageBox
++
++        box = self._damage_box = QMessageBox(QMessageBox.Icon.Warning, "CamouFlow", "\n\n".join(self._damaged), QMessageBox.StandardButton.Ok)
++        box.setWindowFlag(Window.WindowType.WindowStaysOnTopHint)
++        QTimer.singleShot(1500, box.show)  # above the window of the program, which opens first
++
++    def _damage(self, text: str) -> str:
++        """What is damaged is named in the middle of the sentence and has a translation of its own."""
++        from app.storage.files_care import FILES
++
++        said = self.language.message(text)
++        for what in FILES.values():
++            said = said.replace(what, self.language.message(what))
++        return said
++
 +    def _blink(self) -> None:
 +        for window in self.engine.rootObjects()[:1]:
 +            window.alert(0)  # the taskbar button blinks until the window is opened
@@ -9226,7 +9850,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
      def _resource_path(self, relative: str) -> Path:
          if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
              return Path(getattr(sys, "_MEIPASS")).resolve() / relative
-@@ -102,15 +201,19 @@ class QmlApplication:
+@@ -102,15 +231,19 @@ class QmlApplication:
              self.settings,
              self.user,
          ):
@@ -9247,7 +9871,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("AppState", self.state)
          context.setContextProperty("appState", self.state)
          context.setContextProperty("DashboardBridge", self.dashboard)
-@@ -121,10 +224,33 @@ class QmlApplication:
+@@ -121,10 +254,33 @@ class QmlApplication:
          context.setContextProperty("scenariosBridge", self.scenarios)
          context.setContextProperty("ProxiesBridge", self.proxies)
          context.setContextProperty("proxiesBridge", self.proxies)
@@ -9281,7 +9905,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
          context.setContextProperty("SettingsBridge", self.settings)
          context.setContextProperty("settingsBridge", self.settings)
          context.setContextProperty("UserBridge", self.user)
-@@ -139,6 +265,9 @@ class QmlApplication:
+@@ -139,6 +295,9 @@ class QmlApplication:
              if not self.engine.rootObjects():
                  LOGGER.error("Failed to load QML root: %s", qml_file)
                  return 1
@@ -9291,7 +9915,7 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
              return self.app.exec()
          finally:
              # QML bindings must be destroyed while their Python bridges are still alive.
-@@ -151,9 +280,12 @@ def run_qml_app(argv: list[str] | None = None) -> int:
+@@ -151,9 +310,15 @@ def run_qml_app(argv: list[str] | None = None) -> int:
  
      os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
      _install_qt_logging_rules()
@@ -9304,6 +9928,9 @@ diff --git a/app/ui/qml_app.py b/app/ui/qml_app.py
 +            return 0
          QMessageBox.warning(None, "CamouFlow", str(exc))
          return 1
++    from app.ui.survive import install
++    install(lambda text: app.operations.uiCall.emit(lambda: app.state.notify(text)))
++    app.show_damage()
      return app.exec()
 diff --git a/app/utils/parsing.py b/app/utils/parsing.py
 --- a/app/utils/parsing.py
@@ -9327,4 +9954,4 @@ diff --git a/app/version.py b/app/version.py
  from __future__ import annotations
  
 -APP_VERSION = "0.4.3"
-+APP_VERSION = "0.10.48"
++APP_VERSION = "0.10.49"

@@ -12,6 +12,7 @@ import time
 from typing import Any, Callable, Dict, Tuple
 from urllib.parse import urlsplit
 
+from app.services import internet
 from app.core.proxy_utils import parse_proxy
 from app.services.proxy_health import probe_proxy_endpoint
 from app.storage import db
@@ -104,7 +105,7 @@ def change(proxy: str, canceled: Callable[[], bool] = lambda: False, pause: Call
         raise RuntimeError("This proxy has no link to change IP. Add it in the proxy settings")
     before = probe_proxy_endpoint(proxy, timeout_s=8.0)[3].get("ip")
     try:
-        answer = httpx.get(link, timeout=httpx.Timeout(20, read=ANSWER_SECONDS), follow_redirects=True)
+        answer = httpx.get(link, timeout=httpx.Timeout(20, read=ANSWER_SECONDS), follow_redirects=True, **internet.settings_for(link))
     except httpx.HTTPError as error:
         raise RuntimeError(f"The provider's link did not open: {type(error).__name__}") from None  # the text may contain the link
     if answer.is_error:

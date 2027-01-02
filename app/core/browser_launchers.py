@@ -336,7 +336,11 @@ class CamoufoxLaunchBuilder:
         desired_pair = None
         if webgl_vendor and webgl_renderer:
             desired_pair = (webgl_vendor, webgl_renderer)
-        elif webgl_vendor or webgl_renderer:
+        elif webgl_vendor:
+            desired_pair = card_of(self._target_os_key(fp.navigator.userAgent), webgl_vendor, stored_webgl)
+            if not desired_pair:
+                raise ValueError("Camoufox does not know this graphics vendor. Clear the field, or write Intel, AMD or NVIDIA")
+        elif webgl_renderer:
             raise ValueError("Set both WebGL vendor and renderer, or clear both for Auto GPU")
         elif stored_webgl:
             desired_pair = stored_webgl
@@ -376,6 +380,13 @@ class CamoufoxLaunchBuilder:
             timezone_id = self.proxy_service.detect_timezone()
             if timezone_id:
                 config_overrides["timezone"] = timezone_id
+        if config_overrides.get("timezone"):  # kept by Camoufox since the first opening, and then stronger than what it is asked for
+            kwargs["firefox_user_prefs"] = {"roverfox.s.timezone_0": config_overrides["timezone"]}
+        cores, agent = positive_int(merged.get("hardware_concurrency")), str(merged.get("user_agent") or "").strip()
+        if cores:
+            config_overrides["navigator.hardwareConcurrency"] = cores
+        if agent:
+            config_overrides["navigator.userAgent"] = config_overrides["headers.User-Agent"] = agent
         for setting, field in (("screen_width", "width"), ("screen_height", "height")):
             size = positive_int(merged.get(setting))
             if size:
@@ -582,6 +593,23 @@ class CamoufoxLaunchBuilder:
             )
             return None
         return vendor, renderer
+
+
+def card_of(system: str, vendor: str, kept: Optional[Tuple[str, str]] = None) -> Optional[Tuple[str, str]]:
+    """A graphics card of this vendor: the one that the profile has, if it fits, otherwise the most usual. Always the same one."""
+    wanted = vendor.casefold()
+    if kept and wanted in kept[0].casefold():
+        return kept
+    import sqlite3
+    from contextlib import closing
+
+    from camoufox.webgl.sample import DB_PATH
+
+    if system not in ("win", "mac", "lin"):
+        return None
+    with closing(sqlite3.connect(DB_PATH)) as base:
+        rows = base.execute(f"SELECT vendor, renderer FROM webgl_fingerprints WHERE {system} > 0 ORDER BY {system} DESC, renderer").fetchall()
+    return next(((str(one), str(card)) for one, card in rows if wanted in str(one).casefold()), None)
 
 
 class CloakBrowserLaunchBuilder:

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 from typing import Any, Dict, List
 from app.core.camoufox_own_fonts import without_foreign_fonts
 from app.core.ordinary_defaults import FIREFOX_PREFS
@@ -85,6 +86,32 @@ def with_own_fonts(options: Dict[str, Any]) -> Dict[str, Any]:
     options = {**options, "env": write_config(options["env"], config)}
     clean = without_foreign_fonts(str(options["executable_path"])) if options.get("executable_path") else None
     return {**options, "executable_path": clean} if clean else options
+
+
+# Firefox writes what it is started with into the profile. The wrapper names these only when they are on,
+# so a switch that a person had turned off stayed on in that profile for ever.
+SWITCHES = {
+    "block_images": "permissions.default.image", "block_webrtc": "media.peerconnection.enabled",
+    "block_webgl": "webgl.disabled", "disable_coop": "browser.tabs.remote.useCrossOriginOpenerPolicy",
+}
+
+
+def forget_switches(folder: Path, kwargs: Dict[str, Any]) -> bool:
+    """Before a start: takes the switches that are off now out of the profile. Whether there were any."""
+    lines = tuple(f'user_pref("{name}",' for switch, name in SWITCHES.items() if not kwargs.get(switch))
+    found = False
+    for file in (folder / "prefs.js", folder / "user.js"):
+        try:
+            old = file.read_bytes()
+            kept = b"".join(line for line in old.splitlines(True) if not line.decode("utf-8", "replace").startswith(lines))
+            if kept != old:
+                fresh = file.with_name(file.name + ".camouflow")
+                fresh.write_bytes(kept)
+                fresh.replace(file)
+                found = True
+        except FileNotFoundError:
+            continue
+    return found
 
 
 def finalize(kwargs: Dict[str, Any]) -> Dict[str, Any]:

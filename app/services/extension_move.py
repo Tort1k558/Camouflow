@@ -13,8 +13,9 @@ import logging
 import shutil
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path
-from typing import Any, Dict, Iterable, List
+from typing import Any, Dict, Iterable, List, Tuple
 
 from app.core import extensions
 from app.storage import db
@@ -43,10 +44,24 @@ def _used(names: Iterable[str]) -> List[Dict[str, Any]]:
     return result
 
 
+def _earlier(target: Path, known: set) -> List[Tuple[Dict[str, Any], bytes]]:
+    """Extensions of an earlier copy in the same folder: the archives of their profiles lie there, too."""
+    found: List[Tuple[Dict[str, Any], bytes]] = []
+    if target.is_file():
+        try:
+            with zipfile.ZipFile(target) as pack:
+                for number, entry in enumerate(json.loads(pack.read("index.json"))["items"][:MAX_ITEMS]):
+                    if entry["id"] not in known:
+                        found.append((entry, pack.read(f"{number}.zip")))
+        except (OSError, ValueError, KeyError, TypeError, zlib.error, zipfile.BadZipFile) as error:
+            LOGGER.warning("The earlier extensions were not read: %s", type(error).__name__)
+    return found
+
+
 def save(names: Iterable[str], folder: Path) -> int:
+    """How many of these profiles' extensions were put there. The earlier file is replaced only by a whole new one."""
     index = []
     target = Path(folder) / FILE
-    target.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(dir=folder, prefix="camouflow-") as place:
         draft = Path(place) / FILE
         with zipfile.ZipFile(draft, "w", zipfile.ZIP_STORED) as pack:
@@ -64,10 +79,14 @@ def save(names: Iterable[str], folder: Path) -> int:
                             one.write(path, path.relative_to(source).as_posix())
                 pack.writestr(f"{len(index)}.zip", data.getvalue())
                 index.append({"id": item["id"], "source": str(item.get("source") or ""), "former": former[-5:]})
+            count = len(index)
+            for entry, kept in _earlier(target, {item["id"] for item in index})[:MAX_ITEMS - count]:
+                pack.writestr(f"{len(index)}.zip", kept)
+                index.append(entry)
             pack.writestr("index.json", json.dumps({"schema": 1, "items": index}))
-        if index:
+        if count:
             draft.replace(target)
-    return len(index)
+    return count
 
 
 def _add(entry: Dict[str, Any], data: bytes) -> bool:

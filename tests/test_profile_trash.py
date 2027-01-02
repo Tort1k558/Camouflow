@@ -58,7 +58,7 @@ def test_files_left_by_an_older_version_are_set_aside():
     assert session("profile1") == ""
     item = trash.items()[0]
     assert item["leftover"] and item["days_left"] == -1
-    assert trash.restore(item["id"]) == "profile1 restored" and session("profile1 restored") == "old session"
+    assert trash.restore(item["id"]) == "profile1 (2)" and session("profile1 (2)") == "old session"
     assert db.db_get_accounts()[1]["_browser_engine"] == "cloakbrowser"
 
 

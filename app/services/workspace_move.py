@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Mapping
 
+from app.services.python_script import from_outside, without_mark
 from app.services import ip_change
 from app.storage import db
 
@@ -36,7 +37,12 @@ def save(folder: Path) -> None:
              for name, pool in _setting("proxy_pools", dict).items()}
     data = {"schema": 1, "scenarios": [{"name": s.name, "steps": s.steps, "description": s.description} for s in db.db_get_scenarios()],
             "proxies": pools, "links": _setting(ip_change.SETTING, dict), "variables": _setting("shared_variables", dict), "tags": _setting("stages_json", list)}
-    (folder / FILE).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    part = folder / (FILE + ".part")
+    try:  # a full stick must not spoil the earlier copy
+        part.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        part.replace(folder / FILE)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def _read(folder: Path) -> Dict[str, Any]:
@@ -54,13 +60,13 @@ def _read(folder: Path) -> Dict[str, Any]:
 
 
 def _scenarios(rows: List[Any]) -> int:
-    have = {s.name: s.steps for s in db.db_get_scenarios()}
+    have = {s.name: without_mark(s.steps) for s in db.db_get_scenarios()}
     rows = [row for row in rows if isinstance(row, dict) and isinstance(row.get("steps"), list) and str(row.get("name") or "").strip()]
     names: Dict[str, str] = {}
     for row in rows:
         original = name = str(row["name"])
         number = 2
-        while name in have and have[name] != row["steps"] or name not in have and db._scenario_path(name).exists():
+        while name in have and have[name] != without_mark(row["steps"]) or name not in have and db._scenario_path(name).exists():
             name, number = f"{original} ({number})", number + 1
         names[original] = name
     added = 0
@@ -73,8 +79,8 @@ def _scenarios(rows: List[Any]) -> int:
                 for key in ("scenario", "scenario_name", "name", "value"):
                     if step.get(key) in names:
                         step[key] = names[step[key]]
-        db.db_save_scenario(name, row["steps"], row.get("description"))
-        have[name] = row["steps"]
+        db.db_save_scenario(name, from_outside(row["steps"]), row.get("description"))
+        have[name] = without_mark(row["steps"])
         added += 1
     return added
 

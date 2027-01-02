@@ -416,7 +416,7 @@ class ApiBridge(QObject):
         approval = self._operations._pending_python
         accepted = self._operations.runNow("\n".join(names), scenario, "unchanged", "")
         if self._operations._pending_python is not approval:
-            raise ApiError(409, "This scenario contains Python code. Approve it once in the application window, then repeat the call")
+            raise ApiError(409, "This scenario needs approval: it runs Python code or takes data from this computer. Approve it once in the application window, then repeat the call")
         if not accepted:
             raise ApiError(400, str(getattr(self._app_state, "_message", "") or "The scenario was not started"))
         return {"runs": [self._run_row(job) for job in queue.snapshot() if job["id"] not in before]}

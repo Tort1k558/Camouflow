@@ -220,3 +220,25 @@ def test_a_window_that_the_person_has_placed_is_not_maximized_again(tmp_path):
         assert window_was_placed(tmp_path) is expected
     settings.write_text("broken", encoding="utf-8")
     assert not window_was_placed(tmp_path)
+
+
+def test_a_vpn_set_in_windows_keeps_webrtc_inside():
+    result = replace(launch(proxied=False), behind_computer_proxy=True)
+    assert WEBRTC in result.launch_arguments() and (result.locale, result.timezone) == ("en-US", "Europe/Warsaw")  # nothing else changes
+
+
+@pytest.mark.parametrize("address, script, expected", [({}, "", False), ({"http": "http://127.0.0.1:10809"}, "", True), ({}, "http://127.0.0.1:10810/pac", True)])
+def test_the_proxy_of_windows_is_noticed(monkeypatch, address, script, expected):
+    import contextlib
+    import winreg
+
+    from app.core import dead_proxy
+    monkeypatch.setattr(dead_proxy, "getproxies_registry", lambda: address)
+    monkeypatch.setattr(winreg, "OpenKey", lambda *_: contextlib.nullcontext())
+
+    def value(_key, _name):
+        if not script:
+            raise FileNotFoundError
+        return script, 1
+    monkeypatch.setattr(winreg, "QueryValueEx", value)
+    assert dead_proxy.set_in_windows() is expected

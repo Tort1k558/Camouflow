@@ -24,6 +24,7 @@ Rectangle {
     property bool canManage: true
     property bool canAdmin: true
     readonly property bool wide: width >= 1050
+    readonly property bool tight: width < 880  // a small screen: the button Check was pressed flat
     signal settingsClicked(string pool, int index)
     signal checkClicked(string pool, int index)
     signal selectionToggled(string pool, int index, bool selected)
@@ -46,15 +47,15 @@ Rectangle {
             onClicked: root.selectionToggled(root.pool, root.proxyIndex, checked)
         }
         Column {
-            Layout.preferredWidth: root.wide ? 170 : 120; Layout.maximumWidth: root.wide ? 170 : 120; spacing: 2
+            Layout.preferredWidth: root.wide ? 170 : root.tight ? 110 : 120; Layout.maximumWidth: root.wide ? 170 : root.tight ? 110 : 120; spacing: 2
             Text { width: parent.width; textFormat: Text.PlainText; text: root.name; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
             Text { width: parent.width; textFormat: Text.PlainText; text: root.pool === "Default" ? qsTr("Default") : root.pool; color: Theme.muted; font.pixelSize: 11; elide: Text.ElideRight }
         }
-        Text { Layout.fillWidth: true; Layout.minimumWidth: 130; textFormat: Text.PlainText; text: language.shown(root.address, language.current); color: root.address === "Invalid proxy" ? Theme.danger : Theme.text; font.pixelSize: 13; elide: Text.ElideMiddle }
+        Text { Layout.fillWidth: true; Layout.minimumWidth: root.tight ? 110 : 130; textFormat: Text.PlainText; text: language.shown(root.address, language.current); color: root.address === "Invalid proxy" ? Theme.danger : Theme.text; font.pixelSize: 13; elide: Text.ElideMiddle }
         Text { visible: root.wide; Layout.preferredWidth: 140; textFormat: Text.PlainText; text: language.place(root.location, language.current) || qsTr("Unknown"); color: root.location ? Theme.text : Theme.dim; font.pixelSize: 13; elide: Text.ElideRight }
-        Text { Layout.preferredWidth: root.wide ? 60 : 52; textFormat: Text.PlainText; text: root.latency === "?" ? "" : root.latency.replace("ms", qsTr(" ms")); color: Theme.muted; font.pixelSize: 13; horizontalAlignment: Text.AlignRight }
+        Text { Layout.preferredWidth: root.wide ? 60 : root.tight ? 48 : 52; textFormat: Text.PlainText; text: root.latency === "?" ? "" : root.latency.replace("ms", qsTr(" ms")); color: Theme.muted; font.pixelSize: 13; horizontalAlignment: Text.AlignRight }
         RowLayout {
-            Layout.preferredWidth: 204; Layout.minimumWidth: 204; Layout.maximumWidth: 204; spacing: 8
+            Layout.preferredWidth: root.tight ? 136 : 204; Layout.minimumWidth: root.tight ? 136 : 204; Layout.maximumWidth: root.tight ? 136 : 204; spacing: 8
             Rectangle { Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 4; color: root.accent }
             Column {
                 Layout.fillWidth: true; spacing: 1
@@ -80,7 +81,7 @@ Rectangle {
             }
         }
         RowLayout {
-            Layout.preferredWidth: 220; Layout.maximumWidth: 220; spacing: 6
+            Layout.preferredWidth: root.tight ? 216 : 220; Layout.minimumWidth: root.tight ? 216 : 0; Layout.maximumWidth: root.tight ? 216 : 220; spacing: 6
             PrimaryButton { Layout.fillWidth: true; Layout.preferredHeight: 34; text: qsTr("Check"); secondary: true; enabled: root.canRun && root.status !== "Checking"; onClicked: root.checkClicked(root.pool, root.proxyIndex) }
             PrimaryButton { objectName: "changeIpButton"; visible: root.changesIp; Layout.preferredWidth: 34; Layout.preferredHeight: 34; icon: "refresh"; text: ""; tooltip: root.changingIp ? qsTr("Changing IP...") : qsTr("Change IP"); secondary: true; enabled: root.canRun && !root.changingIp; onClicked: root.changeIpClicked() }
             PrimaryButton { Layout.preferredWidth: 34; Layout.preferredHeight: 34; icon: "settings"; text: ""; tooltip: qsTr("Edit proxy"); secondary: true; enabled: root.canManage; onClicked: root.settingsClicked(root.pool, root.proxyIndex) }

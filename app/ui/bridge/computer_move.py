@@ -43,7 +43,10 @@ class ComputerMoveBridge(QObject):
             except (OSError, ValueError) as error:
                 failed.append((extension_move.FILE, str(error)))
             if workspace:
-                workspace_move.save(place)
+                try:
+                    workspace_move.save(place)
+                except OSError as error:
+                    failed.append((workspace_move.FILE, str(error)))
             if failed:
                 return f"Archived profiles: {done} of {len(names)}. Not archived: {_failures(failed)}"
             return f"Archived profiles: {done}. Take the folder to the other computer"

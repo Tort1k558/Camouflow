@@ -60,15 +60,17 @@ ApplicationWindow {
         target: operationsBridge
         function onTableReady(table) { tableDialog.show(table) }
         function onPythonApprovalRequested(code) {
-            pythonReview.text = code
+            pythonApproval.filesOnly = code.startsWith("FILES\n")
+            pythonReview.text = pythonApproval.filesOnly ? language.lines(code.slice(6), language.current) : code
             pythonApproval.open()
         }
     }
     WorkspaceDialog {
         id: pythonApproval
-        title: qsTr("Review Python before running")
+        property bool filesOnly: false
+        title: filesOnly ? qsTr("This scenario takes data from this computer") : qsTr("Review Python before running")
         width: Math.min(920, root.width - 80)
-        height: Math.min(660, root.height - 80)
+        height: Math.min(filesOnly ? 340 : 660, root.height - 80)
         anchors.centerIn: Overlay.overlay
         standardButtons: Dialog.Ok | Dialog.Cancel
         onAccepted: operationsBridge.approvePython(true)
@@ -78,12 +80,12 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("Python runs with your computer permissions, including files and network access. Only approve code you trust. Approval applies to this exact scenario version and its nested scripts on this computer. OK adds jobs to the queue; it does not bypass queue controls.")
+                text: pythonApproval.filesOnly ? qsTr("Another person may have written this scenario. Cookies are ready sign-ins: whoever has them is in your accounts. Approve it only if you understand every line and trust the author. You will not be asked again until the scenario changes.") : qsTr("Python runs with your computer permissions, including files and network access. Only approve code you trust. Approval applies to this exact scenario version and its nested scripts on this computer. OK adds jobs to the queue; it does not bypass queue controls.")
             }
             ScrollView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                TextArea { id: pythonReview; readOnly: true; font.family: "Consolas"; wrapMode: TextEdit.NoWrap; selectByMouse: true }
+                TextArea { id: pythonReview; readOnly: true; font.family: "Consolas"; wrapMode: pythonApproval.filesOnly ? TextEdit.Wrap : TextEdit.NoWrap; selectByMouse: true }
             }
         }
     }
